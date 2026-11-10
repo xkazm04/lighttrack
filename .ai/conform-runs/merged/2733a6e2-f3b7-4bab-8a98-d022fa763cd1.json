@@ -1,0 +1,66 @@
+{
+ "schema": "conform-run/1",
+ "worker": "2733a6e2-f3b7-4bab-8a98-d022fa763cd1",
+ "subject": "usage-event-ingestion",
+ "evaluatedAt": "2026-11-10T22:08:24.614336+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "pg-event-telemetry",
+   "subject": "usage-event-ingestion",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "crates/store-pg/src/events/write.rs:16 Duplicates are refused by the store and answered with a terminal 409, which is what the standard asks for. But the unique key is the event `id` alone (schema/postgres/001_init.sql:35 `id TEXT PRIMARY KEY`), not tenant plus transmission id, so a second project that sends an id another project already used gets a terminal Conflict: its cost observation is never stored, and the 409 tells that caller another project's id exists.",
+   "techniques": [
+    {
+     "technique": "dedupe-key-survives-soft-delete",
+     "verdict": "deviation",
+     "evidence": "crates/store-pg/src/events/write.rs:16 Done right: the store enforces uniqueness (any 23505 maps to Conflict, never a 500), and the batch path keeps a per-item Conflict inside a savepoint (admission.rs:207). Wrong: the key is not scoped to the tenant (the PK is `id` only), and the key is optional, since core's `#[serde(default = \"crate::new_id\")]` mints one server-side. That is the optional-with-generated-default the technique refuses. Store-pg has no delete path for events, so the soft-delete clause does not come up."
+    },
+    {
+     "technique": "ingestion-contract-parity",
+     "verdict": "conformant",
+     "evidence": "crates/store-pg/src/admission.rs:162 The Postgres and SQLite backends implement one admission contract. The decision logic is a shared pure evaluator/resolver in lighttrack_store, and insert_err mirrors SQLite's (write.rs:12). The shared conformance corpus, including a mid-batch duplicate, runs against real Postgres in a required CI job. The suite checks each backend against expected outcomes. It is not a field-level diff between the two runs, and it has no seeded known-disagreement fixture."
+    },
+    {
+     "technique": "thin-ingest-deferred-validation",
+     "verdict": "not-applicable",
+     "evidence": "crates/store-pg/src/admission.rs:150 The synchronous work in this store's door is cap and budget enforcement, which has to happen at admission and has its reason written in the module header. It is not metric/filter validation. Payload validation (policy().validate) lives in the API crate, outside this context. The store commits before it returns Ok (admission.rs:192), so the record does precede the acknowledgement."
+    },
+    {
+     "technique": "late-event-subscription-resolution",
+     "verdict": "not-applicable",
+     "evidence": "crates/store-pg/src/events/write.rs:52 Events are attached to a project only. There is no subscription entity or window to resolve against: a search for 'subscription' in the context's files found nothing."
+    },
+    {
+     "technique": "running-total-or-increment",
+     "verdict": "not-applicable",
+     "evidence": "crates/store-pg/src/events/write.rs:67 Each event is one LLM call carrying its own token counts (a per-occurrence event), not an interval counter report. A search for cumulative/temporality/delta terms found nothing."
+    }
+   ],
+   "registryProposal": "The subject assumes a metered-billing door, with subscriptions and invoices. A large class of consumers, such as LLM observability with cost caps, have the same at-least-once ingest of client-chosen ids, where duplicates and dropped events skew budget enforcement rather than invoices. The dedupe technique's 'when events are not billable' exemption is too blunt for them. Tenant-in-key and required-key still matter when the events drive a blocking cap. Consider stating that the dedupe rules apply wherever admitted events drive enforcement or money, not only billing."
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-10T22:08:24.614336+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "usage-event-ingestion"
+   ],
+   "techniques": [
+    "dedupe-key-survives-soft-delete",
+    "ingestion-contract-parity",
+    "late-event-subscription-resolution",
+    "running-total-or-increment",
+    "thin-ingest-deferred-validation"
+   ],
+   "deviations": 1,
+   "context": "pg-event-telemetry",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

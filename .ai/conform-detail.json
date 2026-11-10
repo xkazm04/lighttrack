@@ -11396,6 +11396,43 @@
         }
       ],
       "registryProposal": "The subject's precondition is an agent change that a gate must accept or refuse. A device-side runner that lets an agent edit a local repository and then reports success only from the CLI exit sits right at that boundary. The standard could say whether such a runner owes the 'a person decides' route, for example by marking edit-mode outcomes as unreviewed rather than succeeded, or whether it is fully out of scope."
+    },
+    "9aa1714b-d868-4684-8328-325d5d249aed/usage-event-ingestion": {
+      "context": "pg-event-telemetry",
+      "subject": "usage-event-ingestion",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:08:24.614Z",
+      "worker": "2733a6e2-f3b7-4bab-8a98-d022fa763cd1",
+      "techniques": [
+        {
+          "technique": "dedupe-key-survives-soft-delete",
+          "verdict": "deviation",
+          "evidence": "crates/store-pg/src/events/write.rs:16 Done right: the store enforces uniqueness (any 23505 maps to Conflict, never a 500), and the batch path keeps a per-item Conflict inside a savepoint (admission.rs:207). Wrong: the key is not scoped to the tenant (the PK is `id` only), and the key is optional, since core's `#[serde(default = \"crate::new_id\")]` mints one server-side. That is the optional-with-generated-default the technique refuses. Store-pg has no delete path for events, so the soft-delete clause does not come up."
+        },
+        {
+          "technique": "ingestion-contract-parity",
+          "verdict": "conformant",
+          "evidence": "crates/store-pg/src/admission.rs:162 The Postgres and SQLite backends implement one admission contract. The decision logic is a shared pure evaluator/resolver in lighttrack_store, and insert_err mirrors SQLite's (write.rs:12). The shared conformance corpus, including a mid-batch duplicate, runs against real Postgres in a required CI job. The suite checks each backend against expected outcomes. It is not a field-level diff between the two runs, and it has no seeded known-disagreement fixture."
+        },
+        {
+          "technique": "thin-ingest-deferred-validation",
+          "verdict": "not-applicable",
+          "evidence": "crates/store-pg/src/admission.rs:150 The synchronous work in this store's door is cap and budget enforcement, which has to happen at admission and has its reason written in the module header. It is not metric/filter validation. Payload validation (policy().validate) lives in the API crate, outside this context. The store commits before it returns Ok (admission.rs:192), so the record does precede the acknowledgement."
+        },
+        {
+          "technique": "late-event-subscription-resolution",
+          "verdict": "not-applicable",
+          "evidence": "crates/store-pg/src/events/write.rs:52 Events are attached to a project only. There is no subscription entity or window to resolve against: a search for 'subscription' in the context's files found nothing."
+        },
+        {
+          "technique": "running-total-or-increment",
+          "verdict": "not-applicable",
+          "evidence": "crates/store-pg/src/events/write.rs:67 Each event is one LLM call carrying its own token counts (a per-occurrence event), not an interval counter report. A search for cumulative/temporality/delta terms found nothing."
+        }
+      ],
+      "registryProposal": "The subject assumes a metered-billing door, with subscriptions and invoices. A large class of consumers, such as LLM observability with cost caps, have the same at-least-once ingest of client-chosen ids, where duplicates and dropped events skew budget enforcement rather than invoices. The dedupe technique's 'when events are not billable' exemption is too blunt for them. Tenant-in-key and required-key still matter when the events drive a blocking cap. Consider stating that the dedupe rules apply wherever admitted events drive enforcement or money, not only billing."
     }
   }
 }

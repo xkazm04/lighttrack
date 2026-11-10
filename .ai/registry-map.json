@@ -5255,7 +5255,11 @@
           "revision": 3,
           "changedAt": "2026-09-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "crates/store-pg/src/events/write.rs:16 Duplicates are refused by the store and answered with a terminal 409, which is what the standard asks for. But the unique key is the event `id` alone (schema/postgres/001_init.sql:35 `id TEXT PRIMARY KEY`), not tenant plus transmission id, so a second project that sends an id another project already used gets a terminal Conflict: its cost observation is never stored, and the 409 tells that caller another project's id exists.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:74ce470dc4579c08",
+          "evaluatedRevision": 3
         },
         {
           "subject": "mcp-tools",
