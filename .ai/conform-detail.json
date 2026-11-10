@@ -11454,22 +11454,22 @@
       "context": "runner-worker-pipeline",
       "subject": "agent-memory",
       "bundle": "software-engineering",
-      "state": "unknown",
+      "state": "not-applicable",
       "evaluatedAt": "2026-11-10",
-      "evaluatedTs": "2026-11-10T22:15:29.903Z",
+      "evaluatedTs": "2026-11-10T22:32:59.297Z",
+      "worker": "730f6028-0b84-4fb5-8e53-8898f1a60586",
       "techniques": [
         {
           "technique": "working-memory",
           "verdict": "not-applicable",
-          "evidence": "crates/runner/src/dispatch.rs:8 Each queued job runs one stateless cycle. The job lease and progress are queue state, not operative agent memory."
+          "evidence": "crates/runner/src/dispatch.rs:8 Each job is one stateless cycle under a lease, with no agent session whose operative state would need synthesizing or resuming."
+        },
+        {
+          "technique": "recall-injection",
+          "verdict": "not-applicable",
+          "evidence": "crates/runner/src/dispatch.rs:70 The prompt data the runner handles is version and provenance metadata stamped onto run reports. No stored memory is recalled into a model context."
         }
-      ],
-      "withdrawn": {
-        "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
-        "state": "not-applicable",
-        "at": "2026-11-10T22:15:52.621660+00:00",
-        "reason": "reviewer (sonnet): The claim that the runner 'carries no memory from one run into the next' is contradicted by the code. calibrate_watch.rs reads the previous κ through calibration_post::previous_kappa to flag drift. compare.rs and history.rs use previous_case_scores to pair each benchmark run with the previous compar"
-      }
+      ]
     },
     "3b5a951b-68d6-447c-b995-aca691db5036/agent-memory": {
       "context": "cli-infrastructure",

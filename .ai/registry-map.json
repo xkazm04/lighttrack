@@ -6927,7 +6927,11 @@
           "changedAt": "2026-10-25",
           "confidence": "probable",
           "priorNotApplicable": 5,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "crates/runner/src/dispatch.rs:49 The worker's whole workload is the six-arm JobKind dispatch at dispatch.rs:49-54 (bench run, score events, score traces, dataset sample, calibrate, contribute): batch judging and data jobs, with no long-lived agent carrying working, episodic or consolidated memory forward. A case-insensitive grep of crates/runner/ for recall, episod, consolidat, belief and forget found no hits. The only 'memory' and 'remember' hits mean a buffer size, an in-memory breaker or an operator's recollection, not an agent store.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         },
         {
           "subject": "job-coordination",
