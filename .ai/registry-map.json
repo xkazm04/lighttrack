@@ -1956,8 +1956,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "crates/cli/src/main.rs:1 The operator CLI is a thin HTTP client for projects, keys, limits, alerts and schedules and keeps no agent memory; a case-insensitive search of crates/cli for recall, consolidat, distill, episodic and agent_memory returned no hits.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         },
         {
           "subject": "breach-alerting-and-attribution",
@@ -2429,8 +2433,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "crates/api/src/limits.rs:1 This context computes spend caps, usage rollups, margin guardrails, forecasts, prices and revenue over stored telemetry and keeps no agent that carries memory forward; a case-insensitive search of crates/api (src and tests) for recall, consolidat, distill, episodic and agent_memory returned no hits, and the 'memory' hits refer only to process RAM or caches.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         }
       ],
       "governance": "governed"
@@ -6918,8 +6926,8 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "priorNotApplicable": 5,
+          "state": "unknown"
         },
         {
           "subject": "job-coordination",

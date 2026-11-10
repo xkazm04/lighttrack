@@ -11433,6 +11433,53 @@
         }
       ],
       "registryProposal": "The subject assumes a metered-billing door, with subscriptions and invoices. A large class of consumers, such as LLM observability with cost caps, have the same at-least-once ingest of client-chosen ids, where duplicates and dropped events skew budget enforcement rather than invoices. The dedupe technique's 'when events are not billable' exemption is too blunt for them. Tenant-in-key and required-key still matter when the events drive a blocking cap. Consider stating that the dedupe rules apply wherever admitted events drive enforcement or money, not only billing."
+    },
+    "22a431dc-2c4e-441c-9ecb-ee84020685be/agent-memory": {
+      "context": "cost-and-revenue-governance",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:15:29.903Z",
+      "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
+      "techniques": [
+        {
+          "technique": "memory-value-model",
+          "verdict": "not-applicable",
+          "evidence": "crates/api/src/forecast.rs:1 The forecast projects cost and margin from daily counters. It does not rank or age any agent beliefs."
+        }
+      ]
+    },
+    "a8ab2575-58d9-4252-9a56-6af87205ef60/agent-memory": {
+      "context": "runner-worker-pipeline",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:15:29.903Z",
+      "techniques": [
+        {
+          "technique": "working-memory",
+          "verdict": "not-applicable",
+          "evidence": "crates/runner/src/dispatch.rs:8 Each queued job runs one stateless cycle. The job lease and progress are queue state, not operative agent memory."
+        }
+      ],
+      "withdrawn": {
+        "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
+        "state": "not-applicable",
+        "at": "2026-11-10T22:15:52.621660+00:00",
+        "reason": "reviewer (sonnet): The claim that the runner 'carries no memory from one run into the next' is contradicted by the code. calibrate_watch.rs reads the previous κ through calibration_post::previous_kappa to flag drift. compare.rs and history.rs use previous_case_scores to pair each benchmark run with the previous compar"
+      }
+    },
+    "3b5a951b-68d6-447c-b995-aca691db5036/agent-memory": {
+      "context": "cli-infrastructure",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:15:29.903Z",
+      "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
+      "techniques": []
     }
   }
 }

@@ -1,0 +1,93 @@
+{
+  "schema": "conform-run/1",
+  "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
+  "subject": "agent-memory",
+  "evaluatedAt": "2026-11-10T22:15:29.903195+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "cost-and-revenue-governance",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "crates/api/src/limits.rs:1 This context computes spend caps, usage rollups, margin guardrails, forecasts, prices and revenue over stored telemetry and keeps no agent that carries memory forward; a case-insensitive search of crates/api (src and tests) for recall, consolidat, distill, episodic and agent_memory returned no hits, and the 'memory' hits refer only to process RAM or caches.",
+      "techniques": [
+        {
+          "technique": "memory-value-model",
+          "verdict": "not-applicable",
+          "evidence": "crates/api/src/forecast.rs:1 The forecast projects cost and margin from daily counters. It does not rank or age any agent beliefs."
+        }
+      ],
+      "absenceTerms": [
+        "recall",
+        "consolidat",
+        "distill",
+        "episodic"
+      ]
+    },
+    {
+      "context": "cli-infrastructure",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "crates/cli/src/main.rs:1 The operator CLI is a thin HTTP client for projects, keys, limits, alerts and schedules and keeps no agent memory; a case-insensitive search of crates/cli for recall, consolidat, distill, episodic and agent_memory returned no hits.",
+      "techniques": [],
+      "absenceTerms": [
+        "recall",
+        "consolidat",
+        "distill",
+        "episodic"
+      ]
+    }
+  ],
+  "declined": [
+    {
+      "subject": "agent-memory",
+      "context": "runner-worker-pipeline",
+      "reason": "withdrawn after review: reviewer (sonnet): The claim that the runner 'carries no memory from one run into the next' is contradicted by the code. calibrate_watch.rs reads the previous κ through calibration_post::previous_kappa to flag drift. compare.rs and history.rs use previous_case_scores to pair each benchmark run with the previous compar"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-10T22:15:29.903195+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [
+        "memory-value-model"
+      ],
+      "deviations": 0,
+      "context": "cost-and-revenue-governance",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:15:29.903195+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [
+        "working-memory"
+      ],
+      "deviations": 0,
+      "context": "runner-worker-pipeline",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:15:29.903195+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "cli-infrastructure",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
