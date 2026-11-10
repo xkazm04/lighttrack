@@ -11558,6 +11558,43 @@
         }
       ],
       "registryProposal": "upstream-identity-before-inventory names only two outcomes: one implementation identified, or unknown. This code adds a third, needed in practice: a multiplexer that fronts other upstreams answers its own native route (Endpoint::Multiplexed, endpoint_identity.rs:40). It must win outright over any runtime discriminator it forwards, and must not be reported as an established runtime. Without this, the evidence ladder reports a proxied runtime's route as the identity of the endpoint that answered. Worth adding to the technique as a fourth case."
+    },
+    "3df8f303-0005-4d18-8f39-d97cfc5fd20c/voice-io": {
+      "context": "pii-scrubbing",
+      "subject": "voice-io",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:52:50.404Z",
+      "worker": "98690e4b-640e-4ffb-b197-01ae699271d3",
+      "techniques": [
+        {
+          "technique": "transcript-normalization",
+          "verdict": "not-applicable",
+          "evidence": "crates/anon/src/lib.rs:10 This crate rewrites stored LLM trace text for redaction. That text is not a speech transcript, so the transcript-to-written-text stage has nothing to act on."
+        }
+      ]
+    },
+    "27581a68-b0d5-452e-8130-7283211996ae/voice-io": {
+      "context": "observability-rendering",
+      "subject": "voice-io",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:52:50.404Z",
+      "worker": "98690e4b-640e-4ffb-b197-01ae699271d3",
+      "techniques": [
+        {
+          "technique": "speech-ready-text",
+          "verdict": "not-applicable",
+          "evidence": "crates/render/src/lib.rs:4 The output is Markdown meant to be read on screen. No synthesis engine ever receives it, so there is no point where it must be made speakable."
+        },
+        {
+          "technique": "tts-pipeline",
+          "verdict": "not-applicable",
+          "evidence": "crates/render/Cargo.toml:9 serde_json is the only runtime dependency. There is no synthesis engine, playback or utterance queue."
+        }
+      ]
     }
   }
 }

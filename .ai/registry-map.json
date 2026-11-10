@@ -4861,8 +4861,12 @@
           "revision": 23,
           "changedAt": "2026-10-18",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "crates/render/src/lib.rs:5 This crate only turns JSON into Markdown, with no I/O and serde_json as its only runtime dependency, and a case-insensitive search of crates/render for voice, speech, audio, tts, stt, transcri, synthes and microphone found nothing, so it never speaks or listens and voice-io's precondition is not met.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:ad2538ae80ec48fd",
+          "evaluatedRevision": 24
         },
         {
           "subject": "test-harness",
@@ -5654,8 +5658,12 @@
           "revision": 23,
           "changedAt": "2026-10-18",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "crates/anon/Cargo.toml:9 The crate's only runtime dependencies are regex and sha2, and a case-insensitive search of crates/anon for voice, speech, audio, tts, stt, transcri, synthes and microphone found nothing, so this text-only PII scrubber neither captures nor synthesizes speech and voice-io's precondition is not met.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:ad2538ae80ec48fd",
+          "evaluatedRevision": 24
         },
         {
           "subject": "mcp-tools",
