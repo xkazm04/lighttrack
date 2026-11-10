@@ -11480,6 +11480,42 @@
       "evaluatedTs": "2026-11-10T22:15:29.903Z",
       "worker": "2fd072b2-8966-4b0f-90fe-7c8ae7d896c2",
       "techniques": []
+    },
+    "8b5cad82-800d-4c90-90ea-f8a443723c81/test-harness": {
+      "context": "storage-and-jobs",
+      "subject": "test-harness",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:41:08.365Z",
+      "worker": "1798adaf-28f0-4374-9b67-b6f89a9edd65",
+      "techniques": [
+        {
+          "technique": "a-test-helper-is-a-fork-of-the-driver",
+          "verdict": "deviation",
+          "evidence": "crates/api/src/tests_ingest.rs:36 Forks on mode: main.rs:391 boots `SqliteStore::open(&db)`, a file-backed WAL store with a read pool. The helper is called plain `setup` and does not name what it leaves out. It also builds its own AppState literal rather than sharing the boot construction. Only the maintenance_desc string says 'test fixture (no sweep task is spawned)'; the storage mode is not named anywhere."
+        },
+        {
+          "technique": "assert-the-schedule-not-the-stopwatch",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/tests_storage.rs:148 The quiet-window gate is a pure `decide` over injected elapsed durations and gauge values. Tests assert the decision (Defer/Run, rung, chunk) and never wait on a wall clock."
+        },
+        {
+          "technique": "proved-off-the-path",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/tests_schedules.rs:107 Tests call the same `sweep_once` that production's `spawn` loop calls (schedule_sweep.rs:81), through the real `build_router`. The suite does not compose a path that production lacks."
+        },
+        {
+          "technique": "isolation-lanes",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/schedule_sweep.rs:228 Tests that mutate process-global env take a shared lock and have their writes restored on drop, so no other test inherits a half-applied environment. redact.rs:653 does the same."
+        },
+        {
+          "technique": "unreached-decisions-pin-nothing",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/redact.rs:649 The logic lives in the extracted `from_raw`. This test asserts that the shipped `from_env` entry actually adopts it, which the technique's shared-predicate rule asks for."
+        }
+      ]
     }
   }
 }

@@ -7776,7 +7776,11 @@
           "revision": 27,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "crates/api/src/schedule_migrate.rs:103 Every router-level and module test for this context gets its AppState from the neutrally named `tests_ingest::setup`. That fixture opens an in-memory SqliteStore (no WAL, no read pool, path None) and restates the AppState literal instead of sharing main.rs's construction, so the storage maintenance pass (`evaluate`/`run_chunked`, the WAL checkpoint the quiet-window gate exists for) is never driven in the shipped mode. tests_storage.rs even asserts `last_run` is null in this fixture.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:a3c517733d58374b",
+          "evaluatedRevision": 29
         },
         {
           "subject": "concurrent-vcs",
