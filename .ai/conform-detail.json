@@ -11516,6 +11516,48 @@
           "evidence": "crates/api/src/redact.rs:649 The logic lives in the extracted `from_raw`. This test asserts that the shipped `from_env` entry actually adopts it, which the technique's shared-predicate rule asks for."
         }
       ]
+    },
+    "f9429abc-1dbe-4992-bb3a-e3626b963cb1/multi-provider-gateway-plane": {
+      "context": "core-observability-types",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "conformant",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:47:11.946Z",
+      "worker": "16c59c63-071b-40b9-9e7c-9266efbfabff",
+      "techniques": [
+        {
+          "technique": "upstream-identity-before-inventory",
+          "verdict": "conformant",
+          "evidence": "crates/core/src/endpoint_identity.rs:41 The Evidence enum is ordered NativeRoute > OwnedBy > RootBanner > NoEvidence > OperatorAsserted. resolve() is the single resolution point. Each TABLE entry is dated (e.g. 'LiteLLM proxy 1.7x, recorded 2026-09-03'). Tests show an empty inventory falls through to the banner and then to Unrecognized, never to a guess. probed_on rides on the record."
+        },
+        {
+          "technique": "join-breadth-follows-the-wrong-match-cost",
+          "verdict": "conformant",
+          "evidence": "crates/core/src/model_id.rs:10 This join feeds price and cap totals. Breadth is stated once with its reason: the date suffix is trimmed so that 'a cap or price on gpt-4o covers gpt-4o-2024-08-06' (lines 15-16), while family folding is refused because it would misattribute traffic. What was trimmed (variant, lane) is kept on the ModelId (line 42). alias_table.rs:12 makes aliases declared, never heuristic. Not found here: a separate count of broad matches versus exact ones."
+        },
+        {
+          "technique": "caller-scoped-normalization-strictness",
+          "verdict": "not-applicable",
+          "evidence": "crates/core/src/model_id.rs:1 Here the normalized payload is an accounting record, not a product delivered to a caller. The golden path's own discriminator says one canonical model is right in that case, so a caller-selectable strictness switch does not belong in core."
+        },
+        {
+          "technique": "router-versus-candidate-failure",
+          "verdict": "not-applicable",
+          "evidence": "crates/core/src/event.rs:71 Core carries a producer-minted retry class (Transient/Terminal/Unknown) on a recorded event. It runs no candidate loop, so router-versus-candidate attribution has nothing to attach to here; the attempt chain lives in crates/gateway/src/failover.rs."
+        },
+        {
+          "technique": "named-members-over-a-uniform-collection",
+          "verdict": "not-applicable",
+          "evidence": "crates/core/src/endpoint_identity.rs:112 Core holds no adapter set and runs no inventory fan-out. It only resolves observations that were gathered elsewhere. The TABLE is a list of data discriminators, not adapters with different failure costs."
+        },
+        {
+          "technique": "policy-verdict-in-the-status-space",
+          "verdict": "not-applicable",
+          "evidence": "crates/core/src/event.rs:45 This is the recorded outcome vocabulary of an ingested event (Success/Error/Timeout). Core synthesizes no HTTP responses and runs no content or policy check whose refusal would need carrying in a status code."
+        }
+      ],
+      "registryProposal": "upstream-identity-before-inventory names only two outcomes: one implementation identified, or unknown. This code adds a third, needed in practice: a multiplexer that fronts other upstreams answers its own native route (Endpoint::Multiplexed, endpoint_identity.rs:40). It must win outright over any runtime discriminator it forwards, and must not be reported as an established runtime. Without this, the evidence ladder reports a proxied runtime's route as the identity of the endpoint that answered. Worth adding to the technique as a fourth case."
     }
   }
 }

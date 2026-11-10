@@ -2226,8 +2226,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "conformant",
+          "priorNotApplicable": 3,
+          "evidence": "crates/core/src/endpoint_identity.rs:219 Core holds the one place that decides which self-hosted program answered a shared OpenAI-compatible protocol. It works from an evidence ladder (native route, then owned_by, then root banner), dates each observation and treats Unrecognized as a first-class result, so the two techniques whose preconditions hold in this context are realized. The request-path techniques have no subject here: core is an I/O-free record vocabulary, and the failover loop and its attempt attribution live in crates/gateway.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         },
         {
           "subject": "llm-call-telemetry-model",
