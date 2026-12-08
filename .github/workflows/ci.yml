@@ -121,6 +121,9 @@ jobs:
     env:
       # PgStore::connect uses sslmode=prefer → plaintext fallback for this non-TLS local container.
       LIGHTTRACK_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/lighttrack
+      # A required check must not pass on a skip: with this set, a missing/misspelled URL above fails
+      # every pg test instead of reading as green (crates/store-pg/tests/common/mod.rs).
+      LIGHTTRACK_REQUIRE_TEST_DATABASE: "1"
     steps:
       - uses: actions/checkout@v7
       # store-pg links native-tls (system OpenSSL); needed even against a plaintext local DB to build.
@@ -133,7 +136,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci
-      - run: cargo test -p lighttrack-store-pg --test conformance
+      # All three DB-backed pg test files: metadata_guard and received_at otherwise only ever ran
+      # (as skips) in the database-less workspace job.
+      - run: cargo test -p lighttrack-store-pg --test conformance --test metadata_guard --test received_at
 
   # ── Required check ────────────────────────────────────────────────────────────────────────────
   # Same conformance::run against the **Firestore emulator** so store-firestore stays behaviorally

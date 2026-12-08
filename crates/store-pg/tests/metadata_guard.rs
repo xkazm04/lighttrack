@@ -7,6 +7,8 @@
 //! nothing. Before the guard reached `revenue.rs`, one such row made the *whole* margin/cost-by-
 //! dimension read error out while the events path beside it kept answering.
 
+mod common;
+
 use chrono::{Duration, Utc};
 use lighttrack_core::{new_id, LlmEvent, Operation, Status, TokenUsage};
 use lighttrack_store::Scope;
@@ -64,12 +66,8 @@ fn blank_metadata(url: &str, event_id: &str) {
 
 #[test]
 fn an_empty_metadata_string_does_not_break_the_margin_read() {
-    let url = match std::env::var("LIGHTTRACK_TEST_DATABASE_URL") {
-        Ok(u) if !u.is_empty() => u,
-        _ => {
-            eprintln!("skipping: set LIGHTTRACK_TEST_DATABASE_URL=postgres://… to run");
-            return;
-        }
+    let Some(url) = common::database_url("metadata_guard") else {
+        return;
     };
     let store = PgStore::connect(&url).expect("connect postgres");
     let pid = new_id();

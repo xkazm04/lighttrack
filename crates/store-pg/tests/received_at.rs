@@ -5,6 +5,8 @@
 //! the window a cap is evaluated over and buys unmetered traffic. SQLite closed that; this pins the
 //! Postgres port, which is the backend that carries production traffic.
 
+mod common;
+
 use chrono::{Duration, Utc};
 use lighttrack_core::{
     new_id, LimitAction, LimitMetric, LimitRule, LimitWindow, LlmEvent, Operation, Status,
@@ -48,12 +50,8 @@ fn event(pid: &str) -> LlmEvent {
 
 #[test]
 fn windowed_accounting_ignores_a_backdated_client_clock() {
-    let url = match std::env::var("LIGHTTRACK_TEST_DATABASE_URL") {
-        Ok(u) if !u.is_empty() => u,
-        _ => {
-            eprintln!("skipping: set LIGHTTRACK_TEST_DATABASE_URL=postgres://… to run");
-            return;
-        }
+    let Some(url) = common::database_url("received_at") else {
+        return;
     };
     let store = PgStore::connect(&url).expect("connect postgres");
     let pid = new_id();

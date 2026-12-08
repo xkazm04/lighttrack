@@ -79,9 +79,10 @@ divergence between backends fails the build rather than surfacing in someone's p
 # SQLite — in-memory, no infra, always runs
 cargo test -p lighttrack-store --test sqlite_conformance
 
-# Postgres — needs a reachable DB; skipped when the env var is unset
+# Postgres — needs a reachable DB; skipped when the env var is unset (unless
+# LIGHTTRACK_REQUIRE_TEST_DATABASE=1, as CI's required job sets, which turns a skip into a failure)
 LIGHTTRACK_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/lighttrack \
-  cargo test -p lighttrack-store-pg --test conformance
+  cargo test -p lighttrack-store-pg --test conformance --test metadata_guard --test received_at
 
 # Firestore — needs the emulator (`gcloud emulators firestore start`, Java 21+)
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 LIGHTTRACK_TEST_FIRESTORE=firestore://demo \
