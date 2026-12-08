@@ -7,6 +7,7 @@
  * `isUnroutable` are what make that a decision the app can take.
  */
 
+import "./test_hermetic.ts";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 

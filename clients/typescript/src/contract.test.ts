@@ -14,6 +14,7 @@
  * rather than quietly not asserted.
  */
 
+import "./test_hermetic.ts";
 import { strict as assert } from "node:assert";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -82,7 +83,10 @@ test("contract: the PII table is the server's, not a copy", () => {
   const rendered = renderPiiModule(rules);
   if (process.env.LIGHTTRACK_UPDATE_FIXTURES) {
     writeFileSync(PII_MODULE, rendered, "utf-8");
-    return;
+    assert.fail(
+      "LIGHTTRACK_UPDATE_FIXTURES wrote src/pii.ts. Record mode never passes: re-run without the " +
+        "switch to verify the regenerated file.",
+    );
   }
   assert.equal(
     readFileSync(PII_MODULE, "utf-8"),

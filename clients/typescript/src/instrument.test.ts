@@ -7,6 +7,7 @@
  * Run from `clients/typescript`:  `npx tsx --test src/instrument.test.ts`
  */
 
+import "./test_hermetic.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

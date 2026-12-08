@@ -9,6 +9,7 @@
  * process's journal is not stolen, and a recovered call reads as unknown-outcome rather than as a
  * zero-cost success.
  */
+import "./test_hermetic.ts";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

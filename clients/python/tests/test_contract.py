@@ -86,7 +86,10 @@ class PiiTableIsTheServers(unittest.TestCase):
         rendered = render_pii_module(rules)
         if os.environ.get("LIGHTTRACK_UPDATE_FIXTURES"):
             _PII_MODULE.write_text(rendered, encoding="utf-8", newline="")
-            return
+            self.fail(
+                "LIGHTTRACK_UPDATE_FIXTURES wrote lighttrack/pii.py. Record mode never passes: "
+                "re-run without the switch to verify the regenerated file."
+            )
         self.assertEqual(
             _PII_MODULE.read_text(encoding="utf-8"),
             rendered,

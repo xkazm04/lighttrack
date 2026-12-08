@@ -6,6 +6,7 @@
  * for, and that a blocked call is never recorded as spend.
  */
 
+import "./test_hermetic.ts";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 

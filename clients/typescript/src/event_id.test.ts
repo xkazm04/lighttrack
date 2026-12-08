@@ -1,4 +1,5 @@
 /** Every tracked event carries a client-minted id: it is the server's idempotence key. */
+import "./test_hermetic.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

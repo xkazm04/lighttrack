@@ -18,3 +18,28 @@ PACKAGE_ROOT = str(Path(__file__).resolve().parents[1])
 if sys.path and sys.path[0] != PACKAGE_ROOT:
     # Drop any earlier copy of the same path so the entry we want is unambiguously first.
     sys.path = [PACKAGE_ROOT] + [p for p in sys.path if p != PACKAGE_ROOT]
+
+
+import os
+
+import pytest
+
+#: Settings a developer's shell may carry. Left in place they steer a test at the real machine: the
+#: default journal directory is machine-wide (`%TEMP%/lighttrack-spans`), where a test client's
+#: start-up recovery would claim and delete a live process's journal, and the default URL is whatever
+#: server happens to be listening on 127.0.0.1:8787.
+_UNREACHABLE_URL = "http://127.0.0.1:1"
+#: The one switch that is a test-runner instruction, not client configuration.
+_RECORD_SWITCH = "LIGHTTRACK_UPDATE_FIXTURES"
+
+
+@pytest.fixture(autouse=True)
+def hermetic_env(monkeypatch, tmp_path):
+    """Every test runs with LIGHTTRACK_* cleared, a private journal directory and an unreachable
+    server, so no test can touch the machine's journal or a real local LightTrack."""
+    for name in [n for n in os.environ if n.startswith("LIGHTTRACK_") and n != _RECORD_SWITCH]:
+        monkeypatch.delenv(name)
+    journal_dir = str(tmp_path / "journal")
+    monkeypatch.setenv("LIGHTTRACK_JOURNAL_DIR", journal_dir)
+    monkeypatch.setenv("LIGHTTRACK_URL", _UNREACHABLE_URL)
+    return journal_dir
