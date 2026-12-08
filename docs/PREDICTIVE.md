@@ -84,6 +84,14 @@ history that plainly happened.
 Limit rules have no `created_at` of their own, so the seam is project-level. The evidence floor is
 the backstop for the case the seam cannot see (an old project whose spend only started on Tuesday).
 
+**Margin erosion uses the same observed days for both rates.** A margin forecast's revenue and cost
+are recognized over the observed window (from `first_observed`), and `revenue_per_day` divides by
+`observed_days` — the length of the cost series — not the nominal lookback. Dividing by the lookback
+understates a young project's revenue/day and brings its `eta_unprofitable_days` forward, which in
+turn fed `erosion_eta_days` guardrails. Fewer than `MIN_OBSERVED_DAYS` (4) observed days gives no ETA
+and a `refused[]` entry ("4 observed days needed for a daily revenue rate, N in the window"); each
+margin forecast reports its `observed_days`.
+
 ## What the response says
 
 ```jsonc

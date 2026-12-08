@@ -253,21 +253,36 @@ pub(crate) async fn compute_forecast(
             .insert(d.day.clone(), d.cost_usd);
     }
     let rows = compute_margin(&raw.revenue, &raw.costs, dim, since, until);
-    let mut margins: Vec<MarginForecast> = rows
+    // The margin forecast's revenue and cost are recognized over the *observed* window — the same
+    // days the densified series covers — so the daily revenue rate and the daily cost series share
+    // one definition. A project created inside the lookback has no history (and no spend) before
+    // `first`; recognizing revenue over days that predate it would overstate its daily rate just as
+    // dividing by the whole lookback understates it.
+    let observed_since = first
+        .and_then(|f| f.and_hms_opt(0, 0, 0))
+        .map_or(since, |t| t.and_utc().max(since));
+    let observed_rows = if observed_since == since {
+        rows.clone()
+    } else {
+        compute_margin(&raw.revenue, &raw.costs, dim, observed_since, until)
+    };
+    let no_traffic = HashMap::new();
+    let mut margins: Vec<MarginForecast> = observed_rows
         .iter()
         .filter(|row| row.key != UNATTRIBUTED) // unattributed isn't a billable customer/product
         .take(MAX_DIM_FORECASTS)
         .map(|row| {
-            let series = dim_by_key
-                .get(&row.key)
-                .map(|m| densify(m, start_day, lookback, first))
-                .unwrap_or_else(|| vec![0.0; lookback as usize]);
+            let series = densify(
+                dim_by_key.get(&row.key).unwrap_or(&no_traffic),
+                start_day,
+                lookback,
+                first,
+            );
             forecast_margin(
                 &row.key,
                 row.revenue_usd,
                 row.llm_cost_usd,
                 &series,
-                lookback,
                 horizon,
             )
         })
@@ -286,14 +301,25 @@ pub(crate) async fn compute_forecast(
         }
     }
     for m in &mut margins {
-        if let Err(r) = m
+        // Two floors: the cost fit's own evidence, and the observed days the revenue rate rests on.
+        let refusal = m
             .cost_trend
             .presentability(MIN_OBSERVED_DAYS, MIN_SPAN_DAYS)
-        {
+            .err()
+            .map(|r| r.reason)
+            .or_else(|| {
+                ((m.observed_days as usize) < MIN_OBSERVED_DAYS).then(|| {
+                    format!(
+                        "{MIN_OBSERVED_DAYS} observed days needed for a daily revenue rate, {} in the window",
+                        m.observed_days
+                    )
+                })
+            });
+        if let Some(reason) = refusal {
             m.eta_unprofitable_days = None;
             refused.push(Refused {
                 subject: m.key.clone(),
-                reason: r.reason,
+                reason,
             });
         }
     }

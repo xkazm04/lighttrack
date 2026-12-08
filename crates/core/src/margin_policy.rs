@@ -555,6 +555,7 @@ mod tests {
             cost_usd: 40.0,
             margin_usd: 60.0,
             revenue_per_day: 3.0,
+            observed_days: 14,
             cost_per_day: 2.0,
             cost_trend: trend(),
             currently_profitable: true,

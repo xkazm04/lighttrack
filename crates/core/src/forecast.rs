@@ -11,6 +11,7 @@
 
 use serde::Serialize;
 
+use crate::forecast_gate::MIN_OBSERVED_DAYS;
 use crate::limits::{LimitMetric, LimitRule, LimitWindow};
 
 /// Default EWMA smoothing factor: responsive to the last few days while still smoothing noise.
@@ -208,8 +209,13 @@ pub struct MarginForecast {
     pub revenue_usd: f64,
     pub cost_usd: f64,
     pub margin_usd: f64,
-    /// Recognized revenue spread evenly across the lookback window.
+    /// Recognized revenue spread evenly across the days actually observed (`observed_days`) — the
+    /// same days the cost series covers, so both rates share one definition.
     pub revenue_per_day: f64,
+    /// Days the cost series (and therefore both daily rates) rest on: the lookback, less any days
+    /// before the project's first observation. Below [`MIN_OBSERVED_DAYS`] no ETA is given.
+    #[serde(default)]
+    pub observed_days: u32,
     /// Projected next-day cost.
     pub cost_per_day: f64,
     pub cost_trend: Trend,
@@ -223,18 +229,23 @@ pub struct MarginForecast {
 }
 
 /// Forecast one dimension's margin from its recognized revenue, attributed cost, and daily cost
-/// series over the `lookback_days` window.
+/// series.
+///
+/// `revenue_usd` and `cost_usd` must be recognized over the **observed** window — the days
+/// `cost_series` covers (one entry per day) — and the daily revenue rate divides by that same count.
+/// Dividing by the nominal lookback instead understates a young project's revenue/day and brings its
+/// ETA forward. Fewer than [`MIN_OBSERVED_DAYS`] observed days yields no ETA at all.
 pub fn forecast_margin(
     key: &str,
     revenue_usd: f64,
     cost_usd: f64,
     cost_series: &[f64],
-    lookback_days: u32,
     horizon: u32,
 ) -> MarginForecast {
     let margin_usd = revenue_usd - cost_usd;
-    let revenue_per_day = if lookback_days > 0 {
-        revenue_usd / lookback_days as f64
+    let observed_days = cost_series.len() as u32;
+    let revenue_per_day = if observed_days > 0 {
+        revenue_usd / f64::from(observed_days)
     } else {
         0.0
     };
@@ -242,17 +253,20 @@ pub fn forecast_margin(
     // Only forecast a flip for a customer that is still profitable; an already-unprofitable one is a
     // present fact. `Some(0.0)` (daily cost already over daily revenue) is a real signal here — the
     // customer is still net-positive but has begun bleeding day-to-day — so it is *not* dropped.
-    let eta_unprofitable_days = if margin_usd > 0.0 && revenue_per_day > 0.0 {
-        trend.days_until_daily(revenue_per_day, horizon)
-    } else {
-        None
-    };
+    let eta_unprofitable_days =
+        if margin_usd > 0.0 && revenue_per_day > 0.0 && observed_days as usize >= MIN_OBSERVED_DAYS
+        {
+            trend.days_until_daily(revenue_per_day, horizon)
+        } else {
+            None
+        };
     MarginForecast {
         key: key.to_string(),
         revenue_usd: round(revenue_usd),
         cost_usd: round(cost_usd),
         margin_usd: round(margin_usd),
         revenue_per_day: round(revenue_per_day),
+        observed_days,
         cost_per_day: round(trend.project(1.0)),
         cost_trend: trend,
         currently_profitable: margin_usd > 0.0,
@@ -443,7 +457,8 @@ mod tests {
     #[test]
     fn healthy_customer_with_rising_cost_turns_unprofitable() {
         // $60 revenue over 30 days = $2/day. Cost climbing (~+$0.2/day) toward, but still under, $2.
-        let f = forecast_margin("acme", 60.0, 20.0, &[0.5, 0.7, 0.9, 1.1, 1.3], 30, 30);
+        // $10 over the 5 observed days = $2/day; cost climbing (~+$0.2/day) toward, still under, it.
+        let f = forecast_margin("acme", 10.0, 4.5, &[0.5, 0.7, 0.9, 1.1, 1.3], 30);
         assert!(f.currently_profitable);
         let eta = f
             .eta_unprofitable_days
@@ -455,7 +470,7 @@ mod tests {
     fn imminent_daily_crossover_reports_zero_for_profitable_customer() {
         // $30/30d = $1/day. Latest daily cost has just pushed the EWMA level past $1/day, yet the
         // customer is still cumulatively profitable → an imminent (0-day) flip, not "no forecast".
-        let f = forecast_margin("acme", 30.0, 12.0, &[0.4, 0.6, 0.8, 1.0, 1.2], 30, 30);
+        let f = forecast_margin("acme", 5.0, 4.0, &[0.4, 0.6, 0.8, 1.0, 1.2], 30);
         assert!(f.currently_profitable);
         assert_eq!(f.eta_unprofitable_days, Some(0.0));
     }
@@ -463,7 +478,7 @@ mod tests {
     #[test]
     fn already_unprofitable_customer_has_no_eta() {
         // Cost dwarfs revenue already → no future crossing to forecast.
-        let f = forecast_margin("heavy", 10.0, 140.0, &[40.0, 45.0, 50.0], 30, 30);
+        let f = forecast_margin("heavy", 10.0, 140.0, &[40.0, 45.0, 50.0], 30);
         assert!(!f.currently_profitable);
         assert!(f.eta_unprofitable_days.is_none());
     }
@@ -471,8 +486,42 @@ mod tests {
     #[test]
     fn stable_profitable_customer_has_no_eta() {
         // Flat low cost well under the revenue line → never crosses.
-        let f = forecast_margin("steady", 300.0, 3.0, &[0.1, 0.1, 0.1, 0.1], 30, 30);
+        let f = forecast_margin("steady", 300.0, 3.0, &[0.1, 0.1, 0.1, 0.1], 30);
         assert!(f.currently_profitable);
         assert!(f.eta_unprofitable_days.is_none());
+    }
+
+    /// A young project: 5 days observed of a 14-day lookback. $10 revenue is $2/day over the days
+    /// that exist; dividing by the 14-day lookback ($0.71/day) made a flat $1.5/day cost look like
+    /// an imminent flip. Pins that the rate follows the observed days.
+    #[test]
+    fn a_young_projects_revenue_rate_uses_observed_days_not_the_lookback() {
+        let f = forecast_margin("young", 10.0, 7.5, &[1.5, 1.5, 1.5, 1.5, 1.5], 30);
+        assert_eq!(f.observed_days, 5);
+        assert!(
+            (f.revenue_per_day - 2.0).abs() < 1e-9,
+            "{}",
+            f.revenue_per_day
+        );
+        assert!(
+            f.eta_unprofitable_days.is_none(),
+            "flat $1.5/day cost under $2/day revenue never crosses: {:?}",
+            f.eta_unprofitable_days
+        );
+    }
+
+    /// Fewer observed days than the declared minimum: no ETA, however the rates happen to cross.
+    #[test]
+    fn too_few_observed_days_gives_no_eta() {
+        // 3 observed days, cost already above the daily revenue line and rising: would be Some(0).
+        let f = forecast_margin("new", 9.0, 8.0, &[2.0, 3.0, 3.0], 30);
+        assert_eq!(f.observed_days, 3);
+        assert!(f.currently_profitable);
+        assert!(f.eta_unprofitable_days.is_none());
+        let enough = forecast_margin("new", 12.0, 10.0, &[1.0, 2.0, 3.0, 4.0], 30);
+        assert!(
+            enough.eta_unprofitable_days.is_some(),
+            "four days is the declared floor"
+        );
     }
 }

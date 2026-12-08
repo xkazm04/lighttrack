@@ -285,6 +285,8 @@ mod tests_contribute;
 #[cfg(test)]
 mod tests_dev_mode;
 #[cfg(test)]
+mod tests_erosion_observed_days;
+#[cfg(test)]
 mod tests_escalation_tightens;
 #[cfg(test)]
 mod tests_eval_targets;
