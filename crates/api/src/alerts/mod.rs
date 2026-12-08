@@ -65,6 +65,8 @@ mod vet;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vet_tests;
 
 pub(crate) use compose::BenchRunAlert;
 

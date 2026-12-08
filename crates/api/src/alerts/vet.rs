@@ -42,12 +42,36 @@ pub(crate) fn check_scheme(url: &str, dev: bool) -> Result<(), Refusal> {
             return Ok(());
         }
         return Err(format!(
-            "alert destination '{url}' must be https:// — a plaintext webhook puts the alert body \
+            "alert destination '{}' must be https:// — a plaintext webhook puts the alert body \
              (projects, models, spend) on the wire in the clear. Set {ENV_DEV_DESTINATIONS}=1 to \
-             allow http://localhost in development."
+             allow http://localhost in development.",
+            shown(url)
         ));
     }
-    Err(format!("alert destination '{url}' must be an http(s) URL"))
+    Err(format!(
+        "alert destination '{}' must be an http(s) URL",
+        shown(url)
+    ))
+}
+
+/// The destination as it may appear in a stored or returned message: scheme and host only.
+///
+/// Webhook URLs carry their bearer secret in the path or query (a Slack hook is
+/// `/services/T…/B…/<token>`), and a refusal message is stored in `Delivery.status` and listed to
+/// read-scope keys — so the path, query, fragment and userinfo never enter message text. A string
+/// that is not an http(s) URL at all is not echoed either: it may be a pasted secret.
+pub(crate) fn shown(url: &str) -> String {
+    let scheme = if url.starts_with("https://") {
+        "https"
+    } else if url.starts_with("http://") {
+        "http"
+    } else {
+        return "<not a URL>".to_string();
+    };
+    match host_of(url) {
+        Some(host) => format!("{scheme}://{host}"),
+        None => format!("{scheme}://<no host>"),
+    }
 }
 
 /// The full check: scheme, then every address the host resolves to.
@@ -58,7 +82,7 @@ pub(crate) fn check_scheme(url: &str, dev: bool) -> Result<(), Refusal> {
 pub(crate) async fn check(url: &str, dev: bool) -> Result<(), Refusal> {
     check_scheme(url, dev)?;
     let Some(host) = host_of(url) else {
-        return Err(format!("alert destination '{url}' has no host"));
+        return Err(format!("alert destination '{}' has no host", shown(url)));
     };
     if dev && is_loopback_host(host) {
         return Ok(());
@@ -66,21 +90,25 @@ pub(crate) async fn check(url: &str, dev: bool) -> Result<(), Refusal> {
     let port = default_port(url);
     let addrs = tokio::net::lookup_host((host.to_string(), port))
         .await
-        .map_err(|e| format!("alert destination '{url}' does not resolve: {e}"))?;
+        .map_err(|e| format!("alert destination '{}' does not resolve: {e}", shown(url)))?;
     let mut any = false;
     for sa in addrs {
         any = true;
         if let Some(why) = refuse_ip(sa.ip()) {
             return Err(format!(
-                "alert destination '{url}' resolves to {} ({why}). Alerts are only delivered to \
+                "alert destination '{}' resolves to {} ({why}). Alerts are only delivered to \
                  public addresses — a private or link-local destination would turn alert delivery \
                  into a probe of the network this server happens to sit in.",
+                shown(url),
                 sa.ip()
             ));
         }
     }
     if !any {
-        return Err(format!("alert destination '{url}' resolves to no address"));
+        return Err(format!(
+            "alert destination '{}' resolves to no address",
+            shown(url)
+        ));
     }
     Ok(())
 }
