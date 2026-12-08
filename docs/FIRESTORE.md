@@ -36,8 +36,10 @@ counter docs (incremented on ingest) or push events to the analytical `EventSink
 All `list_*` / `get_*` map to `runQuery` (`orderBy` + `limit`) / document GET.
 
 ### Traces are NOT served on this backend
-The trace listing is a `GROUP BY trace_id` with aggregate `HAVING` predicates and an `(ended,
-trace_id)` keyset — the one rollup that cannot be reconstructed client-side within a bounded read.
+The trace listing is a `GROUP BY trace_id` with aggregate `HAVING` predicates and a
+`(MIN(received_at), trace_id)` keyset (first server arrival, which a late span cannot move — see
+`crates/store/src/trace_cursor.rs`) — the one rollup that cannot be reconstructed client-side within a
+bounded read.
 So `list_traces` / `list_trace_events` / `list_trace_scores` answer `StoreError::Unsupported`
 (HTTP **501 `unsupported`**) rather than an empty page, `Store::serves_traces()` is `false`, and
 `FirestoreStore::connect` says so on stderr at startup. The conformance suite asserts the refusal, so
