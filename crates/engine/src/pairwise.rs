@@ -131,7 +131,7 @@ fn assemble(
 /// Judge one pair via `gen` (a single already-retried generation for `(order, prompt)`), swapping the
 /// A/B order between the two calls and combining them. Split from [`run_pairwise`] so a fake generator
 /// can drive the swap/parse/combine path without live calls.
-fn pairwise_via(
+pub(crate) fn pairwise_via(
     gen: impl Fn(usize, &str) -> Result<GenOutcome>,
     input: &str,
     expected: Option<&str>,

@@ -12,7 +12,7 @@
 use lighttrack_core::BenchmarkCase;
 use lighttrack_core::Rubric;
 use lighttrack_engine::{
-    run_rubric_batch_accounted, run_rubric_judge_accounted, BatchCase, EngineConfig,
+    run_rubric_batch_accounted, run_rubric_judge_accounted, BatchCase, EngineConfig, Spend,
 };
 
 use crate::rubric::CaseResult;
@@ -142,7 +142,7 @@ pub(crate) fn judge_batched(
     jobs: usize,
     batch: usize,
     ctl: &RunControl,
-) -> Vec<CaseResult> {
+) -> (Vec<CaseResult>, Spend) {
     // The operator asks for a batch size; the rubric decides what the response can actually carry.
     // Overrunning the output is the one failure that costs every case in the batch at once, so the
     // ceiling is enforced here rather than left as advice.
@@ -168,10 +168,11 @@ pub(crate) fn judge_batched(
 
     // Batches run concurrently up to `jobs`; the engine's per-batch sample loop stays sequential so
     // total concurrency stays bounded at --jobs, matching the unbatched path's contract.
-    let judged: Vec<Vec<(usize, CaseResult)>> = parallel_map(groups.len(), jobs, |g| {
+    let judged: Vec<(Vec<(usize, CaseResult)>, Spend)> = parallel_map(groups.len(), jobs, |g| {
         let group = &groups[g];
         if ctl.cancelled() {
-            return group.iter().map(|&i| (i, CaseResult::NoOutput)).collect();
+            let none = group.iter().map(|&i| (i, CaseResult::NoOutput)).collect();
+            return (none, Spend::default());
         }
         let items: Vec<BatchCase<'_>> = group
             .iter()
@@ -181,6 +182,9 @@ pub(crate) fn judge_batched(
                 output: cases[i].output.as_deref().unwrap_or(""),
             })
             .collect();
+        // What a batch that died whole had already burned: it belongs to no case, so it is returned
+        // beside them and charged to the run.
+        let mut orphan = Spend::default();
         let out = match run_rubric_batch_accounted(engine, jp, jm, rubric, &items, samples, 1) {
             Ok(per_case) => group
                 .iter()
@@ -196,6 +200,7 @@ pub(crate) fn judge_batched(
             // The batch itself died. Fall back to one call per case so a batching failure costs
             // throughput, never coverage.
             Err(e) => {
+                orphan.add(&e.spend);
                 eprintln!(
                     "  batch of {} failed ({e}); retrying those cases unbatched",
                     group.len()
@@ -212,15 +217,19 @@ pub(crate) fn judge_batched(
         for _ in 0..group.len() {
             ctl.tick(n_cases);
         }
-        out
+        (out, orphan)
     });
 
     // Rebuild case order. A case with no output was never planned into a group and stays NoOutput.
     let mut results: Vec<CaseResult> = (0..n_cases).map(|_| CaseResult::NoOutput).collect();
-    for (i, r) in judged.into_iter().flatten() {
-        results[i] = r;
+    let mut orphan = Spend::default();
+    for (cases_judged, spend) in judged {
+        orphan.add(&spend);
+        for (i, r) in cases_judged {
+            results[i] = r;
+        }
     }
-    results
+    (results, orphan)
 }
 
 /// One case, judged alone — the unbatched path, reused by the fallback.

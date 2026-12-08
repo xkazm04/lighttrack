@@ -13,13 +13,13 @@ use lighttrack_engine::{
 
 use std::collections::BTreeSet;
 
-mod tally;
+pub(crate) mod tally;
 
 use crate::cli::Cli;
 use crate::http::{get, post};
 use crate::provenance::{rubric_detail, weakest_reasoning};
 use crate::stats::{annotate_significance, significance_verdict, Summary};
-use tally::FailTally;
+use tally::{spend_cost, FailTally};
 
 use crate::util::{
     add_price_warnings, cost_or_book, dim_mean, join_csv, now_ts, parallel_map, percentiles,
@@ -107,7 +107,11 @@ pub(crate) fn run_rubric_benchmark(
     // interrupted mid-call), and what was judged is kept and marked partial.
     let n_cases = cases.len();
     let results: Vec<CaseResult> = if batch > 1 {
-        crate::batch::judge_batched(engine, &jp, &jm, &rubric, cases, samples, jobs, batch, ctl)
+        let (results, orphan) = crate::batch::judge_batched(
+            engine, &jp, &jm, &rubric, cases, samples, jobs, batch, ctl,
+        );
+        tally.add_spend(&orphan);
+        results
     } else {
         parallel_map(n_cases, jobs, |i| {
             if ctl.cancelled() {
@@ -256,6 +260,15 @@ pub(crate) fn run_rubric_benchmark(
         }
     }
 
+    // Cases without a verdict (and batches that died whole) still burned tokens: charge them to the
+    // run so the cost it posts is what the judge actually spent, not what its survivors spent.
+    let (unscored_cost, unscored_priced) = spend_cost(&tally.spend, &prices, &jp, &jm);
+    if !unscored_priced {
+        price_warnings.insert(format!("{jp}/{jm}"));
+    }
+    cost += unscored_cost;
+    total_tokens += tally.spend.tokens();
+
     let mean = if judged > 0 {
         overall_sum / judged as f64
     } else {
@@ -326,7 +339,7 @@ tokens and its scores are exactly reproducible."
                 .to_string(),
         );
     }
-    recs.extend(tally.notes(sample_failures));
+    recs.extend(tally.notes(sample_failures, unscored_cost));
     if injected > 0 {
         recs.push(format!(
             "{injected} case(s) contained content imitating a judge-prompt boundary (neutralized). \
@@ -404,7 +417,7 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     // Rubric mode judges outputs the caller supplied — it generates nothing, so the generation half
     // of the stamp is `null` rather than a claim. The headline `determinism` is unchanged for this
     // mode; only its shape is now shared with compare/pairwise.
-    tally.stamp(&mut report);
+    tally.stamp(&mut report, unscored_cost);
     stamp_determinism(&mut report, None, (judged > 0).then_some(determinism));
     // Bounded, with the truncation signal beside it — an unbounded array here is a report blob that
     // grows with the dataset. The complete per-case record is the run's scores.

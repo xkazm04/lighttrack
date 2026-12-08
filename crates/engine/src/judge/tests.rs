@@ -581,6 +581,10 @@ mod corpus;
 #[cfg(test)]
 mod freeform;
 
+/// What a case that errors still cost: rubric, freeform and pairwise. See `spend.rs`.
+#[cfg(test)]
+mod spend;
+
 /// `run_text` reads `cfg.model` as the same `[provider/]model` spec the judges read, not as a raw
 /// `claude -p` model id. A gemini spec with no Gemini key must fail in the Gemini adapter, by name,
 /// and never spawn the Claude CLI (which would have received `gemini/...` as its model).

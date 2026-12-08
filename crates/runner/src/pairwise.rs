@@ -7,7 +7,9 @@ use anyhow::Result;
 use serde_json::{json, Value};
 
 use lighttrack_core::{BenchTarget, Benchmark, BenchmarkCase, ModelPriceRow, Rubric, ScoreKind};
-use lighttrack_engine::{run_pairwise, same_family, Determinism, EngineConfig, PairwiseWinner};
+use lighttrack_engine::{
+    run_pairwise_accounted, same_family, Determinism, EngineConfig, PairwiseWinner,
+};
 
 use crate::cli::Cli;
 use crate::http::post;
@@ -217,10 +219,10 @@ pub(crate) fn run_pairwise_matrix(
     let unplayed_games = excluded.len();
 
     // 3. Judge every game with the order-debiased engine judge, in parallel.
-    let outcomes: Vec<Result<lighttrack_engine::PairwiseOutcome>> =
+    let outcomes: Vec<Result<lighttrack_engine::PairwiseOutcome, lighttrack_engine::Failed>> =
         parallel_map(games.len(), jobs, |g| {
             let (ci, i, j) = games[g];
-            run_pairwise(
+            run_pairwise_accounted(
                 engine,
                 jp,
                 jm,
@@ -230,7 +232,6 @@ pub(crate) fn run_pairwise_matrix(
                 output(j, ci).unwrap_or_default(),
                 criteria.as_deref(),
             )
-            .map_err(anyhow::Error::from)
         });
 
     // 4. Fold outcomes (in game order — deterministic at any --jobs): accrue judge cost/tokens and
@@ -310,8 +311,13 @@ pub(crate) fn run_pairwise_matrix(
             }
             Err(e) => {
                 let (ci, i, j) = g;
+                // A failed game was still billed (both orders, when one of them is what failed):
+                // charge it to the judge total instead of letting an erroring judge look cheap.
+                let (lost, _) = crate::rubric::tally::spend_cost(&e.spend, prices, jp, jm);
+                judge_cost += lost;
+                judge_tokens += e.spend.tokens();
                 eprintln!(
-                    "  judge error [case {}, {} vs {}]: {e}",
+                    "  judge error [case {}, {} vs {}]: {e} (spent ${lost:.5})",
                     ci + 1,
                     labels[i],
                     labels[j]
