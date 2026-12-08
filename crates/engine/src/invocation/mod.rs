@@ -17,6 +17,7 @@
 //! - `probe`     — is the CLI installed and plausibly authed, *before* we claim paid work.
 //! - `resolve`   — the single `claude` executable resolver (Windows npm/native shims).
 
+mod bash_spec;
 mod envelope;
 mod mode;
 mod posture;
@@ -93,6 +94,9 @@ pub struct Invocation<'a> {
     /// `--bare`: skip auto-loaded hooks/skills/MCP/CLAUDE.md. Bypasses subscription OAuth, so it
     /// *requires* `ANTHROPIC_API_KEY`; `false` is a seat run and the key is stripped from the child.
     pub bare: bool,
+    /// Admit `WebFetch`/`WebSearch` on a read-only scan. Off by default: a fetched URL or a search
+    /// query is a way to send repository content off the machine.
+    pub allow_network: bool,
 }
 
 impl<'a> Invocation<'a> {
@@ -110,6 +114,7 @@ impl<'a> Invocation<'a> {
             budget_usd: None,
             timeout: DEFAULT_TIMEOUT,
             bare: false,
+            allow_network: false,
         }
     }
 
@@ -143,6 +148,11 @@ impl<'a> Invocation<'a> {
         tools: impl IntoIterator<Item = S>,
     ) -> Self {
         self.allowed_tools = tools.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn with_allow_network(mut self, allow: bool) -> Self {
+        self.allow_network = allow;
         self
     }
 

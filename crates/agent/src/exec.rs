@@ -97,6 +97,7 @@ fn run(
         .with_system(spec.system.as_deref())
         .with_schema(action.schema.as_deref())
         .with_allowed_tools(spec.allowed_tools.clone())
+        .with_allow_network(spec.allow_network)
         .with_permission_mode(spec.permission_mode.as_deref())
         .with_budget_usd(spec.max_budget_usd)
         .with_timeout(spec.timeout())

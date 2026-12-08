@@ -42,6 +42,10 @@ pub(crate) struct ActionSpec {
     /// `readonly-scan`.
     #[serde(default)]
     pub allowed_tools: Vec<String>,
+    /// Let a `readonly-scan` list `WebFetch`/`WebSearch`. Off by default: a fetched URL is a way to
+    /// send repository content off the device, so it is an explicit per-action decision.
+    #[serde(default)]
+    pub allow_network: bool,
     /// `--permission-mode`. Required by `edit`; `plan`/`default` are the legal values for a scan.
     #[serde(default)]
     pub permission_mode: Option<String>,

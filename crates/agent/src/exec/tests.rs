@@ -69,7 +69,7 @@ fn an_over_claiming_action_fails_before_any_spawn() {
         claude_bin: "definitely-not-an-executable-lighttrack-test".into(),
         ..EngineConfig::default()
     };
-    let cases: [(&str, bool, &str); 5] = [
+    let cases: [(&str, bool, &str); 7] = [
         // (action.toml, configure a workspaces_root, expected substring)
         ("mode = \"edit\"\n", true, "requires a workspace"),
         (
@@ -90,6 +90,18 @@ fn an_over_claiming_action_fails_before_any_spawn() {
         (
             // A repository-touching mode with a write tool: the seam refuses the posture.
             "mode = \"readonly-scan\"\nworkspace = \"repo\"\nallowed_tools = [\"Write\"]\n",
+            true,
+            "it can write",
+        ),
+        (
+            // Network egress is an explicit per-action opt-in (`allow_network`), never implied.
+            "mode = \"readonly-scan\"\nworkspace = \"repo\"\nallowed_tools = [\"WebFetch\"]\n",
+            true,
+            "it can write",
+        ),
+        (
+            // A wildcard over a program with writing flags is not read-only.
+            "mode = \"readonly-scan\"\nworkspace = \"repo\"\nallowed_tools = [\"Bash(find:*)\"]\n",
             true,
             "it can write",
         ),

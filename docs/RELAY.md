@@ -316,6 +316,11 @@ action costs nothing rather than being discovered in a diff.
 `workspaces_root` unset the device runs no scan or edit action at all: reaching a repository takes
 an operator naming its parent directory, never a cloud payload. A `readonly-scan` that lists a
 write-capable tool is rejected — anything the allowlist doesn't recognise counts as write-capable.
+`Bash(...)` extras are matched as whole tokens against an allowlist of programs: a `:*` wildcard is
+accepted only for programs with no writing/executing flag (`ls`, `cat`, `head`, `tail`, `wc`, `grep`,
+`git status|blame|ls-files`); `find`, `rg` and `git log|diff|show` (`-delete`, `--pre`, `--output`)
+must be an exact command line with no such flag, and any shell metacharacter (`&& ; | > < $( \``) is
+refused. `WebFetch`/`WebSearch` are not read-only unless the action sets `allow_network = true`.
 
 Two more properties the seam fixes for every caller: the **prompt travels over stdin**, not argv
 (Windows caps a command line at ~32k characters and a quote-heavy judge prompt was fragile there),

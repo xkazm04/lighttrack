@@ -13,7 +13,7 @@ use std::sync::Once;
 
 use lighttrack_core::{split_effort, Effort};
 
-use super::tools::{allowlist, is_readonly_tool};
+use super::tools::{allowlist, is_readonly_tool_net};
 use super::{Invocation, Mode};
 use crate::{EngineError, Result};
 
@@ -122,7 +122,7 @@ fn check(inv: &Invocation<'_>) -> Result<PathBuf> {
         }
         Mode::ReadonlyScan => {
             for tool in &inv.allowed_tools {
-                if !is_readonly_tool(tool) {
+                if !is_readonly_tool_net(tool, inv.allow_network) {
                     return Err(EngineError::Posture(format!(
                         "readonly-scan cannot allow '{tool}' — it can write"
                     )));

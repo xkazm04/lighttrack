@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use super::{apply_auth, plan};
-use crate::invocation::tools::{allowlist, is_readonly_tool};
+use crate::invocation::tools::{allowlist, is_readonly_tool_net};
 use crate::invocation::Invocation;
 use crate::EngineError;
 
@@ -36,14 +36,14 @@ fn posture_matrix_pins_each_mode_argv() {
     // ReadonlyScan: base allowlist + extras, last, and a controlled non-zero exit is readable.
     let inv = Invocation::readonly_scan("look", "sonnet")
         .with_cwd("/repo")
-        .with_allowed_tools(["Bash(git log:*)"])
+        .with_allowed_tools(["Bash(git status:*)"])
         .with_permission_mode(Some("default"))
         .with_budget_usd(Some(1.0));
     let p = plan(&inv).unwrap();
     let at = p.args.iter().position(|a| a == "--allowedTools").unwrap();
     assert_eq!(
         &p.args[at + 1..],
-        &["Read", "Glob", "Grep", "LS", "Bash(git log:*)"]
+        &["Read", "Glob", "Grep", "LS", "Bash(git status:*)"]
     );
     assert_eq!(at + 6, p.args.len(), "--allowedTools must be last");
     assert_eq!(flag(&p.args, "--permission-mode"), Some("default"));
@@ -69,6 +69,14 @@ fn readonly_scan_never_carries_a_write_tool() {
         "Bash(git push:*)",
         "Bash(rm -rf:*)",
         "Task",
+        // The bypasses the old prefix match admitted, refused at the posture level too.
+        "Bash(find:*)",
+        "Bash(ls && rm -rf .)",
+        "Bash(cat x > y)",
+        "Bash(tailscale up)",
+        "Bash(git diff:*)",
+        "Bash(rg:*)",
+        "WebFetch",
     ] {
         let inv = Invocation::readonly_scan("x", "sonnet")
             .with_cwd("/repo")
@@ -79,9 +87,14 @@ fn readonly_scan_never_carries_a_write_tool() {
     // …and every tool a legal scan actually emits is read-only, base set included.
     let inv = Invocation::readonly_scan("x", "sonnet")
         .with_cwd("/repo")
-        .with_allowed_tools(["Bash(git diff:*)", "WebFetch"]);
+        .with_allowed_tools(["Bash(git diff --stat)", "WebFetch"])
+        .with_allow_network(true);
+    assert!(
+        plan(&inv).is_ok(),
+        "an explicit network opt-in admits WebFetch"
+    );
     for tool in allowlist(&inv) {
-        assert!(is_readonly_tool(&tool), "{tool} is not read-only");
+        assert!(is_readonly_tool_net(&tool, true), "{tool} is not read-only");
     }
 }
 

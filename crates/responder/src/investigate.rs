@@ -13,11 +13,23 @@ use crate::webhook::{Drop, Spike};
 /// With these (and permission-mode `default`) the run can inspect but not modify the repo, and —
 /// unlike plan mode — returns its full analysis in the result rather than writing it to a plan file
 /// and returning only a terse note. The seam rejects any entry here that could write.
+///
+/// `git log|diff|show` take `--output=<path>`, and the CLI lets the model append anything to a
+/// `:*` wildcard, so those are exact command lines (history, working-tree and staged diffs, the
+/// last commit); anything more specific is reachable through `Read`/`Grep`. `git status` and
+/// `git blame` have no writing flag, so they keep the wildcard.
 const READONLY_TOOLS: &[&str] = &[
-    "Bash(git log:*)",
-    "Bash(git diff:*)",
-    "Bash(git show:*)",
+    "Bash(git log --oneline -n 30)",
+    "Bash(git log --stat -n 10)",
+    "Bash(git log -p -n 3)",
+    "Bash(git diff)",
+    "Bash(git diff --stat)",
+    "Bash(git diff --cached)",
+    "Bash(git diff HEAD)",
+    "Bash(git show HEAD)",
+    "Bash(git show --stat HEAD)",
     "Bash(git status:*)",
+    "Bash(git blame:*)",
 ];
 
 pub(crate) async fn investigate(cfg: &Config, entry: &ProjectEntry, prompt: &str) -> ClaudeRun {
