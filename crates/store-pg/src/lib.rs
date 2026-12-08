@@ -56,6 +56,7 @@ mod score_summary;
 mod scores;
 mod traces;
 mod unscored;
+mod use_cases;
 mod util;
 
 use chrono::{DateTime, Utc};
@@ -69,7 +70,7 @@ use lighttrack_core::{
     Dimension, Job, JobCancel, JobFinish, Label, LabelFilter, LeaseHeld, LimitRule, LimitScope,
     LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
     RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule, Score,
-    TraceSummary,
+    TraceSummary, UseCase,
 };
 use lighttrack_store::{
     capabilities::{Capabilities, Surface},
@@ -170,6 +171,10 @@ impl PgStore {
         // it would leave the loop that turns production failures into permanent eval cases existing
         // only on the laptop backend, and `Dataset::version` pinned at 1 wherever it matters.
         Surface::DatasetLineage,
+        // The declared inventory of call sites. Served here because this is the backend carrying
+        // production traffic: a 501 on the registry would mean the declared-vs-observed report
+        // exists only on the laptop backend.
+        Surface::UseCases,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -977,6 +982,29 @@ impl Store for PgStore {
         let project = project.project();
         self.rt
             .block_on(calibrations::list(&self.pool, project, limit, cursor))
+    }
+
+    // --- use-case registry ---
+    fn upsert_use_case(&self, u: &UseCase) -> Result<()> {
+        self.rt.block_on(use_cases::upsert(&self.pool, u))
+    }
+    fn get_use_case(&self, project: &str, key: &str) -> Result<Option<UseCase>> {
+        self.rt.block_on(use_cases::get(&self.pool, project, key))
+    }
+    fn list_use_cases(&self, project: &str) -> Result<Vec<UseCase>> {
+        self.rt.block_on(use_cases::list(&self.pool, project))
+    }
+    fn delete_use_case(&self, project: &str, key: &str) -> Result<bool> {
+        self.rt
+            .block_on(use_cases::delete(&self.pool, project, key))
+    }
+    fn observed_use_case_names(
+        &self,
+        project: &str,
+        since: Option<&str>,
+    ) -> Result<Vec<(String, u64, Vec<String>)>> {
+        self.rt
+            .block_on(use_cases::observed(&self.pool, project, since))
     }
 
     // --- eval corpus lineage (M24) ---

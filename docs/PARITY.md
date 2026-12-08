@@ -39,7 +39,7 @@ conformance suite asserts that refusal, so a gap can never quietly become an emp
 | `labels` | full | full | full |
 | `calibrations` | full | full | full |
 | `dataset_lineage` | full | full | refused |
-| `use_cases` | full | refused | refused |
+| `use_cases` | full | full | refused |
 
 ## Atomic admission
 
