@@ -169,6 +169,14 @@ pub enum EngineError {
         cap: u64,
         reasoning_tokens: Option<u64>,
     },
+    /// The retry ladder re-asked a transient failure and the **last** attempt failed too (or the
+    /// ladder ran out of clock). Wraps that last error so the count survives; it classifies exactly
+    /// as the wrapped error does (see [`EngineError::class`]) and `Display`s as it, plus the count.
+    #[error("{last} (after {attempts} attempt(s))")]
+    RetriesExhausted {
+        last: Box<EngineError>,
+        attempts: u32,
+    },
     /// A non-transient transport error (DNS, TLS, malformed response, …).
     #[error("{who} request failed: {detail}")]
     Http { who: String, detail: String },
@@ -470,4 +478,9 @@ pub struct GenOutcome {
     /// [`SchemaEnforcement`]. `Shed` means a schema was asked for and dropped after a provider
     /// rejection, so the output is unconstrained prose.
     pub schema: SchemaEnforcement,
+    /// How many provider attempts this outcome cost: `1` for a first-try success, more when the
+    /// transient-failure ladder ([`retry`](crate::retry)) re-asked. The money and latency on this
+    /// outcome are the *successful* attempt's; this is the only record that others preceded it.
+    /// Adapters stamp `1`; the retry wrapper overwrites it with the real count.
+    pub attempts: u32,
 }

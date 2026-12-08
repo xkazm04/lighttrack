@@ -180,6 +180,7 @@ fn completion_body(
             "cost_usd": gen.cost_usd,
             "determinism": gen.determinism.as_str(),
             "schema": gen.schema.as_str(),
+            "provider_attempts": gen.attempts,
             "transcript": prepared.transcript,
             "attempts": failover::report(result),
         }

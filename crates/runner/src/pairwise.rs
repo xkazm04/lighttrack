@@ -12,6 +12,7 @@ use lighttrack_engine::{
 };
 
 use crate::cli::Cli;
+use crate::gen_report::{self, CellGen};
 use crate::http::post;
 use crate::targets::ResolvedTarget;
 use crate::util::{parallel_map, price_gen_cost, stamp_determinism};
@@ -55,6 +56,8 @@ struct GenCell {
     tokens: u64,
     /// How reproducible this candidate was. `None` when generation failed.
     determinism: Option<Determinism>,
+    /// Attempts and schema guarantee, for the per-target generation report.
+    gen: Option<CellGen>,
 }
 
 /// Judge criteria for the pairwise prompt: the structured rubric's dimensions, else the freeform text.
@@ -176,6 +179,7 @@ pub(crate) fn run_pairwise_matrix(
                 }),
                 tokens: g.input_tokens.unwrap_or(0) + g.output_tokens.unwrap_or(0),
                 determinism: Some(g.determinism),
+                gen: Some(CellGen::of(&g)),
                 output: Some(g.output),
             },
             Err(e) => {
@@ -185,6 +189,7 @@ pub(crate) fn run_pairwise_matrix(
                     cost: 0.0,
                     tokens: 0,
                     determinism: None,
+                    gen: None,
                 }
             }
         }
@@ -199,6 +204,11 @@ pub(crate) fn run_pairwise_matrix(
             gen_determinism = Some(gen_determinism.map_or(d, |prev| prev.weakest(d)));
         }
     }
+    let generation = gen_report::by_target(
+        &labels,
+        &cells.iter().map(|c| c.gen).collect::<Vec<_>>(),
+        n_c,
+    );
     let output = |ti: usize, ci: usize| cells[ti * n_c + ci].output.as_deref();
 
     // 2. Enumerate games (case, i, j) for each unordered pair with both candidates present. A game
@@ -353,6 +363,7 @@ pub(crate) fn run_pairwise_matrix(
         score_post_failures,
         gen_determinism,
         judge_determinism,
+        generation,
         &self_preference,
         game_log,
         gen_cost,
@@ -496,6 +507,7 @@ fn post_run(
     score_post_failures: u32,
     gen_determinism: Option<Determinism>,
     judge_determinism: Option<Determinism>,
+    generation: Vec<Value>,
     self_preference: &[String],
     game_log: Vec<Value>,
     gen_cost: f64,
@@ -526,6 +538,8 @@ fn post_run(
         "games": game_log,
         "score_post_failures": score_post_failures,
         "gen_cost_usd": gen_cost, "judge_cost_usd": judge_cost,
+        // Per target: retries the generation spent and the weakest schema guarantee it kept.
+        "generation": generation,
     });
     stamp_determinism(&mut report, gen_determinism, judge_determinism);
     // A pairwise run ranks targets against each other — there is no baseline to regress against, so

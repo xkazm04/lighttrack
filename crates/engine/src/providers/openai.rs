@@ -125,6 +125,7 @@ pub(super) fn generate(
         });
     }
     let gen = GenOutcome {
+        attempts: 1,
         output,
         cost_usd: None,
         model: v

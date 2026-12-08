@@ -60,6 +60,24 @@ impl EngineError {
         }
     }
 
+    /// The error beneath any [`EngineError::RetriesExhausted`] wrapper — what actually failed.
+    pub fn root(&self) -> &EngineError {
+        match self {
+            EngineError::RetriesExhausted { last, .. } => last.root(),
+            other => other,
+        }
+    }
+
+    /// How many attempts the ladder spent before giving up, when it reported one (exhaustion or an
+    /// over-budget wait). `None` for an error that never entered the ladder (a refusal, a 400).
+    pub fn attempts(&self) -> Option<u32> {
+        match self {
+            EngineError::RetriesExhausted { attempts, .. }
+            | EngineError::OverBudgetWait { attempts, .. } => Some(*attempts),
+            _ => None,
+        }
+    }
+
     /// A provider that produced no completion text (distinct from output that failed to parse).
     pub(crate) fn is_empty_completion(&self) -> bool {
         matches!(self, EngineError::EmptyCompletion { .. })
@@ -67,8 +85,10 @@ impl EngineError {
 }
 
 /// Run `f`, retrying transient failures with bounded, jittered exponential backoff under
-/// [`CALL_BUDGET`]. Non-retryable errors (and successes) return immediately.
-pub(crate) fn with_retry<T>(f: impl FnMut() -> Result<T>) -> Result<T> {
+/// [`CALL_BUDGET`]. Non-retryable errors (and successes) return immediately. The value comes back
+/// with the number of attempts it took, so a success that needed a retry is not indistinguishable
+/// from a first-try one.
+pub(crate) fn with_retry<T>(f: impl FnMut() -> Result<T>) -> Result<(T, u32)> {
     with_retry_within(CALL_BUDGET, f)
 }
 
@@ -86,12 +106,12 @@ pub(crate) fn with_retry<T>(f: impl FnMut() -> Result<T>) -> Result<T> {
 pub(crate) fn with_retry_within<T>(
     budget: Duration,
     mut f: impl FnMut() -> Result<T>,
-) -> Result<T> {
+) -> Result<(T, u32)> {
     let deadline = Instant::now() + budget;
     let mut attempt = 1;
     loop {
         match f() {
-            Ok(v) => return Ok(v),
+            Ok(v) => return Ok((v, attempt)),
             Err(e) if e.is_retryable() && attempt < MAX_TRIES => {
                 let remaining = deadline.saturating_duration_since(Instant::now());
                 // The stated schedule replaces the computed rung outright — it does not merely cap
@@ -116,11 +136,21 @@ pub(crate) fn with_retry_within<T>(
                         },
                         // Our own ladder ran out of clock: ordinary exhaustion, reported as the
                         // transient failure that caused it.
-                        None => e,
+                        None => EngineError::RetriesExhausted {
+                            last: Box::new(e),
+                            attempts: attempt,
+                        },
                     });
                 }
                 std::thread::sleep(delay);
                 attempt += 1;
+            }
+            // The ladder's last rung failed transiently: keep the count with the failure.
+            Err(e) if e.is_retryable() => {
+                return Err(EngineError::RetriesExhausted {
+                    last: Box::new(e),
+                    attempts: attempt,
+                })
             }
             Err(e) => return Err(e),
         }
@@ -154,7 +184,7 @@ mod tests {
     #[test]
     fn retries_transient_then_succeeds() {
         let calls = Cell::new(0u32);
-        let out: Result<u32> = with_retry(|| {
+        let out: Result<(u32, u32)> = with_retry(|| {
             calls.set(calls.get() + 1);
             if calls.get() < 3 {
                 Err(EngineError::Timeout { who: "test".into() })
@@ -162,7 +192,7 @@ mod tests {
                 Ok(42)
             }
         });
-        assert_eq!(out.unwrap(), 42);
+        assert_eq!(out.unwrap(), (42, 3), "the count rides with the value");
         assert_eq!(calls.get(), 3, "should retry twice then succeed");
     }
 
@@ -181,7 +211,7 @@ mod tests {
             },
         ] {
             let calls = Cell::new(0u32);
-            let out: Result<u32> = with_retry(|| {
+            let out: Result<(u32, u32)> = with_retry(|| {
                 calls.set(calls.get() + 1);
                 Err(err())
             });
@@ -193,14 +223,28 @@ mod tests {
     #[test]
     fn stops_at_max_tries() {
         let calls = Cell::new(0u32);
-        let out: Result<u32> = with_retry(|| {
+        let out: Result<(u32, u32)> = with_retry(|| {
             calls.set(calls.get() + 1);
             Err(EngineError::ServerError {
                 who: "test".into(),
                 status: 503,
             })
         });
-        assert!(out.is_err());
+        let e = out.expect_err("always failing");
+        assert_eq!(
+            e.attempts(),
+            Some(MAX_TRIES),
+            "exhaustion reports its attempts"
+        );
+        assert!(matches!(
+            e.root(),
+            EngineError::ServerError { status: 503, .. }
+        ));
+        assert_eq!(
+            e.class(),
+            crate::FailureClass::Transient,
+            "the wrapper classifies as what it wraps"
+        );
         assert_eq!(calls.get(), MAX_TRIES, "should give up after MAX_TRIES");
     }
 
@@ -210,7 +254,7 @@ mod tests {
     fn stated_wait_replaces_the_computed_rung() {
         let calls = Cell::new(0u32);
         let started = std::time::Instant::now();
-        let out: Result<u32> = with_retry(|| {
+        let out: Result<(u32, u32)> = with_retry(|| {
             calls.set(calls.get() + 1);
             Err(EngineError::RateLimited {
                 who: "test".into(),
@@ -228,7 +272,7 @@ mod tests {
     #[test]
     fn stated_wait_over_budget_ends_the_ladder() {
         let calls = Cell::new(0u32);
-        let out: Result<u32> = with_retry_within(Duration::from_secs(5), || {
+        let out: Result<(u32, u32)> = with_retry_within(Duration::from_secs(5), || {
             calls.set(calls.get() + 1);
             Err(EngineError::RateLimited {
                 who: "openai".into(),
@@ -259,19 +303,25 @@ mod tests {
     /// backoff is exhaustion, and must still report the transient failure that caused it.
     #[test]
     fn computed_ladder_out_of_clock_is_exhaustion_not_over_budget_wait() {
-        let out: Result<u32> = with_retry_within(Duration::from_millis(1), || {
+        let out: Result<(u32, u32)> = with_retry_within(Duration::from_millis(1), || {
             Err(EngineError::ServerError {
                 who: "gemini".into(),
                 status: 503,
             })
         });
-        assert!(matches!(out, Err(EngineError::ServerError { .. })));
+        match out {
+            Err(e @ EngineError::RetriesExhausted { .. }) => {
+                assert!(matches!(e.root(), EngineError::ServerError { .. }));
+                assert_eq!(e.attempts(), Some(1));
+            }
+            other => panic!("expected RetriesExhausted, got {other:?}"),
+        }
     }
 
     #[test]
     fn does_not_retry_non_transient() {
         let calls = Cell::new(0u32);
-        let out: Result<u32> = with_retry(|| {
+        let out: Result<(u32, u32)> = with_retry(|| {
             calls.set(calls.get() + 1);
             Err(EngineError::Auth {
                 who: "test".into(),

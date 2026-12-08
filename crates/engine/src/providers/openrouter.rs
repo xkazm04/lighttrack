@@ -131,6 +131,7 @@ pub(super) fn generate(
         });
     }
     let gen = GenOutcome {
+        attempts: 1,
         output,
         cost_usd: cost_usd(&v),
         // What actually served the call, which may name a lab the caller did not: the routed model

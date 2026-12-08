@@ -10,6 +10,7 @@ const PER_CALL: f64 = 0.01;
 
 fn billed(output: &str) -> GenOutcome {
     GenOutcome {
+        attempts: 1,
         cost_usd: Some(PER_CALL),
         input_tokens: Some(3),
         output_tokens: Some(2),

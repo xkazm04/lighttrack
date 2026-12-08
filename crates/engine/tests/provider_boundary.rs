@@ -108,7 +108,7 @@ fn a_bare_429_spends_the_computed_ladder() {
     let err = call_openai(&mut env, &s);
     assert!(
         matches!(
-            err,
+            err.root(),
             EngineError::RateLimited {
                 retry_after: None,
                 ..
@@ -116,6 +116,7 @@ fn a_bare_429_spends_the_computed_ladder() {
         ),
         "got {err:?}"
     );
+    assert_eq!(err.attempts(), Some(3), "exhaustion reports its attempts");
     assert_eq!(s.attempts(), 3, "1 initial + 2 retries");
     let gaps = s.gaps();
     assert!(
@@ -132,9 +133,9 @@ fn a_stated_delay_reaches_the_scheduler_and_spaces_the_attempts() {
     let mut env = EnvGuard::lock();
     let s = stub(429, &[("retry-after-ms", "120")]);
     let err = call_openai(&mut env, &s);
-    match err {
+    match err.root() {
         EngineError::RateLimited { retry_after, .. } => assert_eq!(
-            retry_after,
+            *retry_after,
             Some(Duration::from_millis(120)),
             "the stated delay must survive to the typed error"
         ),
@@ -182,4 +183,51 @@ fn a_stated_wait_beyond_the_budget_ends_the_ladder() {
         started.elapsed() < Duration::from_secs(5),
         "it must fail fast rather than sleep out the budget"
     );
+}
+
+/// **A success that needed a retry says so.** The first request is a 503, the second a completion:
+/// the outcome is the second attempt's, and `attempts` is the only record the first happened.
+#[test]
+fn a_success_after_a_retry_reports_two_attempts() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut env = EnvGuard::lock();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::clone(&hits);
+    std::thread::spawn(move || {
+        for conn in listener.incoming() {
+            let Ok(mut sock) = conn else { continue };
+            let mut reader = BufReader::new(sock.try_clone().expect("clone socket"));
+            let mut len = 0usize;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap_or(0);
+                }
+            }
+            let _ = reader.take(len as u64).read_to_end(&mut Vec::new());
+            let (status, body) = if seen.fetch_add(1, Ordering::SeqCst) == 0 {
+                (503, r#"{"error":{"message":"busy"}}"#.to_string())
+            } else {
+                (
+                    200,
+                    r#"{"model":"m","choices":[{"finish_reason":"stop","message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}"#.to_string(),
+                )
+            };
+            let resp = format!(
+                "HTTP/1.1 {status} STUB\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = sock.write_all(resp.as_bytes());
+        }
+    });
+    env.set("OPENAI_API_KEY", "test-key-not-a-secret")
+        .set("LIGHTTRACK_OPENAI_BASE", &base);
+    let out = generate(&EngineConfig::default(), "openai", "m", None, "hi", None).unwrap();
+    assert_eq!(out.attempts, 2);
+    assert_eq!(hits.load(Ordering::SeqCst), 2);
 }

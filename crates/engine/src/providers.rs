@@ -267,6 +267,8 @@ pub fn generate_chat(
                 // The caller asked for a schema and is not getting one. Say so in the value, not
                 // only on stderr: downstream parses the output believing syntax was enforced.
                 o.gen.schema = SchemaEnforcement::Shed;
+                // The rejected request was an attempt too; it is not in the ladder's own count.
+                o.gen.attempts += 1;
                 o
             })
         }
@@ -338,6 +340,7 @@ pub(crate) fn generate_request(
                 // Same honesty as `generate_chat`: the schema was asked for and dropped here too.
                 if req.schema.is_some() {
                     o.gen.schema = SchemaEnforcement::Shed;
+                    o.gen.attempts += 1;
                 }
                 o
             })
@@ -355,7 +358,10 @@ fn generate_retrying(
     req: &ChatRequest,
     deterministic: bool,
 ) -> Result<ChatOutcome> {
-    with_retry(|| generate_once(cfg, provider, model, req, deterministic))
+    let (mut out, attempts) =
+        with_retry(|| generate_once(cfg, provider, model, req, deterministic))?;
+    out.gen.attempts = attempts;
+    Ok(out)
 }
 
 fn generate_once(
@@ -484,6 +490,7 @@ fn generate_anthropic(
         });
     }
     Ok(GenOutcome {
+        attempts: 1,
         output: out.text,
         cost_usd: out.cost_usd,
         model: out.model,

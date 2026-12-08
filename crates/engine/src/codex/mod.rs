@@ -244,6 +244,7 @@ pub(crate) fn generate(
     }
     let usage = turn.usage.unwrap_or_default();
     Ok(GenOutcome {
+        attempts: 1,
         output,
         // A seat call reports no dollars; the caller's price book decides, and will find none.
         cost_usd: None,

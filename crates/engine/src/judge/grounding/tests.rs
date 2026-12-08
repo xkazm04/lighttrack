@@ -40,6 +40,7 @@ impl Generator for Scripted {
             &self.rubric
         };
         Ok(GenOutcome {
+            attempts: 1,
             output: script[index % script.len()].clone(),
             cost_usd: Some(0.01),
             model: "fake".into(),

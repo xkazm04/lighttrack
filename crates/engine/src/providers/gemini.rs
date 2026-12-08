@@ -169,6 +169,7 @@ pub(super) fn generate(
         });
     }
     Ok(ChatOutcome::text(GenOutcome {
+        attempts: 1,
         output,
         cost_usd: None,
         model: model.to_string(),

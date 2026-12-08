@@ -247,6 +247,7 @@ mod tests {
         move |order, _p| {
             let output = if order == 0 { order0 } else { order1 }.to_string();
             Ok(GenOutcome {
+                attempts: 1,
                 output,
                 cost_usd: Some(0.01),
                 model: "fake".into(),

@@ -122,6 +122,7 @@ mod tests {
 
     fn gen(output: Option<u64>, reasoning: Option<u64>, latency: Option<u64>) -> GenOutcome {
         GenOutcome {
+            attempts: 1,
             output: "x".into(),
             cost_usd: None,
             model: "m".into(),

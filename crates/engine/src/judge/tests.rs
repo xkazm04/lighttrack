@@ -60,6 +60,7 @@ impl FakeGen {
 
 fn gen_outcome(output: String) -> GenOutcome {
     GenOutcome {
+        attempts: 1,
         output,
         cost_usd: None,
         model: "fake".into(),

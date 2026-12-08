@@ -33,6 +33,7 @@ impl Script {
 
 pub(crate) fn outcome(text: &str, model: &str) -> GenOutcome {
     GenOutcome {
+        attempts: 1,
         output: text.to_string(),
         cost_usd: Some(0.01),
         model: model.to_string(),

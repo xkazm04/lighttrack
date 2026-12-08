@@ -83,6 +83,7 @@ impl EngineError {
     /// This failure's class. The single classifier; see the module docs.
     pub fn class(&self) -> FailureClass {
         match self {
+            EngineError::RetriesExhausted { last, .. } => last.class(),
             EngineError::Refused { kind, .. } => FailureClass::Refused(*kind),
             EngineError::RateLimited { retry_after, .. } => {
                 FailureClass::Exhausted { wait: *retry_after }

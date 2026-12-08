@@ -109,7 +109,9 @@ pub fn generate_http(
         Ok(s) if !s.is_empty() => Some(sign(&s, &body)?),
         _ => None,
     };
-    with_retry(|| call_once(url, &body, signature.as_deref()))
+    let (mut out, attempts) = with_retry(|| call_once(url, &body, signature.as_deref()))?;
+    out.attempts = attempts;
+    Ok(out)
 }
 
 fn call_once(url: &str, body: &[u8], signature: Option<&str>) -> Result<GenOutcome> {
@@ -139,6 +141,7 @@ fn call_once(url: &str, body: &[u8], signature: Option<&str>) -> Result<GenOutco
     }
     let usage = parsed.usage.unwrap_or_default();
     Ok(GenOutcome {
+        attempts: 1,
         output: parsed.output,
         cost_usd: parsed.cost_usd,
         model: url.to_string(),

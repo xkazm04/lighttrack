@@ -159,6 +159,12 @@ pub fn events_for(
                 "tools": prompt.has_tools(),
             }
         });
+        if let AttemptKind::Served(o) = &a.kind {
+            // Retries inside the seat (the engine's transient-failure ladder) and what reached the
+            // model of the caller's schema: both are invisible in the row's status alone.
+            metadata["gateway"]["provider_attempts"] = json!(o.gen.attempts);
+            metadata["gateway"]["schema"] = json!(o.gen.schema.as_str());
+        }
         if status == "error" {
             // Every failure the chain moves past is one another seat could answer — transient by
             // construction. A terminal one stopped the chain and is the request's own fault.
@@ -240,6 +246,7 @@ mod tests {
                     target: Target::parse("codex/gpt-5.5").unwrap(),
                     latency_ms: 900,
                     kind: AttemptKind::Served(ChatOutcome::text(GenOutcome {
+                        attempts: 1,
                         output: "answer".into(),
                         cost_usd: None,
                         model: "gpt-5.5".into(),
@@ -285,6 +292,11 @@ mod tests {
             .unwrap()
             .contains(&json!("fell_back")));
         assert_eq!(evs[1]["usage"]["reasoning"], 5);
+        assert_eq!(evs[1]["metadata"]["gateway"]["provider_attempts"], 1);
+        assert_eq!(evs[1]["metadata"]["gateway"]["schema"], "not-requested");
+        assert!(evs[0]["metadata"]["gateway"]
+            .get("provider_attempts")
+            .is_none());
         assert_eq!(evs[0]["trace_id"], evs[1]["trace_id"]);
         assert_eq!(evs[0]["project_id"], "p");
         assert_eq!(evs[1]["output"], "answer");

@@ -233,6 +233,7 @@ fn send(
         });
     }
     Ok(ChatOutcome::text(GenOutcome {
+        attempts: 1,
         output,
         // The Messages API returns no dollar cost; the caller prices it from the DB price book.
         cost_usd: None,
