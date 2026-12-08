@@ -30,7 +30,8 @@ use std::sync::Mutex;
 use chrono::{Duration, Utc};
 
 use lighttrack_core::forecast::MarginForecast;
-use lighttrack_core::{evaluate_policies, LimitRule, MarginRow, RuleChange};
+use lighttrack_core::margin_policy::evaluate_policies_over;
+use lighttrack_core::{LimitRule, MarginRow, RuleChange};
 
 use crate::forecast_alerts::ForecastAlert;
 use crate::state::{spawn_db, AppState};
@@ -172,6 +173,7 @@ pub(crate) async fn apply_policies(
     project: &str,
     rows: &[MarginRow],
     forecasts: &[MarginForecast],
+    basis_days: f64,
 ) -> Result<GuardrailOutcome, crate::error::ApiError> {
     let store = st.store.clone();
     let pid = project.to_string();
@@ -184,7 +186,7 @@ pub(crate) async fn apply_policies(
     let existing = spawn_db(move || store.list_limit_rules(&pid, false)).await?;
 
     let now = Utc::now();
-    let changes = evaluate_policies(&policies, rows, forecasts, &existing, now);
+    let changes = evaluate_policies_over(&policies, rows, forecasts, &existing, now, basis_days);
     let mut out = GuardrailOutcome::default();
     for change in changes {
         // The cooldown is checked here rather than inside the pure engine, because only the process

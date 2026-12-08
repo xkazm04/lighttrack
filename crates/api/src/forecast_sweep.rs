@@ -197,7 +197,23 @@ pub(crate) async fn guardrail_pass(
         }
         Err(e) => tracing::warn!(project_id = %project, error = %e, "escalation pass failed"),
     }
-    match apply_policies(st, project, &f.margin_rows, &f.margins).await {
+    if !f.guardrail_basis.unmeasurable.is_empty() {
+        tracing::warn!(
+            project_id = %project,
+            customers = ?f.guardrail_basis.unmeasurable,
+            "margin policies skip customers whose traffic is entirely unpriced: no priced call to \
+             impute from, so a guardrail on them could not be measured (add the model's price)"
+        );
+    }
+    match apply_policies(
+        st,
+        project,
+        &f.guardrail_basis.rows,
+        &f.margins,
+        f64::from(f.lookback_days), // the clamped value the rows were actually computed over
+    )
+    .await
+    {
         Ok(o) => {
             acted.rules_created += o.rules_created;
             acted.rules_updated += o.rules_updated;

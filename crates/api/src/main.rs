@@ -291,6 +291,8 @@ mod tests_eval_targets;
 #[cfg(test)]
 mod tests_forecast;
 #[cfg(test)]
+mod tests_guardrail_birth;
+#[cfg(test)]
 mod tests_health;
 #[cfg(test)]
 mod tests_ingest;
@@ -904,6 +906,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/alert-channels/{id}/test",
             post(alerts::routing::test_channel),
+        )
+        .route(
+            "/v1/alert-channels/{id}/rotate-secret",
+            post(alerts::rotation::rotate_secret),
         )
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule

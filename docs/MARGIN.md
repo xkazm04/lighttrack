@@ -113,6 +113,15 @@ set only).
 
 ### Margin policies
 
+**Sane at birth.** A fixed-threshold guardrail (`warn`/`throttle`/`block`) is sized on the basis it is
+enforced on: the customer's daily burn over the forecast lookback, scaled to the rule's 30-day
+window, times 1.25 headroom, on **priced + imputed** cost (each unpriced call charged at the mean
+priced call in the same bucket, exactly as admission does). A steady burn is therefore not breached
+at creation; growth is. Policies decide on that same basis, so a customer with unpriced traffic is
+covered; one whose traffic is *entirely* unpriced has nothing to impute from and is skipped (logged
+each sweep) until the model is priced. The `unattributed` bucket is never a subject (a customer
+scope would match only a literal `customer_id`); a guardrail already raised for it is withdrawn.
+
 `POST /v1/projects/:id/margin-policies` (admin only) creates a standing instruction:
 
 ```json

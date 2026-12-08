@@ -25,8 +25,12 @@ use crate::forecast::MarginForecast;
 use crate::limits::{
     LimitAction, LimitMetric, LimitRule, LimitScope, LimitWindow, Threshold, ThresholdDimension,
 };
-use crate::margin::MarginRow;
+use crate::margin::{MarginRow, UNATTRIBUTED};
 use crate::new_id;
+
+#[path = "margin_policy_basis.rs"]
+mod basis;
+pub use basis::{guardrail_basis, GuardrailBasis, GUARDRAIL_HEADROOM};
 
 /// The prefix every policy-created rule's [`LimitRule::origin`] carries.
 pub const POLICY_ORIGIN_PREFIX: &str = "margin_policy:";
@@ -183,6 +187,9 @@ impl RuleChange {
 /// `existing` is the project's full rule set. Only rules whose [`LimitRule::origin`] matches a
 /// policy's [`MarginPolicy::origin_for`] are ever considered for update or deletion; every other
 /// rule in that slice is read-only to this function.
+///
+/// This form takes `rows` to span the rule window itself (30 days); the sweep, whose rows span the
+/// forecast lookback, calls [`evaluate_policies_over`].
 pub fn evaluate_policies(
     policies: &[MarginPolicy],
     rows: &[MarginRow],
@@ -190,17 +197,47 @@ pub fn evaluate_policies(
     existing: &[LimitRule],
     now: DateTime<Utc>,
 ) -> Vec<RuleChange> {
+    evaluate_policies_over(
+        policies,
+        rows,
+        forecasts,
+        existing,
+        now,
+        RULE_WINDOW.lookback().num_days() as f64,
+    )
+}
+
+/// The window a policy-created rule is enforced over.
+const RULE_WINDOW: LimitWindow = LimitWindow::Month;
+
+/// [`evaluate_policies`] for `rows` whose cost spans `basis_days` days. Pass rows from
+/// [`guardrail_basis`] so the cost is the figure enforcement will see (priced + imputed); a Fixed
+/// threshold is then the daily burn scaled to the rule's window, times [`GUARDRAIL_HEADROOM`].
+///
+/// The unattributed bucket is never a subject: it is not a customer, and a customer-scoped rule for
+/// it would match only a literal `customer_id` of that name — inert, yet reported as a guardrail.
+pub fn evaluate_policies_over(
+    policies: &[MarginPolicy],
+    rows: &[MarginRow],
+    forecasts: &[MarginForecast],
+    existing: &[LimitRule],
+    now: DateTime<Utc>,
+    basis_days: f64,
+) -> Vec<RuleChange> {
     let mut out = Vec::new();
     let mut wanted: Vec<String> = Vec::new();
 
     for p in policies.iter().filter(|p| p.enabled) {
         for row in rows {
-            if row.llm_cost_usd < p.min_cost_usd || !fires(p, row, forecasts) {
+            if row.key == UNATTRIBUTED
+                || row.llm_cost_usd < p.min_cost_usd
+                || !fires(p, row, forecasts)
+            {
                 continue;
             }
             let origin = p.origin_for(&row.key);
             wanted.push(origin.clone());
-            let desired = desired_rule(p, row, &origin, now);
+            let desired = desired_rule(p, row, &origin, now, basis_days);
             match existing
                 .iter()
                 .find(|r| r.origin.as_deref() == Some(&origin))
@@ -263,22 +300,33 @@ fn fires(p: &MarginPolicy, row: &MarginRow, forecasts: &[MarginForecast]) -> boo
 }
 
 /// The rule a fired policy wants to exist for `row`.
-fn desired_rule(p: &MarginPolicy, row: &MarginRow, origin: &str, now: DateTime<Utc>) -> LimitRule {
+fn desired_rule(
+    p: &MarginPolicy,
+    row: &MarginRow,
+    origin: &str,
+    now: DateTime<Utc>,
+    basis_days: f64,
+) -> LimitRule {
     let threshold = match p.action {
         PolicyAction::CapToRevenue { factor } => Threshold::RevenueShare {
             pct: factor * 100.0,
             dimension: ThresholdDimension::Customer,
         },
-        // Warn / Throttle / Block cap at what the subject is spending today, so the guardrail bites
-        // at the current burn rather than at a number nobody chose. Never zero or negative: a $0
-        // threshold breaches on any traffic at all, which is a block by accident.
-        _ => Threshold::Fixed(row.llm_cost_usd.max(0.01)),
+        // Warn / Throttle / Block bite just above what the subject is spending today. The row's
+        // cost spans `basis_days`; the rule is evaluated over its own (longer) window, so the burn is
+        // scaled to that window, with headroom so a steady burn is not breached at creation. Never
+        // zero or negative: a $0 threshold breaches on any traffic at all, a block by accident.
+        _ => {
+            let window_days = RULE_WINDOW.lookback().num_days() as f64;
+            let scaled = row.llm_cost_usd / basis_days.max(1.0) * window_days * GUARDRAIL_HEADROOM;
+            Threshold::Fixed(scaled.max(0.01))
+        }
     };
     LimitRule {
         id: new_id(),
         project_id: String::new(), // filled by the caller, which knows the project
         metric: LimitMetric::CostUsd,
-        window: LimitWindow::Month,
+        window: RULE_WINDOW,
         threshold,
         action: p.action.limit_action(),
         enabled: true,

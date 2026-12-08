@@ -20,8 +20,8 @@ use lighttrack_core::forecast::{forecast_budget, forecast_margin, BudgetForecast
 use lighttrack_core::forecast_gate::{MIN_OBSERVED_DAYS, MIN_SPAN_DAYS};
 use lighttrack_core::margin::UNATTRIBUTED;
 use lighttrack_core::{
-    compute_margin, CostByDimension, LimitMetric, LimitRule, LimitWindow, MarginDimension,
-    MarginRow, Project, RevenueEvent, Trend,
+    compute_margin, CostByDimension, LimitMetric, LimitRule, LimitWindow, MarginDimension, Project,
+    RevenueEvent, Trend,
 };
 use lighttrack_store::{DailyDimCost, DailyUsage, StoreError, Usage};
 
@@ -78,7 +78,7 @@ pub(crate) struct ForecastResponse {
     generated_at: DateTime<Utc>,
     dimension: String,
     horizon_days: u32,
-    lookback_days: u32,
+    pub(crate) lookback_days: u32,
     spend: SpendProjection,
     budgets: Vec<BudgetForecast>,
     pub(crate) margins: Vec<MarginForecast>,
@@ -89,12 +89,12 @@ pub(crate) struct ForecastResponse {
     /// present (possibly empty), so an operator — and the escalation pass — can tell "no risk" from
     /// "no evidence".
     pub(crate) refused: Vec<Refused>,
-    /// The windowed margin rows the `margins` forecasts were built from. Not serialized — the
-    /// `/v1/margin` surface is where an operator reads these — but carried so the guardrail pass
-    /// acts on exactly the numbers this forecast was computed from, rather than re-reading the
-    /// window and possibly deciding against a slightly different picture.
+    /// The windowed margin rows the `margins` forecasts were built from, re-based onto the cost
+    /// enforcement uses (priced + imputed) — what a margin policy decides and sizes a guardrail on.
+    /// Not serialized (the `/v1/margin` surface is where an operator reads rows), but carried so the
+    /// guardrail pass acts on exactly the numbers this forecast was computed from.
     #[serde(skip)]
-    pub(crate) margin_rows: Vec<MarginRow>,
+    pub(crate) guardrail_basis: lighttrack_core::margin_policy::GuardrailBasis,
 }
 
 /// Raw store reads gathered in one blocking hop, before any pure shaping.
@@ -323,7 +323,7 @@ pub(crate) async fn compute_forecast(
         margins,
         alerts,
         refused,
-        margin_rows: rows,
+        guardrail_basis: lighttrack_core::margin_policy::guardrail_basis(&rows, &raw.costs),
     })
 }
 
