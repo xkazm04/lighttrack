@@ -16,7 +16,7 @@ use lighttrack_engine::{
 };
 
 use crate::cli::Cli;
-use crate::compare::run_compare;
+use crate::compare::{run_compare, CompareParams};
 use crate::http::{get, post};
 use crate::provenance::{freeform_detail, rubric_detail};
 use crate::rubric::run_rubric_benchmark;
@@ -212,20 +212,20 @@ pub(crate) fn run_benchmark(
             extra_with_version = Some(Value::Object(m));
         }
         let report_extra = extra_with_version.as_ref().or(report_extra);
-        return run_compare(
+        return run_compare(CompareParams {
             cli,
             http,
             engine,
-            &bench,
-            &cases,
-            &resolved,
+            bench: &bench,
+            cases: &cases,
+            targets: &resolved,
             samples,
             gen_samples,
             pairwise,
             jobs,
             report_extra,
             ctl,
-        );
+        });
     }
     if let Some(rid) = bench.rubric_id.clone() {
         return run_rubric_benchmark(
@@ -248,11 +248,9 @@ pub(crate) fn run_benchmark(
 
 /// Simple mode: judge each provided output with a freeform rubric and a single overall score. Cases
 /// are judged with up to `jobs` concurrency; printing/posting/aggregation stay in case order.
-// Deferred, not waived: the params-struct cleanup CLAUDE.md asks for only pays off if it covers all
-// four `run_benchmark` dispatch targets at once — `run_compare` (12 args) and `run_rubric_benchmark`
-// (11 args) take the same leading arguments positionally. Threading a shared context through just
-// this one would leave the siblings inconsistent, so it belongs in its own reviewed change rather
-// than in a mechanical lint pass.
+// Deferred, not waived: `run_compare` now takes a `CompareParams` struct; `run_rubric_benchmark` (11
+// args) and this function still take the same leading arguments positionally and should follow in
+// their own reviewed change rather than in a mechanical lint pass.
 #[allow(clippy::too_many_arguments)]
 fn run_simple(
     cli: &Cli,
