@@ -115,6 +115,32 @@ function defaultClient(): LightTrack {
 
 // ---- call tracking ---------------------------------------------------------
 
+/** What was decided when a call STARTED: its place in the trace and its journal breadcrumb. Identity
+ * is minted at the start, so the breadcrumb a crash leaves behind and the event a completion sends
+ * are the SAME span rather than two accounts of one call. */
+interface Flight {
+  traceId: string;
+  spanId: string;
+  parentSpanId: string | undefined;
+  key: number | undefined;
+}
+
+/** Claim the call's identity and write its crash-surviving breadcrumb BEFORE the provider call runs.
+ * Without it an auto-instrumented call was recorded only after the provider returned or raised, so a
+ * process killed mid-call left no trace of it (the Python wrapper has always written one). Never
+ * throws: a journal that broke a host call would be worse than the gap it closes. */
+function begin(lt: LightTrack, provider: string, operation: string, model: string | undefined): Flight {
+  const [spanId, parentSpanId] = spanIds();
+  const traceId = currentTraceId() ?? randomId();
+  let key: number | undefined;
+  try {
+    key = lt.journal.begin({ p: provider, m: model, op: operation, tr: traceId, sp: spanId, ps: parentSpanId });
+  } catch {
+    /* breadcrumb is best-effort */
+  }
+  return { traceId, spanId, parentSpanId, key };
+}
+
 function record(
   lt: LightTrack,
   provider: string,
@@ -125,6 +151,7 @@ function record(
   resp: any,
   error: unknown,
   stream: boolean,
+  flight: Flight,
 ): void {
   try {
     let model = fallbackModel;
@@ -138,7 +165,6 @@ function record(
       output = o;
       cached = c;
     }
-    const [spanId, parentSpanId] = spanIds();
     lt.track(provider, model, {
       inputTokens: input,
       outputTokens: output,
@@ -147,13 +173,19 @@ function record(
       latencyMs,
       status: error != null ? "error" : undefined,
       error: error != null ? String(error) : undefined,
-      traceId: currentTraceId() ?? randomId(),
-      spanId,
-      parentSpanId,
+      traceId: flight.traceId,
+      spanId: flight.spanId,
+      parentSpanId: flight.parentSpanId,
       tags: stream ? ["stream"] : undefined,
     });
   } catch {
     /* instrumentation must never break the host app */
+  } finally {
+    try {
+      lt.journal.settle(flight.key); // however the call ended, its outcome is now reported
+    } catch {
+      /* best effort */
+    }
   }
 }
 
@@ -172,26 +204,27 @@ function patch(obj: any, key: string, lt: LightTrack, provider: string, extract:
     // fake response — a wrapper that swallowed the call and answered `undefined` would corrupt the
     // host app's control flow far worse than a refusal it can catch.
     lt.gate(first?.name as string | undefined);
+    const flight = begin(lt, provider, operation, fallback);
     let ret: any;
     try {
       ret = bound(...args);
     } catch (e) {
-      record(lt, provider, extract, operation, fallback, Date.now() - t0, null, e, stream);
+      record(lt, provider, extract, operation, fallback, Date.now() - t0, null, e, stream, flight);
       throw e;
     }
     if (ret && typeof ret.then === "function") {
       return ret.then(
         (resp: any) => {
-          record(lt, provider, extract, operation, fallback, Date.now() - t0, resp, null, stream);
+          record(lt, provider, extract, operation, fallback, Date.now() - t0, resp, null, stream, flight);
           return resp;
         },
         (err: any) => {
-          record(lt, provider, extract, operation, fallback, Date.now() - t0, null, err, stream);
+          record(lt, provider, extract, operation, fallback, Date.now() - t0, null, err, stream, flight);
           throw err;
         },
       );
     }
-    record(lt, provider, extract, operation, fallback, Date.now() - t0, ret, null, stream);
+    record(lt, provider, extract, operation, fallback, Date.now() - t0, ret, null, stream, flight);
     return ret;
   };
   wrapped.__lighttrack = true;

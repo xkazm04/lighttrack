@@ -59,8 +59,15 @@ left unsettled, as `status="error"` with the reason spelled out and a `lighttrac
 tag — never as a clean zero-cost success, because nothing ever reported an outcome.
 
 Knobs, and the honest limit: `LIGHTTRACK_JOURNAL=0` (or `LightTrack(journal=False)`) turns it off;
-`LIGHTTRACK_JOURNAL_DIR` chooses where breadcrumbs live; `LIGHTTRACK_JOURNAL_ORPHAN_SECS` (default
-300) is how long another process's journal must sit untouched before it is treated as abandoned.
+`LIGHTTRACK_JOURNAL_DIR` chooses where breadcrumbs live; `LIGHTTRACK_JOURNAL_ORPHAN_MS` (default
+300000, the same name and unit as the TypeScript client) is how long another process's journal must sit
+untouched before it is treated as abandoned. It must be a positive number: an empty, zero, negative or
+non-numeric value is reported on stderr and the default stays in force, so a typo never makes a live
+process's journal look abandoned. `LIGHTTRACK_JOURNAL_ORPHAN_SECS` is a deprecated alias (seconds), read
+only when the `_MS` setting is absent. Records are shared with the TypeScript client (start times in epoch
+milliseconds; older seconds-based Python records are still read). Recovered calls carry no usage object
+(token counts are unknown, not zero); the `lighttrack:unsettled-span` tag marks them until the server
+gains an interrupted status.
 Recovery needs a later client to see that directory — a container that dies and is rescheduled onto
 fresh storage is not covered unless you point the directory at a mounted volume.
 

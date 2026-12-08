@@ -11,12 +11,12 @@
  */
 import "./test_hermetic.ts";
 import { strict as assert } from "node:assert";
-import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { LightTrack } from "./index.ts";
+import { LightTrack, wrapOpenAI } from "./index.ts";
 import { RECOVERED_TAG, SpanJournal, unsettled, unsettledError } from "./journal.ts";
 
 /**
@@ -89,7 +89,74 @@ test("a recovered call reports an unknown outcome, not a success", async () => {
   assert.equal(ev.status, "error");
   assert.match(ev.error, /unsettled span/);
   assert.equal(ev.latency_ms, undefined, "latency is unknown, not the time until it was noticed");
-  assert.match(ev.error, /unknown, not zero/, "the zeros must be labelled as unknown");
+  assert.match(ev.error, /unknown, not zero/);
+  assert.equal(ev.usage, undefined, "token counts were never observed: omit them, do not invent 0/0");
+  assert.ok(ev.tags.includes(RECOVERED_TAG), "the tag is the discriminator on the wire");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a legacy seconds-based record is recovered and dated correctly", async () => {
+  const dir = newDir();
+  writeFileSync(`${dir}/lighttrack-spans-1-legacy.jsonl`, '{"p":"openai","m":"gpt-4o","t":1700000000.0,"o":"b","k":1}\n');
+  age(dir);
+  const after = client(dir);
+  await after.recovered;
+  await after.flush();
+  assert.match(sent[0].error, /2023-11-14/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("two recoverers report a file once (claim by atomic rename)", async () => {
+  const dir = newDir();
+  client(dir).span("openai", "gpt-4o");
+  await settled();
+  age(dir);
+  const sweepers = [1, 2, 3, 4].map(() => new SpanJournal({ dir, orphanAfterMs: 1 }));
+  const results = await Promise.all(sweepers.map((j) => j.recover()));
+  assert.equal(results.reduce((n, r) => n + r.length, 0), 1, "exactly one winner");
+  assert.deepEqual(readdirSync(dir), [], "the winner deleted only what it claimed");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("an unusable orphan interval is refused and never steals a live journal", async () => {
+  const dir = newDir();
+  for (const bad of [0, -1, NaN, Infinity, "", "abc"]) {
+    assert.throws(() => new SpanJournal({ dir, orphanAfterMs: bad as any }), RangeError, String(bad));
+  }
+  const live = client(dir);
+  live.span("openai", "gpt-4o");
+  await settled();
+  for (const raw of ["", "0", "-5", "NaN", "soon"]) {
+    process.env.LIGHTTRACK_JOURNAL_ORPHAN_MS = raw;
+    const other = client(dir);
+    delete process.env.LIGHTTRACK_JOURNAL_ORPHAN_MS;
+    await other.recovered;
+    assert.equal(sent.length, 0, `a fresh journal is not an orphan (env=${JSON.stringify(raw)})`);
+    assert.equal(other.journal.orphanAfterMs, 300_000);
+    assert.match(other.journal.configProblem ?? "", /LIGHTTRACK_JOURNAL_ORPHAN_MS/);
+  }
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("the auto-wrapper writes a breadcrumb before the provider call returns", async () => {
+  const dir = newDir();
+  const lt = client(dir);
+  await settled();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const fake: any = {
+    chat: { completions: { create: async () => (await gate, { model: "gpt-4o", usage: { prompt_tokens: 1, completion_tokens: 1 } }) } },
+  };
+  wrapOpenAI(fake, lt);
+  const pending = fake.chat.completions.create({ model: "gpt-4o" });
+  await settled();
+  const files = readdirSync(dir).filter((n) => n.endsWith(".jsonl"));
+  assert.equal(files.length, 1, "an in-flight wrapped call leaves a journal behind");
+  const body = readFileSync(`${dir}/${files[0]}`, "utf-8");
+  assert.equal(unsettled(body).length, 1);
+  release();
+  await pending;
+  assert.equal(unsettled(readFileSync(`${dir}/${files[0]}`, "utf-8")).length, 0, "settled when the call ends");
   rmSync(dir, { recursive: true, force: true });
 });
 

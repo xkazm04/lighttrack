@@ -42,6 +42,28 @@ const FILE_SUFFIX = ".jsonl";
  */
 export const DEFAULT_ORPHAN_MS = 300_000;
 
+/** Infix of the name a recovering process renames a journal to BEFORE reading it. A claimed name does
+ * not end in `.jsonl`, so no sweep ever lists it as an orphan again. */
+const CLAIM_INFIX = ".claimed-";
+
+/** A start time below this is epoch SECONDS (what the Python client wrote before the unit was unified
+ * on milliseconds); at or above it, epoch milliseconds. */
+const MS_FLOOR = 1e11;
+
+/**
+ * A positive, finite number of milliseconds, or a thrown RangeError. Empty, non-numeric, NaN,
+ * infinite, zero and negative values are all refused: each makes "untouched for longer than the
+ * interval" true for a journal a live process wrote a moment ago, so a recovering client would claim
+ * and delete that process's in-flight records.
+ */
+export function parseOrphanMs(raw: unknown, name = "orphan interval"): number {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN;
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new RangeError(`${name} must be a positive number of milliseconds, got ${JSON.stringify(raw)}`);
+  }
+  return n;
+}
+
 /** Tag on every event reconstructed from a journal — filterable, never silently mixed with calls
  * whose outcome was actually observed. */
 export const RECOVERED_TAG = "lighttrack:unsettled-span";
@@ -56,7 +78,7 @@ export interface JournalRecord {
   /** span id */ sp?: string;
   /** parent span id */ ps?: string;
   /** project */ pj?: string;
-  /** started at, epoch ms */ t?: number;
+  /** started at, epoch ms (legacy Python records: epoch seconds, see `startedMs`) */ t?: number;
 }
 
 type NodeFs = typeof import("node:fs");
@@ -103,6 +125,9 @@ export class SpanJournal {
   readonly enabled: boolean;
   readonly dir: string;
   readonly orphanAfterMs: number;
+  /** Set when the environment held an unusable orphan interval: the default is in force and the
+   * client reports this once, loudly. */
+  readonly configProblem?: string;
   /** The file this instance owns. `undefined` until the first `begin()` — an idle client leaves
    * nothing on disk. */
   path?: string;
@@ -114,7 +139,20 @@ export class SpanJournal {
   constructor(opts: SpanJournalOptions = {}) {
     this.enabled = opts.enabled ?? enabledFromEnv();
     this.dir = opts.dir ?? defaultDir();
-    this.orphanAfterMs = opts.orphanAfterMs ?? Number(env("LIGHTTRACK_JOURNAL_ORPHAN_MS") ?? DEFAULT_ORPHAN_MS);
+    if (opts.orphanAfterMs !== undefined) {
+      this.orphanAfterMs = parseOrphanMs(opts.orphanAfterMs, "orphanAfterMs");
+    } else {
+      const raw = env("LIGHTTRACK_JOURNAL_ORPHAN_MS");
+      let ms = DEFAULT_ORPHAN_MS;
+      if (raw !== undefined) {
+        try {
+          ms = parseOrphanMs(raw, "LIGHTTRACK_JOURNAL_ORPHAN_MS");
+        } catch (err) {
+          this.configProblem = `${(err as Error).message}; using the default of ${DEFAULT_ORPHAN_MS} ms`;
+        }
+      }
+      this.orphanAfterMs = ms;
+    }
     if (this.enabled) void ensureFs();
   }
 
@@ -153,7 +191,9 @@ export class SpanJournal {
 
   /**
    * Sweep the journal directory for OTHER processes' abandoned files and return their unsettled
-   * open records, removing each file so a record is reported once. An unreadable or half-written
+   * open records. Each file is CLAIMED by an atomic rename before it is read, so two recovering
+   * processes cannot both report it (the loser's rename throws and it moves on); only a file this
+   * call claimed is ever deleted. An unreadable or half-written
    * FILE yields whatever parsed; a directory that cannot even be LISTED rejects unless the reason is
    * that it (or a segment above it) simply is not there — "could not look" must not read as "looked
    * and found nothing", but "there was nothing to look in" is exactly that.
@@ -186,12 +226,24 @@ export class SpanJournal {
       if (!name.startsWith(FILE_PREFIX) || !name.endsWith(FILE_SUFFIX)) continue;
       const full = `${this.dir}/${name}`;
       if (this.path && full === this.path) continue; // our own live journal
+      const claimed = `${full}${CLAIM_INFIX}${typeof process !== "undefined" ? process.pid : 0}-${Math.random().toString(16).slice(2, 10)}`;
       try {
         if (now - fs.statSync(full).mtimeMs < this.orphanAfterMs) continue;
-        out.push(...unsettled(fs.readFileSync(full, "utf-8")));
-        fs.rmSync(full, { force: true });
+        fs.renameSync(full, claimed); // atomic; throws if another process claimed it first
       } catch {
         continue;
+      }
+      let text: string;
+      try {
+        text = fs.readFileSync(claimed, "utf-8");
+      } catch {
+        continue; // unreadable: leave the claimed file for a human rather than lose it
+      }
+      out.push(...unsettled(text));
+      try {
+        fs.rmSync(claimed, { force: true }); // a file this call claimed, by the exact name it chose
+      } catch {
+        /* best effort */
       }
     }
     return out;
@@ -244,13 +296,28 @@ export class SpanJournal {
   }
 }
 
+const STR_FIELDS = ["p", "m", "n", "op", "tr", "sp", "ps", "pj"] as const;
+
+function validT(t: unknown): t is number {
+  return typeof t === "number" && Number.isFinite(t) && t >= 0;
+}
+
+/** An open record is trusted only if every field has the type the writer gives it: it is parsed from
+ * a file any process can write, and its fields become an event's provider, trace and span. */
+function validOpen(rec: Record<string, unknown>): boolean {
+  for (const f of STR_FIELDS) {
+    if (rec[f] !== undefined && rec[f] !== null && typeof rec[f] !== "string") return false;
+  }
+  return rec.t === undefined || rec.t === null || validT(rec.t);
+}
+
 /** The open records in one journal file that never got a matching close. */
 export function unsettled(text: string): JournalRecord[] {
-  const opens = new Map<unknown, JournalRecord>();
+  const opens = new Map<number, JournalRecord>();
   for (const line of text.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    let rec: any;
+    let rec: unknown;
     try {
       rec = JSON.parse(trimmed);
     } catch {
@@ -258,11 +325,21 @@ export function unsettled(text: string): JournalRecord[] {
       // only the torn record is the point of a line-per-record journal.
       continue;
     }
-    if (!rec || typeof rec !== "object") continue;
-    if (rec.o === "b") opens.set(rec.k, rec as JournalRecord);
-    else if (rec.o === "e") opens.delete(rec.k);
+    if (!rec || typeof rec !== "object" || Array.isArray(rec)) continue;
+    const r = rec as Record<string, unknown>;
+    if (typeof r.k !== "number" || !Number.isInteger(r.k)) continue;
+    if (r.o === "b") {
+      if (validOpen(r)) opens.set(r.k, r as JournalRecord);
+    } else if (r.o === "e") opens.delete(r.k);
   }
   return [...opens.values()];
+}
+
+/** When the call started, in epoch milliseconds whichever unit the writer used (legacy Python records
+ * are epoch seconds), or null when the record carries no usable start time. */
+export function startedMs(rec: JournalRecord): number | null {
+  if (!validT(rec.t)) return null;
+  return Math.trunc(rec.t < MS_FLOOR ? rec.t * 1000 : rec.t);
 }
 
 /**
@@ -270,7 +347,8 @@ export function unsettled(text: string): JournalRecord[] {
  * this time) and what is not (how it ended), rather than presenting a guess as an outcome.
  */
 export function unsettledError(rec: JournalRecord): string {
-  const when = typeof rec.t === "number" ? ` started ${new Date(rec.t).toISOString()}` : "";
+  const started = startedMs(rec);
+  const when = started !== null ? ` started ${new Date(started).toISOString()}` : "";
   return (
     `unsettled span: the process that made this call exited or stalled before it reported an ` +
     `outcome${when}. Token counts and cost are unknown, not zero; latency is unknown, not the time ` +

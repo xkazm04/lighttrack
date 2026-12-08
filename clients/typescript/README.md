@@ -67,8 +67,11 @@ sends and retires this process's journal on an orderly exit.
 
 Knobs, and the honest limit: `LIGHTTRACK_JOURNAL=0` (or `new LightTrack({ journal: false })`) turns
 it off; `LIGHTTRACK_JOURNAL_DIR` chooses where breadcrumbs live; `LIGHTTRACK_JOURNAL_ORPHAN_MS`
-(default 300000) is how long another process's journal must sit untouched before it is treated as
-abandoned. It is a no-op outside Node — a browser has nowhere to leave a breadcrumb — and recovery
+(default 300000, the same name and unit as the Python client) is how long another process's journal
+must sit untouched before it is treated as abandoned; it must be a positive number, and an unusable
+value is reported once and the default stays in force. Wrapped clients (`wrapOpenAI` and friends) write
+the same breadcrumb as `span()`. Recovered calls carry no usage object (token counts are unknown, not
+zero); the tag marks them until the server gains an interrupted status. It is a no-op outside Node — a browser has nowhere to leave a breadcrumb — and recovery
 needs a later client to see that directory, so a container rescheduled onto fresh storage is not
 covered unless the directory is a mounted volume.
 

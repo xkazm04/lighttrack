@@ -31,7 +31,9 @@ would be worse than the gap it closes.
 
 from __future__ import annotations
 
+import errno
 import json
+import math
 import os
 import tempfile
 import threading
@@ -53,7 +55,19 @@ FILE_SUFFIX = ".jsonl"
 #: gets reported as unsettled while it is in fact still running. That report is honest either way —
 #: a call in flight for five minutes is a fact an operator wants — and the window is configurable for
 #: workloads where it is not.
-DEFAULT_ORPHAN_SECS = 300.0
+DEFAULT_ORPHAN_MS = 300_000
+
+#: Deprecated alias kept so existing imports keep working (seconds).
+DEFAULT_ORPHAN_SECS = DEFAULT_ORPHAN_MS / 1000.0
+
+#: Infix of the name a recovering process renames a journal to BEFORE reading it. A claimed name does
+#: not end in `.jsonl`, so no sweep (this process's or another's) ever lists it as an orphan again.
+CLAIM_INFIX = ".claimed-"
+
+#: A start time below this is epoch SECONDS (what Python wrote before the unit was unified on
+#: milliseconds); at or above it, epoch milliseconds. 1e11 s is year 5138 and 1e11 ms is 1973, so
+#: no real timestamp is ambiguous.
+_MS_FLOOR = 1e11
 
 #: Tag on every event reconstructed from a journal, so these are filterable and never silently mixed
 #: with calls whose outcome was actually observed.
@@ -67,11 +81,40 @@ def _enabled_from_env() -> bool:
     return v not in ("0", "false", "no", "off")
 
 
-def _orphan_secs_from_env() -> float:
+def parse_orphan_ms(raw: Any, *, name: str = "orphan interval") -> float:
+    """A positive, finite number of milliseconds, or ValueError.
+
+    Empty, non-numeric, NaN, infinite, zero and negative values are all refused: each of them would
+    make "untouched for longer than the interval" true for a journal a live process wrote a moment
+    ago, so a recovering client would claim and delete that process's in-flight records.
+    """
     try:
-        return float(os.environ.get("LIGHTTRACK_JOURNAL_ORPHAN_SECS") or DEFAULT_ORPHAN_SECS)
+        if isinstance(raw, bool):
+            raise ValueError
+        value = float(raw if not isinstance(raw, str) else raw.strip())
     except (TypeError, ValueError):
-        return DEFAULT_ORPHAN_SECS
+        raise ValueError("{} must be a positive number of milliseconds, got {!r}".format(name, raw))
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("{} must be a positive number of milliseconds, got {!r}".format(name, raw))
+    return value
+
+
+def _orphan_ms_from_env() -> "tuple[float, Optional[str]]":
+    """The orphan window from the environment, and a problem description when a set value was
+    unusable (the window then stays at the default; the caller reports the problem loudly).
+
+    `LIGHTTRACK_JOURNAL_ORPHAN_MS` is the setting in both SDKs. `LIGHTTRACK_JOURNAL_ORPHAN_SECS` is
+    the deprecated Python spelling and is read only when the MS one is unset.
+    """
+    for var, scale in (("LIGHTTRACK_JOURNAL_ORPHAN_MS", 1.0), ("LIGHTTRACK_JOURNAL_ORPHAN_SECS", 1000.0)):
+        raw = os.environ.get(var)
+        if raw is None:
+            continue
+        try:
+            return parse_orphan_ms(raw, name=var) * scale, None
+        except ValueError as err:
+            return float(DEFAULT_ORPHAN_MS), "{}; using the default of {} ms".format(err, DEFAULT_ORPHAN_MS)
+    return float(DEFAULT_ORPHAN_MS), None
 
 
 def default_dir() -> str:
@@ -93,11 +136,21 @@ class SpanJournal:
         *,
         enabled: Optional[bool] = None,
         directory: Optional[str] = None,
+        orphan_after_ms: Optional[float] = None,
         orphan_after: Optional[float] = None,
     ) -> None:
+        """`orphan_after_ms` is the window in milliseconds; `orphan_after` is the deprecated seconds
+        spelling. An unusable explicit value raises ValueError; an unusable environment value falls
+        back to the default and is described in `config_problem` for the client to report."""
         self.enabled = _enabled_from_env() if enabled is None else bool(enabled)
         self.dir = directory or default_dir()
-        self.orphan_after = _orphan_secs_from_env() if orphan_after is None else float(orphan_after)
+        self.config_problem: Optional[str] = None
+        if orphan_after_ms is not None:
+            self.orphan_after_ms = parse_orphan_ms(orphan_after_ms, name="orphan_after_ms")
+        elif orphan_after is not None:
+            self.orphan_after_ms = parse_orphan_ms(orphan_after, name="orphan_after") * 1000.0
+        else:
+            self.orphan_after_ms, self.config_problem = _orphan_ms_from_env()
         self.path: Optional[str] = None
         self._fh: Any = None
         self._lock = threading.Lock()
@@ -121,7 +174,7 @@ class SpanJournal:
                 rec = dict(fields)
                 rec["o"] = "b"
                 rec["k"] = key
-                rec.setdefault("t", time.time())
+                rec.setdefault("t", int(time.time() * 1000))
                 fh.write(json.dumps(rec, default=str) + "\n")
                 fh.flush()
                 self._open_keys.add(key)
@@ -168,17 +221,24 @@ class SpanJournal:
     # ---- recovery ----
     def recover(self) -> List[Dict[str, Any]]:
         """Sweep the journal directory for OTHER processes' abandoned files and return their
-        unsettled open records. Each returned file is removed, so a record is reported once.
+        unsettled open records. Each file is CLAIMED by an atomic rename before it is read, so two
+        recovering processes cannot both report it: the loser's rename fails and it moves on. Only a
+        file this call claimed is ever deleted.
 
-        Never raises: an unreadable or half-written file yields whatever parsed and is dropped.
+        An unreadable or half-written file yields whatever parsed. A directory that cannot be
+        LISTED raises (so the caller can say "could not look") unless it simply is not there.
         """
         if not self.enabled:
             return []
         out: List[Dict[str, Any]] = []
         try:
             names = os.listdir(self.dir)
-        except OSError:
-            return out
+        except OSError as err:
+            if err.errno in (errno.ENOENT,) or (
+                err.errno == errno.ENOTDIR and not os.path.exists(self.dir)
+            ):
+                return out
+            raise
         now = time.time()
         for name in names:
             if not (name.startswith(FILE_PREFIX) and name.endswith(FILE_SUFFIX)):
@@ -187,12 +247,20 @@ class SpanJournal:
             if self.path and os.path.abspath(full) == os.path.abspath(self.path):
                 continue  # our own live journal
             try:
-                if now - os.path.getmtime(full) < self.orphan_after:
-                    continue  # recently written ⇒ assume a live process owns it
-                out.extend(_unsettled(full))
-                os.remove(full)
+                if (now - os.path.getmtime(full)) * 1000.0 < self.orphan_after_ms:
+                    continue  # recently written => assume a live process owns it
+                claimed = "{}{}{}-{}".format(full, CLAIM_INFIX, os.getpid(), uuid.uuid4().hex[:8])
+                os.rename(full, claimed)  # atomic; fails if another process claimed it first
             except OSError:
                 continue
+            try:
+                out.extend(_unsettled(claimed))
+            except OSError:
+                continue  # unreadable: leave the claimed file for a human rather than lose it
+            try:
+                os.remove(claimed)  # a file this call claimed, by the exact name it chose
+            except OSError:
+                pass
         return out
 
     # ---- internals ----
@@ -226,13 +294,44 @@ def unsettled(text: str) -> List[Dict[str, Any]]:
             # A kill mid-write leaves a partial last line. Everything before it is still good;
             # dropping only the torn record is the point of a line-per-record journal.
             continue
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or not _valid_key(rec.get("k")):
             continue
         if rec.get("o") == "b":
-            opens[rec.get("k")] = rec
+            if _valid_open(rec):
+                opens[rec["k"]] = rec
         elif rec.get("o") == "e":
-            opens.pop(rec.get("k"), None)
+            opens.pop(rec["k"], None)
     return list(opens.values())
+
+
+_STR_FIELDS = ("p", "m", "n", "op", "tr", "sp", "ps", "pj")
+
+
+def _valid_key(k: Any) -> bool:
+    return isinstance(k, int) and not isinstance(k, bool)
+
+
+def _valid_open(rec: Dict[str, Any]) -> bool:
+    """An open record is trusted only if every field has the type the writer gives it: it is parsed
+    from a file any process can write, and its fields become an event's provider, trace and span."""
+    for f in _STR_FIELDS:
+        if f in rec and rec[f] is not None and not isinstance(rec[f], str):
+            return False
+    t = rec.get("t")
+    if t is not None and (
+        isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t < 0
+    ):
+        return False
+    return True
+
+
+def started_ms(rec: Dict[str, Any]) -> Optional[int]:
+    """When the call started, in epoch milliseconds, whichever unit the writer used (legacy Python
+    records are epoch seconds), or None when the record carries no usable start time."""
+    t = rec.get("t")
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t < 0:
+        return None
+    return int(t * 1000) if t < _MS_FLOOR else int(t)
 
 
 def _unsettled(path: str) -> List[Dict[str, Any]]:
@@ -244,11 +343,11 @@ def _unsettled(path: str) -> List[Dict[str, Any]]:
 def unsettled_error(rec: Dict[str, Any]) -> str:
     """The `error` string an unsettled call is reported with. It says what is known (the call began,
     at this time) and what is not (how it ended), rather than presenting a guess as an outcome."""
-    started = rec.get("t")
+    started = started_ms(rec)
     when = ""
-    if isinstance(started, (int, float)):
+    if started is not None:
         when = " started {}Z".format(
-            time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(started))
+            time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(started / 1000.0))
         )
     return (
         "unsettled span: the process that made this call exited or stalled before it reported an "

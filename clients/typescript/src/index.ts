@@ -28,6 +28,10 @@ export interface TrackOptions {
   inputTokens?: number;
   outputTokens?: number;
   cachedInput?: number;
+  /** Omit the usage object instead of sending zeros, for a call whose token counts were never
+   * observed (a recovered unsettled span). The server defaults a missing usage to 0/0, so on the
+   * wire the event's tag, not its numbers, is the discriminator. */
+  usageUnknown?: boolean;
   operation?: "chat" | "completion" | "embedding" | string;
   latencyMs?: number;
   status?: "success" | "error" | "timeout";
@@ -392,6 +396,7 @@ export class LightTrack {
     this.timeoutMs = cfg.timeoutMs ?? 2000;
     this.diag = new Diagnostics({ quiet: cfg.quiet });
     this.journal = new SpanJournal({ enabled: cfg.journal, dir: cfg.journalDir });
+    if (this.journal.configProblem) this.diag.warn("journal-config", `span journal: ${this.journal.configProblem}`);
     this.enforce = cfg.enforce ?? (env("LIGHTTRACK_ENFORCE") as Enforce | undefined) ?? "off";
     this.recordBlocked = cfg.recordBlocked ?? false;
     this.limits = new AdmissionCache({ ttlMs: cfg.admissionTtlMs });
@@ -406,8 +411,10 @@ export class LightTrack {
    *
    * Runs automatically at construction; exposed so a supervisor that never constructs a client in
    * the crashed process's place can still drain the journal. The emitted event says
-   * `status: "error"` with an explicit unsettled reason — never `success`, and never a fabricated
-   * zero-token, zero-cost call, because nothing reported an outcome (the world stopped).
+   * `status: "error"` with an explicit unsettled reason and the `RECOVERED_TAG` tag — never
+   * `success`, and with NO usage object rather than a fabricated zero-token, zero-cost one, because
+   * nothing reported an outcome (the world stopped). The server has no dedicated "interrupted"
+   * status yet; the tag is the discriminator until it does.
    */
   async recoverUnsettledSpans(): Promise<number> {
     let sent = 0;
@@ -434,6 +441,7 @@ export class LightTrack {
         parentSpanId: rec.ps,
         project: rec.pj,
         tags: [RECOVERED_TAG],
+        usageUnknown: true,
       });
       sent += 1;
     }
@@ -463,8 +471,8 @@ export class LightTrack {
       id: newEventId(),
       provider: normProvider(provider),
       model: model ?? "unknown",
-      usage,
     };
+    if (!opts.usageUnknown) ev.usage = usage;
     const pid = opts.project ?? this.project;
     if (pid) ev.project_id = pid;
     if (opts.name) ev.name = opts.name;
@@ -866,7 +874,7 @@ export { parseLimitView } from "./limits.ts";
 export type { LimitView, BindingScope } from "./limits.ts";
 
 // Crash-surviving breadcrumbs for in-flight calls (see journal.ts).
-export { SpanJournal, unsettled, unsettledError, RECOVERED_TAG, DEFAULT_ORPHAN_MS } from "./journal.ts";
+export { SpanJournal, unsettled, unsettledError, startedMs, parseOrphanMs, RECOVERED_TAG, DEFAULT_ORPHAN_MS } from "./journal.ts";
 export type { JournalRecord, SpanJournalOptions } from "./journal.ts";
 
 // One-line auto-instrumentation + trace-context propagation (see instrument.ts).

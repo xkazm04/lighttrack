@@ -79,6 +79,11 @@
           "type": "array",
           "description": "The unsettled open records, in file order. Compared on the fields present here only, so a runner may carry extras.",
           "items": { "type": "object" }
+        },
+        "started_ms": {
+          "type": "array",
+          "description": "Optional. For each expected record, its start time in epoch milliseconds as the SDK normalizes it (a `t` below 1e11 is legacy epoch seconds), or null when the record has no usable `t`.",
+          "items": { "type": ["integer", "null"] }
         }
       }
     },

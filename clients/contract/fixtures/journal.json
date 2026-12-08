@@ -39,6 +39,10 @@
       "name": "empty-file",
       "body": "",
       "expect": []
-    }
+    },
+    {"name": "start-time-in-milliseconds", "why": "One unit across both SDKs: `t` is epoch milliseconds.", "body": "{\"p\":\"openai\",\"m\":\"gpt-4o\",\"t\":1756700000123,\"o\":\"b\",\"k\":1}\n", "expect": [{"p": "openai", "m": "gpt-4o", "t": 1756700000123, "o": "b", "k": 1}], "started_ms": [1756700000123]},
+    {"name": "legacy-python-start-time-in-seconds", "why": "Python used to write `t` as epoch SECONDS into the same default directory. Upgrading must not drop or misdate those journals: a value below 1e11 is seconds.", "body": "{\"p\":\"openai\",\"m\":\"gpt-4o\",\"t\":1756700000.5,\"o\":\"b\",\"k\":1}\n", "expect": [{"p": "openai", "m": "gpt-4o", "t": 1756700000.5, "o": "b", "k": 1}], "started_ms": [1756700000500]},
+    {"name": "no-start-time", "why": "A record without `t` is still an unsettled call; its start is unknown, not 1970.", "body": "{\"p\":\"openai\",\"m\":\"gpt-4o\",\"o\":\"b\",\"k\":1}\n", "expect": [{"p": "openai", "m": "gpt-4o", "o": "b", "k": 1}], "started_ms": [null]},
+    {"name": "invalid-records-are-dropped", "why": "A journal is a file any process can write. An open record whose key is not an integer, or whose fields are not the writer's types, is not a record.", "body": "{\"p\":5,\"o\":\"b\",\"k\":1}\n{\"p\":\"openai\",\"t\":\"yesterday\",\"o\":\"b\",\"k\":2}\n{\"p\":\"openai\",\"o\":\"b\",\"k\":\"3\"}\n{\"p\":\"openai\",\"o\":\"b\",\"k\":true}\n{\"p\":\"openai\",\"t\":-5,\"o\":\"b\",\"k\":4}\n{\"p\":\"openai\",\"m\":\"gpt-4o\",\"t\":1756700000000,\"o\":\"b\",\"k\":5}\n", "expect": [{"p": "openai", "m": "gpt-4o", "t": 1756700000000, "o": "b", "k": 5}]}
   ]
 }

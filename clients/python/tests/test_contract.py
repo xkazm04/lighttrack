@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 
 from lighttrack import AdmissionCache, guard, parse_limit_view, shed_ticket, unsettled
+from lighttrack.journal import started_ms
 from lighttrack.client import _extract_anthropic, _extract_gemini, _extract_openai
 from lighttrack.diagnostics import diagnostic_kind, send_failure_message
 from lighttrack.pii import PII_RULES
@@ -143,7 +144,10 @@ class Journal(unittest.TestCase):
     def test_unsettled_records(self):
         for case in fixture("journal")["journal"]:
             with self.subTest(case["name"]):
-                self.assertEqual(unsettled(case["body"]), case["expect"], case.get("why", ""))
+                found = unsettled(case["body"])
+                self.assertEqual(found, case["expect"], case.get("why", ""))
+                if "started_ms" in case:
+                    self.assertEqual([started_ms(r) for r in found], case["started_ms"])
 
 
 class Limits(unittest.TestCase):

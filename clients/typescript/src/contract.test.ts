@@ -25,7 +25,7 @@ import { diagnosticKind, sendFailureMessage } from "./diagnostics.ts";
 import { extractAnthropic, extractGemini, extractOpenAI, guard, type GuardRules } from "./index.ts";
 import { parseLimitView } from "./limits.ts";
 import { AdmissionCache, shedTicket } from "./admission.ts";
-import { unsettled } from "./journal.ts";
+import { startedMs, unsettled } from "./journal.ts";
 import { PII_RULES, type PiiRule } from "./pii.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -158,7 +158,9 @@ test("contract: guard verdicts", () => {
 
 test("contract: journal unsettled records", { skip: !supports("journal") }, () => {
   for (const c of fixture("journal").journal) {
-    assert.deepEqual(unsettled(c.body), c.expect, `${c.name}: ${c.why ?? ""}`);
+    const found = unsettled(c.body);
+    assert.deepEqual(found, c.expect, `${c.name}: ${c.why ?? ""}`);
+    if (c.started_ms) assert.deepEqual(found.map(startedMs), c.started_ms, `${c.name}: started_ms`);
   }
 });
 

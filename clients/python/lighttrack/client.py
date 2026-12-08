@@ -275,6 +275,8 @@ class LightTrack:
         self._closed = False
         self._worker: Optional[threading.Thread] = None
         self.journal = SpanJournal(enabled=journal, directory=journal_dir)
+        if self.journal.config_problem:
+            self.diag.warn("journal-config", "span journal: " + self.journal.config_problem)
         self.enforce = enforce or os.environ.get("LIGHTTRACK_ENFORCE") or "off"
         self.record_blocked = record_blocked
         #: What the server last said about this project's caps, and the pre-spend verdict taken from
@@ -298,8 +300,13 @@ class LightTrack:
               status: Optional[str] = None, error: Optional[str] = None, input: Any = None,
               output: Any = None, tags: Optional[list] = None, trace_id: Optional[str] = None,
               span_id: Optional[str] = None, parent_span_id: Optional[str] = None,
-              metadata: Any = None, project: Optional[str] = None) -> None:
-        """Record one LLM call. Returns immediately; the event is sent best-effort."""
+              metadata: Any = None, project: Optional[str] = None,
+              usage_unknown: bool = False) -> None:
+        """Record one LLM call. Returns immediately; the event is sent best-effort.
+
+        `usage_unknown=True` omits the usage object instead of sending zeros, for a call whose token
+        counts were never observed (a recovered unsettled span). The server defaults a missing usage
+        to 0/0, so on the wire the discriminator is the event's tag, not the numbers."""
         if not self.enabled:
             return
         usage = {"input": int(input_tokens or 0), "output": int(output_tokens or 0)}
@@ -308,7 +315,9 @@ class LightTrack:
         # A client-minted id is the idempotence key: the server acknowledges a re-sent POST of the
         # same id (and the same call) as a duplicate instead of storing it twice.
         ev: dict = {"id": uuid.uuid4().hex, "provider": _norm_provider(provider),
-                    "model": model or "unknown", "usage": usage}
+                    "model": model or "unknown"}
+        if not usage_unknown:
+            ev["usage"] = usage
         pid = project or self.project
         if pid:
             ev["project_id"] = pid
@@ -427,13 +436,21 @@ class LightTrack:
 
         Called automatically at construction; exposed so a supervisor that never constructs a
         client in the crashed process's place can still drain the journal. The emitted event says
-        `status="error"` with an explicit unsettled reason — never `success`, never a fabricated
-        zero-token, zero-cost call, because nothing reported an outcome (the world stopped).
+        `status="error"` with an explicit unsettled reason and the `RECOVERED_TAG` tag — never
+        `success`, and with NO usage object rather than a fabricated zero-token, zero-cost one,
+        because nothing reported an outcome (the world stopped). The server has no dedicated
+        "interrupted" status yet; the tag is the discriminator until it does.
         """
         sent = 0
         try:
             records = self.journal.recover()
-        except Exception:
+        except Exception as err:
+            # The count is honestly 0, but 0 must not read as "nothing was abandoned".
+            self.diag.warn(
+                "journal-recover",
+                "could not read the span journal directory, so abandoned calls from a crashed "
+                "process (if any) were not recovered: {}".format(str(err)[:200]),
+            )
             return 0
         for rec in records:
             try:
@@ -449,6 +466,7 @@ class LightTrack:
                     parent_span_id=rec.get("ps"),
                     tags=[RECOVERED_TAG],
                     project=rec.get("pj"),
+                    usage_unknown=True,
                 )
                 sent += 1
             except Exception:
