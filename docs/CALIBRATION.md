@@ -129,7 +129,7 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `kappa` / `pearson` / `mae` / `rmse` | the agreement metrics |
 | `n` | pairs measured — kept, so trust resting on 12 cases *reads* as trust resting on 12 cases |
 | `kappa_bar` | the bar κ was compared against, stored **beside** it: raising the bar later must not silently re-verdict history |
-| `trusted` | `kappa >= kappa_bar` at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored |
+| `trusted` | `kappa >= max(kappa_bar, 0.6)` at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored, and a `kappa_bar` below the 0.6 floor (`KAPPA_BAR_FLOOR`) can raise the bar but never lower it |
 | `dataset_id` / `dataset_version` | what was measured, when it came from a stored set |
 
 `POST /v1/calibrations` answers 400 for `n = 0` (or non-finite metrics): a measurement of nothing is not

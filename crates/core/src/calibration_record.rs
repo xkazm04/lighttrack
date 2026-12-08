@@ -66,6 +66,12 @@ pub const LOW_N_ADVISORY: u32 = 30;
 /// κ=0 / untrusted and become the next cycle's drift baseline.
 pub const MIN_CALIBRATION_N: u32 = 1;
 
+/// The lowest κ bar the server will certify trust against. `kappa_bar` travels on the record because
+/// an operator may demand MORE agreement than the default; it may not demand less, or a `manage` key
+/// could declare trust by sending `kappa_bar: 0`. This is the runner's documented default
+/// (`--kappa-bar 0.6`, docs/CALIBRATION.md) — the bar every shipped trust verdict was measured against.
+pub const KAPPA_BAR_FLOOR: f64 = 0.6;
+
 impl CalibrationRecord {
     /// Why this record cannot be stored, or `None`. Refuses a measurement of nothing and non-finite
     /// metrics (a NaN κ would compare false against every bar).
@@ -90,10 +96,12 @@ impl CalibrationRecord {
         None
     }
 
-    /// Overwrite `trusted` with what the record's own numbers say (`kappa >= kappa_bar`). The server
+    /// Overwrite `trusted` with what the record's own numbers say (`kappa >= kappa_bar`, where the bar
+    /// is never below [`KAPPA_BAR_FLOOR`]). The server
     /// calls this on every inbound record: a caller-declared verdict is never believed.
     pub fn recompute_trusted(&mut self) {
-        self.trusted = self.n >= MIN_CALIBRATION_N && self.kappa >= self.kappa_bar;
+        self.trusted =
+            self.n >= MIN_CALIBRATION_N && self.kappa >= self.kappa_bar.max(KAPPA_BAR_FLOOR);
     }
 
     /// Whether the verdict rests on fewer than [`LOW_N_ADVISORY`] pairs.
@@ -234,6 +242,18 @@ mod tests {
         assert!(JudgeTrust::Unknown.blocks_under_policy());
         assert!(JudgeTrust::Untrusted.blocks_under_policy());
         assert!(!JudgeTrust::Trusted.blocks_under_policy());
+    }
+
+    #[test]
+    fn a_caller_cannot_lower_the_bar_to_declare_trust() {
+        let mut r = record(0.0);
+        r.kappa = 0.2;
+        r.recompute_trusted();
+        assert!(!r.trusted, "kappa_bar 0 must not certify a kappa of 0.2");
+        let mut strict = record(0.8);
+        strict.kappa = 0.7;
+        strict.recompute_trusted();
+        assert!(!strict.trusted, "a stricter caller bar is honoured");
     }
 
     #[test]
