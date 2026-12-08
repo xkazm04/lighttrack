@@ -400,6 +400,11 @@ pub struct RubricOutcome {
 pub enum SchemaEnforcement {
     /// A schema was sent and the provider accepted it — syntax is enforced by the provider.
     Enforced,
+    /// A schema was sent and accepted, but only **after the adapter weakened it**: Gemini's
+    /// `responseSchema` has no `additionalProperties`, so the key is stripped and the provider
+    /// enforces a looser shape than the caller declared. Syntax is enforced; the stricter clauses
+    /// are not.
+    Partial,
     /// A schema was requested but **shed**: the provider rejected it (4xx) and the call was retried
     /// without it. The output is prose that merely *looks* structured; parse it defensively.
     Shed,
@@ -411,8 +416,28 @@ impl SchemaEnforcement {
     pub fn as_str(self) -> &'static str {
         match self {
             SchemaEnforcement::Enforced => "enforced",
+            SchemaEnforcement::Partial => "partial",
             SchemaEnforcement::Shed => "shed",
             SchemaEnforcement::NotRequested => "not-requested",
+        }
+    }
+
+    /// The weaker of two guarantees, for folding a run's calls into one stamp. `NotRequested` is
+    /// not a degradation, so it yields to any call that did ask: `Shed < Partial < Enforced`, and a
+    /// fold over calls that never asked stays `NotRequested`.
+    pub fn weakest(self, other: SchemaEnforcement) -> SchemaEnforcement {
+        fn rank(s: SchemaEnforcement) -> u8 {
+            match s {
+                SchemaEnforcement::Shed => 0,
+                SchemaEnforcement::Partial => 1,
+                SchemaEnforcement::Enforced => 2,
+                SchemaEnforcement::NotRequested => 3,
+            }
+        }
+        if rank(self) <= rank(other) {
+            self
+        } else {
+            other
         }
     }
 }

@@ -34,6 +34,24 @@ fn strip_schema_key(v: &Value, key: &str) -> Value {
     }
 }
 
+/// Whether `v` carries `key` anywhere — i.e. whether [`strip_schema_key`] will change it.
+fn has_schema_key(v: &Value, key: &str) -> bool {
+    match v {
+        Value::Object(map) => map.contains_key(key) || map.values().any(|x| has_schema_key(x, key)),
+        Value::Array(items) => items.iter().any(|i| has_schema_key(i, key)),
+        _ => false,
+    }
+}
+
+/// The guarantee a Gemini call delivers: `Partial` when the adapter had to strip clauses the
+/// `responseSchema` subset rejects (the provider then enforces a looser shape than declared).
+fn schema_label(schema: Option<&Value>) -> crate::SchemaEnforcement {
+    match schema {
+        Some(sc) if has_schema_key(sc, "additionalProperties") => crate::SchemaEnforcement::Partial,
+        other => schema_state(other),
+    }
+}
+
 /// **The gap, stated rather than guessed.** Gemini's thinking control is
 /// `generationConfig.thinkingConfig.thinkingBudget` — a *token count*, not a named level, whose
 /// valid range differs per model (and where `-1` means "let the model decide"). Turning `high` into
@@ -160,7 +178,7 @@ pub(super) fn generate(
             .and_then(|u| u.get("thoughtsTokenCount"))
             .and_then(Value::as_u64),
         // temperature 0 + a fixed seed were both accepted: reproducible by contract.
-        schema: schema_state(req.schema.as_ref()),
+        schema: schema_label(req.schema.as_ref()),
         determinism: if deterministic {
             Determinism::Exact
         } else {

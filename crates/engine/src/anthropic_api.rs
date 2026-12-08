@@ -31,7 +31,7 @@ use serde_json::Value;
 use lighttrack_core::{split_effort, Effort};
 
 use crate::chat::{ChatOutcome, ChatRequest};
-use crate::{Determinism, EngineError, GenOutcome, Result, SchemaEnforcement};
+use crate::{Determinism, EngineError, GenOutcome, Result};
 
 /// Env var that switches the `anthropic` provider onto this path.
 pub(crate) const API_KEY_ENV: &str = "ANTHROPIC_API_KEY";
@@ -48,6 +48,15 @@ const MAX_TOKENS: u64 = 4096;
 const MAX_TOKENS_HIGH_EFFORT: u64 = 64_000;
 /// The forced tool the judge answers through when a schema is supplied.
 const VERDICT_TOOL: &str = "verdict";
+
+/// The `POST /v1/messages` URL. Overridable (`LIGHTTRACK_ANTHROPIC_BASE`) like every other
+/// provider origin, so the wire-level suite can point the real call path at a local stub.
+fn messages_url() -> String {
+    format!(
+        "{}/v1/messages",
+        crate::providers::api_base("LIGHTTRACK_ANTHROPIC_BASE", "https://api.anthropic.com")
+    )
+}
 
 /// True when the bare API path is available (a key is present in the environment).
 pub(crate) fn available() -> bool {
@@ -166,7 +175,7 @@ fn send(
 
     let started = Instant::now();
     let resp = crate::providers::http_client()?
-        .post("https://api.anthropic.com/v1/messages")
+        .post(messages_url())
         .header("x-api-key", key)
         .header("anthropic-version", API_VERSION)
         // Per-call, because `max_tokens_for` just handed this request a 64k ceiling at the top two
@@ -227,7 +236,8 @@ fn send(
         reasoning_tokens: None,
         // Temperature-pinned, but Anthropic exposes no seed — reproducible by convention only.
         determinism: Determinism::BestEffort,
-        schema: SchemaEnforcement::NotRequested,
+        // A schema rode as the forced `verdict` tool, so the model could not answer outside it.
+        schema: crate::providers::schema_state(req.schema.as_ref()),
     }))
 }
 

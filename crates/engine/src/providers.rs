@@ -315,7 +315,13 @@ pub fn generate_deterministic(
                 body.chars().take(200).collect::<String>()
             );
             let loose = ChatRequest::single(system_prompt, input, None);
-            generate_retrying(cfg, provider, model, &loose, false)
+            generate_retrying(cfg, provider, model, &loose, false).map(|mut o| {
+                // Same honesty as `generate_chat`: the schema was asked for and dropped here too.
+                if req.schema.is_some() {
+                    o.gen.schema = SchemaEnforcement::Shed;
+                }
+                o
+            })
         }
         other => other,
     }
@@ -411,7 +417,7 @@ fn generate_once(
 /// `NotRequested`; one that supplied a schema the provider accepted gets `Enforced`. The third
 /// state, `Shed`, is not knowable here — it is stamped by [`generate`], which owns the
 /// reject-and-retry-schema-less fallback and is the only place that knows the retry happened.
-fn schema_state(schema: Option<&Value>) -> SchemaEnforcement {
+pub(crate) fn schema_state(schema: Option<&Value>) -> SchemaEnforcement {
     if schema.is_some() {
         SchemaEnforcement::Enforced
     } else {
