@@ -604,7 +604,7 @@ fn run_text_resolves_the_spec_like_the_judges_do() {
         ..EngineConfig::default()
     };
     match run_text(&cfg, "rewrite this") {
-        Err(EngineError::Other(msg)) => assert!(msg.contains("Gemini"), "{msg}"),
+        Err(EngineError::Refused { detail, .. }) => assert!(detail.contains("Gemini"), "{detail}"),
         Err(EngineError::Spawn { bin, .. }) => panic!("spec sent to the Claude CLI ({bin})"),
         other => panic!("unexpected: {other:?}"),
     }

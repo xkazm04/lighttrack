@@ -27,6 +27,7 @@ use serde_json::Value;
 use crate::chat::{ChatOutcome, ChatRequest};
 use crate::invocation::{self, Invocation};
 use crate::retry::with_retry;
+use crate::Refusal;
 use lighttrack_core::{split_effort, Effort, ProviderFamily};
 
 use crate::{
@@ -186,10 +187,22 @@ pub(crate) fn read_bounded(resp: reqwest::blocking::Response, who: &str) -> Resu
 /// paths and ignored by the other three. Folding it onto the nearest rung the provider does have is
 /// the same failure wearing a plausible face: two rows, one request.
 pub(crate) fn effort_unsupported(who: &str, model: &str, effort: Effort, why: &str) -> EngineError {
-    EngineError::Other(format!(
+    EngineError::Refused {
+        kind: Refusal::EffortUnsupported,
+        detail: format!(
         "the {who} adapter cannot request effort '{effort}' for model '{model}': {why}. Sending the \
          call anyway would report a run that was never made at '{effort}' as one that was"
-    ))
+        ),
+    }
+}
+
+/// The refusal for a provider whose API key is not in the environment. Typed, so a benchmark
+/// matrix can tell "this target cannot run here" from "this provider is down".
+pub(crate) fn missing_credential(detail: &str) -> EngineError {
+    EngineError::Refused {
+        kind: Refusal::MissingCredential,
+        detail: detail.to_string(),
+    }
 }
 
 /// The `max_tokens` a request to `provider`/`model` (an `@effort` suffix allowed) will carry on the

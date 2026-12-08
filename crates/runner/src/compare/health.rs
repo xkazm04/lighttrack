@@ -1,4 +1,8 @@
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use lighttrack_engine::{FailureClass, Refusal};
 
 /// How many consecutive generation failures open one target's breaker.
 pub(super) const OPEN_AFTER_FAILURES: u32 = 3;
@@ -15,6 +19,43 @@ pub(super) const OPEN_AFTER_FAILURES: u32 = 3;
 pub(crate) struct TargetHealth {
     consecutive: Vec<AtomicU32>,
     threshold: u32,
+    /// Per-target latch for the two failure classes that are not evidence about health: see [`Latch`].
+    latched: Vec<Mutex<Option<Latch>>>,
+}
+
+/// Why a target stopped being dispatched without its breaker having anything to do with it.
+///
+/// These are the failure classes the engine's classifier says carry no health information: a
+/// refused configuration cannot succeed on the next case any more than on this one, and a spent
+/// seat has already outlived the engine's retry ladder. Counting either toward the breaker printed
+/// "the provider was unavailable" for a target that was never going to run (an unsupported effort,
+/// a missing key) or whose quota was gone — a different fact, with a different fix.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Latch {
+    /// The configuration cannot run. Latched on first sight.
+    Refused { kind: Refusal, detail: String },
+    /// The seat or quota is spent; `wait` is the delay the provider stated, when it stated one.
+    Exhausted {
+        wait: Option<Duration>,
+        detail: String,
+    },
+}
+
+impl Latch {
+    /// The latch a failure of this class sets, or `None` for the classes that are health evidence.
+    pub(crate) fn of(class: &FailureClass, detail: &str) -> Option<Latch> {
+        match class {
+            FailureClass::Refused(kind) => Some(Latch::Refused {
+                kind: *kind,
+                detail: detail.to_string(),
+            }),
+            FailureClass::Exhausted { wait } => Some(Latch::Exhausted {
+                wait: *wait,
+                detail: detail.to_string(),
+            }),
+            FailureClass::Transient | FailureClass::Terminal => None,
+        }
+    }
 }
 
 /// The filter's verdict for one target.
@@ -35,6 +76,7 @@ impl TargetHealth {
             // A misconfigured `0` must not open every breaker on the first cell — the same reason
             // `crates/responder/src/breaker.rs:56-57` floors its permit count at one.
             threshold: threshold.max(1),
+            latched: (0..n_targets).map(|_| Mutex::new(None)).collect(),
         }
     }
 
@@ -59,6 +101,29 @@ impl TargetHealth {
             Admit::Override
         } else {
             Admit::Filtered
+        }
+    }
+
+    /// Whether target `ti` was latched by a refusal or an exhausted seat. Deliberately outside
+    /// [`TargetHealth::admit`]: the empty-set rule exists because refusing on a health hypothesis
+    /// can be wrong, and a refusal is not a hypothesis — attempting it again is a certain failure.
+    pub(crate) fn latched(&self, ti: usize) -> Option<Latch> {
+        self.latched
+            .get(ti)
+            .and_then(|m| m.lock().ok())
+            .and_then(|g| g.clone())
+    }
+
+    /// Record a failed generation by class: a latch for refused/exhausted (first one wins, so the
+    /// reported reason is the one seen first), a breaker strike for the rest.
+    pub(crate) fn record_failure(&self, ti: usize, class: &FailureClass, detail: &str) {
+        match Latch::of(class, detail) {
+            Some(l) => {
+                if let Some(Ok(mut g)) = self.latched.get(ti).map(|m| m.lock()) {
+                    g.get_or_insert(l);
+                }
+            }
+            None => self.record(ti, true),
         }
     }
 

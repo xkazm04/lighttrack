@@ -11,8 +11,8 @@ use serde_json::Value;
 use lighttrack_core::Effort;
 
 use super::{
-    api_base, effort_unsupported, http_client, http_error, read_bounded, schema_state, send_error,
-    PINNED_SEED,
+    api_base, effort_unsupported, http_client, http_error, missing_credential, read_bounded,
+    schema_state, send_error, PINNED_SEED,
 };
 use crate::chat::{ChatOutcome, ChatRequest};
 use crate::{Determinism, EngineError, GenOutcome, Result};
@@ -110,7 +110,7 @@ pub(super) fn generate(
     let key = std::env::var("GEMINI_API_KEY")
         .or_else(|_| std::env::var("GOOGLE_API_KEY"))
         .or_else(|_| std::env::var("GOOGLE_GENERATIVE_AI_API_KEY"))
-        .map_err(|_| EngineError::Other("no Gemini API key (set GEMINI_API_KEY)".into()))?;
+        .map_err(|_| missing_credential("no Gemini API key (set GEMINI_API_KEY)"))?;
     let body = body(model, req, deterministic, effort)?;
 
     let started = Instant::now();

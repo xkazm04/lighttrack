@@ -137,12 +137,16 @@ fn classify(status: Option<u16>, message: String) -> EngineError {
             status: s,
             body: message,
         },
-        None if lower.contains("usage limit") || lower.contains("rate limit") => {
-            EngineError::RateLimited {
-                who,
-                retry_after: None,
-            }
-        }
+        // A spent quota is the seat's state, not the call's: retrying it three times is three
+        // paid failures. A bare "rate limit" without a status still gets the retry ladder.
+        None if crate::names_spent_quota(&message) => EngineError::SeatExhausted {
+            who,
+            detail: message,
+        },
+        None if lower.contains("rate limit") => EngineError::RateLimited {
+            who,
+            retry_after: None,
+        },
         // Codex gave up reconnecting a dropped stream: a transport failure, and worth another try.
         None if lower.contains("stream disconnected") || lower.contains("reconnecting") => {
             EngineError::Timeout { who }
@@ -326,6 +330,10 @@ mod tests {
         }
         assert!(matches!(
             classify(None, "You've hit your usage limit.".into()),
+            EngineError::SeatExhausted { .. }
+        ));
+        assert!(matches!(
+            classify(None, "rate limit exceeded".into()),
             EngineError::RateLimited { .. }
         ));
         assert!(matches!(

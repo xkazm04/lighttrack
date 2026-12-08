@@ -208,3 +208,92 @@ fn a_success_clears_an_earlier_hold_and_a_simulated_limit_never_calls_the_seat()
     let rep = report(&r);
     assert_eq!(rep[0]["outcome"], "served");
 }
+
+fn refused(kind: lighttrack_engine::Refusal) -> EngineError {
+    EngineError::Refused {
+        kind,
+        detail: "this target cannot run here".into(),
+    }
+}
+
+/// A refused configuration (effort the adapter cannot express, no key, no adapter) is a fact about
+/// that target: the chain moves on and the seat is NOT put on hold, because it is unconfigured, not
+/// spent.
+#[test]
+fn a_refused_configuration_fails_over_without_holding_the_seat() {
+    use lighttrack_engine::Refusal;
+    for kind in [
+        Refusal::EffortUnsupported,
+        Refusal::MissingCredential,
+        Refusal::NoAdapter,
+    ] {
+        let gen = Script::new(vec![
+            ("anthropic", Err(refused(kind))),
+            ("codex", Ok("from codex")),
+        ]);
+        let cooldowns = Cooldowns::default();
+        let run = ChainRun {
+            gen: &gen,
+            cooldowns: &cooldowns,
+            default_hold: Duration::from_secs(300),
+            simulate_exhausted: None,
+        };
+        let r = run.run(&chain(), &prompt());
+        assert_eq!(r.served, Some(1), "{kind:?} must fail over");
+        assert_eq!(
+            cooldowns.snapshot().len(),
+            0,
+            "{kind:?} must not hold the seat"
+        );
+        assert!(matches!(
+            &r.attempts[0].kind,
+            AttemptKind::Failed {
+                verdict: Verdict::Refused,
+                ..
+            }
+        ));
+    }
+}
+
+/// The counterpart: a tool-contract refusal (tool history sent to a single-prompt provider, which
+/// the engine raises as a plain `Other`) must keep STOPPING the chain. The pre-dispatch guard only
+/// checks `tools`, so this verdict is what stops a tool conversation silently continuing on a
+/// seat that would answer it as prose.
+#[test]
+fn a_tool_contract_refusal_does_not_advance_the_chain() {
+    let gen = Script::new(vec![(
+        "anthropic",
+        Err(EngineError::Other(
+            "this provider takes a single prompt and cannot run tools; send tool-using              conversations to an OpenAI-shaped provider"
+                .into(),
+        )),
+    )]);
+    let cooldowns = Cooldowns::default();
+    let run = ChainRun {
+        gen: &gen,
+        cooldowns: &cooldowns,
+        default_hold: Duration::from_secs(300),
+        simulate_exhausted: None,
+    };
+    let r = run.run(&chain(), &prompt());
+    assert!(r.served.is_none());
+    assert_eq!(r.attempts.len(), 1, "the second seat must not be tried");
+    assert_eq!(gen.calls.lock().unwrap().len(), 1);
+    assert!(matches!(
+        &r.attempts[0].kind,
+        AttemptKind::Failed {
+            verdict: Verdict::Terminal,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_codex_usage_limit_exhausts_the_seat_through_the_shared_classifier() {
+    let hold = Duration::from_secs(300);
+    let e = EngineError::SeatExhausted {
+        who: "codex".into(),
+        detail: "You've hit your usage limit.".into(),
+    };
+    assert_eq!(classify(&e, hold), Verdict::Exhausted(hold));
+}

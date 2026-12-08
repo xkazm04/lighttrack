@@ -7,6 +7,7 @@ use lighttrack_engine::Determinism;
 
 use super::cell::Cell;
 use super::claim::r3;
+use super::health::Latch;
 use super::params::RunCtx;
 use crate::case_spend::GenSpend;
 use crate::http::post;
@@ -57,6 +58,10 @@ pub(super) struct TargetAcc {
     pub(super) filtered: u32,
     pub(super) overrides: u32,
     pub(super) self_preference: bool,
+    /// Why this target stopped being dispatched when it was a refusal or a spent seat rather than ill
+    /// health, and how many cells that cost it. Reported apart from the health filter.
+    pub(super) latch: Option<Latch>,
+    pub(super) latched_skips: u32,
 }
 
 impl TargetAcc {
@@ -75,6 +80,17 @@ impl TargetAcc {
         let t: &BenchTarget = &rt.target;
         if cell.breaker_override {
             self.overrides += 1;
+        }
+        if cell.latched_skip {
+            self.latched_skips += 1;
+            self.skipped += 1;
+            if self.latch.is_none() {
+                self.latch = cell.latch;
+            }
+            return;
+        }
+        if let Some(l) = &cell.latch {
+            self.latch.get_or_insert_with(|| l.clone());
         }
         if cell.filtered {
             self.filtered += 1;
@@ -96,7 +112,7 @@ impl TargetAcc {
                     .map_or(g, |prev| prev.weakest(g)),
             );
         }
-        // Costs/latency/tokens accrue even for an self.errored (no-candidate) case — the calls still
+        // Costs/latency/tokens accrue even for an errored (no-candidate) case — the calls still
         // burned tokens and $ before the sampling loop broke.
         self.gen_cost += cell.gen_cost;
         self.gen_tokens += cell.gen_tokens;
@@ -111,7 +127,7 @@ impl TargetAcc {
 
         let n = cell.cand_scores.len() as f64;
         let case_score = cell.cand_scores.iter().sum::<f64>() / n;
-        // A case self.passes when the majority of its candidates did.
+        // A case passes when the majority of its candidates did.
         let mut case_pass = (cell.cand_passes as f64 / n) >= 0.5;
         // The rubric has had its say; now this target's service limits do. A case that answered
         // well but cost or took more than the configuration is allowed to is a failure of the
@@ -198,7 +214,7 @@ impl TargetAcc {
             cell.cand_scores.len(),
         );
         // Per-case judge verdict → /v1/scores (queryable per case, not just the run aggregate),
-        // carrying the merged provenance of every candidate self.judged for this cell rather than a
+        // carrying the merged provenance of every candidate judged for this cell rather than a
         // free-text "k=0.82 …" restatement of numbers already in `value`.
         let mut detail = merge_details(&cell.cand_details);
         detail.generation = facts;

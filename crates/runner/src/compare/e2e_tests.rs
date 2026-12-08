@@ -2,9 +2,7 @@
 //! HTTP-kind targets, so the annotator call sites inside the run are reached by the real code path
 //! instead of every test calling `annotate_*` directly.
 
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use clap::Parser;
 use serde_json::{json, Value};
@@ -14,96 +12,10 @@ use lighttrack_engine::EngineConfig;
 
 use super::params::CompareParams;
 use super::run::{compare_matrix, Outcome};
+use super::stub::{serve, Posts};
 use crate::cli::Cli;
 use crate::runctl::RunControl;
 use crate::targets::ResolvedTarget;
-
-type Posts = Arc<Mutex<Vec<(String, Value)>>>;
-
-fn read_request(s: &mut TcpStream) -> Option<(String, String, Vec<u8>)> {
-    let mut buf = Vec::new();
-    let mut chunk = [0u8; 4096];
-    let head_end = loop {
-        let n = s.read(&mut chunk).ok()?;
-        if n == 0 {
-            return None;
-        }
-        buf.extend_from_slice(&chunk[..n]);
-        if let Some(p) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-            break p + 4;
-        }
-    };
-    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
-    let len = head
-        .lines()
-        .find_map(|l| {
-            let (k, v) = l.split_once(':')?;
-            k.eq_ignore_ascii_case("content-length")
-                .then(|| v.trim().parse::<usize>().ok())?
-        })
-        .unwrap_or(0);
-    while buf.len() < head_end + len {
-        let n = s.read(&mut chunk).ok()?;
-        if n == 0 {
-            break;
-        }
-        buf.extend_from_slice(&chunk[..n]);
-    }
-    let mut first = head.lines().next()?.split_whitespace();
-    let (method, path) = (first.next()?.to_string(), first.next()?.to_string());
-    Some((method, path, buf[head_end..].to_vec()))
-}
-
-fn answer(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
-    let body: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
-    match (method, path) {
-        ("GET", "/v1/rubrics/rub") => json!({
-            "id": "rub", "project_id": "p", "name": "hit",
-            "dimensions": [{ "key": "hit", "description": "contains the reference", "kind": "contains" }],
-        }),
-        ("GET", "/v1/prices") => json!([]),
-        ("GET", _) => json!([]),
-        // `strong` answers every case; `weak` only the easy ones — so the tiers separate them.
-        ("POST", "/t/strong") | ("POST", "/t/weak") => {
-            let input = body["input"].as_str().unwrap_or("");
-            let expected = body["expected"].as_str().unwrap_or("");
-            let right = path == "/t/strong" || input.contains("easy");
-            let cost = if path == "/t/strong" { 0.004 } else { 0.001 };
-            json!({
-                "output": if right { expected } else { "nope" },
-                "cost_usd": cost, "latency_ms": if path == "/t/strong" { 200 } else { 50 },
-            })
-        }
-        ("POST", p) => {
-            posts.lock().unwrap().push((p.to_string(), body));
-            json!({})
-        }
-        _ => Value::Null,
-    }
-}
-
-fn serve(posts: Posts) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
-    let base = format!("http://{}", listener.local_addr().expect("addr"));
-    std::thread::spawn(move || {
-        for conn in listener.incoming().flatten() {
-            let posts = posts.clone();
-            std::thread::spawn(move || {
-                let mut conn = conn;
-                let Some((m, p, body)) = read_request(&mut conn) else {
-                    return;
-                };
-                let out = answer(&m, &p, &body, &posts).to_string();
-                let _ = write!(
-                    conn,
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}",
-                    out.len()
-                );
-            });
-        }
-    });
-    base
-}
 
 #[test]
 fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {

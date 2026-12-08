@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use lighttrack_core::{Benchmark, BenchmarkCase, ModelPriceRow, Rubric, ScoreDetail};
 use lighttrack_engine::{Determinism, EngineConfig};
 
-use super::health::{Admit, TargetHealth};
+use super::health::{Admit, Latch, TargetHealth};
 use crate::bench::judge_output;
 use crate::budget::Budget;
 use crate::case_spend::GenSpend;
@@ -56,6 +56,12 @@ pub(super) struct Cell {
     /// was open. Recorded, never silent: an operator watching traffic climb against a provider
     /// their dashboard shows as open needs the line that says the empty-set rule fired.
     pub(super) breaker_override: bool,
+    /// Set when this cell's own generation failed with a class that is not health evidence (refused
+    /// configuration, spent seat), or when the cell was skipped because an earlier cell latched
+    /// the target. Carries the reason either way.
+    pub(super) latch: Option<Latch>,
+    /// True when the cell was skipped because of [`Cell::latch`] (implies `skipped`).
+    pub(super) latched_skip: bool,
 }
 
 /// What one cell needs from the run, borrowed: the fixed inputs of every `(target, case)` call.
@@ -117,6 +123,8 @@ pub(super) fn compute_cell(
         skipped: false,
         filtered: false,
         breaker_override: false,
+        latch: None,
+        latched_skip: false,
     };
     // Both stop conditions are checked HERE — at a case boundary, before the first paid call of this
     // cell: the operator's dollar ceiling, and an operator-requested cancellation. Neither ever
@@ -126,6 +134,13 @@ pub(super) fn compute_cell(
         if budget.exhausted() {
             budget.halt();
         }
+        cell.skipped = true;
+        return cell;
+    }
+    // A refused or exhausted target is not retried into a breaker: it is reported as what it is.
+    if let Some(l) = health.latched(ti) {
+        cell.latch = Some(l);
+        cell.latched_skip = true;
         cell.skipped = true;
         return cell;
     }
@@ -147,7 +162,7 @@ pub(super) fn compute_cell(
     // so we sample and stamp the run `sampled` rather than quietly claiming reproducibility.
     let pin = ng == 1;
     // Only this — the target's own call failing — is evidence about the target's health.
-    let mut generation_failed = false;
+    let mut generation_failed: Option<(lighttrack_engine::FailureClass, String)> = None;
     for _ in 0..ng {
         // The target decides how it generates: a model call with the RESOLVED prompt (not the
         // target's stored literal), or a POST to the operator's own endpoint.
@@ -155,7 +170,7 @@ pub(super) fn compute_cell(
             Ok(g) => g,
             Err(e) => {
                 cell.error_msg = Some(format!("generation error — {e}"));
-                generation_failed = true;
+                generation_failed = Some((e.class(), e.to_string()));
                 break;
             }
         };
@@ -227,6 +242,12 @@ pub(super) fn compute_cell(
     // Charge the run's ledger with what this cell actually cost, including the spend of a cell that
     // errored part-way: those calls were paid for too.
     budget.spend(cell.gen_cost + cell.judge_cost);
-    health.record(ti, generation_failed);
+    match &generation_failed {
+        Some((class, detail)) => {
+            cell.latch = Latch::of(class, detail);
+            health.record_failure(ti, class, detail);
+        }
+        None => health.record(ti, false),
+    }
     cell
 }

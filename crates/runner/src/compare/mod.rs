@@ -20,11 +20,15 @@ mod run;
 mod summary;
 
 #[cfg(test)]
+mod class_tests;
+#[cfg(test)]
 mod e2e_tests;
 #[cfg(test)]
 mod matrix_tests;
 #[cfg(test)]
 mod render_tests;
+#[cfg(test)]
+mod stub;
 
 use anyhow::Result;
 

@@ -26,6 +26,7 @@ mod anthropic_api;
 pub mod chat;
 pub mod codex;
 pub mod endpoint_probe;
+mod failure;
 mod family;
 mod fence;
 pub mod http_target;
@@ -45,6 +46,7 @@ use thiserror::Error;
 
 pub use chat::{supports_tools, ChatOutcome, ChatRequest, ChatRole, ChatTurn};
 pub use endpoint_probe::{probe_openai_base, OPENAI_BASE_ENV};
+pub use failure::{names_spent_quota, names_spent_seat, FailureClass, Refusal};
 pub use family::{model_family, same_family};
 pub use http_target::{generate_http, HttpTargetRequest, HttpTargetResponse, HttpTargetUsage};
 pub use invocation::{
@@ -107,6 +109,15 @@ pub enum EngineError {
         remaining_secs: f64,
         attempts: u32,
     },
+    /// The seat's quota is spent or the seat is logged out, as the provider's CLI said in prose.
+    /// Not retryable: a usage limit does not clear in the retry ladder's few hundred milliseconds,
+    /// and the two further attempts the old `RateLimited` mapping bought were paid failures.
+    #[error("{who} seat exhausted: {detail}")]
+    SeatExhausted { who: String, detail: String },
+    /// This target's configuration cannot be run at all — see [`Refusal`]. Raised before any paid
+    /// call, not retryable, and not evidence about the provider's health.
+    #[error("{detail}")]
+    Refused { kind: Refusal, detail: String },
     /// HTTP 5xx — retryable.
     #[error("{who} server error (HTTP {status})")]
     ServerError { who: String, status: u16 },

@@ -121,10 +121,9 @@ ones after the dataset has moved on.
 - CLI: `lt datasets items <id> [--difficulty hard]` and `lt datasets add <id> --input … [--difficulty
   hard]`. MCP: the tier is an argument of `add_dataset_item` and `list_dataset_items`.
 
-**Not yet done.** `runner/compare.rs` does not stratify a report by tier, so a benchmark still
-reports one mean over a mixed corpus. Per-tier reporting — *which* rungs a target clears, and which
-rungs are saturated and therefore carrying no information — is the payoff, and it is a later change.
-This milestone is the axis it needs: the tier exists, persists, round-trips and is queryable.
+**Per-tier reporting is done** (§2c): compare stratifies each target's report by tier and prints
+the cross-target `tier_discrimination` verdict. This milestone is the axis it reads: the tier exists,
+persists, round-trips and is queryable.
 
 ## 2. Multi-provider / multi-prompt comparison  (#2)
 A benchmark defines a **matrix** of targets = `{providers × models} × {prompt variants}`. For each
@@ -1153,6 +1152,23 @@ A queued benchmark is paid, long-running work, so it is stoppable and observable
   `worker lost: …` error) · `failures` (runs that actually reported an error). **`failures` is the
   retry budget**, so three crashes no longer permanently fail a job with the crash recorded as its
   error; and `benchmark failure: …` vs `worker lost: …` tells an operator which one happened.
+
+- **Failure classes in compare.** A failed generation is classified once, by the engine
+  (`EngineError::class()`, `FailureClass`), and the same classifier drives the gateway's failover.
+  Only one class is evidence about a provider's health:
+  - **Refused** — the target's configuration cannot run (an effort the adapter cannot express, a
+    missing credential, no adapter for the provider). Latched on the **first** failure: no retry, no
+    breaker, the remaining cases are not attempted, and the run report carries
+    `refused: {kind, detail}` and `latched_cases`. The printed row says `REFUSED`.
+  - **Exhausted** — the seat or quota is spent (usage limit, a rate limit that outlived the engine's
+    retry ladder, a logged-out CLI). Latched the same way and reported as `exhausted: {wait_secs,
+    detail}` with the provider's stated wait when it gave one (`null` when it did not). A Codex
+    "usage limit" is not retried as transient.
+  - **Transient / terminal** — a call failed for a reason that may repeat (5xx, timeout, an
+    unparseable endpoint body). These, and only these, feed the per-target breaker: after 3
+    consecutive failures it opens and the row prints `HEALTH FILTER` (`health_filtered_cases`).
+  A refused or exhausted row is `partial`, never a verdict, and is counted apart from budget halts
+  and health-filtered cells so none of the three reads as another.
 
 ### 4c. Leases: is the holder still alive, and may it still write?
 

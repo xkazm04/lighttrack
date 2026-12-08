@@ -166,6 +166,30 @@ mod tests {
         assert_eq!(calls.get(), 3, "should retry twice then succeed");
     }
 
+    /// A spent seat and a refused configuration are answers, not weather: one attempt each, never
+    /// the two paid retries a transient failure gets.
+    #[test]
+    fn a_spent_seat_and_a_refusal_are_not_retried() {
+        for err in [
+            || EngineError::SeatExhausted {
+                who: "codex".into(),
+                detail: "You've hit your usage limit.".into(),
+            },
+            || EngineError::Refused {
+                kind: crate::Refusal::EffortUnsupported,
+                detail: "no".into(),
+            },
+        ] {
+            let calls = Cell::new(0u32);
+            let out: Result<u32> = with_retry(|| {
+                calls.set(calls.get() + 1);
+                Err(err())
+            });
+            assert!(out.is_err());
+            assert_eq!(calls.get(), 1);
+        }
+    }
+
     #[test]
     fn stops_at_max_tries() {
         let calls = Cell::new(0u32);

@@ -5,6 +5,7 @@ use lighttrack_core::{family_of, BenchTarget, ProviderFamily};
 use super::acc::TargetAcc;
 use super::claim::r3;
 use super::finish::Verdict;
+use super::health::Latch;
 use super::matrix::MatrixAcc;
 use super::params::RunCtx;
 use crate::http::post;
@@ -68,11 +69,14 @@ impl TargetAcc {
             // answerable from the run alone.
             "partial": self.skipped > 0,
             "cancelled": cancelled,
-            "budget_halted": self.skipped > self.filtered && !cancelled,
+            "budget_halted": self.skipped > self.filtered + self.latched_skips && !cancelled,
             "skipped_cases": self.skipped,
             // Rendered as distinctly as `partial` and `budget_halted`: a missing row because the
             // provider was down must not read like a missing row because the money ran out.
             "health_filtered_cases": self.filtered,
+            // A refused configuration or a spent seat is reported as itself, never folded into the
+            // health filter: the first is a fact about the target, the second about its allowance.
+            "latched_cases": self.latched_skips,
             "breaker_overrides": self.overrides,
             "cases_planned": n_c,
             "budget_limit_usd": budget.limit_usd(),
@@ -89,10 +93,20 @@ impl TargetAcc {
             report["limit_breach_cases"] = json!(self.limit_breach_cases);
             report["limits_unchecked_cases"] = json!(self.limits_unchecked_cases);
         }
+        match &self.latch {
+            Some(Latch::Refused { kind, detail }) => {
+                report["refused"] = json!({ "kind": kind.as_str(), "detail": detail });
+            }
+            Some(Latch::Exhausted { wait, detail }) => {
+                report["exhausted"] =
+                    json!({ "wait_secs": wait.map(|w| w.as_secs()), "detail": detail });
+            }
+            None => {}
+        }
         report["gen_output_tokens"] = json!(out_tokens);
         report["reasoning_tokens"] = json!(reasoning_tokens);
         report["thinking_basis"] = json!(thinking_basis.map(|b| b.as_str()));
-        // Stamped only on the mx.rows that actually went through the probed endpoint: a matrix that
+        // Stamped only on the rows that actually went through the probed endpoint: a matrix that
         // compares a local runtime against Anthropic must not label the Anthropic row with the
         // local endpoint's identity. Absent key = operator-asserted, which is what every row
         // carried before this existed.
@@ -122,7 +136,7 @@ impl TargetAcc {
         // Where this target found work to do, in its own tokens rather than in the operator's
         // grades — persisted beside the per-tier means for the same readers.
         annotate_thinking_tiers(&mut report, &self.case_spends, case_tiers, thinking_basis);
-        // This target's rung of the mx.ladder, if it declared one.
+        // This target's rung of the ladder, if it declared one.
         if let (true, Some(effort)) = (t.kind.is_model(), t.resolved_effort()) {
             let prompt = rt
                 .content

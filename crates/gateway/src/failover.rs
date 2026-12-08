@@ -1,13 +1,16 @@
 //! Walk a route's chain until one target answers.
 //!
 //! The question each failure asks is "would the *next seat* answer?", not "should we retry?" —
-//! the engine already retried what was worth retrying. Three answers:
+//! the engine already retried what was worth retrying. Four answers:
 //!
 //! - **Exhausted**: the seat itself is spent (a usage limit, a logged-out CLI). Try the next
 //!   target *and* hold this seat out of the chain for a while, so the following calls skip
 //!   straight to the fallback instead of paying a failed attempt each.
 //! - **Transient**: this call failed for a reason another seat would not share (5xx, timeout, a
 //!   crashed child). Try the next target; no hold.
+//! - **Refused**: this target cannot run the request as configured (an effort its adapter cannot
+//!   express, no API key, no adapter). Try the next target; no hold. A refusal of the *request's*
+//!   contract (tools on a single-prompt provider) is not this: it stays terminal.
 //! - **Terminal**: the request itself is the problem (a rejected schema, an unparseable envelope).
 //!   Another seat would fail the same way, and trying it would spend a second seat on one bad
 //!   request. Stop and report.
@@ -16,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use lighttrack_engine::{ChatOutcome, ChatRequest, EngineError};
+use lighttrack_engine::{ChatOutcome, ChatRequest, EngineError, FailureClass};
 
 use crate::cooldown::Cooldowns;
 use crate::generator::Generator;
@@ -26,6 +29,10 @@ use crate::target::Target;
 pub enum Verdict {
     Exhausted(Duration),
     Transient,
+    /// This target's configuration cannot run (unsupported effort, missing credential, no
+    /// adapter) — a fact about the target, not the request, so the next target may well answer.
+    /// No hold: the seat is not spent, it is unconfigured.
+    Refused,
     Terminal,
 }
 
@@ -34,50 +41,20 @@ impl Verdict {
         match self {
             Verdict::Exhausted(_) => "exhausted",
             Verdict::Transient => "transient",
+            Verdict::Refused => "refused",
             Verdict::Terminal => "terminal",
         }
     }
 }
 
-/// Phrases a CLI prints on stderr when the seat, not the call, is the problem. `claude -p` exits
-/// non-zero with prose rather than a typed status, so this is the one place a string is read.
-const SEAT_PHRASES: [&str; 6] = [
-    "usage limit",
-    "rate limit",
-    "limit reached",
-    "out of extra usage",
-    "not logged in",
-    "please run /login",
-];
-
+/// The engine's classifier ([`EngineError::class`]) read as a failover decision. Seat phrases live
+/// there, once, so the gateway and the benchmark runner cannot disagree about a spent seat.
 pub fn classify(err: &EngineError, default_hold: Duration) -> Verdict {
-    match err {
-        EngineError::RateLimited { retry_after, .. } => {
-            Verdict::Exhausted(retry_after.unwrap_or(default_hold))
-        }
-        EngineError::OverBudgetWait { asked_secs, .. } => {
-            Verdict::Exhausted(Duration::from_secs_f64(asked_secs.max(1.0)))
-        }
-        EngineError::Auth { .. } => Verdict::Exhausted(default_hold),
-        EngineError::NonZero { stderr, .. } => {
-            let lower = stderr.to_ascii_lowercase();
-            if SEAT_PHRASES.iter().any(|p| lower.contains(p)) {
-                Verdict::Exhausted(default_hold)
-            } else {
-                Verdict::Transient
-            }
-        }
-        EngineError::ServerError { .. }
-        | EngineError::Timeout { .. }
-        | EngineError::Http { .. }
-        | EngineError::EmptyCompletion { .. }
-        | EngineError::Spawn { .. } => Verdict::Transient,
-        EngineError::BadRequest { .. }
-        | EngineError::Truncated { .. }
-        | EngineError::Posture(_)
-        | EngineError::Parse(_)
-        | EngineError::Json(_)
-        | EngineError::Other(_) => Verdict::Terminal,
+    match err.class() {
+        FailureClass::Refused(_) => Verdict::Refused,
+        FailureClass::Exhausted { wait } => Verdict::Exhausted(wait.unwrap_or(default_hold)),
+        FailureClass::Transient => Verdict::Transient,
+        FailureClass::Terminal => Verdict::Terminal,
     }
 }
 

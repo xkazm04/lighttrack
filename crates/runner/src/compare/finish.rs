@@ -2,7 +2,7 @@ use lighttrack_core::BenchTarget;
 
 use super::acc::TargetAcc;
 use super::claim::halt_status;
-use super::health::OPEN_AFTER_FAILURES;
+use super::health::{Latch, OPEN_AFTER_FAILURES};
 use super::matrix::MatrixAcc;
 use super::params::RunCtx;
 use super::row::LeaderboardRow;
@@ -109,11 +109,27 @@ impl TargetAcc {
                 e.reason()
             ));
         }
-        // A budget-halted target self.judged only part of its cases, so its mean is a mean over whatever
+        // A budget-halted target judged only part of its cases, so its mean is a mean over whatever
         // the money reached — it must never be published under a verdict vocabulary that reads as a
         // completed run. `partial` is that honest status (the `--gate` contract treats it as
         // unverified, like `no_baseline`).
         let status = halt_status(cancelled, self.skipped, sig.status);
+        match &self.latch {
+            Some(Latch::Refused { kind, detail }) => println!(
+                "  REFUSED ({}): this target's configuration cannot run — {detail}. {} of {n_c}                  case(s) were not attempted after the first refusal. This says nothing about the                  provider's health and no breaker was involved; fix or drop the target and re-run.",
+                kind.as_str(),
+                self.latched_skips,
+            ),
+            Some(Latch::Exhausted { wait, detail }) => println!(
+                "  EXHAUSTED: this target's seat is spent — {detail}. {} of {n_c} case(s) were not                  attempted after the first exhausted call. Provider-stated wait: {}. This row is                  PARTIAL because the allowance ran out, not because the provider was down or the                  target scored badly; re-run once it resets.",
+                self.latched_skips,
+                wait.map_or_else(
+                    || "none stated".to_string(),
+                    |w| format!("{}s", w.as_secs())
+                ),
+            ),
+            None => {}
+        }
         if self.filtered > 0 {
             println!(
                 "  HEALTH FILTER: {filtered} of {n_c} case(s) were never run — this target failed \
@@ -129,9 +145,9 @@ impl TargetAcc {
                  a partial outage into a total one, and only allowed traffic can ever close a breaker."
             );
         }
-        // Budget/cancel skips are what the two lines below are about; a health-self.filtered cell has
-        // already reported itself.
-        let halted = self.skipped - self.filtered;
+        // Budget/cancel skips are what the two lines below are about; a health-filtered cell has
+        // already reported it
+        let halted = self.skipped - self.filtered - self.latched_skips;
         if halted > 0 && cancelled {
             println!(
                 "  CANCELLED: {halted} of {n_c} case(s) were never run — an operator stopped this \
@@ -146,7 +162,7 @@ impl TargetAcc {
             );
         }
         if let (Some(d), Some(p)) = (sig.mean_delta, sig.p_value) {
-            // `n` here is the PAIRED n — the cases both runs self.judged — not `summary.n`, this run's
+            // `n` here is the PAIRED n — the cases both runs judged — not `summary.n`, this run's
             // own case count. The two are the same number only when neither run lost a case, and
             // printing the larger one beside a paired p overstates exactly the evidence the p rests
             // on. Anything dropped is named on the next line rather than left as a smaller number.
