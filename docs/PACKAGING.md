@@ -47,8 +47,11 @@ compile-checked query layer — so a single `SqlStore` adapter covers ~80% of th
 - Booleans/ints: normalize at the adapter boundary (we already map `bool ↔ INTEGER`).
 
 ### 1.3 DSN-driven selection + auto-migrate
-- `LIGHTTRACK_DATABASE_URL` scheme picks the backend: `sqlite://./data/lt.db`,
-  `postgres://user:pass@host/db`, `duckdb://…`, `bigquery://project/dataset`.
+- `LIGHTTRACK_DATABASE_URL` scheme picks the backend: `sqlite://./data/lt.db` (or unset → SQLite at
+  `LIGHTTRACK_DB`), `postgres://user:pass@host/db` (or `postgresql://`), `firestore://<project>`.
+  **Any other scheme refuses to boot** (`crates/api/src/store_select.rs`): `duckdb://` and
+  `bigquery://` are planned, not implemented, and a URL the service will not honour must never fall
+  through to a default SQLite file.
 - **Auto-run migrations on startup** (idempotent) so a user points at an empty DB and it just works.
 - Migrations: a `migrations/` dir applied by `sqlx migrate` (or `refinery`) for SQL dialects; the
   BigQuery DDL (`schema/bigquery`) stays separate, as today.

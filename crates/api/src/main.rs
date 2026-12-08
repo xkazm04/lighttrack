@@ -259,6 +259,7 @@ mod scores_review;
 mod shed;
 mod state;
 mod storage;
+mod store_select;
 mod traces;
 mod use_case_evidence;
 mod use_cases;
@@ -368,15 +369,14 @@ async fn main() -> anyhow::Result<()> {
         .filter(|s| !s.is_empty());
     let relay_flat_cost = state::env_parsed("LIGHTTRACK_RELAY_FLAT_COST_USD", 1.0_f64);
 
-    // Backend selection: LIGHTTRACK_DATABASE_URL=postgres://... → Postgres; else SQLite at LIGHTTRACK_DB.
-    let database_url = std::env::var("LIGHTTRACK_DATABASE_URL")
-        .ok()
-        .filter(|s| !s.is_empty());
-    let backend = match database_url.as_deref() {
-        Some(u) if u.starts_with("postgres") => "postgres",
-        Some(u) if u.starts_with("firestore") => "firestore",
-        _ => "sqlite",
-    };
+    // Backend selection (store_select): postgres:// → Postgres, firestore… → Firestore, sqlite://<path>
+    // or unset → SQLite; any other scheme refuses to boot rather than silently opening LIGHTTRACK_DB.
+    let target = store_select::select(
+        std::env::var("LIGHTTRACK_DATABASE_URL").ok().as_deref(),
+        &db,
+    )
+    .map_err(anyhow::Error::msg)?;
+    let backend = target.backend();
 
     // The Postgres store calls `block_on` internally, which panics if run on the async main thread.
     // Do the connect + seeding on a blocking thread; the request handlers already use spawn_blocking.
@@ -388,14 +388,14 @@ async fn main() -> anyhow::Result<()> {
     );
     let (store, book, price_posture, project_policies) = tokio::task::spawn_blocking(
         move || -> anyhow::Result<StartupState> {
-            let store: Arc<dyn Store + Send + Sync> = match &database_url {
-                Some(url) if url.starts_with("postgres") => {
+            let store: Arc<dyn Store + Send + Sync> = match &target {
+                store_select::StoreTarget::Postgres(url) => {
                     Arc::new(lighttrack_store_pg::PgStore::connect(url)?)
                 }
-                Some(url) if url.starts_with("firestore") => {
+                store_select::StoreTarget::Firestore(url) => {
                     Arc::new(lighttrack_store_firestore::FirestoreStore::connect(url)?)
                 }
-                _ => Arc::new(SqliteStore::open(&db)?),
+                store_select::StoreTarget::Sqlite(path) => Arc::new(SqliteStore::open(path)?),
             };
 
             // Seed the price book from pricing.json on first run; thereafter the DB is the source of truth.
