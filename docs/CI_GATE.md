@@ -27,12 +27,16 @@ run-level verdict to a process exit code:
 
 | exit code | verdict       |
 |-----------|---------------|
-| `0`       | `passed`      |
+| `0`       | `passed` (the only status that exits 0) |
 | `3`       | `regressed`   |
-| `4`       | `no_baseline` |
+| `4`       | `no_baseline`, `partial`, `aborted`, `cancelled`, and any unknown or empty status |
 
-`no_baseline` gets its own code so CI can treat "unverified" differently from a real regression
-(e.g. warn instead of hard-fail). In compare mode the exit code reflects the **aggregate** verdict
+Exit `4` means **unverified**: `no_baseline` has nothing to gate against; `partial` means the run
+did not judge every case — it was halted by `--max-cost`, or at least one case got no verdict (the
+judge call failed, its output was unparseable, or a gating dimension could not be measured), and a
+mean over the rest says nothing about those; `aborted` is a run the cost pre-flight refused to
+start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
+regression (e.g. warn instead of hard-fail). In compare mode the exit code reflects the **aggregate** verdict
 across all targets (`regressed` if any target regressed).
 
 ```bash

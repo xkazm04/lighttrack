@@ -478,7 +478,7 @@ pub(crate) fn run_simple(
     }
     let mut report = json!({
         "mode": "simple", "score_post_failures": score_post_failures,
-        "cancelled": cancelled, "partial": cancelled, "cases_planned": n_cases,
+        "cancelled": cancelled, "partial": cancelled || tally.cases() > 0, "cases_planned": n_cases,
     });
     tally.stamp(&mut report, unscored_cost);
     attach_cases(&mut report, "cases", case_reports);

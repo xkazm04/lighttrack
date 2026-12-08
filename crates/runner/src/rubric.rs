@@ -406,9 +406,9 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     let summary = Summary::of(&scores);
     let (verdict_status, scalar_fallback) = significance_verdict(bench.baseline_score, &summary);
     // A cancelled run judged only part of its dataset — it never reads as a finished one. Nor does a
-    // run with an unverified case: a gating dimension that never ran left that case without a
-    // verdict, and a mean over the rest says nothing about it (the gate reads `partial` as unverified).
-    let unverified_run = tally.unverified > 0;
+    // run with any case lacking a verdict (call-failed, unparseable, unverified): a mean over the
+    // rest says nothing about it (the gate reads `partial` as unverified).
+    let unverified_run = tally.cases() > 0;
     let status = tally.run_status(cancelled, verdict_status);
 
     let mut report = json!({

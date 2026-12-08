@@ -73,12 +73,14 @@ impl FailTally {
         self.screened_cases += u32::from(o.screened.is_some());
     }
 
-    /// The run's status: `cancelled` wins, then `partial` when any case is unverified (a gating
-    /// dimension that never ran — the mean over the rest says nothing about it), else the verdict.
+    /// The run's status: `cancelled` wins, then `partial` when ANY case has no verdict — call-failed,
+    /// unparseable or unverified. A mean over the cases that did get one says nothing about the rest
+    /// (9 of 10 failing used to let the 1 survivor decide `passed`; all failing read as a scalar
+    /// `regressed` over zero judged cases), so the run is never published under a verdict.
     pub(crate) fn run_status(&self, cancelled: bool, verdict: &'static str) -> &'static str {
         if cancelled {
             "cancelled"
-        } else if self.unverified > 0 {
+        } else if self.cases() > 0 {
             "partial"
         } else {
             verdict
@@ -173,15 +175,16 @@ mod tests {
     }
 
     #[test]
-    fn an_unverified_case_keeps_the_run_from_reading_green() {
-        let mut t = FailTally::default();
-        assert_eq!(t.run_status(false, "pass"), "pass");
-        t.record(&failed(FailKind::Unparseable));
-        assert_eq!(t.run_status(false, "pass"), "pass");
-        t.record(&failed(FailKind::Unverified));
-        assert_eq!(t.run_status(false, "pass"), "partial");
-        assert_eq!(t.run_status(false, "regressed"), "partial");
-        assert_eq!(t.run_status(true, "pass"), "cancelled");
+    fn a_case_without_a_verdict_keeps_the_run_from_reading_green() {
+        for kind in [FailKind::Unparseable, FailKind::Unverified, FailKind::Call] {
+            let mut t = FailTally::default();
+            assert_eq!(t.run_status(false, "passed"), "passed");
+            t.record(&failed(kind));
+            assert_eq!(t.run_status(false, "passed"), "partial");
+            assert_eq!(t.run_status(false, "regressed"), "partial");
+            assert_eq!(t.run_status(false, "no_baseline"), "partial");
+            assert_eq!(t.run_status(true, "passed"), "cancelled");
+        }
     }
 
     #[test]
