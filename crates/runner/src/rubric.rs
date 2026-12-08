@@ -7,26 +7,31 @@ use serde_json::{json, Value};
 
 use lighttrack_core::{Benchmark, BenchmarkCase, ModelPriceRow, Rubric, ScoreKind};
 use lighttrack_engine::{
-    parse_judge_spec, run_rubric_judge, run_text, Determinism, EngineConfig, RubricOutcome,
+    parse_judge_spec, run_rubric_judge_accounted, run_text, Determinism, EngineConfig, Failed,
+    RubricOutcome,
 };
 
 use std::collections::BTreeSet;
+
+mod tally;
 
 use crate::cli::Cli;
 use crate::http::{get, post};
 use crate::provenance::{rubric_detail, weakest_reasoning};
 use crate::stats::{annotate_significance, significance_verdict, Summary};
+use tally::FailTally;
+
 use crate::util::{
     add_price_warnings, cost_or_book, dim_mean, join_csv, now_ts, parallel_map, percentiles,
     stamp_determinism,
 };
 
-/// One case's judged result: no candidate output, a judged rubric outcome, or an unparseable judge
-/// response (carried as a message for the in-order skip log).
+/// One case's judged result: no candidate output, a judged rubric outcome, or a case that produced
+/// no verdict (carried with its kind and the spend of the calls it made, for the in-order skip log).
 pub(crate) enum CaseResult {
     NoOutput,
     Judged(Box<RubricOutcome>),
-    Errored(String),
+    Errored(Box<Failed>),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -80,10 +85,11 @@ pub(crate) fn run_rubric_benchmark(
     let mut latencies: Vec<u64> = Vec::new();
     let mut min_agreement = 1.0_f64;
     let mut failing: Vec<Value> = Vec::new();
-    // Cases whose judge output was wholly unparseable (skipped, never scored), and the running tally
-    // of individual self-consistency samples dropped from scored cases — kept out of the means so a
+    // Cases that produced no verdict (skipped, never scored), by kind, and the running tally of
+    // individual self-consistency samples dropped from scored cases — kept out of the means so a
     // flaky judge response never silently records a 0.0.
-    let (mut errored, mut sample_failures) = (0u32, 0u32);
+    let mut tally = FailTally::default();
+    let mut sample_failures = 0u32;
     // Verdicts the API refused/couldn't take — recorded on the run instead of scrolling past on stderr.
     let mut score_post_failures = 0u32;
     // Cases whose judged content tried to imitate a prompt boundary (neutralized by the engine's
@@ -109,7 +115,7 @@ pub(crate) fn run_rubric_benchmark(
             }
             let r = match &cases[i].output {
                 None => CaseResult::NoOutput,
-                Some(output) => match run_rubric_judge(
+                Some(output) => match run_rubric_judge_accounted(
                     engine,
                     &jp,
                     &jm,
@@ -121,7 +127,7 @@ pub(crate) fn run_rubric_benchmark(
                     1,
                 ) {
                     Ok(o) => CaseResult::Judged(Box::new(o)),
-                    Err(e) => CaseResult::Errored(e.to_string()),
+                    Err(f) => CaseResult::Errored(Box::new(f)),
                 },
             };
             ctl.tick(n_cases);
@@ -145,14 +151,19 @@ pub(crate) fn run_rubric_benchmark(
             }
             // Don't abort the whole run (or record a phantom 0.0) on one garbage judge response —
             // skip the case loudly so the scorecard's denominator stays honest.
-            CaseResult::Errored(e) => {
-                eprintln!("  case {} skipped — judge output unparseable: {e}", i + 1);
-                errored += 1;
+            CaseResult::Errored(f) => {
+                eprintln!(
+                    "  case {} skipped — {}: {f}",
+                    i + 1,
+                    FailTally::label(f.kind)
+                );
+                tally.record(&f);
                 continue;
             }
             CaseResult::Judged(o) => *o,
         };
         judged += 1;
+        tally.note_voids(&o);
         if o.parse_failures > 0 {
             sample_failures += o.parse_failures;
             eprintln!(
@@ -315,12 +326,7 @@ tokens and its scores are exactly reproducible."
                 .to_string(),
         );
     }
-    if errored > 0 || sample_failures > 0 {
-        recs.push(format!(
-            "Judge emitted unparseable output: {errored} case(s) skipped, {sample_failures} sample(s) \
-dropped. Check the judge model/prompt — these scores are absent, not failing."
-        ));
-    }
+    recs.extend(tally.notes(sample_failures));
     if injected > 0 {
         recs.push(format!(
             "{injected} case(s) contained content imitating a judge-prompt boundary (neutralized). \
@@ -391,13 +397,14 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
         "rubric": rubric.name, "threshold": rubric.threshold, "samples": samples,
         "overall_mean": mean, "pass_rate": pass_rate, "dimensions": dim_means,
         "weakest_dimension": weakest, "recommendations": recs,
-        "unparseable_cases": errored, "dropped_samples": sample_failures,
+        "dropped_samples": sample_failures,
         "injection_suspected_cases": injected, "score_post_failures": score_post_failures,
         "cancelled": cancelled, "partial": cancelled, "cases_planned": n_cases,
     });
     // Rubric mode judges outputs the caller supplied — it generates nothing, so the generation half
     // of the stamp is `null` rather than a claim. The headline `determinism` is unchanged for this
     // mode; only its shape is now shared with compare/pairwise.
+    tally.stamp(&mut report);
     stamp_determinism(&mut report, None, (judged > 0).then_some(determinism));
     // Bounded, with the truncation signal beside it — an unbounded array here is a report blob that
     // grows with the dataset. The complete per-case record is the run's scores.
@@ -409,11 +416,13 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     add_price_warnings(&mut report, &price_warnings);
 
     println!(
-        "\nscorecard: overall={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms  tokens={total_tokens}  unparseable={errored}  status={status}",
+        "\nscorecard: overall={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms  tokens={total_tokens}  no_verdict={}  voided_dims={}  status={status}",
         summary.stderr,
         summary.n,
         pass_rate * 100.0,
-        p50.unwrap_or(0)
+        p50.unwrap_or(0),
+        tally.cases(),
+        tally.voided_dimensions
     );
     print!("dimensions:");
     for d in &rubric.dimensions {

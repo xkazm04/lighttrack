@@ -5,6 +5,7 @@
 
 use serde_json::Value;
 
+use crate::judge::spend::Failed;
 use crate::prompts::build_repair_prompt;
 use crate::{Determinism, GenOutcome, Result};
 
@@ -94,6 +95,15 @@ impl<T> Parsed<T> {
         }
     }
 
+    /// This sample's billed usage, for callers that fold it into a case's spend.
+    pub(crate) fn spend(&self) -> crate::Spend {
+        crate::Spend {
+            cost_usd: self.cost_usd,
+            input_tokens: self.input_tokens,
+            output_tokens: self.output_tokens,
+        }
+    }
+
     /// Fold one provider call's cost/latency/tokens in. A repaired sample cost two calls; both are
     /// counted so the judge's true expense is never under-reported.
     fn record(&mut self, g: &GenOutcome) {
@@ -118,7 +128,7 @@ pub(crate) fn sample_parsed<T>(
     index: usize,
     prompt: &str,
     parse: impl Fn(&str) -> Result<T>,
-) -> Result<Parsed<T>> {
+) -> std::result::Result<Parsed<T>, Failed> {
     let mut acc = Parsed::empty();
 
     // First attempt: parse cleanly, or capture the malformed text for the repair re-ask.
@@ -134,7 +144,7 @@ pub(crate) fn sample_parsed<T>(
             }
         }
         Err(e) if e.is_empty_completion() => String::new(),
-        Err(e) => return Err(e),
+        Err(e) => return Err(e.into()),
     };
 
     // Repair re-ask: hand the bad output back and demand strict JSON, exactly once. The malformed
@@ -151,7 +161,8 @@ pub(crate) fn sample_parsed<T>(
             }
         }
         Err(e) if e.is_empty_completion() => acc.raw_failure = Some(malformed.clone()),
-        Err(e) => return Err(e),
+        // The first attempt was billed even though the repair died: that spend travels with the error.
+        Err(e) => return Err(Failed::with_spend(e, acc.spend())),
     }
     if acc.value.is_none() && acc.raw_failure.is_none() {
         acc.raw_failure = Some(malformed);

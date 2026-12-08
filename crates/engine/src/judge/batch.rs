@@ -29,7 +29,9 @@ use crate::prompts::{build_batch_rubric_prompt, BatchEntry, CASE_ID};
 use crate::scorers;
 use crate::{Determinism, EngineError, Result, RubricOutcome};
 
-use super::{aggregate, Generator, SampleDims};
+use super::aggregate::aggregate;
+use super::spend::{Failed, Spend};
+use super::{Generator, SampleDims};
 
 /// One case to judge. Borrowed: a batch is assembled per call and never outlives its cases.
 pub struct BatchCase<'a> {
@@ -113,13 +115,35 @@ pub fn run_rubric_batch(
     samples: u32,
     jobs: usize,
 ) -> Result<Vec<Result<RubricOutcome>>> {
-    let schema = crate::prompts::build_batch_rubric_schema(rubric);
-    let gen = super::provider_gen(cfg, provider, model, schema, samples);
-    batch_with(&gen, rubric, cases, model, samples, jobs)
+    run_rubric_batch_accounted(cfg, provider, model, rubric, cases, samples, jobs)
+        .map(|per_case| {
+            per_case
+                .into_iter()
+                .map(|r| r.map_err(|f| f.error))
+                .collect()
+        })
+        .map_err(|f| f.error)
 }
 
-/// Core of batched judging, split from [`run_rubric_batch`] so a fake [`Generator`] can exercise the
-/// split-and-aggregate path — including partial and misattributed responses — without live calls.
+/// [`run_rubric_batch`] whose failures — the batch's and each case's — carry the spend of the calls
+/// already made, so a caller totalling a run's cost does not lose a dead batch's tokens.
+#[allow(clippy::too_many_arguments)]
+pub fn run_rubric_batch_accounted(
+    cfg: &crate::EngineConfig,
+    provider: &str,
+    model: &str,
+    rubric: &Rubric,
+    cases: &[BatchCase<'_>],
+    samples: u32,
+    jobs: usize,
+) -> std::result::Result<Vec<std::result::Result<RubricOutcome, Failed>>, Failed> {
+    let schema = crate::prompts::build_batch_rubric_schema(rubric);
+    let gen = super::provider_gen(cfg, provider, model, schema, samples);
+    batch_accounted(&gen, rubric, cases, model, samples, jobs)
+}
+
+/// [`batch_accounted`] with the spend dropped from every error: the seam the pre-accounting tests drive.
+#[cfg(test)]
 pub(crate) fn batch_with(
     gen: &impl Generator,
     rubric: &Rubric,
@@ -128,6 +152,26 @@ pub(crate) fn batch_with(
     samples: u32,
     jobs: usize,
 ) -> Result<Vec<Result<RubricOutcome>>> {
+    batch_accounted(gen, rubric, cases, model, samples, jobs)
+        .map(|per_case| {
+            per_case
+                .into_iter()
+                .map(|r| r.map_err(|f| f.error))
+                .collect()
+        })
+        .map_err(|f| f.error)
+}
+
+/// Core of batched judging, split from [`run_rubric_batch`] so a fake [`Generator`] can exercise the
+/// split-and-aggregate path — including partial and misattributed responses — without live calls.
+pub(crate) fn batch_accounted(
+    gen: &impl Generator,
+    rubric: &Rubric,
+    cases: &[BatchCase<'_>],
+    model: &str,
+    samples: u32,
+    jobs: usize,
+) -> std::result::Result<Vec<std::result::Result<RubricOutcome, Failed>>, Failed> {
     // A batched case carries no evidence, so a `grounding` dimension is refused, never scored 0.
     super::grounding::grounding_dim(rubric, false)?;
     let n = cases.len();
@@ -148,37 +192,57 @@ pub(crate) fn batch_with(
     };
 
     // Each sample judges the whole batch once, with the cases rotated.
-    let batched: Vec<Result<Parsed<BatchDims>>> = pool::parallel_map(k, jobs, |s| {
-        let order = rotated(n, s);
-        let entries: Vec<BatchEntry<'_>> = order
-            .iter()
-            .map(|&i| BatchEntry {
-                id: ids[i].clone(),
-                input: cases[i].input,
-                expected: cases[i].expected,
-                output: cases[i].output,
+    let batched: Vec<std::result::Result<Parsed<BatchDims>, Failed>> =
+        pool::parallel_map(k, jobs, |s| {
+            let order = rotated(n, s);
+            let entries: Vec<BatchEntry<'_>> = order
+                .iter()
+                .map(|&i| BatchEntry {
+                    id: ids[i].clone(),
+                    input: cases[i].input,
+                    expected: cases[i].expected,
+                    output: cases[i].output,
+                })
+                .collect();
+            let prompt = build_batch_rubric_prompt(rubric, &entries);
+            let want = ids.clone();
+            sample_parsed(
+                |idx, p| gen.generate(idx, p),
+                s,
+                &prompt.text,
+                |raw| parse_batch(raw, rubric, &want),
+            )
+            .map(|mut p| {
+                // A fenced collision anywhere in the batch marks the whole batch: with N untrusted
+                // documents sharing one context, an injection attempt in any of them is a fact about
+                // every verdict that context produced, not just its own case's.
+                p.injection_suspected |= prompt.injection_suspected;
+                p
             })
-            .collect();
-        let prompt = build_batch_rubric_prompt(rubric, &entries);
-        let want = ids.clone();
-        sample_parsed(
-            |idx, p| gen.generate(idx, p),
-            s,
-            &prompt.text,
-            |raw| parse_batch(raw, rubric, &want),
-        )
-        .map(|mut p| {
-            // A fenced collision anywhere in the batch marks the whole batch: with N untrusted
-            // documents sharing one context, an injection attempt in any of them is a fact about
-            // every verdict that context produced, not just its own case's.
-            p.injection_suspected |= prompt.injection_suspected;
-            p
-        })
-    });
+        });
 
     // A provider/transport failure is not attributable to any one case, so it fails the batch and
     // the caller decides whether to retry those cases singly.
-    let batched: Vec<Parsed<BatchDims>> = batched.into_iter().collect::<Result<Vec<_>>>()?;
+    // Samples that finished before another died were billed all the same.
+    let mut lost = Spend::default();
+    let mut first: Option<Failed> = None;
+    let mut done: Vec<Parsed<BatchDims>> = Vec::with_capacity(k);
+    for r in batched {
+        match r {
+            Ok(p) => {
+                lost.add_parsed(&p);
+                done.push(p);
+            }
+            Err(f) => {
+                lost.add(&f.spend);
+                first = first.or(Some(f));
+            }
+        }
+    }
+    if let Some(f) = first {
+        return Err(Failed::new(f.error, f.kind, lost));
+    }
+    let batched = done;
 
     Ok((0..n)
         .map(|i| {

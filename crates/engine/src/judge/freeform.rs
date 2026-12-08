@@ -23,6 +23,7 @@ use crate::pool;
 use crate::prompts::Prompt;
 use crate::{Determinism, EngineConfig, EngineError, JudgeOutcome, Result};
 
+use super::spend::{FailKind, Failed, Spend};
 use super::{provider_gen, Generator};
 
 /// The pass threshold a freeform contract gets when the operator set none. Deliberately the *same*
@@ -156,7 +157,7 @@ fn freeform_sample(
     gen: &impl Generator,
     prompt: &str,
     index: usize,
-) -> Result<Parsed<JudgeVerdict>> {
+) -> std::result::Result<Parsed<JudgeVerdict>, Failed> {
     sample_parsed(|i, p| gen.generate(i, p), index, prompt, parse_verdict)
 }
 
@@ -206,13 +207,29 @@ pub fn run_freeform_judge(
     samples: u32,
     jobs: usize,
 ) -> Result<FreeformOutcome> {
+    run_freeform_judge_accounted(cfg, provider, model, contract, prompt, samples, jobs)
+        .map_err(|f| f.error)
+}
+
+/// [`run_freeform_judge`] whose failure carries the [`Spend`](super::spend::Spend) of the calls
+/// already made, so a caller recording what a run cost keeps the tokens a failed case burned.
+pub fn run_freeform_judge_accounted(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    contract: &FreeformContract,
+    prompt: &Prompt,
+    samples: u32,
+    jobs: usize,
+) -> std::result::Result<FreeformOutcome, Failed> {
     let schema = judge_verdict_schema();
     let gen = provider_gen(cfg, provider, model, schema, samples);
-    freeform_with(&gen, contract, prompt, model, samples, jobs)
+    freeform_accounted(&gen, contract, prompt, model, samples, jobs)
 }
 
 /// [`run_freeform_judge`] over an injected [`Generator`] — the seam the unit tests drive, so the
 /// pass/threshold, agreement and parse-failure math runs without a live provider call.
+#[cfg(test)]
 pub(crate) fn freeform_with(
     gen: &impl Generator,
     contract: &FreeformContract,
@@ -221,11 +238,38 @@ pub(crate) fn freeform_with(
     samples: u32,
     jobs: usize,
 ) -> Result<FreeformOutcome> {
+    freeform_accounted(gen, contract, prompt, model, samples, jobs).map_err(|f| f.error)
+}
+
+/// [`freeform_with`] keeping the spend on failure: the samples that finished before another died
+/// were billed, so they are folded into the error.
+pub(crate) fn freeform_accounted(
+    gen: &impl Generator,
+    contract: &FreeformContract,
+    prompt: &Prompt,
+    model: &str,
+    samples: u32,
+    jobs: usize,
+) -> std::result::Result<FreeformOutcome, Failed> {
     let k = samples.max(1) as usize;
-    let results: Vec<Parsed<JudgeVerdict>> =
-        pool::parallel_map(k, jobs, |i| freeform_sample(gen, &prompt.text, i))
-            .into_iter()
-            .collect::<Result<Vec<_>>>()?;
+    let mut lost = Spend::default();
+    let mut first: Option<Failed> = None;
+    let mut results: Vec<Parsed<JudgeVerdict>> = Vec::with_capacity(k);
+    for r in pool::parallel_map(k, jobs, |i| freeform_sample(gen, &prompt.text, i)) {
+        match r {
+            Ok(p) => {
+                lost.add_parsed(&p);
+                results.push(p);
+            }
+            Err(f) => {
+                lost.add(&f.spend);
+                first = first.or(Some(f));
+            }
+        }
+    }
+    if let Some(f) = first {
+        return Err(Failed::new(f.error, f.kind, lost));
+    }
     aggregate_freeform(&results, contract, prompt, model, k as u32)
 }
 
@@ -239,7 +283,7 @@ fn aggregate_freeform(
     prompt: &Prompt,
     model: &str,
     k: u32,
-) -> Result<FreeformOutcome> {
+) -> std::result::Result<FreeformOutcome, Failed> {
     let (mut total_cost, mut any_cost, mut max_latency, mut in_tok, mut out_tok) =
         (0.0_f64, false, 0_u64, 0_u64, 0_u64);
     let mut model_used = model.to_string();
@@ -289,12 +333,22 @@ fn aggregate_freeform(
             (v, mean)
         }
         _ => {
-            return Err(EngineError::Parse(
-                first_raw_failure
-                    .map(|raw| {
-                        format!("no parseable freeform judge sample; last raw output: {raw}")
-                    })
-                    .unwrap_or_else(|| "freeform judge produced no parseable samples".to_string()),
+            return Err(Failed::new(
+                EngineError::Parse(
+                    first_raw_failure
+                        .map(|raw| {
+                            format!("no parseable freeform judge sample; last raw output: {raw}")
+                        })
+                        .unwrap_or_else(|| {
+                            "freeform judge produced no parseable samples".to_string()
+                        }),
+                ),
+                FailKind::Unparseable,
+                Spend {
+                    cost_usd: any_cost.then_some(total_cost),
+                    input_tokens: in_tok,
+                    output_tokens: out_tok,
+                },
             ))
         }
     };

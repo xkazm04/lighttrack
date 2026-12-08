@@ -83,6 +83,7 @@ fn run(r: &Rubric, gen: &Scripted, samples: u32) -> Result<RubricOutcome> {
     };
     let prompt = build_rubric_prompt(r, "Tell me about Paris", None, output);
     judge_grounded_with(gen, r, &prompt, "fake-model", samples, 1, &[], Some(&g))
+        .map_err(|f| f.error)
 }
 
 fn dim<'a>(out: &'a RubricOutcome, key: &str) -> &'a crate::DimScore {

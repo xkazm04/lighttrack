@@ -252,12 +252,20 @@ fn exec_plus_llm() -> Rubric {
     }))
 }
 
-/// The heart of the rule: an outage must not become a heavily-weighted zero that drags the case
-/// down. The voided dimension leaves the denominator too, so the dimensions that *were* measured
-/// keep their relative weights.
+/// A voided dimension that does not gate (no floor) leaves the numerator and the denominator: an
+/// outage must not become a heavily-weighted zero that drags the case down, and the dimensions that
+/// *were* measured keep their relative weights.
 #[test]
-fn a_voided_dimension_leaves_the_numerator_and_the_denominator() {
-    let r = exec_plus_llm();
+fn a_voided_non_gating_dimension_leaves_the_numerator_and_the_denominator() {
+    let r = rubric(serde_json::json!({
+        "name": "codegen",
+        "threshold": 0.7,
+        "dimensions": [
+            { "key": "passes", "description": "", "weight": 3.0, "kind": "exec",
+              "check": { "image": "tag:x:v1", "cmd": "pytest -q", "write": "/work/s.py" } },
+            { "key": "idiomatic", "description": "", "weight": 1.0 }
+        ]
+    }));
     let prompt = build_rubric_prompt(&r, "q", None, "out");
     let out = judge_with(
         &FakeGen::new(&[r#"{"idiomatic":{"score":0.8,"reasoning":"fine"}}"#]),
@@ -268,7 +276,7 @@ fn a_voided_dimension_leaves_the_numerator_and_the_denominator() {
         1,
         &[voided("passes")],
     )
-    .expect("a voided dimension is not a failed case");
+    .expect("a voided non-gating dimension is not a failed case");
 
     assert!(
         (out.overall - 0.8).abs() < 1e-9,
@@ -278,14 +286,29 @@ fn a_voided_dimension_leaves_the_numerator_and_the_denominator() {
     assert!(out.pass, "0.8 clears the 0.7 threshold");
     let passes = &out.dimensions[0];
     assert!(passes.voided);
-    assert!(
-        !passes.floor_hit,
-        "a measurement that did not happen cannot breach a floor"
-    );
+    assert!(!passes.floor_hit);
     assert!(
         passes.reasonings[0].contains("unavailable"),
         "the audit trail says why"
     );
+}
+
+/// The defect this replaces: a **gating** dimension (one with a floor) that never ran used to leave
+/// the floor check and the denominator, so the case passed on the strength of its other dimensions.
+/// A floor says this dimension decides the verdict; "unavailable" is not "above it". The case has no
+/// verdict — an unverified error, never a pass and never a fabricated fail — and still reports what
+/// its calls cost.
+#[test]
+fn a_voided_gating_dimension_leaves_the_case_without_a_verdict() {
+    let r = exec_plus_llm();
+    let prompt = build_rubric_prompt(&r, "q", None, "out");
+    let det = [voided("passes")];
+    let gen = FakeGen::new(&[r#"{"idiomatic":{"score":0.95,"reasoning":"fine"}}"#]);
+    let err = judge_grounded_with(&gen, &r, &prompt, "fake-model", 1, 1, &det, None)
+        .expect_err("a gating dimension that never ran cannot pass");
+    assert_eq!(err.kind, crate::FailKind::Unverified);
+    let m = err.error.to_string();
+    assert!(m.contains("passes") && m.contains("no verdict"), "{m}");
 }
 
 /// The same rubric with the sandbox *working* and the candidate genuinely failing must still fail —

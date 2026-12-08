@@ -11,7 +11,9 @@
 
 use lighttrack_core::BenchmarkCase;
 use lighttrack_core::Rubric;
-use lighttrack_engine::{run_rubric_batch, run_rubric_judge, BatchCase, EngineConfig};
+use lighttrack_engine::{
+    run_rubric_batch_accounted, run_rubric_judge_accounted, BatchCase, EngineConfig,
+};
 
 use crate::rubric::CaseResult;
 use crate::runctl::RunControl;
@@ -179,14 +181,14 @@ pub(crate) fn judge_batched(
                 output: cases[i].output.as_deref().unwrap_or(""),
             })
             .collect();
-        let out = match run_rubric_batch(engine, jp, jm, rubric, &items, samples, 1) {
+        let out = match run_rubric_batch_accounted(engine, jp, jm, rubric, &items, samples, 1) {
             Ok(per_case) => group
                 .iter()
                 .zip(per_case)
                 .map(|(&i, r)| {
                     let cr = match r {
                         Ok(o) => CaseResult::Judged(Box::new(o)),
-                        Err(e) => CaseResult::Errored(e.to_string()),
+                        Err(f) => CaseResult::Errored(Box::new(f)),
                     };
                     (i, cr)
                 })
@@ -237,7 +239,7 @@ fn judge_one(
     let Some(output) = case.output.as_deref() else {
         return CaseResult::NoOutput;
     };
-    match run_rubric_judge(
+    match run_rubric_judge_accounted(
         engine,
         jp,
         jm,
@@ -249,7 +251,7 @@ fn judge_one(
         1,
     ) {
         Ok(o) => CaseResult::Judged(Box::new(o)),
-        Err(e) => CaseResult::Errored(e.to_string()),
+        Err(f) => CaseResult::Errored(Box::new(f)),
     }
 }
 

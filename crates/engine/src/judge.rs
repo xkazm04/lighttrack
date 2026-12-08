@@ -2,8 +2,6 @@
 //! generation — we ask for JSON (schema-enforced) and parse the verdict from the model's text — so
 //! any provider judges. Unparseable output triggers one repair re-ask before a sample is dropped.
 
-use std::collections::HashMap;
-
 use serde_json::Value;
 
 use lighttrack_core::Rubric;
@@ -13,10 +11,11 @@ use crate::pool;
 use crate::prompts::{build_rubric_prompt, build_rubric_schema, Prompt};
 use crate::scorers::{self, DetScore};
 use crate::{
-    Determinism, DimScore, EngineConfig, EngineError, GenOutcome, Result, RubricOutcome,
-    TextOutcome,
+    Determinism, EngineConfig, EngineError, GenOutcome, Result, RubricOutcome, TextOutcome,
 };
+use aggregate::aggregate;
 use grounding::Grounding;
+use spend::Failed;
 
 /// A seam over candidate generation. Production dispatches each judge sample to the configured
 /// provider/model; tests drive a deterministic fake. The `index` identifies the sample so a fake can
@@ -198,8 +197,28 @@ pub fn run_rubric_judge(
     samples: u32,
     jobs: usize,
 ) -> Result<RubricOutcome> {
-    // The sandbox is run-scoped config, so an `exec` rubric works through the ordinary entry point
-    // once the operator has configured one; without it, `evaluate_all` refuses by name.
+    run_rubric_judge_accounted(
+        cfg, provider, model, rubric, input, expected, output, samples, jobs,
+    )
+    .map_err(|f| f.error)
+}
+
+/// [`run_rubric_judge`] whose failure carries the [`Spend`](spend::Spend) of the calls already made
+/// and a [`FailKind`](spend::FailKind), so a caller totalling a run's cost does not lose the
+/// tokens a failed case burned. The sandbox is run-scoped config, so an `exec` rubric works through
+/// this entry once the operator has configured one; without it, evaluation refuses by name.
+#[allow(clippy::too_many_arguments)]
+pub fn run_rubric_judge_accounted(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    rubric: &Rubric,
+    input: &str,
+    expected: Option<&str>,
+    output: &str,
+    samples: u32,
+    jobs: usize,
+) -> std::result::Result<RubricOutcome, Failed> {
     let sandbox = cfg
         .sandbox
         .as_deref()
@@ -226,7 +245,7 @@ pub fn run_rubric_judge_sandboxed(
     samples: u32,
     jobs: usize,
     exec: Option<&dyn crate::sandbox::SandboxRunner>,
-) -> Result<RubricOutcome> {
+) -> std::result::Result<RubricOutcome, Failed> {
     let case = Case {
         input,
         expected,
@@ -266,7 +285,7 @@ pub fn run_rubric_judge_with_evidence(
         output,
         evidence: Some(evidence),
     };
-    judge_case(cfg, provider, model, rubric, &case, samples, jobs, sandbox)
+    judge_case(cfg, provider, model, rubric, &case, samples, jobs, sandbox).map_err(|f| f.error)
 }
 
 /// One judged case's text.
@@ -287,7 +306,7 @@ fn judge_case(
     samples: u32,
     jobs: usize,
     exec: Option<&dyn crate::sandbox::SandboxRunner>,
-) -> Result<RubricOutcome> {
+) -> std::result::Result<RubricOutcome, Failed> {
     // Refused before the sandbox or any model spends anything.
     grounding::grounding_dim(rubric, case.evidence.is_some())?;
     let det = scorers::evaluate_all(rubric, case.expected, case.output, exec)?;
@@ -349,7 +368,7 @@ fn judge_with(
     jobs: usize,
     det: &[DetScore],
 ) -> Result<RubricOutcome> {
-    judge_grounded_with(gen, rubric, prompt, model, samples, jobs, det, None)
+    judge_grounded_with(gen, rubric, prompt, model, samples, jobs, det, None).map_err(|f| f.error)
 }
 
 /// [`judge_with`] for a case that may carry evidence. A `grounding` dimension without it is refused.
@@ -365,21 +384,37 @@ fn judge_grounded_with(
     jobs: usize,
     det: &[DetScore],
     grounding: Option<&Grounding<'_>>,
-) -> Result<RubricOutcome> {
+) -> std::result::Result<RubricOutcome, Failed> {
     let gdim = grounding::grounding_dim(rubric, grounding.is_some())?;
     let k = if scorers::has_llm_dims(rubric) || gdim.is_some() {
         samples.max(1) as usize
     } else {
         0
     };
-    let results: Vec<Result<_>> = pool::parallel_map(k, jobs, |i| {
+    let results = pool::parallel_map(k, jobs, |i| {
         grounding::sample(gen, rubric, &prompt.text, i, gdim.zip(grounding))
     });
-    let (results, grounds): (Vec<Parsed<SampleDims>>, Vec<_>) = results
-        .into_iter()
-        .collect::<Result<Vec<_>>>()?
-        .into_iter()
-        .unzip();
+    // One dead call fails the case, but the samples that finished were billed: fold every sample's
+    // spend (the failed one's own partial spend included) into the error rather than dropping it.
+    let mut lost = spend::Spend::default();
+    let mut first: Option<Failed> = None;
+    let mut done = Vec::with_capacity(k);
+    for r in results {
+        match r {
+            Ok(pair) => {
+                lost.add_parsed(&pair.0);
+                done.push(pair);
+            }
+            Err(f) => {
+                lost.add(&f.spend);
+                first = first.or(Some(f));
+            }
+        }
+    }
+    if let Some(f) = first {
+        return Err(Failed::new(f.error, f.kind, lost));
+    }
+    let (results, grounds): (Vec<Parsed<SampleDims>>, Vec<_>) = done.into_iter().unzip();
     let injection_suspected = any_injection(prompt, &results);
     // A case is only as reproducible as its least reproducible sample.
     let determinism = results
@@ -394,202 +429,11 @@ fn judge_grounded_with(
     Ok(outcome)
 }
 
-/// Fold per-sample [`Parsed`] results (in index order) plus the deterministic dimensions `det` into
-/// per-dimension means, the weighted overall, the floor-gated pass/fail, cross-sample agreement, and
-/// honest cost/latency/failure accounting.
-///
-/// **Agreement covers the LLM dimensions only.** A deterministic dimension is scored once and is
-/// exactly reproducible, so folding it in would drag every rubric's agreement toward 1.0 and hide the
-/// judge's real disagreement. `overalls` are therefore the per-sample weighted means over the sampled
-/// (LLM) dimensions, while the outcome's `overall` is the full weighted mean over every dimension.
-fn aggregate(
-    results: &[Parsed<SampleDims>],
-    rubric: &Rubric,
-    model: &str,
-    k: u32,
-    det: &[DetScore],
-) -> Result<RubricOutcome> {
-    let mut per_dim: HashMap<String, Vec<f64>> = HashMap::new();
-    // Every sample's reasoning, in index order — not just the first. Samples 2..k were billed; their
-    // justification is the audit trail for the mean they moved.
-    let mut reasonings: HashMap<String, Vec<String>> = HashMap::new();
-    let mut overalls: Vec<f64> = Vec::new();
-    let (mut total_cost, mut any_cost, mut max_latency, mut in_tok, mut out_tok) =
-        (0.0_f64, false, 0_u64, 0_u64, 0_u64);
-    // With no LLM dimension no model ran, so claiming one scored the case would be a lie.
-    let mut model_used = if k == 0 {
-        "deterministic".into()
-    } else {
-        model.to_string()
-    };
-    let (mut parse_failures, mut parsed) = (0_u32, 0_u32);
-    let mut first_raw_failure: Option<String> = None;
-
-    for r in results {
-        // Account cost/latency/tokens even for a dropped sample — the call still burned real tokens
-        // and $, so hiding it would under-report the judge's true expense.
-        if let Some(c) = r.cost_usd {
-            total_cost += c;
-            any_cost = true;
-        }
-        max_latency = max_latency.max(r.latency_ms);
-        in_tok += r.input_tokens;
-        out_tok += r.output_tokens;
-        if !r.model.is_empty() {
-            model_used = r.model.clone();
-        }
-        match &r.value {
-            Some(dims) => {
-                parsed += 1;
-                let mut sample: Vec<(String, f64)> = Vec::with_capacity(dims.len());
-                for (key, score, reasoning) in dims {
-                    per_dim.entry(key.clone()).or_default().push(*score);
-                    if !reasoning.is_empty() {
-                        reasonings
-                            .entry(key.clone())
-                            .or_default()
-                            .push(reasoning.clone());
-                    }
-                    sample.push((key.clone(), *score));
-                }
-                // A sample that scored no dimension (a grounding-only rubric whose output yielded
-                // zero claims) has no overall to disagree about.
-                if !sample.is_empty() {
-                    overalls.push(weighted(&sample, rubric));
-                }
-            }
-            None => {
-                parse_failures += 1;
-                if first_raw_failure.is_none() {
-                    first_raw_failure = r.raw_failure.clone();
-                }
-            }
-        }
-    }
-
-    // No sample parsed (even after repair): there is no real score to report. Surface the raw output
-    // instead of recording a confident-looking 0.0 fail. (`k == 0` is the all-deterministic rubric,
-    // which asked for no samples and is scored entirely from `det`.)
-    if k > 0 && parsed == 0 {
-        return Err(EngineError::Parse(
-            first_raw_failure
-                .map(|raw| format!("no parseable rubric judge sample; last raw output: {raw}"))
-                .unwrap_or_else(|| "rubric judge produced no parseable samples".to_string()),
-        ));
-    }
-
-    let dimensions: Vec<DimScore> = rubric
-        .dimensions
-        .iter()
-        .map(|d| {
-            // A deterministic dimension carries its own single verdict + reason; an LLM dimension is
-            // the mean over the samples that parsed. Both land in the same weighting/floor math.
-            let local = det.iter().find(|s| s.key == d.key);
-            let v = per_dim.get(&d.key).cloned().unwrap_or_default();
-            // A voided dimension (an `exec` whose sandbox was unavailable) reports 0.0 as a
-            // placeholder and is excluded from the math below by `voided`, never by its score.
-            let (mean, voided) = match local {
-                Some(s) => match s.score {
-                    Some(x) => (x, false),
-                    None => (0.0, true),
-                },
-                // A grounding dimension no sample scored: every parsed cut yielded zero claims.
-                None if v.is_empty() => (0.0, d.kind.is_grounding()),
-                None => (v.iter().sum::<f64>() / v.len() as f64, false),
-            };
-            DimScore {
-                key: d.key.clone(),
-                score: mean,
-                reasonings: match local {
-                    Some(s) => vec![s.reasoning.clone()],
-                    None => reasonings.get(&d.key).cloned().unwrap_or_default(),
-                },
-                weight: d.weight,
-                floor: d.floor,
-                // A measurement that did not happen cannot breach a floor.
-                floor_hit: !voided && d.floor.is_some_and(|f| mean < f),
-                voided,
-                grounding: None,
-            }
-        })
-        .collect();
-
-    // Every dimension voided means the sandbox was down for this case, not that the candidate was
-    // bad. There is no verdict to report, and reporting 0.0/fail would be a confident-looking lie —
-    // the same refusal as the no-parseable-sample path above.
-    if !dimensions.is_empty() && dimensions.iter().all(|d| d.voided) {
-        let why: Vec<String> = rubric
-            .dimensions
-            .iter()
-            .map(|d| match d.kind.is_grounding() {
-                true => format!("'{}': the output yielded zero claims", d.key),
-                false => format!("'{}': the sandbox was unavailable", d.key),
-            })
-            .collect();
-        return Err(EngineError::Other(format!(
-            "every rubric dimension was voided, so this case has no verdict ({})",
-            why.join("; ")
-        )));
-    }
-
-    let overall = {
-        // Voided dimensions leave the denominator as well as the numerator, so the dimensions that
-        // *were* measured keep their relative weights instead of being quietly re-based.
-        let den: f64 = dimensions
-            .iter()
-            .filter(|d| !d.voided)
-            .map(|d| d.weight)
-            .sum();
-        if den > 0.0 {
-            dimensions
-                .iter()
-                .filter(|d| !d.voided)
-                .map(|d| d.score * d.weight)
-                .sum::<f64>()
-                / den
-        } else {
-            0.0
-        }
-    };
-    // Identical gating to before, now read off the per-dimension `floor_hit` the outcome carries.
-    let pass = overall >= rubric.threshold && dimensions.iter().all(|d| !d.floor_hit);
-    // Agreement is measured over the samples that actually scored, not the requested count — a lone
-    // surviving sample has nothing to disagree with, so it reports full agreement. An
-    // all-deterministic rubric took no samples at all and is, by construction, in full agreement.
-    let agreement = if overalls.len() > 1 {
-        let max = overalls.iter().cloned().fold(f64::MIN, f64::max);
-        let min = overalls.iter().cloned().fold(f64::MAX, f64::min);
-        (1.0 - (max - min)).clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-
-    Ok(RubricOutcome {
-        // Judged alone unless a batched caller stamps its size afterwards — aggregate itself is
-        // batch-agnostic on purpose, so no verdict is scored by different code for having shared a call.
-        batch_size: None,
-        dimensions,
-        overall,
-        pass,
-        cost_usd: if any_cost { Some(total_cost) } else { None },
-        latency_ms: Some(max_latency),
-        tokens: Some(in_tok + out_tok),
-        input_tokens: Some(in_tok),
-        output_tokens: Some(out_tok),
-        model: model_used,
-        samples: k,
-        samples_parsed: parsed,
-        agreement,
-        parse_failures,
-        // Both set by judge_with, which owns the prompt's fence signal and the per-sample stamps.
-        injection_suspected: false,
-        determinism: Determinism::BestEffort,
-    })
-}
-
+pub(crate) mod aggregate;
 pub(crate) mod batch;
 pub(crate) mod freeform;
 pub(crate) mod grounding;
+pub(crate) mod spend;
 
 #[cfg(test)]
 mod tests;

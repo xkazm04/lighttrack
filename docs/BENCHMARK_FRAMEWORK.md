@@ -971,10 +971,21 @@ first, so a model that returns `{"code": "..."}` can have the code extracted bef
   ceiling are facts about *us*, and scoring them 0.0 silently attributes our outage to the model —
   the exact defect §2 refuses when it leaves a no-usage endpoint **unpriced** rather than assigning an
   invented number. So `exec` has **three** outcomes, not two: `pass` (exit 0), `fail` (exit non-zero:
-  the code ran and was wrong), and **`unavailable`** — which voids the dimension for that case
-  (contributing to neither numerator nor denominator), is counted in the run report, and **fails the
-  run** past a disclosed threshold rather than quietly thinning the corpus. A case whose only gating
-  dimension is `unavailable` has no verdict, not a failing one.
+  the code ran and was wrong), and **`unavailable`** — which voids the dimension for that case.
+  What a void does depends on whether the dimension *gates*:
+  - **A gating dimension (one with a `floor`) that is `unavailable` leaves the case with no verdict.**
+    The floor says this dimension decides the case; "unavailable" is not "above the floor", so the
+    case cannot pass on its other dimensions — and nothing showed the candidate was bad, so it is
+    not failed either. It is skipped as *unverified* (`FailKind::Unverified`; the run loop logs
+    `unverified, no verdict`), absent from the means and the pass rate like an unparseable case, and
+    still charged for the calls it made.
+  - **A non-gating dimension (no floor) that is `unavailable` is excluded** from the case's numerator
+    and denominator, so the dimensions that were measured keep their relative weights.
+  - **Disclosure, not a threshold.** The run report counts both: `unverified_cases` (gating voids)
+    and `voided_dimensions` (non-gating voids inside judged cases), and the scorecard line prints
+    `no_verdict=` and `voided_dims=`. There is **no run-level threshold that fails a run** — the
+    counts are disclosed and the cases are absent rather than failing; a gate that wants a ceiling
+    reads `unverified_cases` from the report.
 - **The command's exit code is the verdict; its output is never parsed for one.** A harness that
   prints "FAILED" and exits 0 is a broken harness, and reading its stdout to rescue it would make the
   dimension unfalsifiable. Exit code only.

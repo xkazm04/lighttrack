@@ -5,6 +5,7 @@
 
 use serde::Deserialize;
 
+use crate::judge::spend::{FailKind, Failed};
 use crate::parse::{extract_json_object, sample_parsed, Parsed};
 use crate::prompts::{build_pairwise_prompt, build_pairwise_schema};
 use crate::{Determinism, EngineConfig, EngineError, GenOutcome, Result};
@@ -67,13 +68,6 @@ fn combine(order1: PairwiseWinner, order2_raw: PairwiseWinner) -> (PairwiseWinne
     }
 }
 
-fn add_cost(a: Option<f64>, b: Option<f64>) -> Option<f64> {
-    match (a, b) {
-        (None, None) => None,
-        _ => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
-    }
-}
-
 fn parse_pairwise(raw: &str) -> Result<PairwiseVerdict> {
     let json = extract_json_object(raw)
         .ok_or_else(|| EngineError::Parse(format!("no JSON object in pairwise output: {raw}")))?;
@@ -82,17 +76,26 @@ fn parse_pairwise(raw: &str) -> Result<PairwiseVerdict> {
 }
 
 /// Assemble the debiased outcome from the two per-order parses, summing cost/tokens across both calls.
+/// When either order has no verdict the pair is an error, but both calls were billed: the error
+/// carries the spend of **both** orders rather than discarding the good one's.
 fn assemble(
     r1: Parsed<PairwiseVerdict>,
     r2: Parsed<PairwiseVerdict>,
     injection_suspected: bool,
-) -> Result<PairwiseOutcome> {
-    let v1 = r1
-        .value
-        .ok_or_else(|| EngineError::Parse("pairwise judge produced no verdict (order 1)".into()))?;
-    let v2 = r2
-        .value
-        .ok_or_else(|| EngineError::Parse("pairwise judge produced no verdict (order 2)".into()))?;
+) -> std::result::Result<PairwiseOutcome, Failed> {
+    let mut spend = r1.spend();
+    spend.add(&r2.spend());
+    let no_verdict = |order: u8| {
+        Failed::new(
+            EngineError::Parse(format!(
+                "pairwise judge produced no verdict (order {order})"
+            )),
+            FailKind::Unparseable,
+            spend,
+        )
+    };
+    let v1 = r1.value.ok_or_else(|| no_verdict(1))?;
+    let v2 = r2.value.ok_or_else(|| no_verdict(2))?;
     let (winner, position_bias) = combine(v1.winner, v2.winner);
     let reasoning = if position_bias {
         format!(
@@ -102,8 +105,7 @@ fn assemble(
     } else {
         v1.reasoning.clone()
     };
-    let input_tokens = r1.input_tokens + r2.input_tokens;
-    let output_tokens = r1.output_tokens + r2.output_tokens;
+    let (input_tokens, output_tokens) = (spend.input_tokens, spend.output_tokens);
     let injection_suspected =
         injection_suspected || r1.injection_suspected || r2.injection_suspected;
     let determinism = r1.determinism.weakest(r2.determinism);
@@ -118,7 +120,7 @@ fn assemble(
         winner,
         position_bias,
         reasoning,
-        cost_usd: add_cost(r1.cost_usd, r2.cost_usd),
+        cost_usd: spend.cost_usd,
         input_tokens,
         output_tokens,
         tokens: input_tokens + output_tokens,
@@ -136,12 +138,16 @@ fn pairwise_via(
     answer_a: &str,
     answer_b: &str,
     criteria: Option<&str>,
-) -> Result<PairwiseOutcome> {
+) -> std::result::Result<PairwiseOutcome, Failed> {
     let p1 = build_pairwise_prompt(input, expected, answer_a, answer_b, criteria);
     let p2 = build_pairwise_prompt(input, expected, answer_b, answer_a, criteria);
     let fenced = p1.injection_suspected || p2.injection_suspected;
     let r1 = sample_parsed(&gen, 0, &p1.text, parse_pairwise)?;
-    let r2 = sample_parsed(&gen, 1, &p2.text, parse_pairwise)?;
+    // Order 1 was billed even if order 2 dies hard, so its spend rides on that error.
+    let r2 = sample_parsed(&gen, 1, &p2.text, parse_pairwise).map_err(|mut f| {
+        f.spend.add(&r1.spend());
+        f
+    })?;
     assemble(r1, r2, fenced)
 }
 
@@ -158,6 +164,25 @@ pub fn run_pairwise(
     answer_b: &str,
     criteria: Option<&str>,
 ) -> Result<PairwiseOutcome> {
+    run_pairwise_accounted(
+        cfg, provider, model, input, expected, answer_a, answer_b, criteria,
+    )
+    .map_err(|f| f.error)
+}
+
+/// [`run_pairwise`] whose failure carries the [`Spend`](crate::Spend) of the calls already made — both orders'
+/// when one of them is the one that failed.
+#[allow(clippy::too_many_arguments)]
+pub fn run_pairwise_accounted(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    input: &str,
+    expected: Option<&str>,
+    answer_a: &str,
+    answer_b: &str,
+    criteria: Option<&str>,
+) -> std::result::Result<PairwiseOutcome, Failed> {
     let schema = build_pairwise_schema();
     pairwise_via(
         // Deterministic sampling: an A-vs-B verdict must not flip between runs on sampling noise.

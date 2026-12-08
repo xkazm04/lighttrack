@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use lighttrack_core::{ClaimVerdict, GroundingDetail, Rubric, RubricDimension};
 
+use super::spend::Failed;
 use super::{parse_sample, Generator, SampleDims};
 use crate::parse::{extract_json_value, sample_parsed, Parsed};
 use crate::prompts::grounding::{decompose_prompt, instrument_pin, verify_prompt};
@@ -161,7 +162,7 @@ fn absorb<T, U>(into: &mut Parsed<T>, from: Parsed<U>) {
 }
 
 /// Cut, then check. `value: None` = a step stayed unparseable after its repair re-ask.
-fn ground(g: &Grounding<'_>, index: usize) -> Result<Parsed<GroundSample>> {
+fn ground(g: &Grounding<'_>, index: usize) -> std::result::Result<Parsed<GroundSample>, Failed> {
     let dp = decompose_prompt(g.output);
     let gen = |i: usize, p: &str| g.decompose.generate(i, p);
     let mut cut = sample_parsed(gen, index, &dp.text, parse_claims)?;
@@ -184,7 +185,11 @@ fn ground(g: &Grounding<'_>, index: usize) -> Result<Parsed<GroundSample>> {
     }
     let vp = verify_prompt(g.evidence, &claims);
     let gen = |i: usize, p: &str| g.verify.generate(i, p);
-    let mut checked = sample_parsed(gen, index, &vp.text, parse_verdicts)?;
+    // A verify call that dies hard still owes the cut that already ran.
+    let mut checked = sample_parsed(gen, index, &vp.text, parse_verdicts).map_err(|mut f| {
+        f.spend.add(&out.spend());
+        f
+    })?;
     checked.injection_suspected |= vp.injection_suspected;
     let raw = checked.value.take();
     absorb(&mut out, checked);
@@ -201,7 +206,7 @@ pub(crate) fn sample(
     prompt: &str,
     index: usize,
     grounding: Option<(&RubricDimension, &Grounding<'_>)>,
-) -> Result<(Parsed<SampleDims>, Option<GroundSample>)> {
+) -> std::result::Result<(Parsed<SampleDims>, Option<GroundSample>), Failed> {
     let mut s = if crate::scorers::has_llm_dims(rubric) {
         let call = |i: usize, p: &str| gen.generate(i, p);
         sample_parsed(call, index, prompt, |raw| parse_sample(raw, rubric))?
@@ -213,7 +218,11 @@ pub(crate) fn sample(
     let Some((dim, g)) = grounding else {
         return Ok((s, None));
     };
-    let mut step = ground(g, index)?;
+    // Likewise the rubric-prompt call that preceded a grounding step that died.
+    let mut step = ground(g, index).map_err(|mut f| {
+        f.spend.add(&s.spend());
+        f
+    })?;
     let gs = step.value.take();
     absorb(&mut s, step);
     let (Some(dims), Some(gs)) = (s.value.as_mut(), gs) else {

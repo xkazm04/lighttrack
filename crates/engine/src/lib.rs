@@ -51,12 +51,19 @@ pub use invocation::{
     probe, resolve_claude_bin, run as run_claude, ClaudeBin, Invocation, Mode, Probe, RawOutcome,
     READONLY_BASE_TOOLS,
 };
-pub use judge::batch::{run_rubric_batch, BatchCase};
+pub use judge::batch::{run_rubric_batch, run_rubric_batch_accounted, BatchCase};
 pub use judge::freeform::{
-    run_freeform_judge, run_judge, FreeformContract, FreeformOutcome, DEFAULT_FREEFORM_THRESHOLD,
+    run_freeform_judge, run_freeform_judge_accounted, run_judge, FreeformContract, FreeformOutcome,
+    DEFAULT_FREEFORM_THRESHOLD,
 };
-pub use judge::{parse_judge_spec, run_rubric_judge, run_rubric_judge_with_evidence, run_text};
-pub use pairwise::{run_pairwise, PairwiseOutcome, PairwiseVerdict, PairwiseWinner};
+pub use judge::spend::{FailKind, Failed, Spend};
+pub use judge::{
+    parse_judge_spec, run_rubric_judge, run_rubric_judge_accounted, run_rubric_judge_with_evidence,
+    run_text,
+};
+pub use pairwise::{
+    run_pairwise, run_pairwise_accounted, PairwiseOutcome, PairwiseVerdict, PairwiseWinner,
+};
 pub use prompts::{
     build_eval_prompt, build_freeform_prompt, build_pairwise_prompt, build_rubric_prompt,
     build_rubric_schema, Prompt,
