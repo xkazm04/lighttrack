@@ -64,6 +64,8 @@ mod sign;
 mod vet;
 
 #[cfg(test)]
+mod redaction_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod vet_tests;

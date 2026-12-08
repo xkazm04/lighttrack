@@ -157,7 +157,7 @@ pub(crate) fn compose(
                 contributors: Vec::new(),
                 scope_note: Some(format!(
                     "scope {}: per-key/customer breakdown at GET /v1/limits/usage",
-                    s.label()
+                    s.broadcast_label()
                 )),
             }
         }
@@ -247,7 +247,7 @@ fn rank(mut items: Vec<(String, f64)>, total: f64) -> Vec<Contributor> {
 
 /// Wrap ranked contributors with a note naming the scope they were computed within.
 fn scoped(contributors: Vec<Contributor>, scope: &LimitScope) -> Attribution {
-    let label = scope.label();
+    let label = scope.broadcast_label();
     let note = if contributors.is_empty() {
         format!("scope {label}: no attributable spend in window")
     } else {

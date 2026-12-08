@@ -52,7 +52,7 @@ pub(crate) fn breach(
     let msg = breach_message(b, rejected, attribution);
     let subject = format!("LightTrack: limit breach in '{}'", b.project_id);
     let extra = json!({
-        "breach": b,
+        "breach": b.broadcast_json(),
         "rejected_count": rejected,
         "attribution": attribution.map(|a| a.to_json()),
     });
@@ -75,7 +75,7 @@ pub(crate) fn warning(w: &LimitStatus, dedup_key: String) -> Alert {
             AlertKind::LimitWarning,
             &msg,
             &subject,
-            json!({ "warning": w }),
+            json!({ "warning": w.broadcast_json() }),
         ),
     )
 }
@@ -271,11 +271,38 @@ pub(crate) fn ingest_rejected(
     )
 }
 
+/// ` [scope …]` for a scoped rule. An identity scope (customer / api key) is named by kind and rule
+/// id only: the text fans out to whoever holds the channel, and the value is the customer.
+fn scope_tag(s: &LimitStatus) -> String {
+    match &s.scope {
+        Some(sc) if sc.is_identity() => {
+            format!(" [scope {}, rule {}]", sc.broadcast_label(), s.rule_id)
+        }
+        Some(sc) => format!(" [scope {}]", sc.label()),
+        None => String::new(),
+    }
+}
+
+/// Whether the figures derived from `current` may be printed (they are an identity's own spend when
+/// the rule is identity-scoped).
+fn shows_current(s: &LimitStatus) -> bool {
+    !s.scope.as_ref().is_some_and(|sc| sc.is_identity())
+}
+
 fn warning_message(w: &LimitStatus) -> String {
     let warn_pct = w.warn_at.map(|f| f * 100.0).unwrap_or(0.0);
+    let scope = scope_tag(w);
+    if !shows_current(w) {
+        return format!(
+            "LightTrack warning: project '{}'{scope} is approaching its {:?}/{:?} limit \
+             (threshold {:.4}, warns at {:.0}%). No traffic has been blocked. Current usage: \
+             GET /v1/limits/usage",
+            w.project_id, w.metric, w.window, w.threshold, warn_pct
+        );
+    }
     format!(
-        "LightTrack warning: project '{}' is approaching its {:?}/{:?} limit — current {:.4} is \
-         {:.0}% of threshold {:.4} (warns at {:.0}%). No traffic has been blocked.",
+        "LightTrack warning: project '{}'{scope} is approaching its {:?}/{:?} limit — current \
+         {:.4} is {:.0}% of threshold {:.4} (warns at {:.0}%). No traffic has been blocked.",
         w.project_id,
         w.metric,
         w.window,
@@ -296,13 +323,17 @@ fn breach_message(
         None => String::new(),
     };
     // Name the scoped dimension so a "cap gpt-4o" breach reads differently from a project-wide one.
-    let scope = match &b.scope {
-        Some(s) => format!(" [scope {}]", s.label()),
-        None => String::new(),
-    };
+    let scope = scope_tag(b);
     let spenders = attribution
         .and_then(|a| a.message_tail())
         .unwrap_or_default();
+    if !shows_current(b) {
+        return format!(
+            "LightTrack alert: project '{}'{scope} breached {:?}/{:?} limit — threshold {:.4}, \
+             action={:?}{tail}. Current usage: GET /v1/limits/usage.{spenders}",
+            b.project_id, b.metric, b.window, b.threshold, b.action
+        );
+    }
     format!(
         "LightTrack alert: project '{}'{scope} breached {:?}/{:?} limit — current {:.4} >= \
          threshold {:.4} ({:.0}% of limit), action={:?}{tail}.{spenders}",

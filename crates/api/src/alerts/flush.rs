@@ -66,10 +66,13 @@ pub(crate) async fn flush_once(state: &AppState) {
     // not the individual cap.
     let mut by_project: HashMap<String, HashMap<String, (u64, f64)>> = HashMap::new();
     for (project, rule, count, cost) in deltas {
-        by_project
+        let slot = by_project
             .entry(project)
             .or_default()
-            .insert(rule, (count, cost));
+            .entry(rule)
+            .or_insert((0, 0.0));
+        slot.0 += count;
+        slot.1 += cost;
     }
     let alerts = by_project
         .iter()

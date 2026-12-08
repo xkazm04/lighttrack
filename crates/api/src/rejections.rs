@@ -181,7 +181,9 @@ impl RejectionLedger {
             e.flushed_count = e.count;
             e.flushed_cost_usd = e.est_cost_usd;
             let label = match scope {
-                Some(s) => format!("{metric:?}/{window:?} [{}]", s.label()),
+                // Broadcast text: an identity scope is named by kind, and distinct customers' rules
+                // then share a label, which `flush_once` sums rather than overwrites.
+                Some(s) => format!("{metric:?}/{window:?} [{}]", s.broadcast_label()),
                 None => format!("{metric:?}/{window:?}"),
             };
             out.push((project.clone(), label, d_count, d_cost));

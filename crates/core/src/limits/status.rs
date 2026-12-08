@@ -191,6 +191,31 @@ impl LimitStatus {
         }
     }
 
+    /// This status as an alert broadcast may carry it. A key- or customer-scoped rule's `current`
+    /// *is* that identity's spend, and its scope value *is* the identity, so both (and the fields
+    /// derived from `current`) are replaced by a redaction marker; the rule id is the handle the
+    /// operator resolves through the authenticated `GET /v1/limits/usage`.
+    pub fn broadcast_json(&self) -> serde_json::Value {
+        let mut v = serde_json::to_value(self).unwrap_or(serde_json::Value::Null);
+        let (Some(scope), Some(obj)) = (&self.scope, v.as_object_mut()) else {
+            return v;
+        };
+        if scope.is_identity() {
+            for k in ["current", "ratio", "cost_evidence", "shed_fraction"] {
+                obj.remove(k);
+            }
+            obj.insert(
+                "scope".into(),
+                serde_json::json!({
+                    "kind": scope.kind_str(),
+                    "redacted": true,
+                    "detail": "GET /v1/limits/usage",
+                }),
+            );
+        }
+        v
+    }
+
     /// Stable per-rule key for alert-cooldown dedup and for matching a breach to its running
     /// rejection count. Includes the scope so a scoped cap and a project-wide cap on the same
     /// metric+window don't collide on one key.

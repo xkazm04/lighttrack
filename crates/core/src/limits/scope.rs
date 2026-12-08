@@ -114,6 +114,22 @@ impl LimitScope {
         format!("{}={}", self.kind_str(), self.value())
     }
 
+    /// Whether the scoped value names an end customer or a credential rather than the operator's own
+    /// vocabulary (a model, provider or use-case name). Such a value never belongs in a broadcast.
+    pub fn is_identity(&self) -> bool {
+        matches!(self, LimitScope::ApiKey(_) | LimitScope::Customer(_))
+    }
+
+    /// [`label`](Self::label) for text that fans out to whoever holds a webhook: an identity scope
+    /// names only its *kind* (the rule id is the opaque handle), never the customer or key.
+    pub fn broadcast_label(&self) -> String {
+        if self.is_identity() {
+            format!("{}-scoped rule", self.kind_str())
+        } else {
+            self.label()
+        }
+    }
+
     /// Whether an event with these dimensions falls under this scope. A dimension the event doesn't
     /// carry (`None`) never matches a scope on it — an untagged call can't be charged to a customer
     /// cap, exactly as an unnamed call can't be charged to a use-case cap.
