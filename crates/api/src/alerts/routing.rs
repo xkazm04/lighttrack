@@ -267,6 +267,7 @@ pub(crate) async fn test_channel(
         .ok_or_else(|| ApiError::not_found(format!("alert channel '{id}' not found")))?;
 
     let alert = super::compose::bench_run(&super::compose::BenchRunAlert {
+        project_id: channel.project_id.clone(),
         benchmark: "channel-test".into(),
         run_id: id.clone(),
         status: "test".into(),

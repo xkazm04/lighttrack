@@ -19,29 +19,71 @@ use super::{compose, sign, vet, Alerter};
 /// megabyte of HTML must not be able to make an alert delivery expensive.
 const MAX_RESPONSE_BYTES: usize = 2048;
 
+/// Why one delivery attempt failed, and whether trying again could change the answer.
+///
+/// A transport error, a 5xx, a 408 or a 429 is the receiver (or the path to it) having a bad
+/// moment; a refused destination, a 4xx credential problem or a missing sender key is a fact about
+/// the configuration that no amount of waiting repairs, so it is recorded once and not retried.
+pub(crate) enum Fail {
+    Transient(String),
+    Permanent(String),
+}
+
+impl Fail {
+    fn message(&self) -> &str {
+        match self {
+            Fail::Transient(m) | Fail::Permanent(m) => m,
+        }
+    }
+}
+
+/// A bare string is a vet refusal or a serialization error: permanent, except the resolver failing,
+/// which is a network blip rather than a verdict on the destination.
+impl From<String> for Fail {
+    fn from(m: String) -> Self {
+        if vet::is_transient_refusal(&m) {
+            Fail::Transient(m)
+        } else {
+            Fail::Permanent(m)
+        }
+    }
+}
+
 /// Deliver one alert down one channel and report what happened.
 pub(crate) async fn deliver(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Delivery {
-    let status = match c.kind {
+    deliver_classified(alerter, c, a).await.0
+}
+
+/// [`deliver`], plus whether a failure is worth retrying (`false` for a success).
+pub(crate) async fn deliver_classified(
+    alerter: &Alerter,
+    c: &AlertChannel,
+    a: &Alert,
+) -> (Delivery, bool) {
+    let result = match c.kind {
         ChannelKind::Webhook => post_webhook(alerter, c, a).await,
         ChannelKind::Ntfy => post_ntfy(alerter, c, a).await,
         ChannelKind::Email => post_resend(alerter, c, a).await,
     };
-    let (ok, status) = match status {
-        Ok(s) => (true, Some(s)),
+    let (ok, status, transient) = match result {
+        Ok(s) => (true, Some(s), false),
         Err(e) => {
             tracing::warn!(
-                channel = %c.id, kind = c.kind.as_str(), event = a.kind.as_str(), error = %e,
-                "alert delivery failed"
+                channel = %c.id, kind = c.kind.as_str(), event = a.kind.as_str(),
+                error = %e.message(), "alert delivery failed"
             );
-            (false, Some(e))
+            let transient = matches!(e, Fail::Transient(_));
+            let (Fail::Transient(m) | Fail::Permanent(m)) = e;
+            (false, Some(m), transient)
         }
     };
-    Delivery {
+    let d = Delivery {
         channel_id: c.id.clone(),
         ok,
         status,
         at: Utc::now(),
-    }
+    };
+    (d, transient)
 }
 
 /// POST the composed body, signed when the channel carries a key.
@@ -49,7 +91,7 @@ pub(crate) async fn deliver(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> D
 /// The signature covers the exact bytes on the wire, so the body is serialized once and both the
 /// header and the request are built from that one string — re-serializing would risk a different
 /// key order and a signature the receiver cannot verify.
-async fn post_webhook(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, String> {
+async fn post_webhook(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, Fail> {
     vet::check(&c.target, alerter.config.dev_destinations).await?;
     // `alert_id` is added here rather than in `compose`, because the row's own `id` column is the
     // same fact and duplicating it in the stored payload would be two places to keep in step. On the
@@ -76,7 +118,7 @@ async fn post_webhook(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<
     send(req).await
 }
 
-async fn post_ntfy(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, String> {
+async fn post_ntfy(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, Fail> {
     vet::check(&c.target, alerter.config.dev_destinations).await?;
     let req = alerter
         .http
@@ -91,9 +133,11 @@ async fn post_ntfy(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<Str
 /// Send the alert as a plain-text email via Resend's REST API. The channel's `target` is the
 /// recipient list; the API key and sender stay env-global, because they are the *account*, not the
 /// destination — a per-project channel should not be able to send as someone else's domain.
-async fn post_resend(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, String> {
+async fn post_resend(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<String, Fail> {
     let Some(r) = &alerter.config.resend else {
-        return Err("email channel configured but LIGHTTRACK_ALERT_RESEND_KEY is not set".into());
+        return Err(Fail::Permanent(
+            "email channel configured but LIGHTTRACK_ALERT_RESEND_KEY is not set".into(),
+        ));
     };
     let to = recipients(&c.target);
     let body = json!({
@@ -121,18 +165,28 @@ fn recipients(target: &str) -> Vec<&str> {
 /// Send, and reduce the answer to a short status string. A non-2xx is a failure with the code and a
 /// capped snippet of the body — enough for an operator to see "401 invalid token" in the ledger,
 /// which is the detail that used to live only in stderr.
-async fn send(req: reqwest::RequestBuilder) -> Result<String, String> {
-    let resp = req.send().await.map_err(|e| e.without_url().to_string())?;
+async fn send(req: reqwest::RequestBuilder) -> Result<String, Fail> {
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| Fail::Transient(e.without_url().to_string()))?;
     let code = resp.status();
     if code.is_success() {
         return Ok(code.as_u16().to_string());
     }
     let detail = capped_body(resp).await;
-    Err(if detail.is_empty() {
+    let msg = if detail.is_empty() {
         code.as_u16().to_string()
     } else {
         format!("{} {}", code.as_u16(), detail)
-    })
+    };
+    Err(
+        if code.is_server_error() || matches!(code.as_u16(), 408 | 429) {
+            Fail::Transient(msg)
+        } else {
+            Fail::Permanent(msg)
+        },
+    )
 }
 
 /// Read at most [`MAX_RESPONSE_BYTES`] of the response, streaming so an oversized body is never
@@ -185,6 +239,11 @@ mod tests {
             .post(format!("http://{addr}/hook?token={secret}"))
             .body("alert");
         let error = send(request).await.unwrap_err();
+        assert!(
+            matches!(error, Fail::Transient(_)),
+            "a dropped socket retries"
+        );
+        let error = error.message().to_string();
 
         assert!(
             !error.contains(secret),

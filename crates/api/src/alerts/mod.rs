@@ -59,12 +59,15 @@ mod detectors;
 pub(crate) mod flush;
 mod ledger;
 pub(crate) mod read;
+mod retry;
 pub(crate) mod routing;
 mod sign;
 mod vet;
 
 #[cfg(test)]
 mod redaction_tests;
+#[cfg(test)]
+mod retry_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -102,6 +105,8 @@ pub(crate) struct Alerter {
     pub(crate) http: reqwest::Client,
     /// Write-through cache in front of the durable gate — never the decider. See the module docs.
     last_sent: Mutex<HashMap<String, Instant>>,
+    /// Conditions whose last alert reached no channel (see [`retry`]); in-process by design.
+    undelivered: Mutex<HashMap<String, Instant>>,
     /// Rate detectors, not facts: intentionally per-replica and lost on restart.
     error_windows: Mutex<HashMap<String, VecDeque<Instant>>>,
     score_windows: Mutex<HashMap<String, VecDeque<f64>>>,
@@ -135,6 +140,7 @@ impl Alerter {
             },
             http: http_client(),
             last_sent: Mutex::new(HashMap::new()),
+            undelivered: Mutex::new(HashMap::new()),
             error_windows: Mutex::new(HashMap::new()),
             score_windows: Mutex::new(HashMap::new()),
             store: OnceLock::new(),

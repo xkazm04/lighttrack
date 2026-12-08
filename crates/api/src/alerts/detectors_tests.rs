@@ -60,6 +60,7 @@ fn banner_alerter(webhook: Option<&str>, bench: Option<&str>) -> super::super::A
         },
         http: super::super::http_client(),
         last_sent: Mutex::new(HashMap::new()),
+        undelivered: Mutex::new(HashMap::new()),
         error_windows: Mutex::new(HashMap::new()),
         score_windows: Mutex::new(HashMap::new()),
         store: OnceLock::new(),

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use lighttrack_core::{Alert, LimitStatus, LlmEvent, RelayTask, Score};
 use lighttrack_store::AlertAdmission;
 
-use super::{attribution, channels, compose, detectors, Alerter};
+use super::{attribution, compose, detectors, Alerter};
 use crate::error::ApiError;
 use crate::forecast_alerts::ForecastAlert;
 use crate::state::spawn_db;
@@ -227,7 +227,19 @@ impl Alerter {
     /// Admit each alert against the durable gate, then deliver the survivors and record every
     /// outcome. This is the whole contract in one function.
     pub(crate) async fn fire(self: &Arc<Self>, alerts: Vec<Alert>) {
-        for alert in alerts {
+        for mut alert in alerts {
+            // Resolved before admission: an alert nobody is subscribed to must not consume the
+            // cooldown (and, durably, the dedup row) that a later-configured channel needs.
+            let channels = self.channels_for_alert(&alert).await;
+            if channels.is_empty() {
+                self.release_key(&alert.dedup_key);
+                tracing::debug!(
+                    dedup_key = %alert.dedup_key,
+                    "alert has no matching channel; not admitted, cooldown not consumed"
+                );
+                continue;
+            }
+            self.rekey_if_undelivered(&mut alert);
             match self.admit(&alert).await {
                 Ok(AlertAdmission::Admitted) => {}
                 Ok(AlertAdmission::Suppressed { fired_at }) => {
@@ -244,22 +256,7 @@ impl Alerter {
                         "alert ledger write failed; delivering without a durable record");
                 }
             }
-            for c in self.channels_for_alert(&alert).await {
-                let d = channels::deliver(self, &c, &alert).await;
-                if let Some(store) = self.store() {
-                    let id = alert.id.clone();
-                    let d2 = d.clone();
-                    // Best-effort like everything here, but never silent: a delivery record that
-                    // fails to land is the ledger saying "nobody was told" about an alert that was
-                    // in fact delivered — the exact lie the ledger exists to end. Record it.
-                    if let Err(e) = spawn_db(move || store.mark_delivery(&id, &d2)).await {
-                        tracing::warn!(
-                            alert_id = %alert.id, channel = %c.id, delivered_ok = d.ok, error = %e,
-                            "alert was delivered but its delivery record could not be written"
-                        );
-                    }
-                }
-            }
+            self.deliver_with_followup(alert, channels).await;
         }
     }
 

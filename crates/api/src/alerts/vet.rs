@@ -24,6 +24,15 @@ const ENV_DEV_DESTINATIONS: &str = "LIGHTTRACK_ALERT_ALLOW_LOOPBACK";
 /// Why a destination was refused. The message is operator-facing: it says what to change.
 pub(crate) type Refusal = String;
 
+/// The wording of a resolver failure. It is the one refusal that is not a verdict on the
+/// destination (DNS had a bad moment), so delivery retries it; see [`is_transient_refusal`].
+const RESOLVE_FAILED: &str = " does not resolve: ";
+
+/// Whether a refusal message came from the resolver failing rather than from policy.
+pub(crate) fn is_transient_refusal(msg: &str) -> bool {
+    msg.contains(RESOLVE_FAILED)
+}
+
 /// Is dev-mode destination relaxation on?
 pub(crate) fn dev_destinations() -> bool {
     matches!(
@@ -90,7 +99,7 @@ pub(crate) async fn check(url: &str, dev: bool) -> Result<(), Refusal> {
     let port = default_port(url);
     let addrs = tokio::net::lookup_host((host.to_string(), port))
         .await
-        .map_err(|e| format!("alert destination '{}' does not resolve: {e}", shown(url)))?;
+        .map_err(|e| format!("alert destination '{}'{RESOLVE_FAILED}{e}", shown(url)))?;
     let mut any = false;
     for sa in addrs {
         any = true;

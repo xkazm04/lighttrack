@@ -40,7 +40,7 @@ fact that a cap turned traffic away is recorded here instead.
 
 Each alert carries a `dedup_key` (`project:metric:window:scope` for a breach, `warn:…` for the
 matching warning, `forecast:…`, `relay-dead:<id>`, `error-spike:<project>`, `score-drop:…`,
-`bench-run:<benchmark>:<status>`). `Store::insert_alert_dedup` admits or suppresses in **one atomic
+`bench-run:<benchmark>:<run_id>:<status>`). `Store::insert_alert_dedup` admits or suppresses in **one atomic
 step** — a SQLite transaction, a Postgres transaction-scoped advisory lock on the key, a Firestore
 guard document driven by `exists=false` / `updateTime` compare-and-set.
 
@@ -57,6 +57,32 @@ Two things stay in process memory on purpose, and neither is a fact anyone can p
 five minutes" is a question about this replica's recent traffic — and putting them in the store
 would mean a write on the ingest path for every failed call. The alert that results is durable like
 any other.
+
+## Failed delivery is retried, not silenced
+
+A failed POST used to be recorded and forgotten while the cooldown it had consumed kept the
+condition quiet for the full window. Now (`alerts/retry.rs`):
+
+- **Transient** failures (transport error, 5xx, 408, 429, a DNS blip) are retried in a background
+  task at +2s, +10s, +30s. Each attempt is its own entry in `delivered`, the retries labelled
+  `retry n: <status>`. **Permanent** ones (a refused destination, 4xx, a missing email key) are
+  recorded once and not retried.
+- If **no channel** received the alert, a synthetic `(all channels)` entry says `undelivered`, the
+  in-process cooldown is released, and the next evaluation of the condition fires a fresh alert
+  (its `dedup_key` gets a `#retry-<alert id>` suffix so the failed row cannot suppress it).
+- An alert with **no matching channel** is not admitted at all: no ledger row, no cooldown consumed.
+- A bench-run key includes the `run_id` and the alert carries the benchmark's project.
+
+**Across restarts:** retry state is in-process. A restart mid-backoff drops the pending retries, and
+the undelivered mark is forgotten, so an all-failed alert's durable row suppresses re-fire until its
+cooldown expires. Closing that needs a store method that releases a ledger row on all three
+backends; it is deliberately not done here (a trait change).
+
+Redaction: a refusal or transport message never contains a webhook URL's path or query (only
+scheme and host), because it is stored in `delivered[].status` and listed to read-scope keys. A
+broadcast alert for a **customer- or api-key-scoped** rule names the rule id and the scope *kind*
+only — never the customer/key or its spend; resolve it through the authenticated
+`GET /v1/limits/usage`. (The 429 to the ingesting caller keeps its own scope detail.)
 
 ## Reading the ledger
 

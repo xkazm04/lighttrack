@@ -33,6 +33,7 @@ fn cfg_alerter(cooldown_secs: u64, error_threshold: u32, error_window_secs: u64)
         // The production constructor, not a bare client: see `super::http_client`.
         http: super::http_client(),
         last_sent: Mutex::new(HashMap::new()),
+        undelivered: Mutex::new(HashMap::new()),
         error_windows: Mutex::new(HashMap::new()),
         score_windows: Mutex::new(HashMap::new()),
         store: OnceLock::new(),
@@ -284,6 +285,7 @@ fn a_severity_floor_narrows_which_channels_receive_an_alert() {
 
     let breach_alert = compose::breach(&breach("p1"), None, None, "k".into());
     let bench = compose::bench_run(&compose::BenchRunAlert {
+        project_id: Some("p1".into()),
         benchmark: "b".into(),
         run_id: "r".into(),
         status: "ok".into(),

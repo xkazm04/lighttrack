@@ -19,6 +19,8 @@ use crate::forecast_alerts::ForecastAlert;
 /// A finished benchmark run — the payload of a completion webhook (the CI gate contract).
 #[derive(Clone)]
 pub(crate) struct BenchRunAlert {
+    /// The owning project, so its own channels (not just the global ones) hear about the run.
+    pub(crate) project_id: Option<String>,
     pub(crate) benchmark: String,
     pub(crate) run_id: String,
     pub(crate) status: String,
@@ -209,8 +211,10 @@ pub(crate) fn bench_run(r: &BenchRunAlert) -> Alert {
     });
     Alert::new(
         AlertKind::BenchRun,
-        None,
-        format!("bench-run:{}:{}", r.benchmark, r.status),
+        r.project_id.clone(),
+        // `run_id` is in the key: two runs of one benchmark finishing inside the cooldown are two
+        // facts, and a CI gate waiting on the second must not be suppressed by the first.
+        format!("bench-run:{}:{}:{}", r.benchmark, r.run_id, r.status),
         body(
             AlertKind::BenchRun,
             &msg,

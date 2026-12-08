@@ -304,6 +304,7 @@ pub(crate) async fn post_benchmark_run(
     // Best-effort completion webhook (off the request path, cooldown-deduped) so a CI gate / dashboard
     // learns a run finished with its honest status.
     st.alerts.notify_bench_run(BenchRunAlert {
+        project_id: Some(bench.project_id.clone()).filter(|p| !p.is_empty()),
         benchmark: run.benchmark_id.clone(),
         run_id: run.id.clone(),
         status: run.status.clone(),
