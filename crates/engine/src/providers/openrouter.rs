@@ -86,7 +86,7 @@ pub(super) fn generate(
     effort: Option<Effort>,
 ) -> Result<ChatOutcome> {
     let key = std::env::var("OPENROUTER_API_KEY")
-        .map_err(|_| EngineError::Other("no OpenRouter API key (set OPENROUTER_API_KEY)".into()))?;
+        .map_err(|_| super::missing_credential("no OpenRouter API key (set OPENROUTER_API_KEY)"))?;
     let body = body(model, req, deterministic, effort);
 
     let started = Instant::now();

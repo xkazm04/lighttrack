@@ -72,8 +72,9 @@ Each failure is classified by what it says about the **seat**, not the call:
 | Verdict | When | What happens |
 |---|---|---|
 | `exhausted` | a 429, a CLI stderr naming a usage limit or a logged-out session, an auth failure, a stated wait longer than the budget | next target, **and the seat is held out** for `cooldown_secs` (or the provider's stated retry-after) — later calls skip it (`skipped_cooling`) until the hold expires or a call succeeds |
+| `refused` | the target cannot run as configured: an effort its adapter cannot express, a missing API key, no adapter for the provider | next target, no hold — the seat is unconfigured, not spent |
 | `transient` | 5xx, timeout, transport, empty completion, a crashed child | next target, no hold |
-| `terminal` | a rejected schema, an unparseable envelope, a bad posture | stop — another seat would fail the same way, and trying it would spend a second seat on one bad request |
+| `terminal` | a rejected schema, an unparseable envelope, a bad posture, a refusal of the request's own contract (tools sent to a single-prompt provider) | stop — another seat would fail the same way, and trying it would spend a second seat on one bad request |
 
 When every target fails, the response is `503` (with `Retry-After`, when a hold is the reason) or
 `502`, in the OpenAI error shape plus `lighttrack.attempts`.
@@ -91,7 +92,7 @@ unreachable API admits the call and says so on stderr.
 One event per attempt that actually called a seat, all sharing a `trace_id` per request:
 
 - a failed attempt → `status: error` on the model that failed, tag `provider_failed`,
-  `metadata.failure_class` = `transient` (chain moved on) or `terminal`;
+  `metadata.failure_class` = `refused` or `transient` (chain moved on) or `terminal`;
 - the answer → `status: success` on the model that answered, tag `fell_back` when it was not the
   first target;
 - `metadata.gateway` carries the route, attempt index, chain length and which targets were

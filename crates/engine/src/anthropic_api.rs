@@ -79,8 +79,9 @@ pub(crate) fn generate(
     effort: Option<Effort>,
 ) -> Result<ChatOutcome> {
     let resolved = resolve_model(model);
-    let key = std::env::var(API_KEY_ENV)
-        .map_err(|_| EngineError::Other(format!("no Anthropic API key (set {API_KEY_ENV})")))?;
+    let key = std::env::var(API_KEY_ENV).map_err(|_| {
+        crate::providers::missing_credential(&format!("no Anthropic API key (set {API_KEY_ENV})"))
+    })?;
 
     match send(&key, resolved, model, req, deterministic, effort) {
         // Some model/parameter combinations answer a `temperature` with a 400 (extended-thinking
