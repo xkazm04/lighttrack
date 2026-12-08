@@ -228,6 +228,7 @@ mod margin_guardrails;
 mod margin_policies;
 mod openapi;
 mod otlp;
+mod policy_cache;
 mod prices;
 mod prices_fill;
 mod projects;
