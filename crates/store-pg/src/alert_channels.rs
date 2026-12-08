@@ -2,7 +2,7 @@
 //! `enabled` is a real `BOOLEAN` here rather than SQLite's integer, which is the only difference the
 //! row mapper has to know about.
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -12,11 +12,11 @@ use lighttrack_store::{Result, StoreError};
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str = "id, project_id, kind, target, secret_hash, prev_secret_hash, min_severity, \
-    kinds, enabled, created_at";
+    kinds, enabled, created_at, prev_secret_expires_at";
 
 pub(crate) async fn create(pool: &PgPool, c: &AlertChannel) -> Result<()> {
     sqlx::query(&format!(
-        "INSERT INTO alert_channels ({COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)"
+        "INSERT INTO alert_channels ({COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)"
     ))
     .bind(c.id.clone())
     .bind(c.project_id.clone())
@@ -28,10 +28,45 @@ pub(crate) async fn create(pool: &PgPool, c: &AlertChannel) -> Result<()> {
     .bind(kinds_json(&c.kinds)?)
     .bind(c.enabled)
     .bind(fmt_ts(c.created_at))
+    .bind(c.prev_secret_expires_at.map(fmt_ts))
     .execute(pool)
     .await
     .map_err(pgerr)?;
     Ok(())
+}
+
+/// Install `new_hash` as the signing key, demoting the current one to the previous key until
+/// `prev_until`. One UPDATE (its right-hand sides read the pre-update row), so two concurrent
+/// rotations cannot both read the same "current" key. An unsigned channel gains a key and no
+/// previous one.
+pub(crate) async fn rotate_secret(
+    pool: &PgPool,
+    project: Option<&str>,
+    id: &str,
+    new_hash: &str,
+    prev_until: DateTime<Utc>,
+) -> Result<Option<AlertChannel>> {
+    let predicate = match project {
+        Some(_) => "project_id = $4",
+        None => "project_id IS NULL",
+    };
+    let sql = format!(
+        "UPDATE alert_channels SET prev_secret_hash = secret_hash, \
+         prev_secret_expires_at = CASE WHEN secret_hash IS NULL THEN NULL ELSE $3 END, \
+         secret_hash = $2 WHERE id = $1 AND {predicate}"
+    );
+    let q = sqlx::query(&sql)
+        .bind(id.to_string())
+        .bind(new_hash.to_string())
+        .bind(fmt_ts(prev_until));
+    let q = match project {
+        Some(p) => q.bind(p.to_string()),
+        None => q,
+    };
+    if q.execute(pool).await.map_err(pgerr)?.rows_affected() == 0 {
+        return Ok(None);
+    }
+    get(pool, project, id).await
 }
 
 /// One channel by id, in `project`'s scope. An operator scope (`None`) reads the project-less
@@ -112,6 +147,7 @@ fn from_row(r: &PgRow) -> Result<AlertChannel> {
     let kinds: Option<String> = r.try_get(7).map_err(pgerr)?;
     let created_at: Option<String> = r.try_get(9).map_err(pgerr)?;
     let enabled: bool = r.try_get(8).map_err(pgerr)?;
+    let prev_expires: Option<String> = r.try_get(10).map_err(pgerr)?;
     let filters = DecodedFilters::decode(Some(&min_severity), kinds.as_deref());
     Ok(AlertChannel {
         id,
@@ -120,6 +156,8 @@ fn from_row(r: &PgRow) -> Result<AlertChannel> {
         target: r.try_get(3).map_err(pgerr)?,
         secret_hash: r.try_get(4).map_err(pgerr)?,
         prev_secret_hash: r.try_get(5).map_err(pgerr)?,
+        prev_secret_expires_at: prev_expires.as_deref().map(parse_ts).transpose()?,
+        signed: None,
         // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
         min_severity: filters.min_severity,
         kinds: filters.kinds,
@@ -152,6 +190,7 @@ mod tests {
                 "kinds",
                 "enabled",
                 "created_at",
+                "prev_secret_expires_at",
             ]
         );
     }

@@ -145,6 +145,12 @@ pub static ALERT_CHANNELS: Table = Table::new(
         C::new("kinds", Json).doc("JSON array of AlertKind; NULL = every kind"),
         C::new("enabled", Bool).nn().def("1"),
         C::new("created_at", Ts).nn(),
+        C::new("prev_secret_expires_at", Ts)
+            .added("alert-sign-by-default")
+            .doc(
+                "when the previous signing key stops being signed for (the declared rotation \
+             overlap); NULL = no expiry declared",
+            ),
     ],
 )
 .doc(

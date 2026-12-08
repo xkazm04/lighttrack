@@ -65,6 +65,16 @@ pub struct AlertChannel {
     /// picked up the new secret still verify. Deliveries carry a `v1=` value for each.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prev_secret_hash: Option<String>,
+    /// When the previous key stops being signed for (the declared rotation overlap). `None` with a
+    /// `prev_secret_hash` present means no expiry was declared, so it stays live; a rotation always
+    /// declares one. See [`AlertChannel::live_prev_secret`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_secret_expires_at: Option<DateTime<Utc>>,
+    /// Output-only: whether deliveries are signed. Set by [`AlertChannel::redacted`] (which strips
+    /// the keys), so a read can still say `signed: false` for a channel an operator should harden.
+    /// Never stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signed: Option<bool>,
     #[serde(default)]
     pub min_severity: Severity,
     /// Which kinds this channel wants. Empty = every kind.
@@ -89,9 +99,21 @@ impl AlertChannel {
     /// is not a secret read.
     pub fn redacted(&self) -> Self {
         Self {
+            signed: Some(self.secret_hash.is_some()),
             secret_hash: None,
             prev_secret_hash: None,
             ..self.clone()
+        }
+    }
+
+    /// The previous signing key, only while its declared overlap has not lapsed. Deliveries carry
+    /// a `v1=` for it so a receiver that has not yet picked up the new secret still verifies —
+    /// and stop carrying it afterwards, so a retired secret does not stay accepted forever.
+    pub fn live_prev_secret(&self, now: DateTime<Utc>) -> Option<&str> {
+        let prev = self.prev_secret_hash.as_deref()?;
+        match self.prev_secret_expires_at {
+            Some(until) if until <= now => None,
+            _ => Some(prev),
         }
     }
 
@@ -190,6 +212,8 @@ mod tests {
             target: target.into(),
             secret_hash: Some("deadbeef".into()),
             prev_secret_hash: None,
+            prev_secret_expires_at: None,
+            signed: None,
             min_severity: Severity::Info,
             kinds: Vec::new(),
             enabled: true,
@@ -223,6 +247,30 @@ mod tests {
         let r = c.redacted();
         assert!(r.secret_hash.is_none() && r.prev_secret_hash.is_none());
         assert_eq!(r.target, c.target);
+    }
+    /// The previous key signs only for its declared overlap; one with no declared expiry (a row
+    /// older than rotation) stays live, as it always did.
+    #[test]
+    fn the_previous_key_signs_only_inside_its_overlap() {
+        let now = Utc::now();
+        let mut c = channel(ChannelKind::Webhook, "https://example.test/hook");
+        assert_eq!(c.live_prev_secret(now), None, "no previous key");
+        c.prev_secret_hash = Some("f00d".into());
+        assert_eq!(c.live_prev_secret(now), Some("f00d"), "no expiry declared");
+        c.prev_secret_expires_at = Some(now + chrono::Duration::seconds(5));
+        assert_eq!(c.live_prev_secret(now), Some("f00d"));
+        assert_eq!(
+            c.live_prev_secret(now + chrono::Duration::seconds(5)),
+            None,
+            "the instant the overlap ends the key is retired"
+        );
+    }
+    #[test]
+    fn redaction_reports_whether_the_channel_is_signed() {
+        let mut c = channel(ChannelKind::Webhook, "https://example.test/hook");
+        assert_eq!(c.redacted().signed, Some(true));
+        c.secret_hash = None;
+        assert_eq!(c.redacted().signed, Some(false));
     }
     #[test]
     fn an_unknown_floor_reads_as_the_most_restrictive() {

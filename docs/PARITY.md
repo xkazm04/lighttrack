@@ -74,7 +74,7 @@ cap that reads as enforced is the failure this row exists to name.
 - **`job_leases`** — `cancel_job`, `renew_job_lease`
 - **`schedules`** — `create_schedule`, `get_schedule`, `list_schedules`, `update_schedule`, `delete_schedule`, `due_schedules`
 - **`alerts`** — `insert_alert_dedup`, `mark_delivery`, `list_alerts`, `get_alert`, `ack_alert`, `attach_alert_resolution`
-- **`alert_routing`** — `create_alert_channel`, `get_alert_channel`, `list_alert_channels`, `delete_alert_channel`, `channels_for`
+- **`alert_routing`** — `create_alert_channel`, `get_alert_channel`, `list_alert_channels`, `delete_alert_channel`, `rotate_alert_channel_secret`, `channels_for`
 - **`maintenance`** — `storage_report`, `maintenance_pass`
 - **`metrics`** — `db_metrics`
 - **`pricing`** — `list_unpriced`, `fill_unpriced_cost`, `list_price_history`

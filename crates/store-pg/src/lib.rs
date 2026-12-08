@@ -989,6 +989,21 @@ impl Store for PgStore {
         self.rt
             .block_on(alert_channels::delete(&self.pool, scope.project(), id))
     }
+    fn rotate_alert_channel_secret(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        new_secret_hash: &str,
+        prev_valid_until: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<AlertChannel>> {
+        self.rt.block_on(alert_channels::rotate_secret(
+            &self.pool,
+            scope.project(),
+            id,
+            new_secret_hash,
+            prev_valid_until,
+        ))
+    }
 
     // --- the human verdict ledger + calibration history (M11) ---
     fn insert_label(&self, l: &Label) -> Result<()> {

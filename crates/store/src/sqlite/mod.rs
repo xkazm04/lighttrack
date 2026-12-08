@@ -1200,6 +1200,17 @@ impl Store for SqliteStore {
     fn delete_alert_channel(&self, scope: Scope<'_>, id: &str) -> Result<bool> {
         self.with(|c| alert_channels::delete(c, scope.project(), id))
     }
+    fn rotate_alert_channel_secret(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        new_secret_hash: &str,
+        prev_valid_until: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<AlertChannel>> {
+        self.with(|c| {
+            alert_channels::rotate_secret(c, scope.project(), id, new_secret_hash, prev_valid_until)
+        })
+    }
 
     // --- the human verdict ledger + calibration history (M11) ---
     fn insert_label(&self, l: &Label) -> Result<()> {

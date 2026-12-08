@@ -615,6 +615,21 @@ impl Store for FirestoreStore {
     fn delete_alert_channel(&self, scope: Scope<'_>, id: &str) -> Result<bool> {
         alert_channels::delete_alert_channel(&self.rest, scope.project(), id)
     }
+    fn rotate_alert_channel_secret(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        new_secret_hash: &str,
+        prev_valid_until: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<AlertChannel>> {
+        alert_channels::rotate_alert_channel_secret(
+            &self.rest,
+            scope.project(),
+            id,
+            new_secret_hash,
+            prev_valid_until,
+        )
+    }
 
     // --- the human verdict ledger + calibration history (M11) ---
     fn insert_label(&self, l: &Label) -> Result<()> {

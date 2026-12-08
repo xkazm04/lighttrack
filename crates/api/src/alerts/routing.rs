@@ -51,6 +51,8 @@ pub(crate) fn env_channels(cfg: &AlertConfig) -> Vec<AlertChannel> {
             target,
             secret_hash: key,
             prev_secret_hash: None,
+            prev_secret_expires_at: None,
+            signed: None,
             min_severity: Severity::Info,
             kinds,
             enabled: true,
@@ -80,7 +82,7 @@ pub(crate) fn env_channels(cfg: &AlertConfig) -> Vec<AlertChannel> {
             ENV_BENCH_WEBHOOK,
             ChannelKind::Webhook,
             u.clone(),
-            None,
+            cfg.bench_webhook_key.clone(),
             vec![AlertKind::BenchRun],
         );
     }
@@ -149,10 +151,25 @@ pub(crate) struct ChannelReq {
     kinds: Vec<AlertKind>,
     #[serde(default = "yes")]
     enabled: bool,
-    /// Sign this channel's webhook deliveries. The server mints the secret and returns it **once**;
-    /// only the derived key is stored (see [`sign`]).
+    /// Sign this channel's deliveries. Absent means **yes for a webhook** (an unsigned POST to an
+    /// operator-supplied URL is a body anyone can forge) and no for ntfy/email, which carry no
+    /// signature header; `false` is the explicit opt-out. The server mints the secret and returns
+    /// it **once**; only the derived key is stored (see [`sign`]).
     #[serde(default)]
-    signed: bool,
+    signed: Option<bool>,
+}
+
+/// Resolve the `signed` request field against the channel kind: signing by default for a webhook,
+/// and a refusal (not a silently useless secret) when asked of a transport that cannot carry it.
+fn wants_signing(kind: ChannelKind, signed: Option<bool>) -> Result<bool, ApiError> {
+    match (kind, signed) {
+        (ChannelKind::Webhook, s) => Ok(s.unwrap_or(true)),
+        (_, Some(true)) => Err(ApiError::bad_request(format!(
+            "only webhook channels are signed; a {} channel has no signature header",
+            kind.as_str()
+        ))),
+        (_, _) => Ok(false),
+    }
 }
 
 fn yes() -> bool {
@@ -175,9 +192,7 @@ pub(crate) async fn put_channel(
 
     // A signed channel's secret exists exactly twice: in this response, and in the receiver's
     // config. What is stored is the derived key — see [`sign`].
-    let secret = req
-        .signed
-        .then(|| format!("whsec_{}", new_id().replace('-', "")));
+    let secret = wants_signing(req.kind, req.signed)?.then(super::rotation::mint_secret);
     let channel = AlertChannel {
         id: new_id(),
         project_id: Some(pid),
@@ -185,6 +200,8 @@ pub(crate) async fn put_channel(
         target: req.target,
         secret_hash: secret.as_deref().map(sign::derive_key),
         prev_secret_hash: None,
+        prev_secret_expires_at: None,
+        signed: None,
         min_severity: req.min_severity,
         kinds: req.kinds,
         enabled: req.enabled,

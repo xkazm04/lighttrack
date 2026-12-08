@@ -60,6 +60,7 @@ pub(crate) mod flush;
 mod ledger;
 pub(crate) mod read;
 mod retry;
+pub(crate) mod rotation;
 pub(crate) mod routing;
 mod sign;
 mod vet;
@@ -84,6 +85,9 @@ pub(crate) struct AlertConfig {
     pub(crate) resend: Option<ResendConfig>,
     /// Signs the env webhook's deliveries. Stored as the derived key (see [`sign`]).
     pub(crate) webhook_key: Option<String>,
+    /// Signs the dedicated bench webhook (`LIGHTTRACK_BENCH_WEBHOOK_SECRET`). Its own key, because
+    /// it is a different receiver; it is not inherited from `webhook_key`.
+    pub(crate) bench_webhook_key: Option<String>,
     pub(crate) cooldown: Duration,
     pub(crate) error_threshold: u32,
     pub(crate) error_window: Duration,
@@ -126,6 +130,8 @@ impl Alerter {
                 ntfy: env_opt("LIGHTTRACK_ALERT_NTFY"),
                 resend: ResendConfig::from_env(),
                 webhook_key: env_opt("LIGHTTRACK_ALERT_WEBHOOK_SECRET")
+                    .map(|s| sign::derive_key(&s)),
+                bench_webhook_key: env_opt("LIGHTTRACK_BENCH_WEBHOOK_SECRET")
                     .map(|s| sign::derive_key(&s)),
                 cooldown: Duration::from_secs(env_u64("LIGHTTRACK_ALERT_COOLDOWN_SECS", 3600)),
                 error_threshold: (env_u64("LIGHTTRACK_ALERT_ERROR_THRESHOLD", 5) as u32).max(1),
@@ -176,7 +182,7 @@ impl Alerter {
             chans.push(if self.config.webhook_key.is_some() {
                 "webhook(signed)".to_string()
             } else {
-                "webhook".to_string()
+                "webhook(UNSIGNED)".to_string()
             });
         }
         if self.config.ntfy.is_some() {
@@ -186,7 +192,11 @@ impl Alerter {
             chans.push(format!("resend({})", r.to.len()));
         }
         if self.config.bench_webhook.is_some() && self.config.bench_webhook != self.config.webhook {
-            chans.push("bench-webhook".into());
+            chans.push(if self.config.bench_webhook_key.is_some() {
+                "bench-webhook(signed)".into()
+            } else {
+                "bench-webhook(UNSIGNED)".into()
+            });
         }
         if chans.is_empty() {
             return "env: off (per-project channels only), ledger: on".to_string();

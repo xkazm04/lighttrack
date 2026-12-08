@@ -10,10 +10,10 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 138 |
-| Distinct `/v1` routes | 107 |
+| Endpoints (method × path) | 139 |
+| Distinct `/v1` routes | 108 |
 | MCP tools | 72 (50 read, 22 write) |
-| CLI verbs | 97 |
+| CLI verbs | 98 |
 | Endpoints with a Markdown renderer | 46 |
 | Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 6 |
@@ -166,11 +166,12 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | PUT | `/v1/projects/{id}/alert-channels` | admin |  | `lt alerts channels set` |  |
 | DELETE | `/v1/projects/{id}/alert-channels/{cid}` | admin |  | `lt alerts channels delete` |  |
 | POST | `/v1/alert-channels/{id}/test` | admin |  | `lt alerts channels test` |  |
+| POST | `/v1/alert-channels/{id}/rotate-secret` | admin |  | `lt alerts channels rotate` |  |
 
 ## Response types
 
-65 of 138 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 72 build their body with
+65 of 139 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 73 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

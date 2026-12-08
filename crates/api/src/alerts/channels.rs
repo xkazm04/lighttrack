@@ -107,10 +107,12 @@ async fn post_webhook(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<
         .post(&c.target)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .body(body.clone());
+    let now = Utc::now();
     if let Some(h) = sign::signature_header(
         c.secret_hash.as_deref(),
-        c.prev_secret_hash.as_deref(),
-        Utc::now().timestamp(),
+        // Only while the declared rotation overlap is live: a retired secret stops verifying.
+        c.live_prev_secret(now),
+        now.timestamp(),
         &body,
     ) {
         req = req.header(sign::SIGNATURE_HEADER, h);

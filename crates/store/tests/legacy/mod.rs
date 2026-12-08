@@ -126,6 +126,9 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     // The use case a benchmark certifies. Nullable: NULL is a benchmark that certifies none, which
     // is what every benchmark before this column was.
     "ALTER TABLE benchmarks ADD COLUMN use_case TEXT",
+    // The declared overlap of a webhook-secret rotation: when the previous key stops being signed
+    // for. Nullable — NULL is "no expiry declared", which is every channel that existed before.
+    "ALTER TABLE alert_channels ADD COLUMN prev_secret_expires_at TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

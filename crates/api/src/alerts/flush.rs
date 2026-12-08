@@ -165,6 +165,8 @@ mod tests {
             target: "https://hook.test/x".into(),
             secret_hash: None,
             prev_secret_hash: None,
+            prev_secret_expires_at: None,
+            signed: None,
             min_severity: lighttrack_core::Severity::Info,
             kinds: Vec::new(),
             enabled: true,

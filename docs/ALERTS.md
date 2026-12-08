@@ -118,21 +118,30 @@ always did.
 GET    /v1/projects/:id/alert-channels          # admin; the EFFECTIVE set (own ∪ global), redacted
 PUT    /v1/projects/:id/alert-channels          # admin; create
 DELETE /v1/projects/:id/alert-channels/:cid     # admin
-POST   /v1/alert-channels/:id/test              # admin; send a real, signed test alert
+POST   /v1/alert-channels/:id/test              # admin; send a real test alert (signed if the channel is)
+POST   /v1/alert-channels/:id/rotate-secret     # admin; mint a new signing secret (see Rotation)
 ```
 
 A create body:
 
 ```json
 { "kind": "webhook", "target": "https://hooks.example.com/lt",
-  "min_severity": "warning", "kinds": ["limit_breach", "error_spike"], "signed": true }
+  "min_severity": "warning", "kinds": ["limit_breach", "error_spike"] }
 ```
+
+**A webhook channel is signed by default**: an unsigned POST to an operator-supplied URL is a body
+anyone can forge. Send `"signed": false` to opt out explicitly. `ntfy` and `email` carry no signature
+header, so they are never signed and `"signed": true` on them is a 400. Channels created before this
+default stay as they were (unsigned ones keep delivering); the channel list reports `"signed": true|false`
+on every row so the unsigned ones are findable, and `rotate-secret` brings one under signing.
 
 `kinds: []` (or absent) means every kind. Stored filters are decoded **fail-closed**, so a row written
 by a newer release can narrow routing but never widen it: an unrecognised `min_severity` reads as
 `critical`; unrecognised kinds are dropped from the filter, and a filter that named kinds but kept
-none (or is not valid JSON) loads the channel **disabled** rather than as "every kind". With `"signed": true` the server mints the secret and
-returns it **once**, in that response only — the API-key show-once pattern.
+none (or is not valid JSON) loads the channel **disabled** rather than as "every kind".
+
+A signed channel's secret is minted by the server and returned **once**, in the create response
+only — the API-key show-once pattern.
 
 ## Signature contract
 
@@ -151,9 +160,24 @@ X-LightTrack-Signature: t=1756732800,v1=<hex hmac-sha256 over "t.body">
 4. **reject a `t` outside your tolerance** (the responder uses 300s). The timestamp is inside the
    signed string, so this is what stops a captured body being replayed later.
 
-During a rotation the header carries a `v1=` for the current key *and* one for the previous, so a
-receiver on either side of the change verifies. Set `LIGHTTRACK_ALERT_WEBHOOK_SECRET` to sign the
-env-configured webhook's deliveries.
+### Rotation
+
+`POST /v1/alert-channels/:id/rotate-secret` with `{"overlap_secs": 86400}` (optional; default 24h,
+max 30d, `0` retires the old secret at once) mints a new secret and returns it **once**. The old key
+becomes the channel's previous key, valid until `prev_secret_expires_at`: until then every delivery
+carries a `v1=` for the current key *and* one for the previous, so a receiver on either secret
+verifies and you can update the receiver without a gap. After it, only the new secret verifies. Only
+one previous key is kept, so rotating twice inside an overlap retires the first secret early. A
+channel that was unsigned gains a key and no previous one. CLI: `lt alerts channels rotate <id>
+[--overlap-secs N]`. There is deliberately no MCP tool — the response carries a secret.
+
+### Env-configured webhooks
+
+Set `LIGHTTRACK_ALERT_WEBHOOK_SECRET` to sign the env-configured webhook's deliveries, and
+`LIGHTTRACK_BENCH_WEBHOOK_SECRET` to sign the dedicated bench webhook (a different receiver, so it
+does not inherit the first). Neither is rotatable over the API — change the env var and restart. An
+env webhook with no secret is shown as `webhook(UNSIGNED)` in the startup banner. The env ntfy and
+email destinations cannot be signed, for the same reason as stored ones.
 
 The implementation lives in `lighttrack_core::alert_sign` and is shared by the sender (the API) and
 the receiver (the responder): a signature scheme with two implementations is a scheme with two
@@ -186,6 +210,7 @@ walk straight past all of the above — and the response body is read to a 2 KB 
 |-----|---------|
 | `LIGHTTRACK_ALERT_WEBHOOK` | POST a JSON body to this URL (Slack/Discord/custom) |
 | `LIGHTTRACK_ALERT_WEBHOOK_SECRET` | sign that webhook's deliveries (see above) |
+| `LIGHTTRACK_BENCH_WEBHOOK_SECRET` | sign the dedicated bench webhook's deliveries |
 | `LIGHTTRACK_ALERT_NTFY` | POST a text body to this ntfy topic URL |
 | `LIGHTTRACK_ALERT_RESEND_KEY` | Resend API key — enables **email** delivery |
 | `LIGHTTRACK_ALERT_EMAIL_TO` | comma-separated recipient(s); **required** for email |

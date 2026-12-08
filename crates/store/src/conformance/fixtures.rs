@@ -137,6 +137,8 @@ pub(super) fn sample_alert_channel(project: Option<&str>) -> AlertChannel {
         // A plausible derived signing key: 32 bytes of sha256, hex.
         secret_hash: Some("0".repeat(64)),
         prev_secret_hash: None,
+        prev_secret_expires_at: None,
+        signed: None,
         min_severity: Severity::Warning,
         kinds: vec![AlertKind::LimitBreach],
         enabled: true,

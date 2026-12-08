@@ -50,6 +50,7 @@ fn banner_alerter(webhook: Option<&str>, bench: Option<&str>) -> super::super::A
             ntfy: None,
             resend: None,
             webhook_key: None,
+            bench_webhook_key: None,
             cooldown: Duration::from_secs(3600),
             error_threshold: 5,
             error_window: Duration::from_secs(300),

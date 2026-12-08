@@ -4,6 +4,7 @@
 //! destinations have always had. Those are synthesised at startup rather than written here, so
 //! adding this table changes nothing for a deployment that has not created a channel.
 
+use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, DecodedFilters};
@@ -12,11 +13,11 @@ use crate::codec::{fmt_ts, parse_ts};
 use crate::{Result, StoreError};
 
 const COLS: &str = "id, project_id, kind, target, secret_hash, prev_secret_hash, min_severity, \
-    kinds, enabled, created_at";
+    kinds, enabled, created_at, prev_secret_expires_at";
 
 pub(super) fn create(conn: &Connection, c: &AlertChannel) -> Result<()> {
     conn.execute(
-        &format!("INSERT INTO alert_channels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"),
+        &format!("INSERT INTO alert_channels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)"),
         params![
             c.id,
             c.project_id,
@@ -28,9 +29,40 @@ pub(super) fn create(conn: &Connection, c: &AlertChannel) -> Result<()> {
             kinds_json(&c.kinds)?,
             c.enabled as i64,
             fmt_ts(c.created_at),
+            c.prev_secret_expires_at.map(fmt_ts),
         ],
     )?;
     Ok(())
+}
+
+/// Install `new_hash` as the signing key, demoting the current one to the previous key until
+/// `prev_until`. One UPDATE, so two concurrent rotations cannot both read the same "current" key.
+/// An unsigned channel has nothing to overlap: it gains a key and no previous one.
+pub(super) fn rotate_secret(
+    conn: &Connection,
+    project: Option<&str>,
+    id: &str,
+    new_hash: &str,
+    prev_until: DateTime<Utc>,
+) -> Result<Option<AlertChannel>> {
+    let predicate = match project {
+        Some(_) => "project_id = ?4",
+        None => "project_id IS NULL",
+    };
+    let sql = format!(
+        "UPDATE alert_channels SET prev_secret_hash = secret_hash, \
+         prev_secret_expires_at = CASE WHEN secret_hash IS NULL THEN NULL ELSE ?3 END, \
+         secret_hash = ?2 WHERE id = ?1 AND {predicate}"
+    );
+    let until = fmt_ts(prev_until);
+    let n = match project {
+        Some(p) => conn.execute(&sql, params![id, new_hash, until, p])?,
+        None => conn.execute(&sql, params![id, new_hash, until])?,
+    };
+    if n == 0 {
+        return Ok(None);
+    }
+    get(conn, project, id)
 }
 
 /// One channel by id, in `project`'s scope. An operator scope (`None`) reads the project-less
@@ -105,6 +137,7 @@ type ChannelRaw = (
     Option<String>,
     i64,
     String,
+    Option<String>,
 );
 
 fn map_raw(row: &Row) -> rusqlite::Result<ChannelRaw> {
@@ -119,6 +152,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<ChannelRaw> {
         row.get(7)?,
         row.get(8)?,
         row.get(9)?,
+        row.get(10)?,
     ))
 }
 
@@ -136,6 +170,8 @@ fn from_raw(r: ChannelRaw) -> Result<AlertChannel> {
         target: r.3,
         secret_hash: r.4,
         prev_secret_hash: r.5,
+        prev_secret_expires_at: r.10.as_deref().map(parse_ts).transpose()?,
+        signed: None,
         // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
         min_severity: filters.min_severity,
         kinds: filters.kinds,
@@ -153,11 +189,13 @@ mod tests {
         c.execute_batch(
             "CREATE TABLE alert_channels (id TEXT, project_id TEXT, kind TEXT, target TEXT, \
              secret_hash TEXT, prev_secret_hash TEXT, min_severity TEXT, kinds TEXT, \
-             enabled INTEGER, created_at TEXT);",
+             enabled INTEGER, created_at TEXT, prev_secret_expires_at TEXT);",
         )
         .expect("table");
         c.execute(
-            &format!("INSERT INTO alert_channels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"),
+            &format!(
+                "INSERT INTO alert_channels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)"
+            ),
             params![
                 "c1",
                 Option::<String>::None,
@@ -168,7 +206,8 @@ mod tests {
                 floor,
                 kinds,
                 1i64,
-                "2026-01-01T00:00:00.000000000Z"
+                "2026-01-01T00:00:00.000000000Z",
+                Option::<String>::None,
             ],
         )
         .expect("insert");

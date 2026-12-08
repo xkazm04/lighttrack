@@ -471,6 +471,7 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "get_alert_channel",
             "list_alert_channels",
             "delete_alert_channel",
+            "rotate_alert_channel_secret",
             "channels_for",
         ],
     ),

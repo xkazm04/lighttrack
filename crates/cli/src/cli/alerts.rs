@@ -49,8 +49,9 @@ pub(crate) enum AlertChannelsCmd {
         #[arg(long)]
         project: String,
     },
-    /// Add a routing destination. With `--signed` the signing secret is printed ONCE and is stored
-    /// only as a digest — a lost one is replaced, never recovered.
+    /// Add a routing destination. A webhook is SIGNED by default: the signing secret is printed
+    /// ONCE and is stored only as a digest — a lost one is replaced (`rotate`), never recovered.
+    /// Pass `--unsigned` to opt out.
     Set {
         #[arg(long)]
         project: String,
@@ -69,9 +70,17 @@ pub(crate) enum AlertChannelsCmd {
         /// Store it muted: it is listed, and nothing is delivered to it.
         #[arg(long)]
         disabled: bool,
-        /// Sign this channel's deliveries, minting the shared secret.
+        /// Opt out of signing a webhook's deliveries (the default is to sign them).
         #[arg(long)]
-        signed: bool,
+        unsigned: bool,
+    },
+    /// Mint a new signing secret for a webhook channel (printed ONCE). The previous secret keeps
+    /// verifying for `--overlap-secs` (default 24h) so the receiver can be updated without a gap.
+    Rotate {
+        id: String,
+        /// Seconds the previous secret stays valid; 0 retires it immediately.
+        #[arg(long = "overlap-secs")]
+        overlap_secs: Option<i64>,
     },
     /// Remove one stored routing destination.
     Delete {
@@ -79,7 +88,7 @@ pub(crate) enum AlertChannelsCmd {
         project: String,
         id: String,
     },
-    /// Send a REAL, signed test alert down one channel with this deployment's own credentials, and
+    /// Send a REAL test alert (signed if the channel is) down one channel with this deployment's own credentials, and
     /// report whether it landed. Nothing is simulated: the destination receives it.
     Test { id: String },
 }

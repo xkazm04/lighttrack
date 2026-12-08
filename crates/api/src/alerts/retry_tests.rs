@@ -63,6 +63,8 @@ fn channel(target: &str) -> AlertChannel {
         target: target.into(),
         secret_hash: None,
         prev_secret_hash: None,
+        prev_secret_expires_at: None,
+        signed: None,
         min_severity: Severity::Info,
         kinds: Vec::new(),
         enabled: true,

@@ -14,7 +14,7 @@
 //!   lt limits status --project <id>   |   lt limits usage --project <id> --by customer
 //!   lt margin-policies list --project <id>
 //!   lt alerts list --open --since 7d   |   lt alerts ack <alert-id> --by oncall
-//!   lt alerts channels set --project <id> --type webhook --target <url> --signed  (secret ONCE)
+//!   lt alerts channels set --project <id> --type webhook --target <url>  (signed; secret ONCE)   |   lt alerts channels rotate <id>
 //!   lt rubrics create --project <id> --file rubric.json
 //!   lt labels add --subject event:<id> --value 0.9 --labeler me   |   lt labels list
 //!   lt judges trust anthropic/claude-haiku-4-5 --project <id> --rubric-id <id>

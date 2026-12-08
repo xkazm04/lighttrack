@@ -248,6 +248,44 @@ pub(super) fn alert_routing(store: &dyn Store, pid: &str) -> Result<()> {
     assert!(got.accepts(AlertKind::LimitBreach, Severity::Critical));
     assert!(!got.accepts(AlertKind::ScoreDrop, Severity::Critical));
 
+    // A rotation demotes the current key to the previous one for the declared overlap, in one step.
+    let until = Utc::now() + chrono::Duration::hours(1);
+    let new_key = "1".repeat(64);
+    assert!(
+        store
+            .rotate_alert_channel_secret(Scope::Project(&new_id()), &mine.id, &new_key, until)?
+            .is_none(),
+        "a foreign scope must not rotate another project's channel"
+    );
+    let rotated = store
+        .rotate_alert_channel_secret(Scope::Project(pid), &mine.id, &new_key, until)?
+        .expect("rotate returns the channel");
+    assert_eq!(rotated.secret_hash.as_deref(), Some(new_key.as_str()));
+    assert_eq!(
+        rotated.prev_secret_hash.as_deref(),
+        Some("0".repeat(64).as_str()),
+        "the old key rides along as the previous key"
+    );
+    let reread = store
+        .get_alert_channel(Scope::Project(pid), &mine.id)?
+        .expect("channel still there");
+    assert_eq!(reread.prev_secret_hash, rotated.prev_secret_hash);
+    assert_eq!(
+        reread.prev_secret_expires_at.map(|t| t.timestamp()),
+        Some(until.timestamp()),
+        "the declared overlap must survive the round-trip"
+    );
+    // An unsigned channel has nothing to overlap: it gains a key and no previous one.
+    let mut bare = sample_alert_channel(Some(pid));
+    bare.secret_hash = None;
+    store.create_alert_channel(&bare)?;
+    let gained = store
+        .rotate_alert_channel_secret(Scope::Project(pid), &bare.id, &new_key, until)?
+        .expect("rotate unsigned");
+    assert_eq!(gained.secret_hash.as_deref(), Some(new_key.as_str()));
+    assert!(gained.prev_secret_hash.is_none() && gained.prev_secret_expires_at.is_none());
+    assert!(store.delete_alert_channel(Scope::Project(pid), &bare.id)?);
+
     assert!(store.delete_alert_channel(Scope::Project(pid), &mine.id)?);
     assert!(store
         .get_alert_channel(Scope::Project(pid), &mine.id)?

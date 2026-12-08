@@ -22,6 +22,7 @@ fn cfg_alerter(cooldown_secs: u64, error_threshold: u32, error_window_secs: u64)
             ntfy: None,
             resend: None,
             webhook_key: None,
+            bench_webhook_key: None,
             cooldown: Duration::from_secs(cooldown_secs),
             error_threshold,
             error_window: Duration::from_secs(error_window_secs),

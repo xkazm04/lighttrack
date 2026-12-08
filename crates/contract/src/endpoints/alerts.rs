@@ -143,12 +143,15 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             b(
                 "signed",
                 JsonTy::Boolean,
-                "sign this channel's deliveries; the secret is returned once and never stored",
+                "sign this channel's deliveries; absent = true for a webhook (false is the explicit \
+                 opt-out) and false for ntfy/email, which cannot carry a signature. The secret \
+                 is returned once and never stored",
             ),
         ],
         response: TypeRef::Untyped(
-            "The redacted AlertChannel, plus `secret` and `secret_note` when `signed` — the \
-             plaintext signing secret, shown exactly once.",
+            "The redacted AlertChannel (its `signed` flag says whether deliveries are signed), \
+             plus `secret` and `secret_note` when signed — the plaintext signing secret, shown \
+             exactly once.",
         ),
         cli: Some(&["alerts", "channels", "set"]),
         doc: "Add a routing destination for a project's alerts; a signed one is minted a secret once.",
@@ -182,7 +185,33 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
              channel actually did.",
         ),
         cli: Some(&["alerts", "channels", "test"]),
-        doc: "Send a real, signed test alert down one channel and report whether it landed.",
+        doc: "Send a real test alert down one channel (signed if the channel is) and report whether it landed.",
+        surface: "alert_routing",
+        ..Endpoint::DEFAULT
+    },
+    // No MCP tool, deliberately: like `put_alert_channel` this mints a signing secret and returns
+    // it once, and a secret in a tool result is a secret in a transcript.
+    Endpoint {
+        id: "rotate_alert_channel_secret",
+        method: Method::Post,
+        path: "/v1/alert-channels/{id}/rotate-secret",
+        access: Admin,
+        mutating: true,
+        params: &[
+            p("id", "alert channel id"),
+            b(
+                "overlap_secs",
+                JsonTy::Integer,
+                "seconds the previous secret keeps verifying (default 86400, max 2592000; 0 \
+                 retires it at once)",
+            ),
+        ],
+        response: TypeRef::Untyped(
+            "The redacted AlertChannel (with `prev_secret_expires_at`), plus `secret` — the new \
+             plaintext signing secret, shown exactly once — and `previous_secret_active`.",
+        ),
+        cli: Some(&["alerts", "channels", "rotate"]),
+        doc: "Mint a new webhook signing secret; the previous one keeps signing for a declared overlap.",
         surface: "alert_routing",
         ..Endpoint::DEFAULT
     },

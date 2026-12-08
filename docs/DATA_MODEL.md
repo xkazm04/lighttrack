@@ -279,13 +279,13 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `schedules` | 9 | 0 | 2 | `id` |
 | `devices` | 10 | 0 | 2 | `id` |
 | `alerts` | 11 | 0 | 3 | `id` |
-| `alert_channels` | 10 | 0 | 1 | `id` |
+| `alert_channels` | 11 | 1 | 1 | `id` |
 | `collective_contributions` | 12 | 0 | 2 | `id` |
 | `labels` | 11 | 0 | 3 | `id` |
 | `calibrations` | 14 | 0 | 1 | `id` |
 | `use_cases` | 12 | 0 | 1 | `id` |
 | `benchmark_matrices` | 8 | 0 | 1 | `id` |
 
-Totals: **27 tables**, **325 columns**, of which **45** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-db3fbdc2fa7cb9a6` — the same value `GET /v1/capabilities` reports.
+Totals: **27 tables**, **326 columns**, of which **46** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-ab4a6fa4612648f3` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

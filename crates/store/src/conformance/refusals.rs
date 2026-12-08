@@ -687,6 +687,10 @@ fn alert_routing(store: &dyn Store) -> Vec<&'static str> {
         store.delete_alert_channel(Scope::Operator, &c.id),
     );
     refused(
+        "rotate_alert_channel_secret",
+        store.rotate_alert_channel_secret(Scope::Operator, &c.id, "k", chrono::Utc::now()),
+    );
+    refused(
         "channels_for",
         store.channels_for(Scope::Project(&new_id())),
     );
@@ -695,6 +699,7 @@ fn alert_routing(store: &dyn Store) -> Vec<&'static str> {
         "get_alert_channel",
         "list_alert_channels",
         "delete_alert_channel",
+        "rotate_alert_channel_secret",
         "channels_for",
     ]
 }

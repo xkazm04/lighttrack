@@ -9,6 +9,7 @@ fn cfg(webhook: Option<&str>, ntfy: Option<&str>) -> AlertConfig {
         ntfy: ntfy.map(str::to_string),
         resend: None,
         webhook_key: None,
+        bench_webhook_key: None,
         cooldown: Duration::from_secs(3600),
         error_threshold: 5,
         error_window: Duration::from_secs(300),
@@ -126,4 +127,53 @@ impl tracing::field::Visit for FieldDump<'_> {
         use std::fmt::Write as _;
         let _ = write!(buf, "{}={value:?};", field.name());
     }
+}
+
+/// New webhook channels are signed unless the caller opts out; a transport with no signature
+/// header is refused a secret it could never use rather than handed a useless one.
+#[test]
+fn a_webhook_is_signed_by_default_and_opting_out_is_explicit() {
+    assert!(matches!(
+        wants_signing(ChannelKind::Webhook, None),
+        Ok(true)
+    ));
+    assert!(matches!(
+        wants_signing(ChannelKind::Webhook, Some(true)),
+        Ok(true)
+    ));
+    assert!(matches!(
+        wants_signing(ChannelKind::Webhook, Some(false)),
+        Ok(false)
+    ));
+    assert!(matches!(wants_signing(ChannelKind::Ntfy, None), Ok(false)));
+    assert!(matches!(
+        wants_signing(ChannelKind::Email, Some(false)),
+        Ok(false)
+    ));
+    assert!(wants_signing(ChannelKind::Ntfy, Some(true)).is_err());
+    assert!(wants_signing(ChannelKind::Email, Some(true)).is_err());
+}
+
+/// The dedicated bench webhook has its own key; the general one is not inherited.
+#[test]
+fn the_env_bench_webhook_can_be_signed() {
+    let mut c = cfg(Some("https://hook.test/x"), None);
+    c.webhook_key = Some("general".into());
+    c.bench_webhook = Some("https://ci.test/runs".into());
+    c.bench_webhook_key = Some("bench".into());
+    let ch = env_channels(&c);
+    let bench = ch
+        .iter()
+        .find(|c| c.id == ENV_BENCH_WEBHOOK)
+        .expect("bench");
+    assert_eq!(bench.secret_hash.as_deref(), Some("bench"));
+    c.bench_webhook_key = None;
+    let bench = env_channels(&c)
+        .into_iter()
+        .find(|c| c.id == ENV_BENCH_WEBHOOK)
+        .expect("bench");
+    assert!(
+        bench.secret_hash.is_none(),
+        "reported unsigned, not borrowed"
+    );
 }

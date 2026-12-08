@@ -32,7 +32,7 @@ pub(crate) fn run(cli: &Cli, action: &AlertChannelsCmd) -> Result<()> {
             min_severity,
             kinds,
             disabled,
-            signed,
+            unsigned,
         } => {
             let body = channel_body(
                 kind,
@@ -40,7 +40,7 @@ pub(crate) fn run(cli: &Cli, action: &AlertChannelsCmd) -> Result<()> {
                 min_severity.as_deref(),
                 kinds,
                 *disabled,
-                *signed,
+                *unsigned,
             )?;
             call(
                 cli,
@@ -55,6 +55,16 @@ pub(crate) fn run(cli: &Cli, action: &AlertChannelsCmd) -> Result<()> {
             Method::DELETE,
             &format!("/v1/projects/{project}/alert-channels/{id}"),
             None,
+            "",
+        ),
+        AlertChannelsCmd::Rotate { id, overlap_secs } => call(
+            cli,
+            Method::POST,
+            &format!("/v1/alert-channels/{id}/rotate-secret"),
+            Some(match overlap_secs {
+                Some(s) => json!({ "overlap_secs": s }),
+                None => json!({}),
+            }),
             "",
         ),
         AlertChannelsCmd::Test { id } => call(
@@ -73,7 +83,7 @@ fn channel_body(
     min_severity: Option<&str>,
     kinds: &[String],
     disabled: bool,
-    signed: bool,
+    unsigned: bool,
 ) -> Result<Value> {
     if !TRANSPORTS.contains(&kind) {
         bail!(
@@ -93,7 +103,11 @@ fn channel_body(
     body.insert("kind".into(), json!(kind));
     body.insert("target".into(), json!(target));
     body.insert("enabled".into(), json!(!disabled));
-    body.insert("signed".into(), json!(signed));
+    // Absent means "the server's default" (signed for a webhook); only the opt-out is spelled out,
+    // so `--type ntfy` does not trip the server's refusal to sign a transport that cannot carry it.
+    if unsigned {
+        body.insert("signed".into(), json!(false));
+    }
     if let Some(sev) = min_severity {
         body.insert("min_severity".into(), json!(sev));
     }
@@ -123,7 +137,10 @@ mod tests {
         let b = channel_body("webhook", "https://x", None, &[], false, false).expect("body");
         assert!(b.get("kinds").is_none(), "{b}");
         assert_eq!(b["enabled"], json!(true));
-        assert_eq!(b["signed"], json!(false));
+        assert!(
+            b.get("signed").is_none(),
+            "signing is the server's default, not a client-side guess"
+        );
 
         let b = channel_body(
             "webhook",
@@ -136,6 +153,10 @@ mod tests {
         .expect("body");
         assert_eq!(b["kinds"], json!(["score_drop"]));
         assert_eq!(b["enabled"], json!(false));
-        assert_eq!(b["signed"], json!(true));
+        assert_eq!(
+            b["signed"],
+            json!(false),
+            "--unsigned is the explicit opt-out"
+        );
     }
 }

@@ -2085,6 +2085,18 @@ pub trait Store: Send + Sync {
     fn delete_alert_channel(&self, _scope: Scope<'_>, _id: &str) -> Result<bool> {
         Err(StoreError::Unsupported("alert routing"))
     }
+    /// Install `new_secret_hash` as the channel's signing key and demote the current key to the
+    /// previous one, valid until `prev_valid_until` (the declared rotation overlap). A channel that
+    /// had no key gains one and no previous key. `None` when no such channel exists in `scope`.
+    fn rotate_alert_channel_secret(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+        _new_secret_hash: &str,
+        _prev_valid_until: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<AlertChannel>> {
+        Err(StoreError::Unsupported("alert routing"))
+    }
     /// Where an alert for `project` goes: its own channels **∪** the global ones. A deployment that
     /// has configured nothing per-project therefore behaves exactly as it did before routing existed.
     ///

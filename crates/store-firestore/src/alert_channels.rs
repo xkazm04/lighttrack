@@ -25,6 +25,10 @@ fn channel_fields(c: &AlertChannel) -> Result<Fields> {
     m.insert("target".into(), json!(c.target));
     m.insert("secret_hash".into(), json!(c.secret_hash));
     m.insert("prev_secret_hash".into(), json!(c.prev_secret_hash));
+    m.insert(
+        "prev_secret_expires_at".into(),
+        json!(c.prev_secret_expires_at.map(fmt_ts)),
+    );
     m.insert("min_severity".into(), json!(c.min_severity.as_str()));
     m.insert("kinds".into(), json!(serde_json::to_string(&c.kinds)?));
     // `fbool` reads a stored integer 0/1 (see `datasets`/`labels`/`limits`/`margin_policies`/
@@ -71,6 +75,35 @@ pub(crate) fn delete_alert_channel(rest: &Rest, project: Option<&str>, id: &str)
     rest.delete_doc(COLL, id)
 }
 
+/// Install `new_hash` as the signing key, demoting the current one to the previous key until
+/// `prev_until`. Firestore REST offers no read-modify-write transaction here, so this is a read
+/// followed by a field-masked PATCH: two *simultaneous* rotations of one channel can race (the
+/// later write wins, and its "previous" key may be the earlier rotation's new key). Rotation is an
+/// operator action, not a hot path, so that is declared rather than hidden.
+pub(crate) fn rotate_alert_channel_secret(
+    rest: &Rest,
+    project: Option<&str>,
+    id: &str,
+    new_hash: &str,
+    prev_until: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<AlertChannel>> {
+    let Some(current) = get_alert_channel(rest, project, id)? else {
+        return Ok(None);
+    };
+    let mut m = Fields::new();
+    m.insert("secret_hash".into(), json!(new_hash));
+    m.insert("prev_secret_hash".into(), json!(current.secret_hash));
+    let expires = current.secret_hash.as_ref().map(|_| fmt_ts(prev_until));
+    m.insert("prev_secret_expires_at".into(), json!(expires));
+    rest.patch_fields(
+        COLL,
+        id,
+        &m,
+        &["secret_hash", "prev_secret_hash", "prev_secret_expires_at"],
+    )?;
+    get_alert_channel(rest, project, id)
+}
+
 fn channel_from(m: &Fields) -> Result<AlertChannel> {
     let id: String = freq(m, "id")?;
     let kind_raw = fstr(m, "kind").unwrap_or_default();
@@ -91,6 +124,11 @@ fn channel_from(m: &Fields) -> Result<AlertChannel> {
         target: fstr(m, "target").unwrap_or_default(),
         secret_hash: fstr(m, "secret_hash"),
         prev_secret_hash: fstr(m, "prev_secret_hash"),
+        prev_secret_expires_at: fstr(m, "prev_secret_expires_at")
+            .as_deref()
+            .map(parse_ts)
+            .transpose()?,
+        signed: None,
         // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
         min_severity: filters.min_severity,
         kinds: filters.kinds,

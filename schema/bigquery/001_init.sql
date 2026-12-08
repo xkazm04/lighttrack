@@ -509,7 +509,10 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.alert_channels` (
   -- JSON array of AlertKind; NULL = every kind
   kinds STRING,
   enabled BOOL NOT NULL DEFAULT TRUE,
-  created_at STRING NOT NULL
+  created_at STRING NOT NULL,
+  -- when the previous signing key stops being signed for (the declared rotation overlap); NULL
+  -- = no expiry declared
+  prev_secret_expires_at STRING
 );
 
 -- What THIS instance pushed to a collective hub, and what the hub said back (M22). The digest
