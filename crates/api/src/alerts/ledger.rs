@@ -155,7 +155,7 @@ impl Alerter {
         // same key twice and this alert could not fire on a benchmark's case stream at all. Run
         // cases now accumulate under their benchmark; everything else keys on `rubric_id` when the
         // row carries one, and on the label when it does not (so existing windows keep history).
-        let key = format!("{}\u{1}{}", s.project_id, s.alert_key());
+        let key = detectors::score_series_key(s);
         let Some((recent, baseline, samples)) = self.note_score(&key, normalized) else {
             return;
         };

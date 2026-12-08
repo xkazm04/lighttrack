@@ -109,7 +109,7 @@ pub(crate) struct Alerter {
     undelivered: Mutex<HashMap<String, Instant>>,
     /// Rate detectors, not facts: intentionally per-replica and lost on restart.
     error_windows: Mutex<HashMap<String, VecDeque<Instant>>>,
-    score_windows: Mutex<HashMap<String, VecDeque<f64>>>,
+    score_windows: Mutex<HashMap<String, detectors::ScoreWindow>>,
     /// The store the ledger and the routing table live in, attached once at startup. `None` in a
     /// unit test that never wired one, where delivery degrades to the pre-ledger behaviour.
     store: OnceLock<Arc<dyn Store + Send + Sync>>,

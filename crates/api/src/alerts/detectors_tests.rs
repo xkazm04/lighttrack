@@ -183,3 +183,72 @@ fn a_quiet_project_leaves_the_error_window() {
     );
     assert_eq!(map.get("kept").map(|dq| dq.len()), Some(1));
 }
+
+fn judged(judge: &str) -> lighttrack_core::Score {
+    lighttrack_core::Score {
+        id: "s".into(),
+        project_id: "p".into(),
+        event_id: None,
+        rubric: "quality".into(),
+        rubric_id: None,
+        kind: lighttrack_core::ScoreKind::Freeform,
+        value: 0.5,
+        max: 1.0,
+        pass: None,
+        reasoning: None,
+        detail: None,
+        run_id: None,
+        case_index: None,
+        scored_by: judge.into(),
+        cost_usd: None,
+        created_at: chrono::Utc::now(),
+    }
+}
+
+/// A judge switch must not read as a regression: the new judge starts its own baseline, and a
+/// window never mixes two judges' scales.
+#[test]
+fn a_judge_switch_starts_a_new_baseline() {
+    let alerter = banner_alerter(None, None);
+    let (old, new) = (
+        score_series_key(&judged("haiku")),
+        score_series_key(&judged("opus")),
+    );
+    assert_ne!(old, new);
+    for _ in 0..12 {
+        assert!(alerter.note_score(&old, 0.9).is_none());
+    }
+    // The stricter judge scores low from its first verdict; that is its scale, not a drop.
+    for _ in 0..12 {
+        assert!(alerter.note_score(&new, 0.4).is_none());
+    }
+    let map = alerter.score_windows.lock().expect("score windows");
+    assert_eq!(map.len(), 2);
+}
+
+#[test]
+fn idle_and_excess_score_windows_are_evicted() {
+    let alerter = banner_alerter(None, None);
+    let t0 = std::time::Instant::now();
+    alerter.note_score_at("old", 0.5, t0);
+    let later = t0 + SCORE_WINDOW_IDLE + std::time::Duration::from_secs(1);
+    alerter.note_score_at("new", 0.5, later);
+    {
+        let map = alerter.score_windows.lock().expect("score windows");
+        assert!(!map.contains_key("old"), "an idle series must be forgotten");
+        assert!(map.contains_key("new"));
+    }
+    for i in 0..(MAX_SCORE_WINDOWS + 50) {
+        alerter.note_score_at(
+            &format!("k{i}"),
+            0.5,
+            later + std::time::Duration::from_secs(i as u64),
+        );
+    }
+    let map = alerter.score_windows.lock().expect("score windows");
+    assert!(map.len() <= MAX_SCORE_WINDOWS, "len {}", map.len());
+    assert!(
+        map.contains_key(&format!("k{}", MAX_SCORE_WINDOWS + 49)),
+        "the newest series survives; the stalest goes"
+    );
+}

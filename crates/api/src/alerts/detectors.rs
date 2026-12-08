@@ -39,6 +39,40 @@ pub(crate) struct ScoreDrop {
     pub(crate) scored_by: String,
 }
 
+/// The series a score accumulates under. The judge is part of it: a baseline built by one judge
+/// says nothing about another judge's scale, so a judge switch starts a fresh baseline instead of
+/// reading as a "drop", and the alert's `scored_by` is exactly the judge this window measured.
+pub(super) fn score_series_key(s: &lighttrack_core::Score) -> String {
+    format!("{}\u{1}{}\u{1}{}", s.project_id, s.alert_key(), s.scored_by)
+}
+
+/// One score series' samples and when it was last fed (for eviction).
+pub(crate) struct ScoreWindow {
+    samples: VecDeque<f64>,
+    touched: Instant,
+}
+
+/// A series nobody has scored for this long is forgotten — the judge or rubric is gone.
+const SCORE_WINDOW_IDLE: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+/// Hard cap on tracked series. Keys carry the judge, so a churn of judge names must not grow the
+/// map for the life of the process; at the cap the stalest series is dropped.
+const MAX_SCORE_WINDOWS: usize = 1024;
+
+/// Called before a NEW series is inserted: drop idle series, then the stalest until there is room.
+fn evict_score_windows(map: &mut std::collections::HashMap<String, ScoreWindow>, now: Instant) {
+    map.retain(|_, w| now.saturating_duration_since(w.touched) <= SCORE_WINDOW_IDLE);
+    while map.len() >= MAX_SCORE_WINDOWS {
+        let Some(stalest) = map
+            .iter()
+            .min_by_key(|(_, w)| w.touched)
+            .map(|(k, _)| k.clone())
+        else {
+            break;
+        };
+        map.remove(&stalest);
+    }
+}
+
 impl Alerter {
     /// Push `now`, drop instants older than the window, and forget a project whose deque is then
     /// empty. The map is per replica; leaving quiet projects in it grows for the life of the
@@ -65,8 +99,26 @@ impl Alerter {
     /// once there are enough samples, return `(recent_mean, baseline_mean, samples)` when the recent
     /// tail has regressed past the drop threshold. No I/O, so it is unit-testable.
     pub(super) fn note_score(&self, key: &str, normalized: f64) -> Option<(f64, f64, usize)> {
+        self.note_score_at(key, normalized, Instant::now())
+    }
+
+    /// [`Self::note_score`] with an explicit clock, so eviction is unit-testable.
+    pub(super) fn note_score_at(
+        &self,
+        key: &str,
+        normalized: f64,
+        now: Instant,
+    ) -> Option<(f64, f64, usize)> {
         let mut map = self.score_windows.lock().unwrap_or_else(|p| p.into_inner());
-        let dq: &mut VecDeque<f64> = map.entry(key.to_string()).or_default();
+        if !map.contains_key(key) {
+            evict_score_windows(&mut map, now);
+        }
+        let w = map.entry(key.to_string()).or_insert_with(|| ScoreWindow {
+            samples: VecDeque::new(),
+            touched: now,
+        });
+        w.touched = now;
+        let dq = &mut w.samples;
         dq.push_back(normalized);
         while dq.len() > self.config.score_window {
             dq.pop_front();
