@@ -321,6 +321,8 @@ mod tests_traces;
 #[cfg(test)]
 mod tests_unpriced;
 #[cfg(test)]
+mod tests_unreported_usage;
+#[cfg(test)]
 mod tests_use_case_evidence;
 #[cfg(test)]
 mod tests_verdict_identity;

@@ -775,3 +775,69 @@ async fn a_cache_read_span_whose_subcount_exceeds_its_total_is_refused_not_repai
         "and nothing was stored with cached > input"
     );
 }
+
+fn span_with(attrs: Value) -> Value {
+    let mut all = vec![
+        json!({ "key": "gen_ai.system", "value": { "stringValue": "anthropic" } }),
+        json!({ "key": "gen_ai.request.model", "value": { "stringValue": "claude-haiku-4-5" } }),
+    ];
+    all.extend(attrs.as_array().unwrap().iter().cloned());
+    json!({
+      "resourceSpans": [{
+        "resource": { "attributes": [] },
+        "scopeSpans": [{
+          "scope": { "name": "t" },
+          "spans": [{
+            "traceId": "5b8efff798038103d269b633813fc60e",
+            "spanId": "eee19b7ec3c1b181",
+            "name": "chat",
+            "startTimeUnixNano": at_ms(0),
+            "endTimeUnixNano": at_ms(100),
+            "attributes": all,
+            "status": { "code": 1 }
+          }]
+        }]
+      }]
+    })
+}
+
+/// A span that never exported an input count is not an input of 0: the marker names it and the book
+/// price over the output side is `book_partial`. A garbled first alias must not hide a good legacy one.
+#[tokio::test]
+async fn a_missing_token_count_is_marked_unreported_and_its_price_is_partial() {
+    let (state, store) = setup(Redactor::off());
+    let key = make_key(&store, "proj-a");
+    let app = crate::build_router(state);
+
+    let only_output = span_with(json!([
+        { "key": "gen_ai.usage.output_tokens", "value": { "intValue": "1000000" } }
+    ]));
+    let (status, body) = export(&app, &key, only_output).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let ev = &store
+        .list_events(TenantScope::Project("proj-a"), 10)
+        .unwrap()[0];
+    assert_eq!(ev.usage.input, 0);
+    assert_eq!(ev.metadata["lt_usage_unreported"], json!(["input"]));
+    assert_eq!(ev.metadata["cost_source"], "book_partial");
+
+    // Garbled primary alias + good legacy alias: the count is read, nothing is marked.
+    let mut fallback = span_with(json!([
+        { "key": "gen_ai.usage.input_tokens", "value": { "stringValue": "lots" } },
+        { "key": "gen_ai.usage.prompt_tokens", "value": { "intValue": "7" } },
+        { "key": "gen_ai.usage.output_tokens", "value": { "intValue": "0" } }
+    ]));
+    fallback["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["spanId"] = json!("eee19b7ec3c1b182");
+    let (status, body) = export(&app, &key, fallback).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let rows = store
+        .list_events(TenantScope::Project("proj-a"), 10)
+        .unwrap();
+    let ev = rows
+        .iter()
+        .find(|e| e.span_id.as_deref() == Some("eee19b7ec3c1b182"))
+        .unwrap();
+    assert_eq!(ev.usage.input, 7);
+    assert!(ev.metadata.get("lt_usage_unreported").is_none());
+    assert_eq!(ev.metadata["cost_source"], "book");
+}

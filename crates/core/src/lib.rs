@@ -56,6 +56,7 @@ pub mod score;
 pub mod trace;
 pub mod trace_ref;
 pub mod unpriced;
+pub mod usage_marker;
 pub mod usage_split;
 pub mod use_case;
 pub mod use_case_evidence;

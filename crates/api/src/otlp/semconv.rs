@@ -166,7 +166,19 @@ pub(crate) fn map_span(
         .or_else(|| default_project.map(str::to_string))
         .unwrap_or_default();
 
-    Ok(LlmEvent {
+    // A count the exporter never sent (or sent unparseably) is *unreported*, not zero: it is carried
+    // as `metadata.lt_usage_unreported` so the book price over the other side is labelled partial.
+    let input_tokens = fs.first_u64(INPUT_TOKEN_KEYS);
+    let output_tokens = fs.first_u64(OUTPUT_TOKEN_KEYS);
+    let mut unreported = Vec::new();
+    if input_tokens.is_none() {
+        unreported.push("input");
+    }
+    if output_tokens.is_none() {
+        unreported.push("output");
+    }
+
+    let mut ev = LlmEvent {
         id: event_id(fs),
         project_id,
         trace_id: nonempty(fs.span.trace_id.as_deref()),
@@ -187,16 +199,10 @@ pub(crate) fn map_span(
             .filter(|s| !s.is_empty()),
         operation: operation_of(fs),
         usage: TokenUsage {
-            input: fs
-                .first(INPUT_TOKEN_KEYS)
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0),
-            output: fs
-                .first(OUTPUT_TOKEN_KEYS)
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0),
-            cached_input: fs.first(CACHED_TOKEN_KEYS).and_then(|v| v.as_u64()),
-            reasoning: fs.first(REASONING_TOKEN_KEYS).and_then(|v| v.as_u64()),
+            input: input_tokens.unwrap_or(0),
+            output: output_tokens.unwrap_or(0),
+            cached_input: fs.first_u64(CACHED_TOKEN_KEYS),
+            reasoning: fs.first_u64(REASONING_TOKEN_KEYS),
         },
         // Only an explicitly exported cost is honored; otherwise `prepare_event` prices from the book.
         cost_usd: fs
@@ -213,7 +219,9 @@ pub(crate) fn map_span(
         tags: Vec::new(),
         source: Some("otlp".to_string()),
         metadata: metadata_of(fs),
-    })
+    };
+    lighttrack_core::usage_marker::merge(&mut ev, &unreported);
+    Ok(ev)
 }
 
 /// The span's own start time, when the exporter sent a usable one. Its absence means `ts` falls back

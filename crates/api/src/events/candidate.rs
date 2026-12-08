@@ -37,8 +37,14 @@ impl Candidate {
             .and_then(Value::as_str)
             .filter(|s| !s.trim().is_empty())
             .map(str::to_string);
+        // `usage` defaults to zeros when absent, so the struct cannot say "never counted"; the raw
+        // body can. Recorded as the marker `prepare_event` canonicalizes.
+        let absent = lighttrack_core::usage_marker::absent_in_wire(&v);
         match serde_json::from_value::<LlmEvent>(v) {
-            Ok(ev) => Ok(Candidate { ev, ts_supplied }),
+            Ok(mut ev) => {
+                lighttrack_core::usage_marker::merge(&mut ev, &absent);
+                Ok(Candidate { ev, ts_supplied })
+            }
             Err(e) => Err(ParseFailure {
                 id,
                 reason: format!("not a valid event: {e}"),

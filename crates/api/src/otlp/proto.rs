@@ -289,6 +289,14 @@ impl<'a> FlatSpan<'a> {
     pub fn first(&self, keys: &[&str]) -> Option<&'a AnyValue> {
         keys.iter().find_map(|k| self.attr(k))
     }
+
+    /// First alias that is present **and parses as a count**. [`FlatSpan::first`] stops at the first
+    /// present key, so a garbled `gen_ai.usage.input_tokens` used to hide a good legacy alias behind
+    /// it and read as "no count at all".
+    pub fn first_u64(&self, keys: &[&str]) -> Option<u64> {
+        keys.iter()
+            .find_map(|k| self.attr(k).and_then(|v| v.as_u64()))
+    }
 }
 
 /// Flatten the export envelope into a positional span list. The index of each entry is the span's

@@ -283,7 +283,7 @@ fn write_stamp(ev: &mut LlmEvent, policy: Redaction, scrub: bool, spans: u32) {
 ///   and their spend would merge. An operator who uses a real address as a customer id should send a
 ///   pseudonym; that is a caller-side decision, and this is where it is written down.
 /// * `product_id` — same, for per-product attribution.
-/// * `cost_source` — a closed vocabulary (`client` | `book`) the server stamps.
+/// * `cost_source` — a closed vocabulary (`client` | `book` | `book_partial`) the server stamps.
 /// * `pricing_mode` — a closed vocabulary the price book resolves against.
 /// * `failure_class` — a closed vocabulary (`transient` | `terminal` | `unknown`) the ingest
 ///   boundary validates. Scrubbing it would send every failure downstream as if its producer had

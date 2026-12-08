@@ -74,6 +74,7 @@ things, and they are not interchangeable.
 |---|---|---|---|---|
 | **Client-reported** | the caller's own figure | `client` | at ingest, when the event body carried `cost_usd` | As good as the caller. Summed separately (`client_reported_cost_usd`) so you can see how much of a total rests on someone else's arithmetic. |
 | **Book (stamped)** | our arithmetic | `book` | at ingest, from the rate **in force at the time** | The reference case. |
+| **Book (partial)** | our arithmetic over the measured side only | `book_partial` | at ingest, when `metadata.lt_usage_unreported` names a missing input/output count | A **floor**: the unreported side priced as nothing, not as zero cost. Never plain `book`. |
 | **Book (filled)** | our arithmetic | `book_fill` + `priced_at` | later, by an operator running `?fill_unpriced=1` | Reconstructed. The rate may not be the rate that was in force; that is why it is a separate label and not `book`. |
 | **Unpriced** | `NULL` | *(absent)* | never — the model was not in the book | Not a zero. A `SUM` over these understates by an unknown amount. |
 | **Imputed** | *(not stored)* | — | at limit-evaluation time only | An estimate, disclosed in `cost_evidence`. Never written to a row. |

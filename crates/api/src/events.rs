@@ -52,6 +52,9 @@ pub(crate) fn prepare_event(
     }
     normalize_ids(ev);
     stamp_api_key(ev, key_id);
+    // Canonicalize the unreported-usage marker (see `lighttrack_core::usage_marker`); the door that
+    // saw the raw wire has already merged what it observed missing.
+    lighttrack_core::usage_marker::merge(ev, &[]);
     policy().validate(ev, now)?;
     // Both redaction lines below are `debug`, not `info`: they fire once per ingested event, and with
     // the PII scrub now on by default (D14) an `info` line per event would be the single loudest thing
@@ -135,11 +138,24 @@ fn metadata_set(ev: &mut LlmEvent, key: &str, value: Value) {
 /// Record how an event's `cost_usd` was determined so downstream margin/forecast can trust or discount
 /// it: `"client"` when the caller supplied a cost verbatim, `"book"` when we priced it from the DB
 /// price book. Stamped into `metadata` (not a column) so every store backend carries it unchanged.
+///
+/// `cost_source` is server-owned: an unpriced event has no source, so a client-sent one is stripped
+/// (it would otherwise survive as a claim about a cost that does not exist). A book price over a usage
+/// record with unreported fields is `"book_partial"` — only the measured side was priced, so it is a
+/// floor — never plain `"book"` over invented zeros.
 fn mark_cost_source(ev: &mut LlmEvent, client_supplied: bool) {
     if ev.cost_usd.is_none() {
-        return; // no cost resolved (unpriced) → nothing to attribute
+        if let Value::Object(m) = &mut ev.metadata {
+            m.remove("cost_source");
+        }
+        return;
     }
-    let src = Value::String(if client_supplied { "client" } else { "book" }.to_string());
+    let book = if lighttrack_core::usage_marker::unreported(ev).is_empty() {
+        "book"
+    } else {
+        lighttrack_core::usage_marker::COST_SOURCE_BOOK_PARTIAL
+    };
+    let src = Value::String(if client_supplied { "client" } else { book }.to_string());
     metadata_set(ev, "cost_source", src);
 }
 

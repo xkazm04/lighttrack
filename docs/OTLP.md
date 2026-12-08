@@ -66,6 +66,15 @@ Notes and deliberate gaps:
   model is preserved at `metadata.otel.response_model`.
 - `gen_ai.usage.total_tokens` **alone** is not mapped — a total can't be split into input/output
   without inventing cost.
+- **A count the exporter did not send is *unreported*, not zero.** The stored token columns still
+  hold `0`, but the event carries `metadata.lt_usage_unreported` (`["input"]`, `["output"]` or both)
+  so a reader can tell it from a measured zero, and a book price over such a span is stamped
+  `cost_source: "book_partial"` (a floor: only the measured side was priced), never plain `book`.
+  Each alias list is scanned for the first value that *parses as a count*, so a garbled primary
+  attribute no longer hides a good legacy alias. The native SDK door reads the same marker (and an
+  omitted `usage` field) identically; an explicit `0` there stays a measured zero. Caps: a token cap
+  counts an unreported field as 0 (an undercount, unchanged enforcement); call and cost caps are
+  unaffected. A client-sent `metadata.cost_source` on an event that ends up unpriced is stripped.
 - IDs must be hex, as the OTLP/JSON spec requires. A non-conforming encoder that base64s them is not
   decoded; the ids pass through verbatim (see *One id, both doors* for the case rule).
 - An unmodeled `gen_ai.system` (bedrock, mistral, groq, …) is accepted as provider `unknown` and
