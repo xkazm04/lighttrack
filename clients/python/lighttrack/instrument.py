@@ -100,6 +100,31 @@ def span(span_id: Optional[str] = None):
         _trace_id.reset(ttok)
 
 
+_use_case_var: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar(
+    "lighttrack_use_case", default=None
+)
+
+
+@contextlib.contextmanager
+def use_case(name: str):
+    """Name the use-case of every auto-instrumented call inside (`summarize`, `triage`, ...): the
+    key the server's per-use-case caps and the LLM-overview rollup are scoped by. Nestable; the
+    innermost wins."""
+    tok = _use_case_var.set(name)
+    try:
+        yield name
+    finally:
+        _use_case_var.reset(tok)
+
+
+def _use_case_name(kwargs: dict, default: Optional[str]) -> Optional[str]:
+    """The use-case of the call about to be made, removing the per-call `lt_name` kwarg so the
+    provider SDK never sees it. Precedence: `lt_name=` on the call, then an enclosing
+    `use_case(...)`, then the `name` the client was wrapped with."""
+    per_call = kwargs.pop("lt_name", None)
+    return per_call or _use_case_var.get() or default or None
+
+
 def _span_ids() -> Tuple[str, Optional[str]]:
     """The `(span_id, parent_span_id)` for the next recorded call, per the ownership rule: the first
     call in a span claims the span id (parenting to the enclosing span); later calls get a fresh id
@@ -138,17 +163,22 @@ class _InFlight:
     event a completion sends are the SAME span rather than two accounts of one call.
     """
 
-    __slots__ = ("trace_id", "span_id", "parent_span_id", "key")
+    __slots__ = ("trace_id", "span_id", "parent_span_id", "key", "name", "event_id")
 
     def __init__(self, trace_id: str, span_id: str, parent_span_id: Optional[str],
-                 key: Optional[int]) -> None:
+                 key: Optional[int], name: Optional[str] = None,
+                 event_id: Optional[str] = None) -> None:
         self.trace_id = trace_id
         self.span_id = span_id
         self.parent_span_id = parent_span_id
         self.key = key
+        #: The use-case this call belongs to, and the id the admission gate drew its ticket with.
+        self.name = name
+        self.event_id = event_id
 
 
-def _begin(lt: LightTrack, provider: str, operation: str, model: Optional[str]) -> _InFlight:
+def _begin(lt: LightTrack, provider: str, operation: str, model: Optional[str],
+           name: Optional[str] = None, event_id: Optional[str] = None) -> _InFlight:
     """Claim the call's trace identity and write its crash-surviving breadcrumb, BEFORE the provider
     call runs.
 
@@ -163,11 +193,11 @@ def _begin(lt: LightTrack, provider: str, operation: str, model: Optional[str]) 
     try:
         key = lt.journal.begin({
             "p": provider, "m": model, "op": operation,
-            "tr": trace_id, "sp": sid, "ps": psid,
+            "n": name, "tr": trace_id, "sp": sid, "ps": psid,
         })
     except Exception:
         pass
-    return _InFlight(trace_id, sid, psid, key)
+    return _InFlight(trace_id, sid, psid, key, name, event_id)
 
 
 def _record(lt: LightTrack, provider: str, extract: Extract, operation: str,
@@ -183,7 +213,7 @@ def _record(lt: LightTrack, provider: str, extract: Extract, operation: str,
         lt.track(
             provider, model,
             input_tokens=inp, output_tokens=out, cached_input=cached,
-            operation=operation, latency_ms=latency_ms,
+            operation=operation, latency_ms=latency_ms, name=flight.name, event_id=flight.event_id,
             status="error" if error is not None else None,
             error=str(error) if error is not None else None,
             error_type=facts.get("type"), error_status=facts.get("status"),
@@ -204,7 +234,7 @@ def _fallback_model(args: tuple, kwargs: dict, instance: Any) -> Optional[str]:
 
 
 def _wrap(lt: LightTrack, fn: Callable, provider: str, extract: Extract, operation: str,
-          *, takes_self: bool) -> Callable:
+          *, takes_self: bool, default_name: Optional[str] = None) -> Callable:
     """Wrap `fn` (an unbound class method when `takes_self`, else a bound instance method) so each call
     is timed and tracked. Preserves sync vs. async."""
     is_async = inspect.iscoroutinefunction(fn)
@@ -216,9 +246,10 @@ def _wrap(lt: LightTrack, fn: Callable, provider: str, extract: Extract, operati
 
     if is_async:
         async def awrapper(*args: Any, **kwargs: Any) -> Any:
-            lt.gate(kwargs.get("name"))  # pre-spend admission — see the sync branch below
+            use = _use_case_name(kwargs, default_name)
+            eid = lt.gate(use)  # pre-spend admission — see the sync branch below
             t0 = time.perf_counter()
-            flight = _begin(lt, provider, operation, fallback(args, kwargs))
+            flight = _begin(lt, provider, operation, fallback(args, kwargs), use, eid)
             try:
                 resp = await fn(*args, **kwargs)
             except BaseException as e:  # noqa: BLE001 - record then re-raise
@@ -236,9 +267,10 @@ def _wrap(lt: LightTrack, fn: Callable, provider: str, extract: Extract, operati
             # constructed with `enforce`; it raises BudgetExceeded rather than returning a fake
             # response, because a wrapper that swallowed the call and answered None would corrupt
             # the host app's control flow far worse than a refusal it can catch.
-            lt.gate(kwargs.get("name"))
+            use = _use_case_name(kwargs, default_name)
+            eid = lt.gate(use)
             t0 = time.perf_counter()
-            flight = _begin(lt, provider, operation, fallback(args, kwargs))
+            flight = _begin(lt, provider, operation, fallback(args, kwargs), use, eid)
             try:
                 resp = fn(*args, **kwargs)
             except BaseException as e:  # noqa: BLE001 - record then re-raise
@@ -271,13 +303,14 @@ def _patch_class(cls: Any, attr: str, lt: LightTrack, provider: str, extract: Ex
         pass
 
 
-def _patch_instance(obj: Any, attr: str, lt: LightTrack, provider: str, extract: Extract, operation: str) -> None:
+def _patch_instance(obj: Any, attr: str, lt: LightTrack, provider: str, extract: Extract, operation: str,
+                    name: Optional[str] = None) -> None:
     if obj is None:
         return
     bound = getattr(obj, attr, None)
     if not callable(bound) or getattr(bound, "_lighttrack_wrapped", False):
         return
-    wrapped = _wrap(lt, bound, provider, extract, operation, takes_self=False)
+    wrapped = _wrap(lt, bound, provider, extract, operation, takes_self=False, default_name=name)
     try:
         setattr(obj, attr, wrapped)
     except Exception:
@@ -350,19 +383,22 @@ def uninstrument() -> None:
 
 # ---- instance-level wrapping (explicit, safest) ----------------------------
 
-def wrap(client: Any, lt: Optional[LightTrack] = None) -> Any:
+def wrap(client: Any, lt: Optional[LightTrack] = None, *, name: Optional[str] = None) -> Any:
     """Auto-instrument a single OpenAI / Anthropic / Gemini SDK client *instance*, leaving every other
-    client untouched. Returns the same object so it stays a drop-in: `client = wrap(OpenAI())`."""
+    client untouched. Returns the same object so it stays a drop-in: `client = wrap(OpenAI())`.
+
+    `name` is the use-case every call through this client is recorded (and cap-scoped) under; an
+    enclosing `use_case(...)` or a per-call `lt_name=` overrides it."""
     lt = lt or _get_default_client()
     chat = getattr(client, "chat", None)
     if chat is not None:  # openai
-        _patch_instance(getattr(chat, "completions", None), "create", lt, "openai", _extract_openai, "chat")
-    _patch_instance(getattr(client, "responses", None), "create", lt, "openai", _extract_openai, "chat")
-    _patch_instance(getattr(client, "embeddings", None), "create", lt, "openai", _extract_openai, "embedding")
-    _patch_instance(getattr(client, "messages", None), "create", lt, "anthropic", _extract_anthropic, "chat")
-    _patch_instance(getattr(client, "models", None), "generate_content", lt, "google", _extract_gemini, "chat")
+        _patch_instance(getattr(chat, "completions", None), "create", lt, "openai", _extract_openai, "chat", name)
+    _patch_instance(getattr(client, "responses", None), "create", lt, "openai", _extract_openai, "chat", name)
+    _patch_instance(getattr(client, "embeddings", None), "create", lt, "openai", _extract_openai, "embedding", name)
+    _patch_instance(getattr(client, "messages", None), "create", lt, "anthropic", _extract_anthropic, "chat", name)
+    _patch_instance(getattr(client, "models", None), "generate_content", lt, "google", _extract_gemini, "chat", name)
     if hasattr(client, "model_name"):  # legacy google.generativeai.GenerativeModel
-        _patch_instance(client, "generate_content", lt, "google", _extract_gemini, "chat")
+        _patch_instance(client, "generate_content", lt, "google", _extract_gemini, "chat", name)
     return client
 
 

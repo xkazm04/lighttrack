@@ -35,6 +35,7 @@ from .instrument import (
     span,
     trace,
     uninstrument,
+    use_case,
     wrap,
 )
 
@@ -62,6 +63,7 @@ __all__ = [
     "uninstrument",
     "trace",
     "span",
+    "use_case",
     "current_trace_id",
     "current_span_id",
 ]

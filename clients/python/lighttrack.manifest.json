@@ -16,7 +16,7 @@
   },
   "notes": {
     "instrument": "Also patches every installed provider SDK globally via `import lighttrack.auto` - the only language that offers the zero-code form.",
-    "admit": "Pre-spend admission: `enforce=\"block\" | \"warn\" | \"off\"` (default off) on LightTrack(), gated inside instrument()/wrap()/lighttrack.auto; `lt.admit()` for the raw verdict. The client does not choose the event id (the server mints it), so local shedding matches the server's RATE but not its exact set; hard caps and the advertised 429 wait are exact.",
+    "admit": "Pre-spend admission: `enforce=\"block\" | \"warn\" | \"off\"` (default off) on LightTrack(), gated inside instrument()/wrap()/lighttrack.auto; `lt.admit()` for the raw verdict. The client mints the event id and the wrappers draw the shed ticket with that same id, so local shedding matches the server's exact set; hard caps and the advertised 429 wait are exact. A verdict carries `checked`: ok with checked=false is fail-open (no current evidence), not checked-and-clean. Name a call's use-case with `wrap(client, name=...)`, `use_case(...)` or `lt_name=` per call.",
     "batch": "No client-side batching: events go one per POST from the background thread. /v1/events/batch exists server-side."
   }
 }

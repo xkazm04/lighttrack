@@ -41,6 +41,9 @@ export interface TrackOptions {
    * `lt_error_status` beside the flat `error` string (set by the wrappers and `Span.end`). */
   errorType?: string;
   errorStatus?: number;
+  /** Pin the event's id (default: a fresh one). The wrappers pass the id `gate()` drew its shed
+   * ticket with, so the draw and the recorded event are the same call. */
+  eventId?: string;
   operation?: "chat" | "completion" | "embedding" | string;
   latencyMs?: number;
   status?: "success" | "error" | "timeout";
@@ -98,6 +101,8 @@ export interface LightTrackConfig {
    * A blocked call is *not* spend and is never recorded as spend — but it is traffic the app
    * attempted, and a rollup that cannot see it reads as a quiet week rather than a throttled one.
    * Off by default: the event still costs an ingest write against the very cap that refused it.
+   * While it is off, a refusal under `enforce: "block"` is not silent: it is reported through
+   * `console.warn` (rate-limited) as `blocked-unrecorded`, and the caller gets the throw.
    */
   recordBlocked?: boolean;
 }
@@ -477,7 +482,7 @@ export class LightTrack {
     const ev: Record<string, unknown> = {
       // Client-minted id = the idempotence key: a re-sent POST of the same id is acknowledged as a
       // duplicate by the server instead of stored twice.
-      id: newEventId(),
+      id: opts.eventId ?? newEventId(),
       provider: norm,
       model: model ?? "unknown",
     };
@@ -614,29 +619,44 @@ export class LightTrack {
    * Throws {@link LightTrackBudgetExceeded} under `enforce: "block"`, warns under `"warn"`, and is
    * a no-op under `"off"`. A stale view kicks off one background refresh and still admits — the
    * decision never waits on the network.
+   *
+   * Returns the event id the shed lottery was drawn with (`undefined` when the gate is off). The
+   * client mints event ids, so the draw and the recorded event can be the SAME id: pass it to
+   * `track()` as `eventId` and the local shed set matches the server's, not just its rate.
    */
-  gate(name?: string): void {
-    if (this.enforce === "off" || !this.enabled) return;
-    // The server mints the event id, so the client cannot know it in advance: this is a fresh
-    // ticket per call. The shed *rate* therefore matches the server's; the shed *set* does not.
-    // Proportional local shedding is the honest thing this can deliver, and saying so is better
-    // than implying an agreement that only holds when the caller supplies the id itself.
-    const verdict = this.limits.admit({ name, eventId: ticketId() });
+  gate(name?: string): string | undefined {
+    if (this.enforce === "off" || !this.enabled) return undefined;
+    const eventId = newEventId();
+    const verdict = this.limits.admit({ name, eventId });
     if (verdict.stale) void this.refreshLimits();
-    if (verdict.ok) return;
-    if (this.recordBlocked) this.recordBlockedCall(name, verdict);
+    if (verdict.ok) return eventId;
+    const blocking = this.enforce !== "warn";
+    if (this.recordBlocked) {
+      // Under "warn" the call goes ahead under `eventId`, so the refusal gets its own id.
+      this.recordBlockedCall(name, verdict, blocking ? eventId : undefined);
+    } else if (blocking) {
+      // Recording is opt-in (see `recordBlocked`); when it is off, say so rather than leave no
+      // trace at all that a call was refused.
+      this.diag.warn(
+        "blocked-unrecorded",
+        `${name ?? "a call"} was refused locally (${verdict.reason}) and is not recorded: ` +
+          `recordBlocked is off, so no event reaches LightTrack for it. Set recordBlocked: true ` +
+          `to count refused calls as traffic.`,
+      );
+    }
     const msg = `LightTrack: ${name ?? "this call"} refused before it was made (${verdict.reason})`;
     if (this.enforce === "warn") {
       this.diag.warn("budget", `${msg}. enforce="warn", so the call is proceeding anyway.`);
-      return;
+      return eventId;
     }
     throw new LightTrackBudgetExceeded(verdict, `Use enforce: "warn" to log instead of throwing.`);
   }
 
   /** Record a call this client refused: real traffic, zero usage, and explicitly not spend. */
-  private recordBlockedCall(name: string | undefined, verdict: Admit): void {
+  private recordBlockedCall(name: string | undefined, verdict: Admit, eventId?: string): void {
     this.track("lighttrack", "blocked", {
       name,
+      eventId,
       inputTokens: 0, // the call was never made: zero is MEASURED here
       outputTokens: 0,
       status: "error",
@@ -658,8 +678,15 @@ export class LightTrack {
         const body = (await this.request("GET", `/v1/limits/status${q}`)) as any;
         const view = viewFromStatuses(body?.statuses);
         if (view) this.limits.observe(view);
-      } catch {
-        /* best-effort: an unreachable status endpoint must not change what the app does */
+      } catch (e) {
+        // Fail open: an unreachable status endpoint must not change what the app does. But the view
+        // is then NOT being refreshed, which the app should be able to find out.
+        this.diag.warn(
+          "limits-refresh",
+          `could not refresh the project's limit view (${truncate(String(e))}); pre-spend admission ` +
+            `is failing open on stale or missing evidence, so caps are NOT being enforced locally ` +
+            `until a refresh succeeds.`,
+        );
       } finally {
         this.refreshing = undefined;
       }
@@ -781,11 +808,6 @@ export class LightTrack {
 
 /** Tag on the zero-usage event a locally-blocked call leaves behind. */
 export const BLOCKED_TAG = "lt_blocked_locally";
-
-/** A throwaway id for one shed-lottery draw. Not the event id — the server mints that. */
-function ticketId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 /**
  * A call in flight.
@@ -909,9 +931,11 @@ export {
   wrapGemini,
   withTrace,
   withSpan,
+  withUseCase,
   currentTraceId,
   currentSpanId,
   randomId,
   contextMode,
   contextReady,
 } from "./instrument.ts";
+export type { WrapOptions } from "./instrument.ts";

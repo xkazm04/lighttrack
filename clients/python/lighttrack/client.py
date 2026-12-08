@@ -257,7 +257,9 @@ class LightTrack:
         `record_blocked=True` records a locally-blocked call as a zero-usage event tagged
         `lt_blocked_locally` — it is not spend and is never recorded as spend, but it is traffic the
         app attempted, and a rollup that cannot see it reads as a quiet week rather than a throttled
-        one."""
+        one. Off by default because the event costs an ingest write against the very cap that
+        refused the call; while it is off, a refusal under `enforce="block"` is not silent: it is
+        reported on stderr (rate-limited) as `blocked-unrecorded`, and the caller gets the raise."""
         self.base_url = (base_url or os.environ.get("LIGHTTRACK_URL", _DEFAULT_URL)).rstrip("/")
         self.api_key = api_key or os.environ.get("LIGHTTRACK_KEY") or None
         # A project key derives the project server-side; set `project` only for dev mode (no key) or
@@ -301,14 +303,17 @@ class LightTrack:
               span_id: Optional[str] = None, parent_span_id: Optional[str] = None,
               metadata: Any = None, project: Optional[str] = None,
               usage_unknown: bool = False, error_type: Optional[str] = None,
-              error_status: Optional[int] = None) -> None:
+              error_status: Optional[int] = None, event_id: Optional[str] = None) -> None:
         """Record one LLM call. Returns immediately; the event is sent best-effort.
 
         A token count left as `None` (the default) was not measured: it is omitted from the wire
         `usage`, never sent as 0, and named in `metadata.lt_usage_unreported` (e.g. `["input",
         "output"]`). The server still defaults a missing count to 0, so that marker, not the number,
         is what tells a measured zero from an unobserved count. `usage_unknown=True` declares all of
-        them unobserved (a recovered unsettled span) whatever was passed."""
+        them unobserved (a recovered unsettled span) whatever was passed.
+
+        `event_id` pins the event's id (default: a fresh one) — the wrappers pass the id `gate()`
+        drew its shed ticket with, so the draw and the recorded event are the same call."""
         if not self.enabled:
             return
         usage, unreported = usage_block(input_tokens, output_tokens, cached_input,
@@ -316,7 +321,7 @@ class LightTrack:
         norm = norm_provider(provider)
         # A client-minted id is the idempotence key: the server acknowledges a re-sent POST of the
         # same id (and the same call) as a duplicate instead of storing it twice.
-        ev: dict = {"id": uuid.uuid4().hex, "provider": norm, "model": model or "unknown"}
+        ev: dict = {"id": event_id or uuid.uuid4().hex, "provider": norm, "model": model or "unknown"}
         if usage is not None:
             ev["usage"] = usage
         meta = dict(metadata) if isinstance(metadata, dict) else metadata
@@ -498,11 +503,12 @@ class LightTrack:
         """Time a call and auto-track on exit: `with lt.span("openai","gpt-4o") as s: ...; s.set_openai(resp)`."""
         return Span(self, provider, model, **kw)
 
-    def wrap(self, client: Any) -> Any:
+    def wrap(self, client: Any, *, name: Optional[str] = None) -> Any:
         """Auto-instrument an OpenAI / Anthropic / Gemini SDK client *instance* so every call it makes
-        is tracked through this client. Returns the same object (drop-in): `client = lt.wrap(OpenAI())`."""
+        is tracked through this client. Returns the same object (drop-in): `client = lt.wrap(OpenAI())`.
+        `name` is the use-case the calls are recorded and cap-scoped under."""
         from .instrument import wrap as _wrap
-        return _wrap(client, lt=self)
+        return _wrap(client, lt=self, name=name)
 
     def instrument(self, providers: Optional[list] = None) -> "LightTrack":
         """Monkey-patch the installed provider SDK *classes* so every client auto-tracks through this
@@ -515,34 +521,49 @@ class LightTrack:
         response this client saw, with no round trip (see `admission.py`)."""
         return self.limits.admit(name=name, event_id=event_id)
 
-    def gate(self, name: Optional[str] = None) -> None:
+    def gate(self, name: Optional[str] = None) -> Optional[str]:
         """The enforcement gate the instrumentation wrappers call before a provider call.
 
         Raises `BudgetExceeded` under `enforce="block"`, warns under `"warn"`, and is a no-op under
         `"off"`. A stale view kicks off one background refresh and still admits — the decision never
         waits on the network.
+
+        Returns the event id the shed lottery was drawn with (None when the gate is off). The client
+        mints event ids, so the draw and the recorded event can be the SAME id: pass it to `track()`
+        as `event_id` and the local shed set matches the server's, not just its rate.
         """
         if self.enforce == "off" or not self.enabled:
-            return
-        # The server mints the event id, so the client cannot know it in advance: this is a fresh
-        # ticket per call. The shed *rate* therefore matches the server's; the shed *set* does not.
-        verdict = self.limits.admit(name=name, event_id=uuid.uuid4().hex)
+            return None
+        event_id = uuid.uuid4().hex
+        verdict = self.limits.admit(name=name, event_id=event_id)
         if verdict.stale:
             self._refresh_limits_async()
         if verdict.ok:
-            return
+            return event_id
+        # Recording is opt-in (see `record_blocked`); when it is off, say so on stderr instead of
+        # leaving no trace at all that a call was refused.
+        blocking = self.enforce != "warn"
         if self.record_blocked:
-            self._record_blocked(name, verdict)
+            # Under "warn" the call goes ahead under `event_id`, so the refusal gets its own id.
+            self._record_blocked(name, verdict, event_id if blocking else None)
+        elif blocking:
+            self.diag.warn(
+                "blocked-unrecorded",
+                f"{name or 'a call'} was refused locally ({verdict.reason}) and is not recorded: "
+                "record_blocked is off, so no event reaches LightTrack for it. Set "
+                "record_blocked=True to count refused calls as traffic.",
+            )
         msg = f"LightTrack: {name or 'this call'} refused before it was made ({verdict.reason})"
         if self.enforce == "warn":
             self.diag.warn("budget", f'{msg}. enforce="warn", so the call is proceeding anyway.')
-            return
+            return event_id
         raise BudgetExceeded(verdict, 'Use enforce="warn" to log instead of raising.')
 
-    def _record_blocked(self, name: Optional[str], verdict: Admit) -> None:
+    def _record_blocked(self, name: Optional[str], verdict: Admit,
+                        event_id: Optional[str] = None) -> None:
         """Record a call this client refused: real traffic, zero usage, and explicitly not spend."""
         self.track(
-            "lighttrack", "blocked", name=name, status="error",
+            "lighttrack", "blocked", name=name, status="error", event_id=event_id,
             input_tokens=0, output_tokens=0,  # the call was never made: zero is MEASURED here
             error=f"blocked locally by pre-spend admission ({verdict.reason})",
             tags=[BLOCKED_TAG],
@@ -559,9 +580,16 @@ class LightTrack:
             view = view_from_statuses(body.get("statuses"))
             if view is not None:
                 self.limits.observe(view)
-        except Exception:
-            # An unreachable status endpoint must not change what the app does.
-            pass
+        except Exception as err:
+            # An unreachable status endpoint must not change what the app does (fail open) - but it
+            # does mean the admission view is NOT being refreshed, which the app should be able to
+            # find out: every verdict from here on is stale-and-admitted, not checked-and-clean.
+            self.diag.warn(
+                "limits-refresh",
+                "could not refresh the project's limit view ({}); pre-spend admission is "
+                "failing open on stale or missing evidence, so caps are NOT being enforced "
+                "locally until a refresh succeeds.".format(truncate(f"{type(err).__name__}: {err}")),
+            )
 
     def _refresh_limits_async(self) -> None:
         """One poll per stale burst, off the caller's thread."""

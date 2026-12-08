@@ -239,8 +239,8 @@ test("contract: pre-spend admission verdicts", { skip: !supports("admit") }, () 
     }
     const v = cache.admit({ name: c.admit.name, eventId: c.admit.event_id, nowMs: c.admit.at_ms });
     assert.deepEqual(
-      { ok: v.ok, reason: v.reason, retry_after_secs: v.retryAfterSecs, stale: v.stale },
-      c.expect,
+      { ok: v.ok, reason: v.reason, retry_after_secs: v.retryAfterSecs, stale: v.stale, checked: v.checked },
+      { checked: true, ...c.expect },
       `${c.name}: ${c.why ?? ""}`,
     );
   }

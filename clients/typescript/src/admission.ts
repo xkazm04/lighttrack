@@ -42,6 +42,13 @@ export interface Admit {
   retryAfterSecs: number | null;
   /** The view is past its TTL, so this verdict was taken without current evidence (and admits). */
   stale: boolean;
+  /**
+   * Whether any current evidence was consulted. `ok: true, checked: false` is the fail-open verdict
+   * (never observed, or past its TTL): admitted because nothing said no, NOT because something said
+   * yes. `ok: true, checked: true` is checked-and-clean. A caller that wants to know whether its
+   * budget is actually being watched asks this, not `ok`.
+   */
+  checked: boolean;
 }
 
 /** What {@link AdmissionCache.admit} is being asked about. */
@@ -154,7 +161,7 @@ export class AdmissionCache {
     const now = q.nowMs ?? Date.now();
     const entry =
       (q.name ? this.views.get(`name=${q.name}`) : undefined) ?? this.views.get(PROJECT_WIDE);
-    if (!entry) return admitted(false);
+    if (!entry) return admitted(false, false);
 
     // The advertised wait is an absolute deadline, so it is honoured even past the TTL: the server
     // told us when to come back, and that instruction does not go stale, it expires.
@@ -164,11 +171,12 @@ export class AdmissionCache {
         reason: "retry_after",
         retryAfterSecs: Math.ceil((entry.retryAfterUntilMs - now) / 1000),
         stale: false,
+        checked: true,
       };
     }
-    if (now - entry.refreshedAtMs > this.ttlMs) return admitted(true);
+    if (now - entry.refreshedAtMs > this.ttlMs) return admitted(true, false);
     if (entry.usageRatio != null && entry.usageRatio >= 1.0) {
-      return { ok: false, reason: "at_cap", retryAfterSecs: null, stale: false };
+      return { ok: false, reason: "at_cap", retryAfterSecs: null, stale: false, checked: true };
     }
     if (
       entry.shedFraction != null &&
@@ -176,14 +184,14 @@ export class AdmissionCache {
       q.eventId != null &&
       shedTicket(entry.bindingRule ?? "", q.eventId) < entry.shedFraction
     ) {
-      return { ok: false, reason: "shed", retryAfterSecs: null, stale: false };
+      return { ok: false, reason: "shed", retryAfterSecs: null, stale: false, checked: true };
     }
-    return admitted(false);
+    return admitted(false, true);
   }
 }
 
-function admitted(stale: boolean): Admit {
-  return { ok: true, reason: null, retryAfterSecs: null, stale };
+function admitted(stale: boolean, checked: boolean): Admit {
+  return { ok: true, reason: null, retryAfterSecs: null, stale, checked };
 }
 
 /**

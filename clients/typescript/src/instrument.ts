@@ -47,6 +47,8 @@ interface SpanFrame {
 interface Ctx {
   traceId?: string;
   span?: SpanFrame;
+  /** The use-case of calls made inside `withUseCase(...)`. */
+  name?: string;
 }
 
 /** The subset of `AsyncLocalStorage` used here, so this file needs no Node typings at runtime. */
@@ -139,7 +141,17 @@ export function currentSpanId(): string | undefined {
 
 /** Run `fn` inside a trace; every wrapped call it makes shares one `trace_id`. Returns `fn`'s result. */
 export async function withTrace<T>(fn: () => T | Promise<T>, opts: { traceId?: string } = {}): Promise<T> {
-  return runWith({ traceId: opts.traceId ?? randomId() }, fn);
+  return runWith({ traceId: opts.traceId ?? randomId(), name: active().name }, fn);
+}
+
+/**
+ * Run `fn` with every wrapped call inside it recorded (and cap-scoped) under use-case `name`: the
+ * key the server's per-use-case caps and the LLM-overview rollup use. Nestable; the innermost wins.
+ * Precedence per call: an `lt_name` property on the request, then this, then the name the client
+ * was wrapped with.
+ */
+export async function withUseCase<T>(name: string, fn: () => T | Promise<T>): Promise<T> {
+  return runWith({ ...active(), name }, fn);
 }
 
 /** Run `fn` inside a logical span; wrapped calls nest under it in the trace tree. Nested spans
@@ -150,6 +162,7 @@ export async function withSpan<T>(fn: () => T | Promise<T>, opts: { spanId?: str
     {
       traceId: prev.traceId ?? randomId(),
       span: { id: opts.spanId ?? randomId(), parentId: prev.span?.id, owned: false },
+      name: prev.name,
     },
     fn,
   );
@@ -187,22 +200,32 @@ interface Flight {
   spanId: string;
   parentSpanId: string | undefined;
   key: number | undefined;
+  /** The use-case this call belongs to, and the id the admission gate drew its ticket with. */
+  name?: string;
+  eventId?: string;
 }
 
 /** Claim the call's identity and write its crash-surviving breadcrumb BEFORE the provider call runs.
  * Without it an auto-instrumented call was recorded only after the provider returned or raised, so a
  * process killed mid-call left no trace of it (the Python wrapper has always written one). Never
  * throws: a journal that broke a host call would be worse than the gap it closes. */
-function begin(lt: LightTrack, provider: string, operation: string, model: string | undefined): Flight {
+function begin(
+  lt: LightTrack,
+  provider: string,
+  operation: string,
+  model: string | undefined,
+  name?: string,
+  eventId?: string,
+): Flight {
   const [spanId, parentSpanId] = spanIds();
   const traceId = currentTraceId() ?? randomId();
   let key: number | undefined;
   try {
-    key = lt.journal.begin({ p: provider, m: model, op: operation, tr: traceId, sp: spanId, ps: parentSpanId });
+    key = lt.journal.begin({ p: provider, m: model, n: name, op: operation, tr: traceId, sp: spanId, ps: parentSpanId });
   } catch {
     /* breadcrumb is best-effort */
   }
-  return { traceId, spanId, parentSpanId, key };
+  return { traceId, spanId, parentSpanId, key, name, eventId };
 }
 
 function record(
@@ -234,6 +257,8 @@ function record(
       outputTokens: output,
       cachedInput: cached,
       operation,
+      name: flight.name,
+      eventId: flight.eventId,
       latencyMs,
       status: error != null ? "error" : undefined,
       error: error != null ? String(error) : undefined,
@@ -255,12 +280,29 @@ function record(
 }
 
 /** Replace `obj[key]` with a timing+tracking wrapper. Handles sync and Promise-returning methods. */
-function patch(obj: any, key: string, lt: LightTrack, provider: string, extract: Extract, operation: string): void {
+function patch(
+  obj: any,
+  key: string,
+  lt: LightTrack,
+  provider: string,
+  extract: Extract,
+  operation: string,
+  defaultName?: string,
+): void {
   const orig = obj?.[key];
   if (typeof orig !== "function" || orig.__lighttrack) return;
   const bound = orig.bind(obj);
   const wrapped: any = function (...args: any[]): any {
     const t0 = Date.now();
+    // The use-case name: `lt_name` on the request wins, then an enclosing `withUseCase`, then the
+    // name the client was wrapped with. `lt_name` is stripped so the provider SDK never sees it.
+    let perCall: string | undefined;
+    if (args[0] && typeof args[0] === "object" && "lt_name" in args[0]) {
+      const { lt_name, ...rest } = args[0];
+      perCall = typeof lt_name === "string" ? lt_name : undefined;
+      args = [rest, ...args.slice(1)];
+    }
+    const useCase = perCall || active().name || defaultName || undefined;
     const first = args[0] && typeof args[0] === "object" ? args[0] : undefined;
     const stream = !!first?.stream;
     const fallback = first?.model as string | undefined;
@@ -268,8 +310,8 @@ function patch(obj: any, key: string, lt: LightTrack, provider: string, extract:
     // constructed with `enforce`, and it throws LightTrackBudgetExceeded rather than returning a
     // fake response — a wrapper that swallowed the call and answered `undefined` would corrupt the
     // host app's control flow far worse than a refusal it can catch.
-    lt.gate(first?.name as string | undefined);
-    const flight = begin(lt, provider, operation, fallback);
+    const eventId = lt.gate(useCase);
+    const flight = begin(lt, provider, operation, fallback, useCase, eventId);
     let ret: any;
     try {
       ret = bound(...args);
@@ -302,34 +344,40 @@ function patch(obj: any, key: string, lt: LightTrack, provider: string, extract:
 
 // ---- public wrappers -------------------------------------------------------
 
+export interface WrapOptions {
+  /** The use-case every call through this client is recorded (and cap-scoped) under. An enclosing
+   * `withUseCase(...)` or a per-call `lt_name` property on the request overrides it. */
+  name?: string;
+}
+
 /** Instrument an OpenAI client instance (chat, responses, embeddings). Returns the same object. */
-export function wrapOpenAI<T>(client: T, lt: LightTrack = defaultClient()): T {
+export function wrapOpenAI<T>(client: T, lt: LightTrack = defaultClient(), opts: WrapOptions = {}): T {
   const c = client as any;
-  patch(c?.chat?.completions, "create", lt, "openai", extractOpenAI, "chat");
-  patch(c?.responses, "create", lt, "openai", extractOpenAI, "chat");
-  patch(c?.embeddings, "create", lt, "openai", extractOpenAI, "embedding");
+  patch(c?.chat?.completions, "create", lt, "openai", extractOpenAI, "chat", opts.name);
+  patch(c?.responses, "create", lt, "openai", extractOpenAI, "chat", opts.name);
+  patch(c?.embeddings, "create", lt, "openai", extractOpenAI, "embedding", opts.name);
   return client;
 }
 
 /** Instrument an Anthropic client instance (`messages.create`). Returns the same object. */
-export function wrapAnthropic<T>(client: T, lt: LightTrack = defaultClient()): T {
+export function wrapAnthropic<T>(client: T, lt: LightTrack = defaultClient(), opts: WrapOptions = {}): T {
   const c = client as any;
-  patch(c?.messages, "create", lt, "anthropic", extractAnthropic, "chat");
+  patch(c?.messages, "create", lt, "anthropic", extractAnthropic, "chat", opts.name);
   return client;
 }
 
 /** Instrument a Google GenAI client instance (`models.generateContent`). Returns the same object. */
-export function wrapGemini<T>(client: T, lt: LightTrack = defaultClient()): T {
+export function wrapGemini<T>(client: T, lt: LightTrack = defaultClient(), opts: WrapOptions = {}): T {
   const c = client as any;
-  patch(c?.models, "generateContent", lt, "google", extractGemini, "chat");
+  patch(c?.models, "generateContent", lt, "google", extractGemini, "chat", opts.name);
   return client;
 }
 
 /** Auto-detect which of the three known SDK clients this is and instrument it. Returns the same object. */
-export function wrap<T>(client: T, lt: LightTrack = defaultClient()): T {
+export function wrap<T>(client: T, lt: LightTrack = defaultClient(), opts: WrapOptions = {}): T {
   const c = client as any;
-  if (c?.chat?.completions || c?.responses || c?.embeddings) wrapOpenAI(client, lt);
-  if (typeof c?.messages?.create === "function") wrapAnthropic(client, lt);
-  if (typeof c?.models?.generateContent === "function") wrapGemini(client, lt);
+  if (c?.chat?.completions || c?.responses || c?.embeddings) wrapOpenAI(client, lt, opts);
+  if (typeof c?.messages?.create === "function") wrapAnthropic(client, lt, opts);
+  if (typeof c?.models?.generateContent === "function") wrapGemini(client, lt, opts);
   return client;
 }

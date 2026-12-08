@@ -365,7 +365,7 @@
   "admission": [
     {
       "name": "never-observed-admits",
-      "why": "Fail open. An SDK that has not yet spoken to the server knows nothing, and 'unknown' must never read as 'over budget' - that would make adding LightTrack an outage.",
+      "why": "Fail open. An SDK that has not yet spoken to the server knows nothing, and 'unknown' must never read as 'over budget' - that would make adding LightTrack an outage. It admits, but as `checked: false`: no evidence was consulted, which is not the same statement as 'checked and clean'.",
       "ttl_ms": 30000,
       "observe": [],
       "admit": {
@@ -377,7 +377,8 @@
         "ok": true,
         "reason": null,
         "retry_after_secs": null,
-        "stale": false
+        "stale": false,
+        "checked": false
       }
     },
     {
@@ -669,7 +670,8 @@
         "ok": true,
         "reason": null,
         "retry_after_secs": null,
-        "stale": false
+        "stale": false,
+        "checked": false
       }
     },
     {
@@ -698,7 +700,8 @@
         "ok": true,
         "reason": null,
         "retry_after_secs": null,
-        "stale": true
+        "stale": true,
+        "checked": false
       }
     },
     {

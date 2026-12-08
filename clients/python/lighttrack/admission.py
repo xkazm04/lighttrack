@@ -73,6 +73,11 @@ class Admit:
     retry_after_secs: Optional[int] = None
     #: The view is past its TTL, so this verdict was taken without current evidence (and admits).
     stale: bool = False
+    #: Whether any current evidence was consulted. `ok=True, checked=False` is the fail-open verdict
+    #: (never observed, or past its TTL): admitted because nothing said no, NOT because something
+    #: said yes. `ok=True, checked=True` is checked-and-clean. A caller that wants to know whether
+    #: its budget is actually being watched asks this, not `ok`.
+    checked: bool = True
 
 
 @dataclass
@@ -148,7 +153,7 @@ class AdmissionCache:
         if entry is None:
             entry = self._views.get(_PROJECT_WIDE)
         if entry is None:
-            return Admit(ok=True)
+            return Admit(ok=True, checked=False)
 
         # The advertised wait is an absolute deadline, so it is honoured even past the TTL: the
         # server told us when to come back, and that instruction does not go stale, it expires.
@@ -159,7 +164,7 @@ class AdmissionCache:
                 retry_after_secs=int(math.ceil((entry.retry_after_until_ms - now) / 1000.0)),
             )
         if now - entry.refreshed_at_ms > self.ttl_ms:
-            return Admit(ok=True, stale=True)
+            return Admit(ok=True, stale=True, checked=False)
         if entry.usage_ratio is not None and entry.usage_ratio >= 1.0:
             return Admit(ok=False, reason="at_cap")
         if (

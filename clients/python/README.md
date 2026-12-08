@@ -113,6 +113,14 @@ with trace():                           # calls inside share one trace_id
 
 Trace context propagates via `contextvars`. Best-effort: instrumentation never breaks your call.
 
+Name the use-case (the key per-use-case caps and the overview rollup use) with
+`wrap(client, name="summarize")`, `with use_case("summarize"):`, or `lt_name="summarize"` on one call
+(stripped before the provider sees it). Under `enforce=`, `lt.admit()` returns a verdict whose
+`checked` is `False` when it admitted only because no current evidence existed (fail-open), which
+is not the same as checked-and-clean. A refused call is recorded only with `record_blocked=True`
+(off by default: the event costs an ingest write against the cap that refused it); otherwise it is
+reported once a minute on stderr.
+
 ## Relay tasks (offline device work)
 
 Enqueue heavy, offline-tolerant LLM tasks for the enrolled local device running `lt-agent`

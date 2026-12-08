@@ -114,6 +114,14 @@ await withTrace(async () => {
 });
 ```
 
+Name the use-case (the key per-use-case caps and the overview rollup use) with
+`wrapOpenAI(client, lt, { name: "summarize" })`, `withUseCase("summarize", fn)`, or an `lt_name`
+property on one request (stripped before the provider sees it). Under `enforce`, `lt.admit()`
+returns a verdict whose `checked` is `false` when it admitted only because no current evidence
+existed (fail-open), which is not the same as checked-and-clean. A refused call is recorded only
+with `recordBlocked: true` (off by default: the event costs an ingest write against the cap that
+refused it); otherwise it is reported once a minute through `console.warn`.
+
 `wrap(client)` auto-detects which of the three SDKs it is. Best-effort: instrumentation never throws
 into your app. In Node, trace context follows each async flow (`AsyncLocalStorage`), so concurrent
 `withTrace` calls never see each other's ids, and a call's span id is claimed when it starts. In

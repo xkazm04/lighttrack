@@ -229,8 +229,9 @@ class Admission(unittest.TestCase):
                 )
                 self.assertEqual(
                     {"ok": v.ok, "reason": v.reason,
-                     "retry_after_secs": v.retry_after_secs, "stale": v.stale},
-                    case["expect"],
+                     "retry_after_secs": v.retry_after_secs, "stale": v.stale,
+                     "checked": v.checked},
+                    {"checked": True, **case["expect"]},
                     case.get("why", ""),
                 )
 
