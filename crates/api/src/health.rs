@@ -159,6 +159,8 @@ pub(crate) async fn composite(State(st): State<AppState>) -> (StatusCode, Json<V
     body["backend"] = Value::String(caps.backend.to_string());
     body["capabilities"] = serde_json::to_value(crate::capabilities::CapabilitiesBody::from(caps))
         .unwrap_or(Value::Null);
+    // A posture warning, not a member: a green store must stay `ok` for the deploy probes.
+    body["auth_throttle"] = st.auth_throttle.health();
     (code, Json(body))
 }
 

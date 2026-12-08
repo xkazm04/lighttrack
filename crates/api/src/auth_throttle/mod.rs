@@ -32,6 +32,7 @@
 //! - [`source`] — *who* is calling, which is the part an attacker gets to lie about.
 
 mod budget;
+mod proxy;
 mod source;
 
 pub(crate) use budget::AuthThrottle;
@@ -80,6 +81,9 @@ pub(crate) fn record_failure(st: &AppState) {
 /// `ConnectInfo` on the real server and logs [`AuthThrottle::describe`] at startup, so an operator
 /// can see the posture rather than assume it.
 pub(crate) async fn source_scope(State(st): State<AppState>, req: Request, next: Next) -> Response {
+    if st.auth_throttle.trusted_hops() == 0 && proxy::has_forwarded_headers(req.headers()) {
+        st.auth_throttle.proxy_watch().note_forwarded();
+    }
     match source::of(&req, st.auth_throttle.trusted_hops()) {
         Some(src) => SOURCE.scope(src, next.run(req)).await,
         None => next.run(req).await,

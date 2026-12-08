@@ -7,12 +7,13 @@
 //! estimate a client has to guess at.
 
 use std::collections::HashMap;
-use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use super::proxy::ProxyWatch;
 use crate::error::ApiError;
+use crate::state::env_parsed;
 
 /// Env: failed attempts one source may make per window before it is refused. `0` disables the
 /// throttle entirely. Default [`DEFAULT_MAX_FAILURES`].
@@ -39,6 +40,7 @@ pub(crate) struct AuthThrottle {
     window: Duration,
     max_sources: usize,
     trusted_hops: usize,
+    proxy: ProxyWatch,
     /// Tracked-source count mirrored outside the mutex, so the *success* path — which is the ingest
     /// hot path — skips the lock entirely while nobody on the instance is failing.
     tracked: AtomicUsize,
@@ -54,11 +56,15 @@ struct Failures {
 
 impl AuthThrottle {
     pub(crate) fn from_env() -> Self {
+        // `env_parsed` warns on an unparseable value; the old silent `.parse().ok()` made a typo'd
+        // `TRUSTED_PROXY_HOPS=one` indistinguishable from unset — i.e. the shared-bucket lockout.
+        let hops = env_parsed(ENV_TRUSTED_HOPS, 0usize);
+        super::proxy::warn_at_boot(hops);
         Self::new(
-            env_parse(ENV_MAX_FAILURES).unwrap_or(DEFAULT_MAX_FAILURES),
-            Duration::from_secs(env_parse(ENV_WINDOW_SECS).unwrap_or(DEFAULT_WINDOW_SECS)),
-            env_parse(ENV_MAX_SOURCES).unwrap_or(DEFAULT_MAX_SOURCES),
-            env_parse(ENV_TRUSTED_HOPS).unwrap_or(0),
+            env_parsed(ENV_MAX_FAILURES, DEFAULT_MAX_FAILURES),
+            Duration::from_secs(env_parsed(ENV_WINDOW_SECS, DEFAULT_WINDOW_SECS)),
+            env_parsed(ENV_MAX_SOURCES, DEFAULT_MAX_SOURCES),
+            hops,
         )
     }
 
@@ -75,6 +81,7 @@ impl AuthThrottle {
             window: window.max(Duration::from_millis(1)),
             max_sources: max_sources.max(1),
             trusted_hops,
+            proxy: ProxyWatch::default(),
             tracked: AtomicUsize::new(0),
             state: Mutex::new(Failures {
                 started: Instant::now(),
@@ -90,6 +97,26 @@ impl AuthThrottle {
 
     pub(crate) fn trusted_hops(&self) -> usize {
         self.trusted_hops
+    }
+
+    pub(super) fn proxy_watch(&self) -> &ProxyWatch {
+        &self.proxy
+    }
+
+    /// The `/health` view of the throttle's proxy posture. `warning` is present exactly when
+    /// forwarded headers have been seen while no proxy is trusted.
+    pub(crate) fn health(&self) -> serde_json::Value {
+        let seen = self.proxy.forwarded_seen();
+        let mut v = serde_json::json!({
+            "trusted_proxy_hops": self.trusted_hops,
+            "forwarded_headers_seen": seen,
+        });
+        if self.enabled() && self.trusted_hops == 0 && seen > 0 {
+            v["warning"] = "forwarded headers seen with LIGHTTRACK_AUTH_TRUSTED_PROXY_HOPS=0: \
+                all clients share one failed-auth bucket; set the variable (docs/PACKAGING.md)"
+                .into();
+        }
+        v
     }
 
     /// How many sources are currently tracked — the live memory bound.
@@ -206,10 +233,6 @@ impl AuthThrottle {
             );
         }
     }
-}
-
-fn env_parse<T: FromStr>(key: &str) -> Option<T> {
-    std::env::var(key).ok().and_then(|s| s.trim().parse().ok())
 }
 
 #[cfg(test)]

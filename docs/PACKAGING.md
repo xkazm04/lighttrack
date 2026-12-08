@@ -145,6 +145,17 @@ handler — but container-first is simpler and portable; keep functions as an op
   `figment`) merges env + optional file.
 - A `SecretProvider` trait: default reads env/file; cloud adapters read Secret Manager / Secrets Manager /
   Key Vault — or simply let the platform inject secrets as env (simplest, fully neutral).
+- **Behind a reverse proxy / Cloud Run: set `LIGHTTRACK_AUTH_TRUSTED_PROXY_HOPS`.** The failed-auth
+  throttle (`LIGHTTRACK_AUTH_MAX_FAILURES`, default 10 per `LIGHTTRACK_AUTH_FAILURE_WINDOW_SECS`, default
+  60) buckets by the socket peer. Behind a proxy that peer is the proxy, so every client shares one
+  bucket and ten bad guesses from anyone lock everyone out. Set the variable to the number of
+  **trusted** proxies in front of the instance (Cloud Run, Caddy or Traefik alone: `1`); the client
+  address is then read from `X-Forwarded-For` that many entries from the right, so entries a client
+  forged on the left are ignored. The default `0` never trusts the header (a client could otherwise pick
+  its own bucket). A misconfiguration is not silent: a proxied-platform environment (e.g. `K_SERVICE`)
+  logs an error at boot, the first request carrying `X-Forwarded-For`/`Forwarded` at `0` logs one, and
+  `GET /health` reports `auth_throttle.warning` (and `forwarded_headers_seen`). A non-numeric value of
+  any throttle variable logs a warning and falls back to the default.
 
 ---
 

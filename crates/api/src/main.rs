@@ -272,6 +272,8 @@ mod tests_access_probe;
 #[cfg(test)]
 mod tests_auth_throttle;
 #[cfg(test)]
+mod tests_auth_throttle_proxy;
+#[cfg(test)]
 mod tests_benchmark_matrices;
 #[cfg(test)]
 mod tests_capabilities;
