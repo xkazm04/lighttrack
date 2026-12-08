@@ -888,4 +888,5 @@ export {
   currentTraceId,
   currentSpanId,
   randomId,
+  contextMode,
 } from "./instrument.ts";

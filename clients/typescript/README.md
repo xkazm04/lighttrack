@@ -115,8 +115,11 @@ await withTrace(async () => {
 ```
 
 `wrap(client)` auto-detects which of the three SDKs it is. Best-effort: instrumentation never throws
-into your app. Trace context is a per-process global swapped around the awaited callback — for
-strictly concurrent, interleaved traces, pass an explicit `traceId` to keep them isolated.
+into your app. In Node, trace context follows each async flow (`AsyncLocalStorage`), so concurrent
+`withTrace` calls never see each other's ids, and a call's span id is claimed when it starts. In
+browsers and edge runtimes (no `node:async_hooks`; `contextMode()` returns `"global"`) the context is one
+shared value swapped around the awaited callback: correct for sequential awaits, wrong for interleaved
+flows, so pass an explicit `traceId` / `spanId` to `withTrace` / `withSpan` for each concurrent flow there.
 
 ## Relay tasks (offline device work)
 

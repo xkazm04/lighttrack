@@ -22,9 +22,15 @@ type Extract = (resp: any) => [string | undefined, number, number, number | unde
 
 // ---- trace context ---------------------------------------------------------
 //
-// A single module-global context, swapped around the awaited callback and restored in `finally`.
-// This propagates correctly through sequential `await`s inside one trace. For strictly concurrent,
-// interleaved traces in the same process, pass an explicit `traceId` to keep them isolated.
+// In Node the active context lives in an AsyncLocalStorage, so each logical flow (each request,
+// each concurrent `withTrace`) sees its own trace and span however its awaits interleave: this is
+// the same guarantee Python gets from contextvars.
+//
+// Hosts with no `node:async_hooks` (browsers, edge runtimes) have no way to follow an async flow, so
+// they fall back to ONE module-global context swapped around the awaited callback and restored in
+// `finally`. That is correct for sequential awaits inside one trace and WRONG for interleaved
+// traces: there, pass an explicit `traceId` (and `spanId`) to `withTrace` / `withSpan` for every
+// concurrent flow and do not rely on inheriting the ambient one. See `contextMode()`.
 
 /**
  * The active logical span. Its FIRST recorded call *owns* the span (emitted with `span_id === id`,
@@ -43,7 +49,54 @@ interface Ctx {
   span?: SpanFrame;
 }
 
-let ctx: Ctx = {};
+/** The subset of `AsyncLocalStorage` used here, so this file needs no Node typings at runtime. */
+interface Als {
+  getStore(): Ctx | undefined;
+  run<R>(store: Ctx, fn: () => R): R;
+}
+
+/** Node >= 22.3 / 20.16 exposes the module synchronously and without an `import` a bundler would
+ * try to resolve; older Node falls back to a dynamic import. Anywhere else this stays undefined. */
+async function loadAls(): Promise<Als | undefined> {
+  try {
+    const p = (globalThis as any).process;
+    if (!p?.versions?.node) return undefined;
+    const mod =
+      typeof p.getBuiltinModule === "function"
+        ? p.getBuiltinModule("node:async_hooks")
+        : await import(/* @vite-ignore */ "node:async_hooks");
+    return mod?.AsyncLocalStorage ? (new mod.AsyncLocalStorage() as Als) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const als: Als | undefined = await loadAls();
+
+/** The shared context used only when there is no AsyncLocalStorage (see the note above). */
+let fallbackCtx: Ctx = {};
+
+/** `"async-local"` where concurrent flows are isolated automatically; `"global"` where callers must
+ * pass explicit ids for interleaved traces. */
+export function contextMode(): "async-local" | "global" {
+  return als ? "async-local" : "global";
+}
+
+function active(): Ctx {
+  return als ? (als.getStore() ?? {}) : fallbackCtx;
+}
+
+/** Run `fn` with `next` as the active context, restoring the previous one afterwards. */
+async function runWith<T>(next: Ctx, fn: () => T | Promise<T>): Promise<T> {
+  if (als) return await als.run(next, fn);
+  const prev = fallbackCtx;
+  fallbackCtx = next;
+  try {
+    return await fn();
+  } finally {
+    fallbackCtx = prev;
+  }
+}
 
 /** A random hex id (uses `crypto.randomUUID` when available; falls back to `Math.random`). */
 export function randomId(): string {
@@ -56,46 +109,38 @@ export function randomId(): string {
 
 /** The trace id wrapped calls will use right now (undefined if no trace is open). */
 export function currentTraceId(): string | undefined {
-  return ctx.traceId;
+  return active().traceId;
 }
 
 /** The id of the active logical span (undefined at trace root). Calls inside it either own it (the
  * first) or nest under it (subsequent). */
 export function currentSpanId(): string | undefined {
-  return ctx.span?.id;
+  return active().span?.id;
 }
 
 /** Run `fn` inside a trace; every wrapped call it makes shares one `trace_id`. Returns `fn`'s result. */
 export async function withTrace<T>(fn: () => T | Promise<T>, opts: { traceId?: string } = {}): Promise<T> {
-  const prev = ctx;
-  ctx = { traceId: opts.traceId ?? randomId() };
-  try {
-    return await fn();
-  } finally {
-    ctx = prev;
-  }
+  return runWith({ traceId: opts.traceId ?? randomId() }, fn);
 }
 
 /** Run `fn` inside a logical span; wrapped calls nest under it in the trace tree. Nested spans
  * chain — an inner span's parent is the enclosing span. */
 export async function withSpan<T>(fn: () => T | Promise<T>, opts: { spanId?: string } = {}): Promise<T> {
-  const prev = ctx;
-  ctx = {
-    traceId: prev.traceId ?? randomId(),
-    span: { id: opts.spanId ?? randomId(), parentId: prev.span?.id, owned: false },
-  };
-  try {
-    return await fn();
-  } finally {
-    ctx = prev;
-  }
+  const prev = active();
+  return runWith(
+    {
+      traceId: prev.traceId ?? randomId(),
+      span: { id: opts.spanId ?? randomId(), parentId: prev.span?.id, owned: false },
+    },
+    fn,
+  );
 }
 
 /** `[spanId, parentSpanId]` for the next recorded call, per the ownership rule: the first call in a
  * span claims the span id (parenting to the enclosing span); later calls get a fresh id under it.
  * Outside any span the call is a standalone root. */
 function spanIds(): [string, string | undefined] {
-  const f = ctx.span;
+  const f = active().span;
   if (!f) return [randomId(), undefined];
   if (!f.owned) {
     f.owned = true;

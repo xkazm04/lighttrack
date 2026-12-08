@@ -18,6 +18,7 @@ import {
   withSpan,
   currentSpanId,
   currentTraceId,
+  contextMode,
 } from "./index.ts";
 
 /** A wrapped fake OpenAI client whose emitted events are captured (no network). */
@@ -111,4 +112,62 @@ test("context is restored after the blocks exit", async () => {
     { traceId: "T" },
   );
   assert.equal(currentTraceId(), undefined);
+});
+
+const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test("concurrent withTrace flows keep their own trace and span parenting", async () => {
+  assert.equal(contextMode(), "async-local", "Node isolates concurrent flows automatically");
+  const { calls, call } = harness();
+  // Three flows interleave at every await. With a process-global context the later flows would
+  // overwrite the earlier ones' ids mid-flight.
+  const flow = (n: number, delay: number) =>
+    withTrace(
+      () =>
+        withSpan(
+          async () => {
+            await tick(delay);
+            await call(); // owns span S<n>
+            await tick(delay);
+            await call(); // child of S<n>
+            assert.equal(currentTraceId(), `T${n}`);
+            assert.equal(currentSpanId(), `S${n}`);
+          },
+          { spanId: `S${n}` },
+        ),
+      { traceId: `T${n}` },
+    );
+  await Promise.all([flow(1, 15), flow(2, 5), flow(3, 10)]);
+  assert.equal(calls.length, 6);
+  for (const n of [1, 2, 3]) {
+    const mine = calls.filter((c) => c.trace_id === `T${n}`);
+    assert.equal(mine.length, 2, `trace T${n} keeps both its calls`);
+    const owner = mine.find((c) => c.span_id === `S${n}`);
+    const child = mine.find((c) => c.span_id !== `S${n}`);
+    assert.ok(owner && child);
+    assert.equal(owner!.parent_span_id, undefined);
+    assert.equal(child!.parent_span_id, `S${n}`);
+  }
+  assert.equal(currentTraceId(), undefined, "nothing leaks into the caller");
+});
+
+test("a call's span ids are fixed when it starts, not when it finishes", async () => {
+  const calls: any[] = [];
+  const lt = new LightTrack();
+  (lt as any).post = (_p: string, body: any) => calls.push(body);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const client: any = { chat: { completions: { create: async () => (await gate, { model: "m", usage: {} }) } } };
+  wrapOpenAI(client, lt);
+  const pending = withSpan(
+    async () => {
+      const p = client.chat.completions.create({ model: "m" }); // starts inside S1
+      return p;
+    },
+    { spanId: "S1" },
+  );
+  await tick(5);
+  release();
+  await pending;
+  assert.equal(calls[0].span_id, "S1", "identity was claimed at the start, inside the span");
 });
