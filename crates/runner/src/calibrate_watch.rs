@@ -84,7 +84,9 @@ pub(crate) fn assess_drift(
     kappa_bar: f64,
     drift_threshold: f64,
 ) -> DriftDecision {
-    let trusted = kappa >= kappa_bar;
+    // The same bar the server applies (never below its floor), so a cycle cannot read "ok" locally
+    // for a record the API will call untrusted.
+    let trusted = lighttrack_core::certifies(u32::MAX, Some(kappa), kappa_bar);
     let delta = prev_kappa.map(|p| p - kappa);
     let drifted = delta.map(|d| d > drift_threshold).unwrap_or(false);
     let level = if !trusted {
@@ -190,20 +192,21 @@ fn run_cycle(
         prices,
         false,
     );
-    if c.agreement.n == 0 {
-        // κ=0 over nothing would be stored as "untrusted" and become the drift baseline.
+    // No pairs, or a set whose κ is undefined (one class on a side): either would be stored as a
+    // trust fact about nothing and become the drift baseline.
+    let Some(kappa) = c.agreement.cohen_kappa else {
         eprintln!(
-            "  UNVERIFIED: no pair was measured ({} item(s) skipped) — nothing recorded; the              previous calibration stays the baseline",
+            "  UNVERIFIED: {} ({} item(s) skipped) - nothing recorded; the previous calibration \
+             stays the baseline",
+            c.agreement
+                .degenerate
+                .as_deref()
+                .unwrap_or("kappa is undefined"),
             c.skipped
         );
         return DriftLevel::Unverified;
-    }
-    let decision = assess_drift(
-        c.agreement.cohen_kappa,
-        prev,
-        p.kappa_bar,
-        p.drift_threshold,
-    );
+    };
+    let decision = assess_drift(kappa, prev, p.kappa_bar, p.drift_threshold);
     // Loud, not fatal - the same rule the one-shot `calibrate` applies. This cycle's judging is
     // already paid for and its verdict already known; a `?` here threw both away (nothing printed,
     // the cycle logged only as an error) whenever the API blinked at the moment of recording.
@@ -223,7 +226,7 @@ fn run_cycle(
         eprintln!(
             "  warning: measured \u{3ba}={:.3} but could not record it ({e}); this cycle will not \
              feed the score_drop alert and the next cycle's drift baseline",
-            c.agreement.cohen_kappa
+            kappa
         );
     }
     report(&decision, &c.agreement, c.cost, c.skipped);
@@ -238,6 +241,8 @@ fn judge_id(jp: &str, jm: &str) -> String {
 /// Print the compact per-cycle line and any drift warning. Warnings go to **stderr** so a daemon's
 /// stdout stays a clean κ time-series while cron/log scrapers can key on the warning stream.
 fn report(d: &DriftDecision, a: &Agreement, cost: f64, skipped: u32) {
+    // Only reached with a defined κ (an undefined one returns Unverified before reporting).
+    let kappa = a.cohen_kappa.unwrap_or(f64::NAN);
     let delta = match d.delta {
         Some(dl) => format!("  \u{394}\u{3ba}={:+.3}", -dl),
         None => String::new(),
@@ -245,7 +250,7 @@ fn report(d: &DriftDecision, a: &Agreement, cost: f64, skipped: u32) {
     println!(
         "  [{}] \u{3ba}={:.3} (n={})  MAE={:.3}  bias={:+.3}  cost=${cost:.5}{delta}",
         now_ts(),
-        a.cohen_kappa,
+        kappa,
         a.n,
         a.mae,
         a.bias,
@@ -256,19 +261,19 @@ fn report(d: &DriftDecision, a: &Agreement, cost: f64, skipped: u32) {
             debug_assert!(d.trusted && !d.drifted);
             println!(
                 "  verdict: OK (\u{3ba} {:.3} >= bar {:.2})",
-                a.cohen_kappa, a.kappa_bar
+                kappa, a.kappa_bar
             )
         }
         DriftLevel::Drift => {
             eprintln!(
             "  WARN drift: \u{3ba} fell {:.3} vs previous run ({:.3} -> {:.3}), still >= bar {:.2}",
-            d.delta.unwrap_or(0.0), d.prev_kappa.unwrap_or(0.0), a.cohen_kappa, a.kappa_bar,
+            d.delta.unwrap_or(0.0), d.prev_kappa.unwrap_or(0.0), kappa, a.kappa_bar,
         )
         }
         DriftLevel::Untrusted => eprintln!(
             "  ALERT untrusted: \u{3ba} {:.3} < bar {:.2} — judge no longer trusted{} \
              (persisted; degradation feeds the API score_drop alert)",
-            a.cohen_kappa,
+            kappa,
             a.kappa_bar,
             if d.drifted {
                 " and dropped sharply vs the previous run"
@@ -350,13 +355,22 @@ mod tests {
     fn drift_boundary_is_strictly_greater_than_threshold() {
         // A drop exactly equal to the threshold does NOT drift (strictly-greater rule). Values chosen
         // as exact binary fractions so 0.75 − 0.5 == 0.25 holds without float slop.
-        let d = assess_drift(0.5, Some(0.75), 0.4, 0.25);
+        let d = assess_drift(0.75, Some(1.0), 0.4, 0.25);
         assert!((d.delta.unwrap() - 0.25).abs() < 1e-12);
         assert_eq!(d.level, DriftLevel::Ok);
         assert!(!d.drifted);
         // Just past the threshold does drift.
-        let d = assess_drift(0.5, Some(0.75), 0.4, 0.2);
+        let d = assess_drift(0.75, Some(1.0), 0.4, 0.2);
         assert_eq!(d.level, DriftLevel::Drift);
+    }
+
+    /// The runner applies the server's floor: a bar of 0.2 cannot make kappa 0.4 trusted here
+    /// while the API calls the same record untrusted.
+    #[test]
+    fn a_low_caller_bar_does_not_lower_the_floor() {
+        let d = assess_drift(0.4, None, 0.2, 0.15);
+        assert_eq!(d.level, DriftLevel::Untrusted);
+        assert!(!d.trusted);
     }
 
     #[test]

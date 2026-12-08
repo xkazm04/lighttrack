@@ -56,3 +56,64 @@ async fn a_measurement_of_nothing_is_refused() {
     let (st, v) = post(&app, "/v1/calibrations", rec(0.0, 0, false)).await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "{v}");
 }
+
+#[tokio::test]
+async fn a_record_whose_class_counts_make_kappa_undefined_is_refused() {
+    let (state, _s) = setup(Redactor::off());
+    let app = crate::build_router(state);
+    // The runner's own counts: every human label is pass, so a kappa of 1.0 is a number about nothing.
+    for (h, j) in [(40, 40), (40, 12), (0, 12), (12, 0), (12, 40)] {
+        let mut body = rec(1.0, 40, true);
+        body["human_pass"] = json!(h);
+        body["judge_pass"] = json!(j);
+        let (st, v) = post(&app, "/v1/calibrations", body).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "human={h} judge={j}: {v}");
+    }
+    // n=1 can never hold two classes on a side.
+    let mut one = rec(1.0, 1, true);
+    one["human_pass"] = json!(1);
+    one["judge_pass"] = json!(1);
+    let (st, _) = post(&app, "/v1/calibrations", one).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    // Mixed classes on both sides are fine, and counts are not echoed as stored fields.
+    let mut ok = rec(0.9, 40, false);
+    ok["human_pass"] = json!(20);
+    ok["judge_pass"] = json!(18);
+    let (st, v) = post(&app, "/v1/calibrations", ok).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["trusted"], true);
+}
+
+#[tokio::test]
+async fn a_kappa_outside_unit_range_is_a_400_and_a_negative_one_is_accepted() {
+    let (state, _s) = setup(Redactor::off());
+    let app = crate::build_router(state);
+    let (st, v) = post(&app, "/v1/calibrations", rec(-0.6, 40, false)).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["trusted"], false);
+    let (st, _) = post(&app, "/v1/calibrations", rec(1.4, 40, false)).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_negative_kappa_score_reaches_the_score_store() {
+    let (state, _s) = setup(Redactor::off());
+    let app = crate::build_router(state);
+    let score = |kind: &str, value: f64| {
+        json!({
+            "project_id": "p1", "rubric": "lt:calibration:anthropic/haiku", "kind": kind,
+            "value": value, "max": 1.0, "scored_by": "anthropic/haiku",
+        })
+    };
+    let (st, v) = post(&app, "/v1/scores", score("calibration", -0.5)).await;
+    assert_eq!(
+        st,
+        StatusCode::OK,
+        "worse-than-chance kappa must reach alerting: {v}"
+    );
+    let (st, _) = post(&app, "/v1/scores", score("calibration", -1.5)).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    // Only a calibration score may be negative.
+    let (st, _) = post(&app, "/v1/scores", score("freeform", -0.5)).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+}

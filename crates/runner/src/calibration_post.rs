@@ -41,10 +41,24 @@ pub(crate) fn persist(
     if a.n == 0 {
         anyhow::bail!("no pair was measured (n=0) - nothing to record");
     }
-    let mut rec =
-        CalibrationRecord::from_agreement(m.project.unwrap_or_default(), m.judge, m.rubric_id, a);
+    // One class on either side leaves κ undefined; storing 1.0 or 0.0 for it would be a trust fact
+    // about nothing. The server refuses it too, from the class counts sent below.
+    let Some(mut rec) =
+        CalibrationRecord::from_agreement(m.project.unwrap_or_default(), m.judge, m.rubric_id, a)
+    else {
+        anyhow::bail!(
+            "kappa is undefined ({}) - nothing to record",
+            a.degenerate.as_deref().unwrap_or("one class")
+        );
+    };
     rec.dataset_id = m.dataset_id.map(str::to_string);
     let mut body = serde_json::to_value(&rec)?;
+    if let Some(o) = body.as_object_mut() {
+        // Not part of the stored record: the class balance, so the server can re-check that κ was
+        // definable instead of believing the runner.
+        o.insert("human_pass".into(), json!(a.human_pass));
+        o.insert("judge_pass".into(), json!(a.judge_pass));
+    }
     // An empty project is the "derive it from the API key" case; sending `""` would be a project id
     // of that name.
     if m.project.is_none() {
@@ -65,8 +79,9 @@ fn post_score(
     a: &Agreement,
     reserved: &str,
 ) -> Result<()> {
+    let kappa = a.cohen_kappa.unwrap_or_default();
     let metrics = json!({
-        "kappa": a.cohen_kappa, "pearson": a.pearson, "mae": a.mae, "rmse": a.rmse, "bias": a.bias,
+        "kappa": kappa, "pearson": a.pearson, "mae": a.mae, "rmse": a.rmse, "bias": a.bias,
         "agreement_rate": a.agreement_rate, "human_pass_rate": a.human_pass_rate,
         "judge_pass_rate": a.judge_pass_rate, "n": a.n, "threshold": a.threshold,
         "kappa_bar": a.kappa_bar, "trusted": a.trusted, "judge_cost_usd": m.cost,
@@ -76,7 +91,7 @@ fn post_score(
         // A calibration probe measures the *judge*, not the product. Typing it keeps it out of
         // every quality rollup that would otherwise average it in with real verdicts.
         "kind": ScoreKind::Calibration.as_str(),
-        "value": a.cohen_kappa,
+        "value": kappa,
         "max": 1.0,
         "pass": a.trusted,
         "reasoning": metrics.to_string(),
@@ -153,6 +168,26 @@ mod tests {
         let a = lighttrack_core::agreement(&[], 0.7, 0.6);
         let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
         assert!(err.to_string().contains("n=0"), "{err}");
+    }
+
+    #[test]
+    fn a_one_class_measurement_is_never_posted() {
+        use clap::Parser;
+        let cli = Cli::parse_from(["lt-runner", "--base", "http://127.0.0.1:9", "serve"]);
+        let http = reqwest::blocking::Client::new();
+        let m = Measured {
+            project: None,
+            rubric_id: None,
+            judge: "anthropic/haiku",
+            dataset_id: None,
+            cost: 0.0,
+        };
+        // n=1 and an all-pass set: κ is undefined, so nothing may reach the (dead) API.
+        for pairs in [vec![(0.9, 0.9)], vec![(0.9, 0.9), (0.8, 0.8), (0.95, 0.9)]] {
+            let a = lighttrack_core::agreement(&pairs, 0.7, 0.6);
+            let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
+            assert!(err.to_string().contains("undefined"), "{err}");
+        }
     }
 
     #[test]

@@ -63,9 +63,16 @@ pub(crate) fn validate_verdict(s: &Score) -> Result<(), ApiError> {
             s.max
         ));
     }
-    if !s.value.is_finite() || s.value < 0.0 || s.value > s.max {
+    // A calibration score carries Cohen's kappa, which is legitimately negative for a judge worse
+    // than chance - the very judge alerting most needs to see. Every other kind is 0..=max.
+    let floor = if s.kind == lighttrack_core::ScoreKind::Calibration {
+        -s.max
+    } else {
+        0.0
+    };
+    if !s.value.is_finite() || s.value < floor || s.value > s.max {
         return bad(format!(
-            "value must be within 0..={} (got {})",
+            "value must be within {floor}..={} (got {})",
             s.max, s.value
         ));
     }

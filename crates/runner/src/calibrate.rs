@@ -130,13 +130,18 @@ pub(crate) fn calibrate(
         cost: c.cost,
     };
     let reserved = crate::calibrate_watch::reserved_rubric(&jp, &jm);
-    if let Err(e) = crate::calibration_post::persist(cli, http, &measured, &c.agreement, &reserved)
-    {
-        eprintln!(
-            "warning: measured \u{3ba}={:.3} but could not record it ({e}) - \
-             `GET /v1/judges/trust` will still answer `unknown` for {judge}",
-            c.agreement.cohen_kappa
-        );
+    // An undefined κ (no pairs, or one class on a side) is "measured nothing": nothing is posted
+    // and the process ends in the unverified lane, never as a certified or failed judge.
+    let unverified = c.agreement.cohen_kappa.is_none();
+    if let Some(kappa) = c.agreement.cohen_kappa {
+        if let Err(e) =
+            crate::calibration_post::persist(cli, http, &measured, &c.agreement, &reserved)
+        {
+            eprintln!(
+                "warning: measured \u{3ba}={kappa:.3} but could not record it ({e}) - \
+                 `GET /v1/judges/trust` will still answer `unknown` for {judge}",
+            );
+        }
     }
 
     if let Some(p) = report_path {
@@ -151,6 +156,11 @@ pub(crate) fn calibrate(
         fs::write(p, serde_json::to_string_pretty(&report)?)
             .with_context(|| format!("writing {p}"))?;
         println!("wrote report to {p}");
+    }
+    if unverified {
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        std::process::exit(crate::calibrate_watch::UNVERIFIED_EXIT);
     }
     Ok(())
 }
@@ -261,9 +271,12 @@ fn print_summary(a: &Agreement, cost: f64, skipped: u32, kappa_bar: f64) {
     if skipped > 0 {
         println!("  note: {skipped} item(s) skipped — judge output was unparseable.");
     }
+    let kappa = a
+        .cohen_kappa
+        .map_or_else(|| "undefined".to_string(), |k| format!("{k:.3}"));
     println!(
-        "\nagreement (n={}):  \u{3ba}={:.3}  pearson={:.3}  MAE={:.3}  RMSE={:.3}  bias={:+.3}",
-        a.n, a.cohen_kappa, a.pearson, a.mae, a.rmse, a.bias,
+        "\nagreement (n={}):  \u{3ba}={kappa}  pearson={:.3}  MAE={:.3}  RMSE={:.3}  bias={:+.3}",
+        a.n, a.pearson, a.mae, a.rmse, a.bias,
     );
     println!(
         "  agreement_rate={:.0}%  human_pass={:.0}%  judge_pass={:.0}%  judge_cost=${cost:.5}",
@@ -271,13 +284,24 @@ fn print_summary(a: &Agreement, cost: f64, skipped: u32, kappa_bar: f64) {
         a.human_pass_rate * 100.0,
         a.judge_pass_rate * 100.0,
     );
-    println!(
-        "  verdict: {} (\u{3ba} {:.3} {} bar {:.2})",
-        if a.trusted { "TRUSTED" } else { "NOT TRUSTED" },
-        a.cohen_kappa,
-        if a.trusted { ">=" } else { "<" },
-        kappa_bar,
-    );
+    match (a.cohen_kappa, &a.degenerate) {
+        (Some(k), _) => println!(
+            "  verdict: {} (\u{3ba} {k:.3} {} bar {:.2})",
+            if a.trusted { "TRUSTED" } else { "NOT TRUSTED" },
+            if a.trusted { ">=" } else { "<" },
+            a.kappa_bar,
+        ),
+        (None, reason) => println!(
+            "  verdict: UNVERIFIED - {} (nothing recorded)",
+            reason.as_deref().unwrap_or("kappa is undefined")
+        ),
+    }
+    if kappa_bar < a.kappa_bar {
+        println!(
+            "  note: --kappa-bar {kappa_bar:.2} is below the {:.2} floor; the floor was applied.",
+            a.kappa_bar
+        );
+    }
     if a.bias.abs() > 0.1 {
         println!(
             "  note: judge is {} than humans by {:.2} on average \u{2014} consider tightening the rubric.",

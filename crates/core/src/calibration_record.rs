@@ -72,9 +72,26 @@ pub const MIN_CALIBRATION_N: u32 = 1;
 /// (`--kappa-bar 0.6`, docs/CALIBRATION.md) — the bar every shipped trust verdict was measured against.
 pub const KAPPA_BAR_FLOOR: f64 = 0.6;
 
+/// The bar actually applied for a caller-supplied `kappa_bar`: the caller may raise it, never lower
+/// it below [`KAPPA_BAR_FLOOR`]. Runner and server both go through this, so they cannot disagree.
+pub fn effective_bar(kappa_bar: f64) -> f64 {
+    kappa_bar.max(KAPPA_BAR_FLOOR)
+}
+
+/// The one trust rule: a *defined* κ over at least [`MIN_CALIBRATION_N`] pairs that clears
+/// [`effective_bar`]. An undefined κ (`None`) certifies nothing.
+///
+/// No minimum n above 1 is declared: docs/CALIBRATION.md says outright that no document defends a
+/// hard floor (30 is a rule of thumb, D15's own set is n=12), so inventing one would be a number
+/// with no measurement behind it. What makes a tiny set unable to certify is that it cannot yield
+/// a defined κ (n=1, or any one-class set) plus the `low_n` disclosure on everything under 30.
+pub fn certifies(n: u32, kappa: Option<f64>, kappa_bar: f64) -> bool {
+    n >= MIN_CALIBRATION_N && kappa.is_some_and(|k| k >= effective_bar(kappa_bar))
+}
+
 impl CalibrationRecord {
-    /// Why this record cannot be stored, or `None`. Refuses a measurement of nothing and non-finite
-    /// metrics (a NaN κ would compare false against every bar).
+    /// Why this record cannot be stored, or `None`. Refuses a measurement of nothing, non-finite
+    /// metrics (a NaN κ would compare false against every bar) and a κ outside [-1, 1].
     pub fn refusal(&self) -> Option<String> {
         if self.n < MIN_CALIBRATION_N {
             return Some(format!(
@@ -93,6 +110,9 @@ impl CalibrationRecord {
         {
             return Some("kappa, pearson, mae, rmse and kappa_bar must be finite numbers".into());
         }
+        if !(-1.0..=1.0).contains(&self.kappa) {
+            return Some(format!("kappa must be within -1..=1 (got {})", self.kappa));
+        }
         None
     }
 
@@ -100,8 +120,7 @@ impl CalibrationRecord {
     /// is never below [`KAPPA_BAR_FLOOR`]). The server
     /// calls this on every inbound record: a caller-declared verdict is never believed.
     pub fn recompute_trusted(&mut self) {
-        self.trusted =
-            self.n >= MIN_CALIBRATION_N && self.kappa >= self.kappa_bar.max(KAPPA_BAR_FLOOR);
+        self.trusted = certifies(self.n, Some(self.kappa), self.kappa_bar);
     }
 
     /// Whether the verdict rests on fewer than [`LOW_N_ADVISORY`] pairs.
@@ -110,21 +129,23 @@ impl CalibrationRecord {
     }
 
     /// Build a record from a computed [`Agreement`]. The single conversion point, so the stored row
-    /// and the printed table can never disagree about what κ was.
+    /// and the printed table can never disagree about what κ was. `None` when κ is undefined: a
+    /// record has no way to say "no kappa", so there is nothing honest to store.
     pub fn from_agreement(
         project_id: &str,
         judge: &str,
         rubric_id: Option<&str>,
         a: &Agreement,
-    ) -> Self {
-        Self {
+    ) -> Option<Self> {
+        let kappa = a.cohen_kappa?;
+        Some(Self {
             id: crate::new_id(),
             project_id: project_id.to_string(),
             judge: judge.to_string(),
             rubric_id: rubric_id.map(str::to_string),
             dataset_id: None,
             dataset_version: None,
-            kappa: a.cohen_kappa,
+            kappa,
             pearson: a.pearson,
             mae: a.mae,
             rmse: a.rmse,
@@ -132,7 +153,7 @@ impl CalibrationRecord {
             kappa_bar: a.kappa_bar,
             trusted: a.trusted,
             created_at: Utc::now(),
-        }
+        })
     }
 
     /// The trust this record asserts.
@@ -215,6 +236,27 @@ mod tests {
     fn record(kappa_bar: f64) -> CalibrationRecord {
         let a = agreement(&[(0.9, 0.9), (0.2, 0.2), (0.8, 0.8)], 0.7, kappa_bar);
         CalibrationRecord::from_agreement("p", "anthropic/claude-haiku-4-5", Some("rb1"), &a)
+            .expect("mixed set has a defined kappa")
+    }
+
+    #[test]
+    fn an_undefined_kappa_has_no_record() {
+        let a = agreement(&[(0.9, 0.9), (0.8, 0.8)], 0.7, 0.6);
+        assert!(CalibrationRecord::from_agreement("p", "j", None, &a).is_none());
+    }
+
+    #[test]
+    fn a_kappa_outside_unit_range_is_refused() {
+        let mut r = record(0.6);
+        r.kappa = -1.0;
+        assert!(
+            r.refusal().is_none(),
+            "a worse-than-chance judge is a valid record"
+        );
+        r.kappa = 1.5;
+        assert!(r.refusal().is_some());
+        r.kappa = -1.5;
+        assert!(r.refusal().is_some());
     }
 
     #[test]

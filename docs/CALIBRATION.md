@@ -132,8 +132,13 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `trusted` | `kappa >= max(kappa_bar, 0.6)` at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored, and a `kappa_bar` below the 0.6 floor (`KAPPA_BAR_FLOOR`) can raise the bar but never lower it |
 | `dataset_id` / `dataset_version` | what was measured, when it came from a stored set |
 
-`POST /v1/calibrations` answers 400 for `n = 0` (or non-finite metrics): a measurement of nothing is not
-a result. A record with `n < 30` is accepted and returned with `"low_n": true` - 30 is an advisory
+`POST /v1/calibrations` answers 400 for `n = 0`, non-finite metrics, or a `kappa` outside `-1..=1`: a
+measurement of nothing is not a result. It also answers 400 when the optional `human_pass` / `judge_pass`
+counts the runner sends show one class on either side - Cohen's kappa is **undefined** there (expected
+agreement is 1), neither 1.0 nor 0.0, so the runner reports `UNVERIFIED` (exit `4`), posts nothing and
+never certifies it. The counts are evidence for that check only and are not stored; a client that omits
+them cannot be checked. No hard minimum n above 1 is declared, because none is defended here; n=1 and
+every one-class set are excluded because they cannot yield a kappa, and `low_n` discloses the rest. A record with `n < 30` is accepted and returned with `"low_n": true` - 30 is an advisory
 rule-of-thumb floor, not a defended minimum (D15's own calibration is n=12).
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift

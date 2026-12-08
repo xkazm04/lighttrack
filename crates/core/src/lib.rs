@@ -75,8 +75,10 @@ pub use bench_target::{
     url_host, BenchTarget, PromptRef, TargetKind, INPUT_PLACEHOLDER, RESOLVED_PROMPT_VERSION,
 };
 pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
-pub use calibration::{agreement, Agreement, CalibrationItem};
-pub use calibration_record::{CalibrationRecord, JudgeTrust, JudgeTrustVerdict};
+pub use calibration::{agreement, degenerate_reason, Agreement, CalibrationItem};
+pub use calibration_record::{
+    certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
+};
 pub use case_limits::{CaseLimits, LimitCheck};
 pub use collective::{
     bucket_cost, build_digest, build_digest_counted, canon_determinism, digest_sha256,

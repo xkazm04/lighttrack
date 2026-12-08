@@ -177,6 +177,18 @@ pub(crate) async fn list_calibrations(
     Ok(Json(json!({ "calibrations": rows, "next_cursor": next })))
 }
 
+/// A posted calibration: the record plus the pass counts it was measured over. The counts are
+/// evidence for the server's checks and are not stored on the record.
+#[derive(Deserialize)]
+pub(crate) struct CalibrationBody {
+    #[serde(flatten)]
+    record: CalibrationRecord,
+    #[serde(default)]
+    human_pass: Option<u32>,
+    #[serde(default)]
+    judge_pass: Option<u32>,
+}
+
 /// `POST /v1/calibrations` — the runner records a completed measurement.
 ///
 /// Admin or a `manage` project key, for the same reason a label is: this row is what a gate reads
@@ -185,9 +197,23 @@ pub(crate) async fn list_calibrations(
 pub(crate) async fn create_calibration(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Json(mut rec): Json<CalibrationRecord>,
+    Json(CalibrationBody {
+        record: mut rec,
+        human_pass,
+        judge_pass,
+    }): Json<CalibrationBody>,
 ) -> Result<Json<Value>, ApiError> {
     let p = authenticate(&st, &headers).await?;
+    // The class balance the runner measured κ over. κ is undefined when either side is one class,
+    // so a record whose own counts say so cannot carry a κ at all. Counts are optional (older
+    // runners do not send them): without them the degenerate case is not detectable here.
+    if let (Some(h), Some(j)) = (human_pass, judge_pass) {
+        if let Some(why) = lighttrack_core::degenerate_reason(rec.n, h, j) {
+            return Err(ApiError::bad_request(format!(
+                "kappa is undefined, so this cannot be a calibration result: {why}"
+            )));
+        }
+    }
     let body_project = (!rec.project_id.is_empty()).then(|| rec.project_id.clone());
     rec.project_id = write_project(&p, body_project.as_deref())?;
     if rec.judge.trim().is_empty() {
