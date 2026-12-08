@@ -165,3 +165,20 @@ No browser surface — LightTrack ships an operator API, a CLI and an MCP server
   (sensitive path)"; the Bash tool wrote `.claude/perfect/` fine, the Write tool wrote this file fine.
   The claimed refusal did not reproduce.
 </content>
+- 2026-12-08 — All-contexts run: 7 rounds gated, every slate a FULL accept (80/80). Under `round_shape: round` the
+  6-direction pool cap stopped meaning anything; the useful shape was "gate a round while the previous wave builds"
+  (scout k+1 during wave k). Consider `round_shape: pipelined` — gate and build overlap, the pool cap becomes a
+  build-queue depth alert instead of a proposal stop.
+- 2026-12-08 — Briefs that point builders at the vault direction note (`.perfect/Perfect/directions/<slug>.md`) plus
+  a shared protocol file in the scratchpad cut brief size ~70% with no observable quality loss across 13 lots. The
+  common-protocol file must carry the repo's regen env vars (UPDATE_SCHEMA_SQL, UPDATE_PARITY_DOC,
+  LIGHTTRACK_WRITE_API_MATRIX, LIGHTTRACK_PIN_TOOL_CONTRACT) and the legacy-ALTER rule up front.
+- 2026-12-08 — FIX PROPOSAL (seen 4x: lots A, P, K + Director): shell-embedded python/perl edits corrupt escape
+  sequences (`
+` lands as a newline, perl `\|` becomes alternation). The builder-brief template should say "Edit tool
+  only for source edits", not "prefer Edit". Needs /perfect reflect + the user.
+- 2026-12-08 — Two builders misreported their own final commit sha; one Director brief claim (SQLite had its own
+  list_unscored_events) was wrong because the Director extrapolated a scout line without a grep. Re-measure shas from
+  `git log`, and grep every "backend X already does Y" premise before it enters a brief.
+- 2026-12-08 — Non-Rust lots (SDKs) do not share the cargo target dir, so `lot_caps: {rust: 2}` leaves room for a third
+  concurrent lot; waves 4-5 ran 3 lots this way at no collision cost.
