@@ -11,7 +11,7 @@
       "check": {
         "image": "tag:lt-py-pytest:v1",
         "write": "/work/solution.py",
-        "cmd": "pytest -q",
+        "cmd": "pytest -q -p no:cacheprovider /opt/grader",
         "timeout_secs": 120,
         "path": "/code"
       }

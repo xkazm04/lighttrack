@@ -49,8 +49,8 @@ contree auth ls              # status must not be "inactive"
 contree build -t lt-py-pytest:v1 fixtures/exec/python-pytest
 contree images
 
-# 3. sanity-check the image on its own — the placeholder solution must FAIL
-contree run --use tag:lt-py-pytest:v1 -D -- pytest -q
+# 3. sanity-check the image on its own — with no solution.py the import must FAIL cleanly
+contree run --use tag:lt-py-pytest:v1 -D -- pytest -q -p no:cacheprovider /opt/grader
 
 # 4. create the rubric, then benchmark with the sandbox enabled
 lt rubrics create --project <pid> --file fixtures/exec/python-pytest/rubric.json

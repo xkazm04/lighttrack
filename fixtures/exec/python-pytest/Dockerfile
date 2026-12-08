@@ -21,12 +21,23 @@ FROM python:3.12-slim
 # the network, and its latency number would be about PyPI.
 RUN pip install --no-cache-dir pytest==8.3.3
 
+# The grader lives OUTSIDE the candidate's directory, root-owned and not writable: the candidate
+# runs as an unprivileged user on a read-only root filesystem (DockerCli mounts a tmpfs over /work
+# and /tmp only), so it can neither edit nor delete the thing grading it. A tmpfs over /work would also hide anything baked there, which is why the suite is not.
+COPY --chmod=0444 test_solution.py /opt/grader/test_solution.py
+RUN chmod 0555 /opt/grader
+
+# The one directory the candidate writes (`/work/solution.py`). Owned by the sandbox user so it is
+# writable even under a runner that does not mount a tmpfs; DockerCli mounts one with the same uid.
+RUN mkdir -p /work && chown 10001:10001 /work
 WORKDIR /work
 
-# The task's test suite ships in the image, so the candidate cannot edit, read ahead of, or delete
-# the thing grading it. Only /work/solution.py is written per case.
-COPY test_solution.py /work/test_solution.py
+# `solution` is imported from /work; no .pyc or pytest cache is written beside a read-only grader.
+ENV PYTHONPATH=/work PYTHONDONTWRITEBYTECODE=1
 
-# A placeholder so the image is runnable on its own (`contree run -- pytest -q` fails cleanly rather
-# than erroring on a missing import). Every real case overwrites it via `contree run --file`.
-RUN printf 'def normalize_spaces(s):\n    raise NotImplementedError\n' > /work/solution.py
+# Unprivileged, and the same uid DockerCli forces with `--user` (a runner that ignores the image's
+# USER still gets a non-root process from the flag; this makes the image safe on its own).
+USER 10001:10001
+
+# No placeholder solution.py: /work is a fresh tmpfs per case, so a baked file would be invisible.
+# The grading command is `pytest -q -p no:cacheprovider /opt/grader`.

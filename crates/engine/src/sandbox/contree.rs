@@ -69,6 +69,11 @@ impl ContreeCli {
     }
 }
 
+/// Network and privilege policy, stated rather than implied: this runner passes **no** network or
+/// user flag, so egress and the in-VM user are whatever the remote sandbox project grants. Unlike
+/// [`super::DockerCli`] (`--network=none`, uid 10001, no capabilities, read-only root) it does not
+/// close §3d's open question #3 itself; isolation here is the VM boundary, which is why the Docker
+/// runner stays the default for untrusted candidates.
 impl SandboxRunner for ContreeCli {
     fn run(&self, job: &SandboxJob<'_>) -> std::io::Result<std::process::Output> {
         // Unlike Docker, `contree run` takes host files with `--file` rather than stdin (stdin is

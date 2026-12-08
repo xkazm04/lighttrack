@@ -41,7 +41,7 @@ def normalize_spaces(s):
 fn check(image: &str) -> DimensionCheck {
     DimensionCheck {
         image: Some(image.into()),
-        cmd: Some("pytest -q".into()),
+        cmd: Some("pytest -q -p no:cacheprovider /opt/grader".into()),
         write: Some("/work/solution.py".into()),
         timeout_secs: Some(120),
         ..Default::default()
@@ -131,4 +131,43 @@ fn the_candidate_arrives_intact_including_non_ascii() {
         "the candidate must arrive byte-for-byte: {}",
         o.reasoning()
     );
+}
+
+/// The candidate is model-written code, so the container it runs in must not trust it: not root,
+/// no way to rewrite the grader baked into the image, no writable root filesystem, no network.
+/// Each probe exits non-zero (a `Fail`) if the property it checks does not hold.
+#[test]
+#[ignore = "needs a Docker daemon and the fixture image"]
+fn the_candidate_cannot_be_root_edit_its_grader_or_reach_out() {
+    let docker = DockerCli::default();
+    docker.preflight().expect("Docker daemon reachable");
+
+    let probe = r#"
+import os, socket
+
+assert os.getuid() == 10001, f"running as uid {os.getuid()}"
+
+def refuses_write(path):
+    try:
+        open(path, "w").write("x")
+    except OSError:
+        return True
+    return False
+
+assert refuses_write("/opt/grader/test_solution.py"), "the grader is writable"
+assert refuses_write("/etc/lt-probe"), "the root filesystem is writable"
+open("/tmp/ok", "w").write("1")  # the tmpfs scratch still works
+
+try:
+    socket.create_connection(("1.1.1.1", 53), timeout=2)
+except OSError:
+    pass
+else:
+    raise SystemExit("the container reached the network")
+"#;
+    let mut c = check(IMAGE);
+    c.write = Some("/work/probe.py".into());
+    c.cmd = Some("python /work/probe.py".into());
+    let o = run_exec(&docker, "posture", &c, probe).expect("exec ran");
+    assert_eq!(o.verdict, ExecVerdict::Pass, "{}", o.reasoning());
 }

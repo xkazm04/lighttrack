@@ -29,6 +29,10 @@ const MEMORY: &str = "512m";
 const CPUS: &str = "1";
 /// Process ceiling per case: a fork bomb is a plausible thing for generated code to be.
 const PIDS: &str = "256";
+/// The unprivileged uid:gid the candidate runs as; fixture images declare the same `USER`.
+const SANDBOX_UID: u32 = 10001;
+/// Size of each writable tmpfs. Counts against the container's memory limit.
+const TMPFS_SIZE: &str = "64m";
 
 /// Runs each case in a disposable local container.
 #[derive(Debug, Clone)]
@@ -51,33 +55,64 @@ impl DockerCli {
     }
 }
 
-impl SandboxRunner for DockerCli {
-    fn run(&self, job: &SandboxJob<'_>) -> std::io::Result<std::process::Output> {
-        let name = self.container_name(job.id);
-        let mut c = Command::new(&self.bin);
-        c.arg("run")
-            .arg("--rm")
+impl DockerCli {
+    /// Every argument after `docker`, in order. Split from [`SandboxRunner::run`] so the container
+    /// posture is a value a test can compare, not a property of a spawned process.
+    pub(crate) fn run_args(&self, job: &SandboxJob<'_>) -> Vec<String> {
+        let mut a: Vec<String> = vec![
+            "run".into(),
+            "--rm".into(),
             // The candidate arrives on stdin rather than through a bind mount. That is not a
             // stylistic choice: this repository's primary host is Windows, where translating a host
             // path into a Linux container is a reliable source of breakage, and a mount would also
             // have to be read-only to stop the candidate rewriting itself. Piping needs neither.
-            .arg("-i")
+            "-i".into(),
             // Closes §3d's open question #3 outright rather than documenting it as a risk.
-            .arg("--network=none")
-            .arg(format!("--memory={MEMORY}"))
-            .arg(format!("--cpus={CPUS}"))
-            .arg(format!("--pids-limit={PIDS}"))
-            // Named so a timeout can remove the container; `--rm` alone does not help when the
-            // client is killed, because the daemon keeps running what it was told to run.
-            .arg("--name")
-            .arg(&name);
+            "--network=none".into(),
+            format!("--memory={MEMORY}"),
+            format!("--cpus={CPUS}"),
+            format!("--pids-limit={PIDS}"),
+            // Model-written code is not trusted with root, with capabilities, or with the image's
+            // filesystem: an unprivileged numeric user (forced even if the image forgot a USER), no
+            // capabilities, no setuid escalation, and a read-only root. The only writable places are
+            // the tmpfs mounts below, so the grader baked into the image cannot be edited.
+            format!("--user={SANDBOX_UID}:{SANDBOX_UID}"),
+            "--cap-drop=ALL".into(),
+            "--security-opt=no-new-privileges".into(),
+            "--read-only".into(),
+        ];
+        // The candidate's directory is a fresh tmpfs, so it must not hold anything the image bakes
+        // in (the fixture keeps its grader elsewhere). A write at `/` has no directory to mount
+        // over and fails loudly rather than opening the root.
+        if let Some(dir) = guest_dir(job.guest_path).filter(|d| *d != "/") {
+            a.push(tmpfs(dir, "0755"));
+        }
+        a.push(tmpfs("/tmp", "1777"));
+        // Named so a timeout can remove the container; `--rm` alone does not help when the
+        // client is killed, because the daemon keeps running what it was told to run.
+        a.push("--name".into());
+        a.push(self.container_name(job.id));
         // Literal fixture values only. The host environment is never forwarded, so there is no path
         // by which a provider or admin key reaches model-written code.
         for (k, v) in job.env {
-            c.arg("-e").arg(format!("{k}={v}"));
+            a.push("-e".into());
+            a.push(format!("{k}={v}"));
         }
-        c.arg(job.image);
-        c.arg("/bin/sh").arg("-c").arg(entry_script(job));
+        a.push(job.image.to_string());
+        a.extend(["/bin/sh".into(), "-c".into(), entry_script(job)]);
+        a
+    }
+}
+
+fn tmpfs(dir: &str, mode: &str) -> String {
+    format!("--tmpfs={dir}:rw,nosuid,nodev,size={TMPFS_SIZE},uid={SANDBOX_UID},gid={SANDBOX_UID},mode={mode}")
+}
+
+impl SandboxRunner for DockerCli {
+    fn run(&self, job: &SandboxJob<'_>) -> std::io::Result<std::process::Output> {
+        let name = self.container_name(job.id);
+        let mut c = Command::new(&self.bin);
+        c.args(self.run_args(job));
 
         let bin = self.bin.clone();
         spawn_with_timeout(c, Some(job.candidate), job.timeout, "docker", move || {
@@ -137,13 +172,14 @@ impl SandboxRunner for DockerCli {
 ///
 /// `mkdir -p` because the rubric's `write` path may name a directory the image does not have, and a
 /// missing directory should be a loud harness failure rather than a silent write to nowhere.
+/// The directory part of an absolute guest path; `None` for a path with no `/`.
+fn guest_dir(path: &str) -> Option<&str> {
+    path.rsplit_once('/')
+        .map(|(d, _)| if d.is_empty() { "/" } else { d })
+}
+
 fn entry_script(job: &SandboxJob<'_>) -> String {
-    let dir = job
-        .guest_path
-        .rsplit_once('/')
-        .map(|(d, _)| d)
-        .filter(|d| !d.is_empty())
-        .unwrap_or("/");
+    let dir = guest_dir(job.guest_path).unwrap_or("/");
     format!(
         "set -e; mkdir -p '{dir}'; cat > '{path}'; set +e; {script}",
         path = job.guest_path,
@@ -167,6 +203,58 @@ mod tests {
             env,
             timeout: Duration::from_secs(30),
         }
+    }
+
+    /// The exact container posture, asserted at the argv rather than described in a comment: a
+    /// candidate is model-written code, so it runs unprivileged, with no capabilities, on a
+    /// read-only root, writing only to a tmpfs over its own directory.
+    #[test]
+    fn the_container_is_unprivileged_read_only_and_networkless() {
+        let mut env = BTreeMap::new();
+        env.insert("K".to_string(), "v".to_string());
+        let args = DockerCli::default().run_args(&job(&env, "pytest -q"));
+        let expect = [
+            "run",
+            "--rm",
+            "-i",
+            "--network=none",
+            "--memory=512m",
+            "--cpus=1",
+            "--pids-limit=256",
+            "--user=10001:10001",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--read-only",
+            "--tmpfs=/work:rw,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=0755",
+            "--tmpfs=/tmp:rw,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=1777",
+            "--name",
+            "lt-exec-abc123",
+            "-e",
+            "K=v",
+            "lt-py:v1",
+            "/bin/sh",
+            "-c",
+        ];
+        assert_eq!(&args[..args.len() - 1], expect, "{args:?}");
+        assert!(args.last().unwrap().contains("cat > '/work/solution.py'"));
+        for forbidden in ["--privileged", "--user=0", "--user=root", "--network=host"] {
+            assert!(!args.iter().any(|a| a == forbidden), "{forbidden}");
+        }
+    }
+
+    /// A write path at `/` has no directory to mount a tmpfs over; the root stays read-only and
+    /// the write fails loudly as a harness error instead of the root being opened up.
+    #[test]
+    fn a_root_level_write_path_does_not_make_the_root_writable() {
+        let env = BTreeMap::new();
+        let mut j = job(&env, "true");
+        j.guest_path = "/solution.py";
+        let args = DockerCli::default().run_args(&j);
+        assert!(args.iter().any(|a| a == "--read-only"));
+        assert!(
+            !args.iter().any(|a| a.starts_with("--tmpfs=/:")),
+            "{args:?}"
+        );
     }
 
     #[test]
