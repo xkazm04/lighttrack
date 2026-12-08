@@ -99,6 +99,18 @@ When the sweep's `budget_breach` forecast says this rule breaches within `on_eta
 overwritten, so de-escalation is a field clear rather than a remembered undo — and because the lapse
 is stored on the row, a sweep that stops running cannot leave a project throttled indefinitely.
 
+**An escalation only tightens** (`alert` < `throttle` < `block`). `to` must be strictly stricter than
+the rule's `action`: the rule API answers 400 otherwise, and a rule stored before that check never
+has its enforcement loosened (the action in force is `max(action, to)`; the sweep logs and skips it).
+While one is live, `GET /v1/limits/status` shows `statuses[].action` as the action in force and lists
+`escalations[]` with `configured_action`, `escalated_action` and `until`.
+
+**Renewal, not immortality.** While the forecast keeps breaching, a lapsed escalation is re-stamped
+for another `for_hours`. Each renewal is logged (`renewal=true`) with the standing ETA, the
+`on_eta_days` that justified it and the lapse it follows; a still-live escalation is never
+re-stamped. The 429 message and alert payload do not yet name the escalation (they read the status
+set only).
+
 ### Margin policies
 
 `POST /v1/projects/:id/margin-policies` (admin only) creates a standing instruction:

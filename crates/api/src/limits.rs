@@ -9,6 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+use lighttrack_core::limits::EscalationDisclosure;
 use lighttrack_core::{
     new_id, Escalation, LimitAction, LimitMetric, LimitRule, LimitScope, LimitStatus, LimitWindow,
     Threshold,
@@ -237,6 +238,10 @@ pub(crate) struct LimitStatusResp {
     project_id: String,
     throttled: bool,
     statuses: Vec<LimitStatus>,
+    /// Live forecast escalations: each status' `action` is the action in force, so this is where the
+    /// configured action, the escalated one and the lapse time are read side by side.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    escalations: Vec<EscalationDisclosure>,
     /// Rejected-traffic ledger: per (metric, window, scope), the ingest attempts this project's caps have
     /// turned away (429) with their estimated missed cost. **Best-effort and process-local** — held in
     /// memory, reset on restart, rolled off after 24h (rejected events are never stored, since that
@@ -338,10 +343,19 @@ pub(crate) async fn limits_status(
     let throttled = statuses.iter().any(|s| s.rejects_ingest());
     let rejected = st.rejections.snapshot(&project, chrono::Utc::now());
     let cost_basis = cost_basis(&statuses);
+    let store = st.store.clone();
+    let pid = project.clone();
+    let now = chrono::Utc::now();
+    let escalations = spawn_db(move || store.list_limit_rules(&pid, false))
+        .await?
+        .iter()
+        .filter_map(|r| r.escalation_disclosure(now))
+        .collect();
     Ok(Json(LimitStatusResp {
         project_id: project,
         throttled,
         statuses,
+        escalations,
         rejected,
         cost_basis,
     }))

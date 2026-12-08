@@ -116,6 +116,20 @@ impl LimitAction {
     pub fn sheds(self) -> bool {
         matches!(self, LimitAction::Throttle)
     }
+
+    /// Strictness order: `Alert` < `Throttle` < `Block`.
+    pub fn rank(self) -> u8 {
+        match self {
+            LimitAction::Alert => 0,
+            LimitAction::Throttle => 1,
+            LimitAction::Block => 2,
+        }
+    }
+
+    /// Whether `to` is strictly stricter than `self` — the only direction an escalation may move.
+    pub fn is_tightened_by(self, to: LimitAction) -> bool {
+        to.rank() > self.rank()
+    }
 }
 
 /// Ratio at which a `Throttle` rule starts shedding when it sets no [`LimitRule::warn_at`]. Chosen
@@ -173,6 +187,29 @@ pub struct LimitRule {
     pub expires_at: Option<DateTime<Utc>>,
 }
 
+/// A live escalation, disclosed beside the status it changes (`LimitStatus.action` alone shows only
+/// the action in force).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct EscalationDisclosure {
+    pub rule_id: String,
+    pub configured_action: LimitAction,
+    pub escalated_action: LimitAction,
+    pub until: DateTime<Utc>,
+}
+
+impl EscalationDisclosure {
+    /// One clause for a 429 / alert message.
+    pub fn describe(&self) -> String {
+        format!(
+            "escalated from {:?} to {:?} until {}",
+            self.configured_action,
+            self.escalated_action,
+            self.until
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+        )
+    }
+}
+
 fn default_true() -> bool {
     true
 }
@@ -186,6 +223,15 @@ impl LimitRule {
         self.threshold.validate()?;
         if let Some(e) = &self.escalation {
             e.validate()?;
+            // A "tightening" that loosens would silently stop a Block rule enforcing the moment the
+            // sweep fired it; refuse it where a typo is a 400.
+            if !self.action.is_tightened_by(e.to) {
+                return Err(format!(
+                    "escalation.to ({:?}) must be stricter than the rule's action ({:?}): an \
+                     escalation only tightens (alert < throttle < block)",
+                    e.to, self.action
+                ));
+            }
         }
         if let Some(w) = self.warn_at {
             if !(w.is_finite() && w > 0.0 && w < 1.0) {
@@ -231,9 +277,25 @@ impl LimitRule {
 
     pub fn effective_action_at(&self, now: DateTime<Utc>) -> LimitAction {
         match (self.escalation, self.escalated_until) {
-            (Some(e), Some(until)) if until > now => e.to,
+            // Re-checked at apply time, not only in `validate`: a rule stored before the tightening
+            // rule existed must not have its enforcement loosened by a live escalation.
+            (Some(e), Some(until)) if until > now && self.action.is_tightened_by(e.to) => e.to,
             _ => self.action,
         }
+    }
+
+    /// What an operator needs to read an escalated rule honestly: the configured action, the action
+    /// in force, and when it lapses. `None` when no escalation is live at `now`.
+    pub fn escalation_disclosure(&self, now: DateTime<Utc>) -> Option<EscalationDisclosure> {
+        let until = self.escalated_until.filter(|u| *u > now)?;
+        let escalated = self.escalation?;
+        let in_force = self.effective_action_at(now);
+        (in_force != self.action).then_some(EscalationDisclosure {
+            rule_id: self.id.clone(),
+            configured_action: self.action,
+            escalated_action: escalated.to,
+            until,
+        })
     }
 
     /// Whether this rule counts at all right now: enabled, and not past a policy-set expiry. An

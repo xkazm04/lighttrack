@@ -5,7 +5,10 @@
 //! days; the only thing that ever happened with that knowledge was a Slack message. A rule carrying
 //! an [`Escalation`] whose `on_eta_days` the forecast has reached gets `escalated_until` stamped, so
 //! it *acts* as the tighter action until it lapses. The configured action is never overwritten, so
-//! the reverse pass is a field clear rather than a remembered undo.
+//! the reverse pass is a field clear rather than a remembered undo. An escalation only ever
+//! tightens (`validate` refuses otherwise; `effective_action_at` re-checks). It is **renewed**, not
+//! immortal: each lapse-then-restamp while the forecast still breaches is logged as a renewal with
+//! the standing ETA, and a project's `GET /v1/limits/status` lists the live escalation.
 //!
 //! **Policies** (`apply_policies`). [`evaluate_policies`] is pure and already tested for the two
 //! properties that make automation safe (idempotent, and it never touches a rule it does not own).
@@ -96,6 +99,18 @@ pub(crate) async fn escalate(
 
     for rule in rules.iter().filter(|r| r.escalation.is_some()) {
         let Some(esc) = rule.escalation else { continue };
+        if !rule.action.is_tightened_by(esc.to) {
+            // Stored before escalations were required to tighten: it can never change the action in
+            // force, so stamping it would only produce a misleading "escalated" record.
+            tracing::warn!(
+                project_id = %project,
+                rule_id = %rule.id,
+                action = ?rule.action,
+                to = ?esc.to,
+                "escalation does not tighten its rule's action; ignored (edit the rule to fix)"
+            );
+            continue;
+        }
         let breaching = alerts.iter().any(|a| {
             a.kind == "budget_breach" && a.subject == rule.id && a.eta_days <= esc.on_eta_days
         });
@@ -109,14 +124,30 @@ pub(crate) async fn escalate(
         };
         let mut updated = rule.clone();
         updated.escalated_until = next;
+        // Renewal is deliberate: while the forecast keeps breaching, a lapsed escalation is
+        // re-stamped for another `for_hours`. Each renewal is logged with the evidence that justified
+        // it (the standing ETA) and the lapse it follows, so an unbounded stretch is visible.
+        let renewal = next.is_some() && rule.escalated_until.is_some();
+        let eta_days = alerts
+            .iter()
+            .find(|a| a.kind == "budget_breach" && a.subject == rule.id)
+            .map(|a| a.eta_days);
         tracing::info!(
             project_id = %project,
             rule_id = %rule.id,
             from = ?rule.action,
             to = ?esc.to,
             escalating = next.is_some(),
+            renewal,
+            eta_days = ?eta_days,
+            on_eta_days = esc.on_eta_days,
+            prior_until = ?rule.escalated_until,
             "forecast sweep {} a limit rule",
-            if next.is_some() { "escalated" } else { "de-escalated" }
+            match (next.is_some(), renewal) {
+                (true, true) => "renewed the escalation of",
+                (true, false) => "escalated",
+                (false, _) => "de-escalated",
+            }
         );
         let store = st.store.clone();
         let owner = project.to_string();
