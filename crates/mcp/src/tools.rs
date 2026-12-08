@@ -124,10 +124,17 @@ fn call_inner(c: &Client, allow_writes: bool, params: &Value) -> Value {
     }
 }
 
+/// The renderer kind a tool's result is shaped by. It is the endpoint's declared `render_kind`, not
+/// the tool name: `enqueue_job` returns the job it created and renders as `get_job`, so a lookup by
+/// name found nothing and dropped its `structuredContent` while its `outputSchema` promised one.
+pub(crate) fn render_kind(tool: &str) -> Option<&'static str> {
+    lighttrack_contract::mcp::endpoint_for_tool(tool).and_then(|e| e.render_kind)
+}
+
 /// Shape a successful tool body into an MCP result: rendered Markdown + `structuredContent` when a
 /// renderer matches, else pretty JSON. `next_cursor` (paged tools) is surfaced in both.
 fn render_result(name: &str, body: &Value, next_cursor: Option<&str>) -> Value {
-    match lighttrack_render::render(name, body) {
+    match render_kind(name).and_then(|k| lighttrack_render::render(k, body)) {
         Some(md) => tool_rendered(&md, body, next_cursor),
         None => {
             let mut text = serde_json::to_string_pretty(body).unwrap_or_default();
@@ -192,6 +199,40 @@ mod tests {
             }
         }
         assert!(dead.is_empty(), "listed but not dispatched: {dead:?}");
+    }
+
+    /// The runtime lookup, not the declaration: every tool that advertises an `outputSchema` must
+    /// resolve (through `render_kind`) to a renderer that exists, and no tool may lose a renderer
+    /// it used to get by name.
+    #[test]
+    fn every_tool_with_an_output_schema_resolves_to_a_real_renderer() {
+        let kinds: Vec<&str> = lighttrack_render::kinds().collect();
+        for t in list(true)["tools"].as_array().into_iter().flatten() {
+            let name = t["name"].as_str().unwrap_or_default();
+            if t.get("outputSchema").is_some() {
+                let k = render_kind(name)
+                    .unwrap_or_else(|| panic!("'{name}' has an outputSchema but no render_kind"));
+                assert!(
+                    kinds.contains(&k),
+                    "'{name}' resolves to missing renderer '{k}'"
+                );
+            }
+            if kinds.contains(&name) {
+                assert!(
+                    render_kind(name).is_some(),
+                    "'{name}' has a renderer by its own name but no render_kind: it would stop rendering"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn enqueue_job_returns_structured_content_through_the_get_job_renderer() {
+        let job = json!({ "id": "j1", "kind": "benchmark", "status": "queued" });
+        let out = render_result("enqueue_job", &job, None);
+        assert_eq!(out["isError"], false);
+        assert_eq!(out["structuredContent"]["id"], "j1", "{out}");
+        assert_eq!(render_kind("enqueue_job"), Some("get_job"));
     }
 
     #[test]
