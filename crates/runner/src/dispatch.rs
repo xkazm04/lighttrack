@@ -232,10 +232,17 @@ fn calibrate(
     // An untrusted judge is a RESULT, not a job failure: the cycle ran and measured exactly what it
     // set out to. Failing the job would burn the retry budget re-measuring a judge that is simply
     // no longer trustworthy, and would hide the verdict behind an error string.
+    // `trusted` is true only for a measured, passing cycle: an unverified one (nothing measured) is
+    // neither trusted nor untrusted, so it is reported as `null` rather than folded into `false`.
+    let trusted = match code {
+        0 => json!(true),
+        calibrate_watch::UNVERIFIED_EXIT => Value::Null,
+        _ => json!(false),
+    };
     Ok(json!({
         "kind": "calibrate",
         "source": set.source,
-        "trusted": code == 0,
+        "trusted": trusted,
         "exit_code": code,
     }))
 }

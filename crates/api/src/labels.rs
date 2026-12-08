@@ -181,27 +181,40 @@ pub(crate) async fn list_calibrations(
 ///
 /// Admin or a `manage` project key, for the same reason a label is: this row is what a gate reads
 /// to decide whether a promotion may happen, so a key that can only send traffic must not be able
-/// to declare its own judge trustworthy.
+/// to declare its own judge trustworthy. `trusted` is derived server-side; `n = 0` is a 400.
 pub(crate) async fn create_calibration(
     State(st): State<AppState>,
     headers: HeaderMap,
     Json(mut rec): Json<CalibrationRecord>,
-) -> Result<Json<CalibrationRecord>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     let p = authenticate(&st, &headers).await?;
     let body_project = (!rec.project_id.is_empty()).then(|| rec.project_id.clone());
     rec.project_id = write_project(&p, body_project.as_deref())?;
     if rec.judge.trim().is_empty() {
         return Err(ApiError::bad_request("judge is required"));
     }
+    if let Some(why) = rec.refusal() {
+        return Err(ApiError::bad_request(why));
+    }
+    // A client-sent `trusted` is ignored and recomputed from the record's own kappa and bar: a
+    // `manage` key can record a measurement, not declare a verdict.
+    rec.recompute_trusted();
     if rec.id.is_empty() {
         rec.id = new_id();
     }
     let store = st.store.clone();
     let rec2 = rec.clone();
     spawn_db(move || store.insert_calibration(&rec2)).await?;
-    Ok(Json(rec))
+    let low_n = rec.low_n();
+    let mut out = serde_json::to_value(&rec).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    out["low_n"] = json!(low_n);
+    Ok(Json(out))
 }
 
 #[cfg(test)]
 #[path = "tests_labels.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests_calibrations.rs"]
+mod tests_calibrations;

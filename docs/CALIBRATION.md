@@ -49,7 +49,9 @@ Each cycle:
 
 `--once` runs exactly one cycle and exits, so running "too often" from cron is harmless. It exits with
 code **5** when the cycle ends *untrusted* (κ < `--kappa-bar`), so a scheduler/CI step can fail on a
-degraded judge. Daemon mode always exits 0 and never dies on a transient cycle error (API briefly
+degraded judge. A cycle that measured **nothing** (every judge call failed, n = 0) exits **4** - the
+same "unverified" lane as `bench --gate` - posts nothing, and so never becomes the trust fact or the
+next cycle's drift baseline. Daemon mode always exits 0 and never dies on a transient cycle error (API briefly
 down, one unparseable judge output) — it logs and continues, mirroring `lt-runner schedule`.
 
 ### Cron / external scheduler
@@ -127,8 +129,12 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `kappa` / `pearson` / `mae` / `rmse` | the agreement metrics |
 | `n` | pairs measured — kept, so trust resting on 12 cases *reads* as trust resting on 12 cases |
 | `kappa_bar` | the bar κ was compared against, stored **beside** it: raising the bar later must not silently re-verdict history |
-| `trusted` | `kappa >= kappa_bar` at the time of measurement |
+| `trusted` | `kappa >= kappa_bar` at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored |
 | `dataset_id` / `dataset_version` | what was measured, when it came from a stored set |
+
+`POST /v1/calibrations` answers 400 for `n = 0` (or non-finite metrics): a measurement of nothing is not
+a result. A record with `n < 30` is accepted and returned with `"low_n": true` - 30 is an advisory
+rule-of-thumb floor, not a defended minimum (D15's own calibration is n=12).
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift
 check reads.

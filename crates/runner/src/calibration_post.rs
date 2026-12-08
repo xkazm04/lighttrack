@@ -36,6 +36,11 @@ pub(crate) fn persist(
     a: &Agreement,
     reserved: &str,
 ) -> Result<CalibrationRecord> {
+    // A cycle that measured nothing is not "untrusted"; recording it would make κ=0 the trust fact
+    // and the next cycle's drift baseline. The API refuses it too (400).
+    if a.n == 0 {
+        anyhow::bail!("no pair was measured (n=0) - nothing to record");
+    }
     let mut rec =
         CalibrationRecord::from_agreement(m.project.unwrap_or_default(), m.judge, m.rubric_id, a);
     rec.dataset_id = m.dataset_id.map(str::to_string);
@@ -132,6 +137,24 @@ mod tests {
 
     /// A judge is `provider/model`; pasted raw, the `/` would land in the query string as a path
     /// character and the lookup would silently miss.
+    /// The guard fires before any network call, so a dead base URL proves nothing was posted.
+    #[test]
+    fn an_empty_measurement_is_never_posted() {
+        use clap::Parser;
+        let cli = Cli::parse_from(["lt-runner", "--base", "http://127.0.0.1:9", "serve"]);
+        let http = reqwest::blocking::Client::new();
+        let m = Measured {
+            project: None,
+            rubric_id: None,
+            judge: "anthropic/haiku",
+            dataset_id: None,
+            cost: 0.0,
+        };
+        let a = lighttrack_core::agreement(&[], 0.7, 0.6);
+        let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
+        assert!(err.to_string().contains("n=0"), "{err}");
+    }
+
     #[test]
     fn query_values_are_encoded() {
         assert_eq!(urlencode("anthropic/haiku"), "anthropic%2Fhaiku");

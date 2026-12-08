@@ -56,7 +56,51 @@ pub struct CalibrationRecord {
     pub created_at: DateTime<Utc>,
 }
 
+/// Below this many pairs a record is stored but flagged [`CalibrationRecord::low_n`]. Advisory, not
+/// a refusal: no document in this repo defends a hard minimum (D15's own caveat is "n=12, and
+/// ours"), and 30 is only the usual rule-of-thumb floor for a κ worth reading. The hard floor is
+/// [`MIN_CALIBRATION_N`].
+pub const LOW_N_ADVISORY: u32 = 30;
+
+/// A calibration of zero pairs measured nothing and is refused: it would otherwise be stored as
+/// κ=0 / untrusted and become the next cycle's drift baseline.
+pub const MIN_CALIBRATION_N: u32 = 1;
+
 impl CalibrationRecord {
+    /// Why this record cannot be stored, or `None`. Refuses a measurement of nothing and non-finite
+    /// metrics (a NaN κ would compare false against every bar).
+    pub fn refusal(&self) -> Option<String> {
+        if self.n < MIN_CALIBRATION_N {
+            return Some(format!(
+                "n must be at least {MIN_CALIBRATION_N}: a calibration that measured no pairs is not a result"
+            ));
+        }
+        if ![
+            self.kappa,
+            self.pearson,
+            self.mae,
+            self.rmse,
+            self.kappa_bar,
+        ]
+        .iter()
+        .all(|v| v.is_finite())
+        {
+            return Some("kappa, pearson, mae, rmse and kappa_bar must be finite numbers".into());
+        }
+        None
+    }
+
+    /// Overwrite `trusted` with what the record's own numbers say (`kappa >= kappa_bar`). The server
+    /// calls this on every inbound record: a caller-declared verdict is never believed.
+    pub fn recompute_trusted(&mut self) {
+        self.trusted = self.n >= MIN_CALIBRATION_N && self.kappa >= self.kappa_bar;
+    }
+
+    /// Whether the verdict rests on fewer than [`LOW_N_ADVISORY`] pairs.
+    pub fn low_n(&self) -> bool {
+        self.n < LOW_N_ADVISORY
+    }
+
     /// Build a record from a computed [`Agreement`]. The single conversion point, so the stored row
     /// and the printed table can never disagree about what κ was.
     pub fn from_agreement(
@@ -190,6 +234,27 @@ mod tests {
         assert!(JudgeTrust::Unknown.blocks_under_policy());
         assert!(JudgeTrust::Untrusted.blocks_under_policy());
         assert!(!JudgeTrust::Trusted.blocks_under_policy());
+    }
+
+    #[test]
+    fn trust_is_recomputed_and_nothing_is_refused_wrongly() {
+        let mut r = record(0.6);
+        r.kappa = 0.2;
+        r.trusted = true; // a lying caller
+        r.recompute_trusted();
+        assert!(!r.trusted);
+        r.kappa = 0.6; // inclusive, like Agreement
+        r.recompute_trusted();
+        assert!(r.trusted);
+        assert!(r.refusal().is_none());
+        assert!(r.low_n());
+        r.n = 0;
+        assert!(r.refusal().is_some());
+        r.recompute_trusted();
+        assert!(!r.trusted);
+        r.n = 3;
+        r.kappa = f64::NAN;
+        assert!(r.refusal().is_some());
     }
 
     #[test]

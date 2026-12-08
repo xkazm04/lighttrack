@@ -29,6 +29,11 @@ use crate::util::now_ts;
 /// step can fail on a judge that fell below the trust bar. `0` otherwise (incl. all daemon runs).
 pub(crate) const UNTRUSTED_EXIT: i32 = 5;
 
+/// Exit code when a `--once` cycle measured nothing (every judge call failed, n = 0). The same
+/// "unverified" lane as `bench --gate`'s no-baseline code 4: distinct from untrusted, because the
+/// judge was not found wanting, it was never observed.
+pub(crate) const UNVERIFIED_EXIT: i32 = 4;
+
 /// Parameters for a watch run (kept in a struct to avoid a long argument list).
 pub(crate) struct WatchParams<'a> {
     pub(crate) set: &'a crate::calibrate::CalibrationSet,
@@ -53,6 +58,9 @@ pub(crate) enum DriftLevel {
     Drift,
     /// κ dropped below the trust bar — the judge is no longer trusted.
     Untrusted,
+    /// No pair was measured. Not a verdict: nothing is posted, so it can be neither the trust fact
+    /// nor the next cycle's drift baseline.
+    Unverified,
 }
 
 /// The drift verdict for a cycle: this run's κ against the bar and (when known) the previous run.
@@ -130,24 +138,21 @@ pub(crate) fn watch(
         p.drift_threshold,
     );
 
-    let mut last = DriftLevel::Ok;
+    let mut last;
     loop {
-        match run_cycle(
+        // Infallible: persist failures are reported inside the cycle, never propagated.
+        last = run_cycle(
             cli, http, engine, p, &items, &rubric, &jp, &jm, &reserved, &prices,
-        ) {
-            Ok(level) => last = level,
-            // A failed cycle (API briefly down, transient judge error) must not kill the daemon.
-            Err(e) => eprintln!("calibrate cycle error (continuing): {e}"),
-        }
+        );
         if p.once {
             break;
         }
         std::thread::sleep(Duration::from_secs(p.interval));
     }
-    Ok(if p.once && last == DriftLevel::Untrusted {
-        UNTRUSTED_EXIT
-    } else {
-        0
+    Ok(match (p.once, last) {
+        (true, DriftLevel::Untrusted) => UNTRUSTED_EXIT,
+        (true, DriftLevel::Unverified) => UNVERIFIED_EXIT,
+        _ => 0,
     })
 }
 
@@ -165,7 +170,7 @@ fn run_cycle(
     jm: &str,
     reserved: &str,
     prices: &[ModelPriceRow],
-) -> Result<DriftLevel> {
+) -> DriftLevel {
     // Keyed on the (rubric, judge) pair rather than on a reserved rubric NAME in a 500-row scan —
     // which returned "no baseline" the moment a busy project pushed the last calibration off that
     // page, quietly disabling drift detection exactly where it was needed most.
@@ -185,6 +190,14 @@ fn run_cycle(
         prices,
         false,
     );
+    if c.agreement.n == 0 {
+        // κ=0 over nothing would be stored as "untrusted" and become the drift baseline.
+        eprintln!(
+            "  UNVERIFIED: no pair was measured ({} item(s) skipped) — nothing recorded; the              previous calibration stays the baseline",
+            c.skipped
+        );
+        return DriftLevel::Unverified;
+    }
     let decision = assess_drift(
         c.agreement.cohen_kappa,
         prev,
@@ -214,7 +227,7 @@ fn run_cycle(
         );
     }
     report(&decision, &c.agreement, c.cost, c.skipped);
-    Ok(decision.level)
+    decision.level
 }
 
 /// The canonical `[provider/]model` string a calibration record is keyed by.
@@ -238,6 +251,7 @@ fn report(d: &DriftDecision, a: &Agreement, cost: f64, skipped: u32) {
         a.bias,
     );
     match d.level {
+        DriftLevel::Unverified => {}
         DriftLevel::Ok => {
             debug_assert!(d.trusted && !d.drifted);
             println!(
@@ -343,6 +357,12 @@ mod tests {
         // Just past the threshold does drift.
         let d = assess_drift(0.5, Some(0.75), 0.4, 0.2);
         assert_eq!(d.level, DriftLevel::Drift);
+    }
+
+    #[test]
+    fn unverified_has_its_own_exit_code() {
+        assert_ne!(UNVERIFIED_EXIT, UNTRUSTED_EXIT);
+        assert_ne!(UNVERIFIED_EXIT, 0);
     }
 
     #[test]
