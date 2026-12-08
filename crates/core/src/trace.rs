@@ -77,7 +77,7 @@ impl TraceShape {
         let started_at = events.iter().map(|e| e.ts).min()?;
         let last_finish = events
             .iter()
-            .map(|e| e.ts + Duration::milliseconds(e.latency_ms.unwrap_or(0) as i64))
+            .map(|e| finish_of(e.ts, e.latency_ms.unwrap_or(0)))
             .max()
             .unwrap_or(started_at);
         let errors = events
@@ -393,15 +393,26 @@ fn totals_of(events: &[LlmEvent]) -> TraceTotals {
             t.unpriced_spans += 1;
         }
         t.cost_usd += e.cost_usd.unwrap_or(0.0);
-        t.input_tokens += e.usage.input;
-        t.output_tokens += e.usage.output;
-        t.total_latency_ms += e.latency_ms.unwrap_or(0);
+        t.input_tokens = t.input_tokens.saturating_add(e.usage.input);
+        t.output_tokens = t.output_tokens.saturating_add(e.usage.output);
+        t.total_latency_ms = t.total_latency_ms.saturating_add(e.latency_ms.unwrap_or(0));
         if e.status != crate::event::Status::Success {
             t.errors += 1;
         }
     }
-    t.total_tokens = t.input_tokens + t.output_tokens;
+    t.total_tokens = t.input_tokens.saturating_add(t.output_tokens);
     t
+}
+
+/// `ts + latency_ms`, saturating at the largest representable instant. Ingest bounds `latency_ms`
+/// ([`crate::MAX_LATENCY_MS`]) but a stored row written before that bound — or by a backend that
+/// never validated — must not be able to panic a read: chrono's `+` panics on overflow.
+fn finish_of(ts: DateTime<Utc>, latency_ms: u64) -> DateTime<Utc> {
+    i64::try_from(latency_ms)
+        .ok()
+        .and_then(Duration::try_milliseconds)
+        .and_then(|d| ts.checked_add_signed(d))
+        .unwrap_or(DateTime::<Utc>::MAX_UTC)
 }
 
 /// Distinct model names in first-seen order (events are already sorted oldest-first).
@@ -942,6 +953,32 @@ mod tests {
 
     fn count_nodes(spans: &[TraceSpan]) -> usize {
         spans.iter().map(|s| 1 + count_nodes(&s.children)).sum()
+    }
+
+    #[test]
+    fn extreme_stored_values_cannot_panic_the_trace_math() {
+        let mut a = ev("a", None, 0, 0.0, Status::Success);
+        a.latency_ms = Some(u64::MAX);
+        a.usage.input = u64::MAX;
+        a.usage.output = u64::MAX;
+        let mut b = ev("b", Some("a"), 1, 0.0, Status::Success);
+        b.latency_ms = Some(i64::MAX as u64);
+        b.usage.input = u64::MAX;
+        b.usage.output = 7;
+        let events = [a, b];
+        let shape = TraceShape::of_events(&events).unwrap();
+        assert!(shape.last_finish >= shape.started_at);
+        let _ = shape.duration_ms();
+        let t = totals_of(&events);
+        assert_eq!(t.input_tokens, u64::MAX);
+        assert_eq!(t.total_tokens, u64::MAX);
+        assert_eq!(t.total_latency_ms, u64::MAX);
+        assert_eq!(events[0].usage.total(), u64::MAX);
+        assert_eq!(
+            finish_of(base(), u64::MAX),
+            DateTime::<Utc>::MAX_UTC,
+            "overflow saturates instead of panicking"
+        );
     }
 
     #[test]

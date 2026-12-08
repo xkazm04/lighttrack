@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 
 use chrono::{DateTime, Utc};
 
-use lighttrack_core::{trace_ref_within_bound, LlmEvent, MAX_TRACE_REF_LEN};
+use lighttrack_core::{trace_ref_within_bound, LlmEvent, MAX_LATENCY_MS, MAX_TRACE_REF_LEN};
 
 use crate::error::{ApiError, ErrorCode};
 
@@ -197,6 +197,16 @@ impl IngestPolicy {
         // the whole prompt at the cached rate). Refused here, at the one door all three ingest
         // surfaces share, and never repaired — see [`crate::events_validate_usage`].
         crate::events_validate_usage::check(ev, self.check_usage_subcounts)?;
+        // `latency_ms` feeds `ts + latency` in every trace read; an absurd value is refused here
+        // rather than clamped (a clamped latency is a wrong number that looks right).
+        if let Some(l) = ev.latency_ms {
+            if l > MAX_LATENCY_MS {
+                return Err(Rejection::new(
+                    ErrorCode::BadRequest,
+                    format!("`latency_ms` must be at most {MAX_LATENCY_MS} (got {l})"),
+                ));
+            }
+        }
 
         let delta = (ev.ts - now).num_seconds();
         if self.max_future_secs > 0 && delta > self.max_future_secs {
@@ -314,6 +324,20 @@ mod tests {
         }
         // Absent ids are not a violation.
         assert!(disabled_skew().validate(&ev(json!({})), now).is_ok());
+    }
+
+    #[test]
+    fn rejects_latency_beyond_the_declared_bound_and_accepts_the_bound() {
+        let now = Utc::now();
+        let at = ev(json!({ "latency_ms": MAX_LATENCY_MS }));
+        assert!(disabled_skew().validate(&at, now).is_ok());
+        for l in [MAX_LATENCY_MS + 1, u64::MAX] {
+            let err = disabled_skew()
+                .validate(&ev(json!({ "latency_ms": l })), now)
+                .unwrap_err();
+            assert_eq!(err.code, ErrorCode::BadRequest);
+            assert!(err.message.contains("latency_ms"), "{}", err.message);
+        }
     }
 
     #[test]

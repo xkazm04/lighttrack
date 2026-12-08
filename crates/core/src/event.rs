@@ -150,6 +150,11 @@ impl std::fmt::Display for FailureClass {
 /// validates it, the redactor's passthrough list and the alert payload cannot drift apart.
 pub const FAILURE_CLASS_KEY: &str = "failure_class";
 
+/// Largest `latency_ms` ingest accepts: 7 days. Far beyond any real call (a batch API can run for
+/// a day) yet small enough that `ts + latency_ms` is representable for every accepted `ts`, so the
+/// trace read path can never be broken by one event.
+pub const MAX_LATENCY_MS: u64 = 7 * 24 * 3600 * 1000;
+
 /// Token accounting for a single call.
 ///
 /// **The convention, stated once:** `input` is the WHOLE prompt the provider counted, and
@@ -174,7 +179,7 @@ pub struct TokenUsage {
 
 impl TokenUsage {
     pub fn total(&self) -> u64 {
-        self.input + self.output
+        self.input.saturating_add(self.output)
     }
 }
 

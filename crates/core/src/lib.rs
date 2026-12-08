@@ -99,6 +99,7 @@ pub use endpoint_identity::{
 pub use error::LtError;
 pub use event::{
     FailureClass, LlmEvent, Operation, Provider, Status, TokenUsage, FAILURE_CLASS_KEY,
+    MAX_LATENCY_MS,
 };
 pub use forecast::{forecast_budget, forecast_margin, BudgetForecast, MarginForecast, Trend};
 pub use forecast_gate::{Refusal, FLAT_BAND, MIN_OBSERVED_DAYS, MIN_SPAN_DAYS};
