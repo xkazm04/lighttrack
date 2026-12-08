@@ -23,8 +23,15 @@ pub(crate) async fn list_unscored(
     } else {
         "AND $2::text IS NULL"
     };
+    // Same for the project: `($1 IS NULL OR project_id = $1)` leaves a generic prepared plan free to
+    // ignore idx_events_project_ts, and this is a newest-first scan of the largest table.
+    let project_cond = if project.is_some() {
+        "e.project_id = $1"
+    } else {
+        "$1::text IS NULL"
+    };
     let rows = sqlx::query(&format!(
-        "SELECT {COLS} FROM events e          WHERE ($1::text IS NULL OR e.project_id = $1) {prompt_cond}            AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.event_id = e.id)          ORDER BY e.ts DESC, e.id DESC LIMIT $3"
+        "SELECT {COLS} FROM events e WHERE {project_cond} {prompt_cond}          AND NOT EXISTS (SELECT 1 FROM scores s WHERE s.event_id = e.id)          ORDER BY e.ts DESC, e.id DESC LIMIT $3"
     ))
     .bind(project.map(str::to_string))
     .bind(prompt.map(str::to_string))
