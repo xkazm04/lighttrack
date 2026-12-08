@@ -55,23 +55,42 @@ interface Als {
   run<R>(store: Ctx, fn: () => R): R;
 }
 
+function alsOf(mod: any): Als | undefined {
+  return mod?.AsyncLocalStorage ? (new mod.AsyncLocalStorage() as Als) : undefined;
+}
+
 /** Node >= 22.3 / 20.16 exposes the module synchronously and without an `import` a bundler would
- * try to resolve; older Node falls back to a dynamic import. Anywhere else this stays undefined. */
-async function loadAls(): Promise<Als | undefined> {
+ * try to resolve. Anywhere else this returns undefined. */
+function loadAlsSync(): Als | undefined {
   try {
     const p = (globalThis as any).process;
-    if (!p?.versions?.node) return undefined;
-    const mod =
-      typeof p.getBuiltinModule === "function"
-        ? p.getBuiltinModule("node:async_hooks")
-        : await import(/* @vite-ignore */ "node:async_hooks");
-    return mod?.AsyncLocalStorage ? (new mod.AsyncLocalStorage() as Als) : undefined;
+    if (!p?.versions?.node || typeof p.getBuiltinModule !== "function") return undefined;
+    return alsOf(p.getBuiltinModule("node:async_hooks"));
   } catch {
     return undefined;
   }
 }
 
-const als: Als | undefined = await loadAls();
+// No top-level `await`: it would make this module async, which `require()` of ESM refuses on Node
+// 22+ (ERR_REQUIRE_ASYNC_MODULE) and some bundlers reject. Older Node loads the module in the
+// background; calls made before it resolves use the global fallback, like a browser does.
+let als: Als | undefined = loadAlsSync();
+const alsReady: Promise<void> = (async () => {
+  if (als) return;
+  try {
+    const p = (globalThis as any).process;
+    if (!p?.versions?.node) return;
+    als = alsOf(await import(/* @vite-ignore */ "node:async_hooks"));
+  } catch {
+    /* no async_hooks on this host: stay on the global fallback */
+  }
+})();
+
+/** Resolves once the async-context carrier is settled (immediately on current Node). Await it
+ * before starting concurrent traces on Node versions without `process.getBuiltinModule`. */
+export function contextReady(): Promise<void> {
+  return alsReady;
+}
 
 /** The shared context used only when there is no AsyncLocalStorage (see the note above). */
 let fallbackCtx: Ctx = {};

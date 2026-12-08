@@ -889,4 +889,5 @@ export {
   currentSpanId,
   randomId,
   contextMode,
+  contextReady,
 } from "./instrument.ts";
