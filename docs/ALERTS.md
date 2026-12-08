@@ -155,10 +155,30 @@ X-LightTrack-Signature: t=1756732800,v1=<hex hmac-sha256 over "t.body">
 
 1. derive the key: `key = sha256(secret)`, lowercase hex — LightTrack stores only this derived key,
    never the secret you were shown;
-2. compute `HMAC-SHA256(key, "<t>.<raw body>")` as lowercase hex;
+2. compute `HMAC-SHA256(key, "<t>.<raw body>")` as lowercase hex, where the HMAC **key bytes are the
+   64 ASCII characters of that hex string** (not the 32 raw digest bytes) and the message is the
+   decimal `t`, a literal `.`, then the body bytes;
 3. compare against each `v1=` value in constant time;
 4. **reject a `t` outside your tolerance** (the responder uses 300s). The timestamp is inside the
    signed string, so this is what stops a captured body being replayed later.
+
+**Known answer** (computed with OpenSSL, not with this code; the same vector is a unit test):
+
+```
+secret  = whsec_known_answer
+sha256  = 335a98626e1630cf4c9fc9c105fbcb848ea159ae7149066b04244b05a67f8a34   # the HMAC key: this hex text
+t       = 1756732800
+body    = {"event":"limit_breach","text":"over budget"}
+header  = t=1756732800,v1=9a29e6d5724e82ad7b86a849cf3dcd34c1e2dd9d9431f4d59e2c8ca29feec502
+```
+
+```
+key=$(printf '%s' 'whsec_known_answer' | openssl dgst -sha256 | awk '{print $NF}')
+printf '%s' '1756732800.{"event":"limit_breach","text":"over budget"}' | openssl dgst -sha256 -hmac "$key"
+```
+
+If your receiver computes `05c6c910…` instead, it used the raw digest bytes as the key
+(`-macopt hexkey:`); use the hex text.
 
 ### Rotation
 

@@ -182,6 +182,40 @@ mod tests {
         assert!(!verify("v1=deadbeef", SECRET, BODY, 1, 300), "no timestamp");
     }
 
+    /// A known answer computed OUTSIDE this crate, so a change to the scheme (or a symmetric bug in
+    /// sender and verifier) cannot pass by round-tripping through itself. The HMAC key is the 64
+    /// ASCII bytes of the lowercase-hex `sha256(secret)` — NOT the 32 raw digest bytes. Reproduce:
+    ///
+    /// ```text
+    /// key=$(printf '%s' 'whsec_known_answer' | openssl dgst -sha256 | awk '{print $NF}')
+    /// printf '%s' '1756732800.{"event":"limit_breach","text":"over budget"}' \
+    ///   | openssl dgst -sha256 -hmac "$key"
+    /// ```
+    ///
+    /// (`-hmac "$key"` uses the hex text as the key bytes; `-macopt hexkey:$key` would use the raw
+    /// digest and produce `05c6c910…`, which is NOT what this scheme sends.)
+    #[test]
+    fn the_header_matches_an_independently_computed_known_answer() {
+        const SECRET: &str = "whsec_known_answer";
+        const BODY: &str = r#"{"event":"limit_breach","text":"over budget"}"#;
+        // Public test vectors (SHA-256 / HMAC-SHA256 output of the fake secret above), not credentials.
+        const DERIVED_HEX: &str =
+            "335a98626e1630cf4c9fc9c105fbcb848ea159ae7149066b04244b05a67f8a34";
+        const MAC: &str = "9a29e6d5724e82ad7b86a849cf3dcd34c1e2dd9d9431f4d59e2c8ca29feec502";
+        assert_eq!(derive_key(SECRET), DERIVED_HEX);
+        assert_eq!(
+            signature_header(Some(DERIVED_HEX), None, 1_756_732_800, BODY).as_deref(),
+            Some(format!("t=1756732800,v1={MAC}").as_str())
+        );
+        assert!(verify(
+            &format!("t=1756732800,v1={MAC}"),
+            SECRET,
+            BODY,
+            1_756_732_800,
+            300
+        ));
+    }
+
     /// The derived key is the receiver's half of the contract — if this changed, every configured
     /// receiver would start rejecting.
     #[test]
