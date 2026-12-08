@@ -114,6 +114,38 @@ pub(super) fn scoped_usage(store: &dyn Store) -> Result<()> {
         store.usage_by_scope(pid, since, "not-a-dimension").is_err(),
         "an unknown dimension is an error, not an empty (authoritative-looking) breakdown"
     );
+    breakdown_windows_on_receipt_time(store)
+}
+
+/// The grouped breakdown windows on **receipt** time, exactly like `usage_since` and admission: a
+/// backdated client clock must not slide spend out of the window (nor a future one into it), or the
+/// breakdown stops summing to the total a cap evaluates. Every other fixture sets `received_at ~ ts`,
+/// which is how a backend filtering on `ts` here passed CI.
+fn breakdown_windows_on_receipt_time(store: &dyn Store) -> Result<()> {
+    let pid = &new_id();
+    let now = Utc::now();
+    let since = now - chrono::Duration::hours(1);
+    let mk = |model: &str, ts_ago_h: i64, recv_ago_h: i64| -> Result<()> {
+        let mut e = sample_event(pid, model, 10, 5, 0.01);
+        e.ts = now - chrono::Duration::hours(ts_ago_h);
+        e.received_at = now - chrono::Duration::hours(recv_ago_h);
+        store.insert_event(&e)
+    };
+    mk("recv-in-ts-out", 5, 0)?; // backdated client clock: received now, claims 5h ago
+    mk("recv-out-ts-in", 0, 5)?; // event time inside the window, receipt outside
+    let by_model = store.usage_by_scope(pid, since, "model")?;
+    let models: Vec<_> = by_model.iter().filter_map(|r| r.value.as_deref()).collect();
+    assert_eq!(
+        models,
+        vec!["recv-in-ts-out"],
+        "the window is receipt time: {by_model:?}"
+    );
+    let total = store.usage_since(pid, since)?;
+    assert_eq!(
+        by_model.iter().map(|r| r.usage.calls).sum::<i64>(),
+        total.calls,
+        "the breakdown sums to the window total a cap evaluates"
+    );
     Ok(())
 }
 

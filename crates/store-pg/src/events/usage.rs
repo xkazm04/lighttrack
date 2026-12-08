@@ -83,7 +83,7 @@ pub(crate) async fn usage_by_scope(
         .ok_or_else(|| StoreError::Other(format!("unknown scope dimension '{kind}'")))?;
     let sql = format!(
         "SELECT {expr} AS k, {USAGE_COLS} FROM events \
-         WHERE project_id = $1 AND ts >= $2 GROUP BY k ORDER BY 2 DESC"
+         WHERE project_id = $1 AND {RECEIVED} >= $2 GROUP BY k ORDER BY 2 DESC"
     );
     let rows = sqlx::query(&sql)
         .bind(project.to_string())
