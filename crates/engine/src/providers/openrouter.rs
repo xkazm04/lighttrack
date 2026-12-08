@@ -57,6 +57,9 @@ fn body(model: &str, req: &ChatRequest, deterministic: bool, effort: Option<Effo
             "json_schema": { "name": "verdict", "strict": true, "schema": sc },
         });
     }
+    if let Some(cap) = req.max_tokens {
+        body["max_tokens"] = serde_json::json!(cap);
+    }
     if deterministic {
         body["temperature"] = serde_json::json!(0.0);
         body["seed"] = serde_json::json!(PINNED_SEED);
@@ -203,6 +206,14 @@ mod tests {
         assert_eq!(b["reasoning"]["effort"], json!("low"));
         let loose = body("openai/gpt-4o", &one("hi"), false, None);
         assert!(loose.get("temperature").is_none() && loose.get("seed").is_none());
+    }
+
+    #[test]
+    fn an_explicit_ceiling_is_sent_and_absence_sends_none() {
+        let mut r = one("hi");
+        assert!(body("m", &r, false, None).get("max_tokens").is_none());
+        r.max_tokens = Some(321);
+        assert_eq!(body("m", &r, false, None)["max_tokens"], json!(321));
     }
 
     #[test]

@@ -46,6 +46,12 @@ const MAX_TOKENS: u64 = 4096;
 /// 4096. Still a ceiling, not a target — a verdict stays a small object — but a ceiling set where
 /// the model can reach a normal stop instead of being cut off by ours.
 const MAX_TOKENS_HIGH_EFFORT: u64 = 64_000;
+/// Output ceiling for a **candidate** generation — the output being judged, not a verdict. Sized for
+/// real answers (long-form text, code, a tool-using reply): 4x the judge ceiling, still well under the
+/// 64k thinking tier. A candidate that needs more reports [`EngineError::Truncated`]; nothing here
+/// retries it with a bigger cap, because a silently re-run call would hide that the cap decided the
+/// answer. At `xhigh`/`max` the thinking tier applies to candidates exactly as it does to judges.
+pub(crate) const CANDIDATE_MAX_TOKENS: u64 = 16_384;
 /// The forced tool the judge answers through when a schema is supplied.
 const VERDICT_TOOL: &str = "verdict";
 
@@ -120,6 +126,16 @@ pub(crate) fn max_tokens_for(effort: Option<Effort>) -> u64 {
     }
 }
 
+/// The ceiling a candidate generation carries at `effort`: [`CANDIDATE_MAX_TOKENS`], or the thinking
+/// tier at the top two levels. Judge calls never come through here — they send no explicit ceiling
+/// and keep [`max_tokens_for`].
+pub(crate) fn candidate_max_tokens_for(effort: Option<Effort>) -> u64 {
+    match effort {
+        Some(Effort::XHigh) | Some(Effort::Max) => MAX_TOKENS_HIGH_EFFORT,
+        _ => CANDIDATE_MAX_TOKENS,
+    }
+}
+
 /// The `POST /v1/messages` request body. `resolved` is a real Messages API model id — the caller
 /// has already run it through [`resolve_model`], so no alias and no `@effort` suffix reaches
 /// `body["model"]`.
@@ -137,7 +153,7 @@ fn body(
 ) -> Result<Value> {
     let mut body = serde_json::json!({
         "model": resolved,
-        "max_tokens": max_tokens_for(effort),
+        "max_tokens": req.max_tokens.unwrap_or_else(|| max_tokens_for(effort)),
         "messages": req.anthropic_messages()?,
     });
     if let Some(level) = effort {

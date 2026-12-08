@@ -216,7 +216,7 @@ pub fn wire_output_ceiling(provider: &str, model: &str) -> Option<u64> {
 
 /// [`wire_output_ceiling`] with the key's presence given, mirroring the routing in
 /// [`generate_once`]: the id-matched adapters first, then the Anthropic family on the bare API.
-fn output_ceiling_on(provider: &str, model: &str, api_key: bool) -> Option<u64> {
+pub(crate) fn output_ceiling_on(provider: &str, model: &str, api_key: bool) -> Option<u64> {
     let id = lighttrack_core::ProviderId::new(provider);
     if id.as_str() == openrouter::PROVIDER_ID || id.as_str() == crate::codex::PROVIDER_ID {
         return None;
@@ -307,14 +307,33 @@ pub fn generate_deterministic(
     schema: Option<&Value>,
 ) -> Result<GenOutcome> {
     let req = ChatRequest::single(system_prompt, input, schema);
-    match generate_retrying(cfg, provider, model, &req, true) {
+    generate_request(cfg, provider, model, &req, true)
+}
+
+/// The shared tail of [`generate_deterministic`] and [`crate::generate_candidate`]: one request,
+/// pinned (`pin`) or not, under the schema-shed fallback. A pinned request that a provider rejects
+/// is retried schema-less and unpinned, and the outcome says the schema was shed.
+pub(crate) fn generate_request(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    req: &ChatRequest,
+    pin: bool,
+) -> Result<GenOutcome> {
+    if !pin {
+        return generate_chat(cfg, provider, model, req).map(|o| o.gen);
+    }
+    match generate_retrying(cfg, provider, model, req, true) {
         Err(EngineError::BadRequest { who, status, body }) => {
             eprintln!(
                 "[engine] {who} rejected the pinned request (HTTP {status}: {}); retrying \
                  schema-less and non-deterministic",
                 body.chars().take(200).collect::<String>()
             );
-            let loose = ChatRequest::single(system_prompt, input, None);
+            let loose = ChatRequest {
+                schema: None,
+                ..req.clone()
+            };
             generate_retrying(cfg, provider, model, &loose, false).map(|mut o| {
                 // Same honesty as `generate_chat`: the schema was asked for and dropped here too.
                 if req.schema.is_some() {

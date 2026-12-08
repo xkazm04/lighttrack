@@ -14,9 +14,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use lighttrack_core::{BenchTarget, INPUT_PLACEHOLDER};
-use lighttrack_engine::{
-    generate, generate_deterministic, generate_http, EngineConfig, GenOutcome,
-};
+use lighttrack_engine::{generate_candidate, generate_http, EngineConfig, GenOutcome};
 
 use crate::cli::Cli;
 use crate::http::get;
@@ -84,18 +82,15 @@ impl ResolvedTarget {
         match self.target.http_url() {
             Some(url) => generate_http(url, system_prompt.as_deref(), &user_input, expected),
             None => {
-                let call = if pin {
-                    generate_deterministic
-                } else {
-                    generate
-                };
-                call(
+                // A candidate, not a verdict: it carries the candidate output ceiling.
+                generate_candidate(
                     engine,
                     &self.target.provider,
                     &self.target.model_spec(),
                     system_prompt.as_deref(),
                     &user_input,
                     self.target.schema.as_ref(),
+                    pin,
                 )
             }
         }

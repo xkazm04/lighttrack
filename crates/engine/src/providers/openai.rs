@@ -64,6 +64,11 @@ fn body(
             "json_schema": { "name": "verdict", "strict": true, "schema": sc },
         });
     }
+    if let Some(cap) = req.max_tokens {
+        // `max_completion_tokens` is the current name and covers reasoning tokens; `max_tokens` is
+        // deprecated and rejected by the reasoning models.
+        body["max_completion_tokens"] = serde_json::json!(cap);
+    }
     if deterministic {
         // Some reasoning models reject `temperature`; generate_deterministic's fallback strips it.
         body["temperature"] = serde_json::json!(0.0);
@@ -204,6 +209,22 @@ mod tests {
 
     fn one(input: &str) -> ChatRequest {
         ChatRequest::single(None, input, None)
+    }
+
+    #[test]
+    fn an_explicit_ceiling_rides_as_max_completion_tokens() {
+        let mut r = one("hi");
+        assert!(body("m", &r, false, None)
+            .unwrap()
+            .get("max_completion_tokens")
+            .is_none());
+        r.max_tokens = Some(321);
+        let b = body("m", &r, false, None).unwrap();
+        assert_eq!(b["max_completion_tokens"], json!(321));
+        assert!(
+            b.get("max_tokens").is_none(),
+            "the deprecated name is rejected by reasoning models"
+        );
     }
 
     /// **The wire-body guarantee.** `gpt-5@high` reaches this adapter already split, and the body's

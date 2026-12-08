@@ -25,8 +25,9 @@ pub struct ChatCompletionRequest {
     pub tool_choice: Option<Value>,
     #[serde(default)]
     pub response_format: Option<ResponseFormat>,
-    /// Anything else the SDK sends (`temperature`, `max_tokens`, …) is accepted and ignored: the
-    /// CLIs expose no such knobs, and refusing them would break every default client.
+    /// Anything else the SDK sends (`temperature`, …) is accepted and ignored: the CLIs expose no
+    /// such knobs, and refusing them would break every default client. `max_tokens` is the
+    /// exception ([`Self::max_tokens`]): the HTTP providers do take it.
     #[serde(flatten)]
     pub _rest: serde_json::Map<String, Value>,
 }
@@ -98,6 +99,15 @@ fn text_of(content: &Value) -> Result<String, String> {
 }
 
 impl ChatCompletionRequest {
+    /// The SDK's output ceiling (`max_completion_tokens` wins over the older `max_tokens`), when it
+    /// is a positive integer. Anything else is ignored rather than refused.
+    pub fn max_tokens(&self) -> Option<u64> {
+        ["max_completion_tokens", "max_tokens"]
+            .iter()
+            .find_map(|k| self._rest.get(*k).and_then(Value::as_u64))
+            .filter(|n| *n > 0)
+    }
+
     pub fn prepare(&self) -> Result<Prepared, String> {
         if self.messages.is_empty() {
             return Err("messages must not be empty".into());
@@ -168,6 +178,7 @@ impl ChatCompletionRequest {
                 schema,
                 tools,
                 tool_choice: self.tool_choice.clone(),
+                max_tokens: self.max_tokens(),
             },
             transcript,
         })
@@ -265,5 +276,33 @@ mod tests {
         assert!(req(json!({"model": "x", "messages": []}))
             .prepare()
             .is_err());
+    }
+
+    #[test]
+    fn the_sdk_ceiling_is_forwarded_and_the_newer_name_wins() {
+        let m = json!([{"role": "user", "content": "hi"}]);
+        let p = req(json!({"model": "x", "messages": m, "max_tokens": 100}))
+            .prepare()
+            .unwrap();
+        assert_eq!(p.req.max_tokens, Some(100));
+        let p = req(
+            json!({"model": "x", "messages": m, "max_tokens": 100, "max_completion_tokens": 7}),
+        )
+        .prepare()
+        .unwrap();
+        assert_eq!(p.req.max_tokens, Some(7));
+        // Absent, zero or malformed: no explicit ceiling, never a refusal.
+        for v in [
+            json!({}),
+            json!({"max_tokens": 0}),
+            json!({"max_tokens": "big"}),
+            json!({"max_tokens": null}),
+        ] {
+            let mut r = json!({"model": "x", "messages": m});
+            r.as_object_mut()
+                .unwrap()
+                .extend(v.as_object().unwrap().clone());
+            assert_eq!(req(r).prepare().unwrap().req.max_tokens, None);
+        }
     }
 }

@@ -96,6 +96,9 @@ fn body(
             strip_schema_key(sc, "additionalProperties"),
         );
     }
+    if let Some(cap) = req.max_tokens {
+        gen_config.insert("maxOutputTokens".into(), serde_json::json!(cap));
+    }
     if deterministic {
         gen_config.insert("temperature".into(), serde_json::json!(0.0));
         gen_config.insert("seed".into(), serde_json::json!(PINNED_SEED));
@@ -252,6 +255,18 @@ mod tests {
 
     fn one(input: &str) -> ChatRequest {
         ChatRequest::single(None, input, None)
+    }
+
+    #[test]
+    fn an_explicit_ceiling_rides_as_max_output_tokens() {
+        let mut r = one("hi");
+        assert!(body("m", &r, false, None)
+            .unwrap()
+            .get("generationConfig")
+            .is_none());
+        r.max_tokens = Some(321);
+        let b = body("m", &r, false, None).unwrap();
+        assert_eq!(b["generationConfig"]["maxOutputTokens"], json!(321));
     }
 
     /// **The wire guarantee for a path-carried model.** `gemini-2.5-pro@low` reaches this adapter

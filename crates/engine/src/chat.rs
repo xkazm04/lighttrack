@@ -62,6 +62,10 @@ pub struct ChatRequest {
     /// OpenAI-shaped `tools` array, when the caller wants the model to be able to call some.
     pub tools: Option<Value>,
     pub tool_choice: Option<Value>,
+    /// The caller's output ceiling, in tokens. `None` = the adapter's own default (the judge
+    /// ceiling on the bare Anthropic API, none sent elsewhere). Honoured by every HTTP adapter; the
+    /// CLIs (`claude -p`, `codex`) expose no such knob and ignore it.
+    pub max_tokens: Option<u64>,
 }
 
 impl ChatRequest {
@@ -73,6 +77,7 @@ impl ChatRequest {
             schema: schema.cloned(),
             tools: None,
             tool_choice: None,
+            max_tokens: None,
         }
     }
 

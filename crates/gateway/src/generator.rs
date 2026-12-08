@@ -1,7 +1,9 @@
 //! The seam between the gateway and the engine — one trait, so the failover logic and the HTTP
 //! surface are testable without a CLI on the machine.
 
-use lighttrack_engine::{generate_chat, ChatOutcome, ChatRequest, EngineConfig, Result};
+use lighttrack_engine::{
+    generate_chat, with_candidate_ceiling, ChatOutcome, ChatRequest, EngineConfig, Result,
+};
 
 use crate::target::Target;
 
@@ -28,6 +30,8 @@ impl EngineGenerator {
 
 impl Generator for EngineGenerator {
     fn generate(&self, target: &Target, req: &ChatRequest) -> Result<ChatOutcome> {
-        generate_chat(&self.cfg, &target.provider, &target.model, req)
+        // App traffic is candidate-shaped: it gets the candidate ceiling unless the SDK sent its own.
+        let req = with_candidate_ceiling(&target.provider, &target.model, req.clone());
+        generate_chat(&self.cfg, &target.provider, &target.model, &req)
     }
 }
