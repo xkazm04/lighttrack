@@ -17,6 +17,8 @@ pub(crate) struct FailTally {
     /// A gating dimension never ran (or nothing was measured): no verdict, never a pass.
     pub(crate) unverified: u32,
     pub(crate) call_failed: u32,
+    /// Judged cases a deterministic floor failed before any model was called.
+    pub(crate) screened_cases: u32,
     /// Non-gating dimensions voided inside judged cases — excluded from their overall, counted here
     /// so the exclusion is disclosed rather than silent.
     pub(crate) voided_dimensions: u32,
@@ -61,8 +63,14 @@ impl FailTally {
         self.spend.add(s);
     }
 
-    pub(crate) fn note_voids(&mut self, o: &RubricOutcome) {
-        self.voided_dimensions += o.dimensions.iter().filter(|d| d.voided).count() as u32;
+    /// A judged case's voids (an outage; *skipped* dimensions are not outages) and its screening.
+    pub(crate) fn note_judged(&mut self, o: &RubricOutcome) {
+        self.voided_dimensions += o
+            .dimensions
+            .iter()
+            .filter(|d| d.voided && !d.skipped)
+            .count() as u32;
+        self.screened_cases += u32::from(o.screened.is_some());
     }
 
     pub(crate) fn cases(&self) -> u32 {
@@ -84,6 +92,7 @@ impl FailTally {
         report["unverified_cases"] = json!(self.unverified);
         report["call_failed_cases"] = json!(self.call_failed);
         report["voided_dimensions"] = json!(self.voided_dimensions);
+        report["screened_cases"] = json!(self.screened_cases);
         report["unscored_spend"] = json!({
             "cost_usd": unscored_cost,
             "input_tokens": self.spend.input_tokens,
@@ -113,6 +122,12 @@ measured, so the case is unverified — neither passed nor failed. Fix the sandb
                 "{} case(s) skipped because a judge call or local check failed (not a judge \
 verdict).",
                 self.call_failed
+            ));
+        }
+        if self.screened_cases > 0 {
+            out.push(format!(
+                "{} case(s) were failed by a deterministic floor before any model was called; their model-judged dimensions are skipped (not scored) and excluded from those dimensions' means.",
+                self.screened_cases
             ));
         }
         if self.spend.tokens() > 0 || unscored_cost > 0.0 {

@@ -386,7 +386,10 @@ fn judge_grounded_with(
     grounding: Option<&Grounding<'_>>,
 ) -> std::result::Result<RubricOutcome, Failed> {
     let gdim = grounding::grounding_dim(rubric, grounding.is_some())?;
-    let k = if scorers::has_llm_dims(rubric) || gdim.is_some() {
+    // A deterministic floor already breached decides the case: no model call is made, and the
+    // model-judged dimensions are skipped rather than scored.
+    let screened = screen::breached_floor(rubric, det);
+    let k = if screened.is_none() && (scorers::has_llm_dims(rubric) || gdim.is_some()) {
         samples.max(1) as usize
     } else {
         0
@@ -420,8 +423,9 @@ fn judge_grounded_with(
     let determinism = results
         .iter()
         .fold(Determinism::Exact, |acc, r| acc.weakest(r.determinism));
-    let mut outcome = aggregate(&results, rubric, model, k as u32, det)?;
-    if let Some(d) = gdim {
+    let mut outcome = aggregate(&results, rubric, model, k as u32, det, screened.as_deref())?;
+    // A skipped grounding dimension has no claims to detail; stamping it would invent a zero-claim cut.
+    if let (Some(d), None) = (gdim, &screened) {
         grounding::stamp(&mut outcome, d, &grounds);
     }
     outcome.injection_suspected = injection_suspected;
@@ -433,6 +437,7 @@ pub(crate) mod aggregate;
 pub(crate) mod batch;
 pub(crate) mod freeform;
 pub(crate) mod grounding;
+pub(crate) mod screen;
 pub(crate) mod spend;
 
 #[cfg(test)]

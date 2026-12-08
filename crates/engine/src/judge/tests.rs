@@ -585,6 +585,10 @@ mod freeform;
 #[cfg(test)]
 mod spend;
 
+/// Deterministic-floor screening: no model call for a case already failed. See `screen.rs`.
+#[cfg(test)]
+mod screen;
+
 /// `run_text` reads `cfg.model` as the same `[provider/]model` spec the judges read, not as a raw
 /// `claude -p` model id. A gemini spec with no Gemini key must fail in the Gemini adapter, by name,
 /// and never spawn the Claude CLI (which would have received `gemini/...` as its model).

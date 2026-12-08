@@ -78,6 +78,9 @@ pub(crate) fn run_rubric_benchmark(
     );
 
     let mut dim_sums: HashMap<String, f64> = HashMap::new();
+    // Cases in which each dimension was actually measured: a voided or skipped dimension carries a
+    // placeholder score, and averaging that in would report a fabricated zero as the dimension's mean.
+    let mut dim_counts: HashMap<String, u32> = HashMap::new();
     let mut overall_sum = 0.0_f64;
     let mut scores: Vec<f64> = Vec::new();
     let (mut passes, mut judged, mut total_tokens) = (0u32, 0u32, 0u64);
@@ -167,7 +170,7 @@ pub(crate) fn run_rubric_benchmark(
             CaseResult::Judged(o) => *o,
         };
         judged += 1;
-        tally.note_voids(&o);
+        tally.note_judged(&o);
         if o.parse_failures > 0 {
             sample_failures += o.parse_failures;
             eprintln!(
@@ -201,12 +204,19 @@ pub(crate) fn run_rubric_benchmark(
         min_agreement = min_agreement.min(o.agreement);
         determinism = determinism.weakest(o.determinism);
         for d in &o.dimensions {
+            if d.voided {
+                continue;
+            }
             *dim_sums.entry(d.key.clone()).or_insert(0.0) += d.score;
+            *dim_counts.entry(d.key.clone()).or_insert(0) += 1;
         }
         let dim_str = o
             .dimensions
             .iter()
-            .map(|d| format!("{}={:.2}", d.key, d.score))
+            .map(|d| match d.skipped {
+                true => format!("{}=skipped", d.key),
+                false => format!("{}={:.2}", d.key, d.score),
+            })
             .collect::<Vec<_>>()
             .join(" ");
         println!(
@@ -269,6 +279,8 @@ pub(crate) fn run_rubric_benchmark(
     cost += unscored_cost;
     total_tokens += tally.spend.tokens();
 
+    let dim_n = |k: &str| dim_counts.get(k).copied().unwrap_or(0);
+    let dm = |k: &str| dim_mean(&dim_sums, k, dim_n(k));
     let mean = if judged > 0 {
         overall_sum / judged as f64
     } else {
@@ -286,7 +298,7 @@ pub(crate) fn run_rubric_benchmark(
         .iter()
         .map(|d| {
             json!({
-                "key": d.key, "mean": dim_mean(&dim_sums, &d.key, judged),
+                "key": d.key, "mean": dm(&d.key),
                 "weight": d.weight, "kind": d.kind.as_str(),
             })
         })
@@ -294,7 +306,8 @@ pub(crate) fn run_rubric_benchmark(
     let weakest = rubric
         .dimensions
         .iter()
-        .map(|d| (d.key.clone(), dim_mean(&dim_sums, &d.key, judged)))
+        .filter(|d| dim_n(&d.key) > 0)
+        .map(|d| (d.key.clone(), dm(&d.key)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(k, _)| k);
 
@@ -302,13 +315,13 @@ pub(crate) fn run_rubric_benchmark(
     if let Some(w) = &weakest {
         recs.push(format!(
             "Weakest dimension '{w}' (mean {:.2}); {}/{judged} cases failed.",
-            dim_mean(&dim_sums, w, judged),
+            dm(w),
             judged - passes
         ));
     }
     for d in &rubric.dimensions {
-        let m = dim_mean(&dim_sums, &d.key, judged);
-        if m < 0.6 {
+        let m = dm(&d.key);
+        if dim_n(&d.key) > 0 && m < 0.6 {
             recs.push(format!(
                 "Improve '{}' ({}): mean {m:.2} below 0.6.",
                 d.key, d.description
@@ -367,14 +380,7 @@ Review those candidates — their scores are attacker-adjacent."
             let dims_txt = rubric
                 .dimensions
                 .iter()
-                .map(|d| {
-                    format!(
-                        "{} (w{}) mean {:.2}",
-                        d.key,
-                        d.weight,
-                        dim_mean(&dim_sums, &d.key, judged)
-                    )
-                })
+                .map(|d| format!("{} (w{}) mean {:.2}", d.key, d.weight, dm(&d.key)))
                 .collect::<Vec<_>>()
                 .join("; ");
             let prompt =
@@ -429,17 +435,18 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     add_price_warnings(&mut report, &price_warnings);
 
     println!(
-        "\nscorecard: overall={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms  tokens={total_tokens}  no_verdict={}  voided_dims={}  status={status}",
+        "\nscorecard: overall={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms  tokens={total_tokens}  no_verdict={}  voided_dims={}  screened={}  status={status}",
         summary.stderr,
         summary.n,
         pass_rate * 100.0,
         p50.unwrap_or(0),
         tally.cases(),
-        tally.voided_dimensions
+        tally.voided_dimensions,
+        tally.screened_cases
     );
     print!("dimensions:");
     for d in &rubric.dimensions {
-        print!("  {}={:.2}", d.key, dim_mean(&dim_sums, &d.key, judged));
+        print!("  {}={:.2}", d.key, dm(&d.key));
     }
     println!();
     if let Some(w) = &weakest {

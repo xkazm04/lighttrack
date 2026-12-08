@@ -185,7 +185,16 @@ pub(crate) fn batch_accounted(
         .map(|c| scorers::evaluate_all(rubric, c.expected, c.output, None))
         .collect::<Result<Vec<_>>>()?;
 
-    let k = if scorers::has_llm_dims(rubric) {
+    // A case a deterministic floor already failed is screened out of the batch before any call: it is
+    // not judged and then discarded, it is never sent. Only the live cases share the model's context,
+    // so a screened case neither costs a share of the call nor is judged beside a case it cannot affect.
+    let screens: Vec<Option<String>> = det
+        .iter()
+        .map(|d| super::screen::breached_floor(rubric, d))
+        .collect();
+    let live: Vec<usize> = (0..n).filter(|&i| screens[i].is_none()).collect();
+    let m = live.len();
+    let k = if scorers::has_llm_dims(rubric) && m > 0 {
         samples.max(1) as usize
     } else {
         0
@@ -194,10 +203,11 @@ pub(crate) fn batch_accounted(
     // Each sample judges the whole batch once, with the cases rotated.
     let batched: Vec<std::result::Result<Parsed<BatchDims>, Failed>> =
         pool::parallel_map(k, jobs, |s| {
-            let order = rotated(n, s);
+            let order = rotated(m, s);
             let entries: Vec<BatchEntry<'_>> = order
                 .iter()
-                .map(|&i| BatchEntry {
+                .map(|&p| live[p])
+                .map(|i| BatchEntry {
                     id: ids[i].clone(),
                     input: cases[i].input,
                     expected: cases[i].expected,
@@ -205,7 +215,7 @@ pub(crate) fn batch_accounted(
                 })
                 .collect();
             let prompt = build_batch_rubric_prompt(rubric, &entries);
-            let want = ids.clone();
+            let want: Vec<String> = live.iter().map(|&i| ids[i].clone()).collect();
             sample_parsed(
                 |idx, p| gen.generate(idx, p),
                 s,
@@ -246,16 +256,19 @@ pub(crate) fn batch_accounted(
 
     Ok((0..n)
         .map(|i| {
+            if let Some(breached) = &screens[i] {
+                return aggregate(&[], rubric, model, 0, &det[i], Some(breached));
+            }
             let per_case: Vec<Parsed<SampleDims>> =
-                batched.iter().map(|b| split_for(b, &ids[i], n)).collect();
+                batched.iter().map(|b| split_for(b, &ids[i], m)).collect();
             let injection = per_case.iter().any(|p| p.injection_suspected);
             let determinism = per_case
                 .iter()
                 .fold(Determinism::Exact, |acc, p| acc.weakest(p.determinism));
-            let mut outcome = aggregate(&per_case, rubric, model, k as u32, &det[i])?;
+            let mut outcome = aggregate(&per_case, rubric, model, k as u32, &det[i], None)?;
             outcome.injection_suspected = injection;
             outcome.determinism = determinism;
-            outcome.batch_size = Some(n as u32);
+            outcome.batch_size = Some(m as u32);
             Ok(outcome)
         })
         .collect())

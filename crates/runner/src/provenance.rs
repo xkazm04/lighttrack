@@ -39,7 +39,16 @@ pub(crate) fn rubric_detail(o: &RubricOutcome) -> ScoreDetail {
         position_bias: None,
         injection_suspected: Some(o.injection_suspected),
         determinism: Some(o.determinism.as_str().to_string()),
-        notes: Vec::new(),
+        // A screened verdict says so in plain words: its skipped dimensions are not low scores.
+        notes: o
+            .screened
+            .iter()
+            .map(|k| {
+                format!(
+                    "screened: the deterministic floor on '{k}' failed this case before any model was \n                     called; model-judged dimensions are skipped, and the overall covers the \n                     deterministic dimensions only"
+                )
+            })
+            .collect(),
         // Whole-trace coverage is stamped by the API on the trace-scoring door, not here.
         coverage: None,
         // Filled by [`stamp_evidence`] once the caller knows which event was judged; a benchmark
@@ -468,5 +477,57 @@ mod determinism_tests {
             d.dimensions.is_empty(),
             "a freeform verdict has no dimensions"
         );
+    }
+
+    /// A screened verdict records that it was screened and which gate did it; its skipped dimension
+    /// ships as unscored (`voided`) with the reason, never as a 0.0 a reader could take for a score.
+    #[test]
+    fn a_screened_verdict_says_so_and_ships_its_skipped_dimension_unscored() {
+        use lighttrack_engine::{Determinism, DimScore, RubricOutcome};
+        let dim = |key: &str, skipped: bool| DimScore {
+            key: key.into(),
+            score: 0.0,
+            reasonings: vec![if skipped {
+                "skipped: screened".into()
+            } else {
+                "exact: fail".into()
+            }],
+            weight: 1.0,
+            floor: (!skipped).then_some(1.0),
+            floor_hit: !skipped,
+            voided: skipped,
+            skipped,
+            grounding: None,
+        };
+        let o = RubricOutcome {
+            dimensions: vec![dim("answer", false), dim("style", true)],
+            overall: 0.0,
+            pass: false,
+            cost_usd: None,
+            latency_ms: Some(0),
+            tokens: Some(0),
+            input_tokens: Some(0),
+            output_tokens: Some(0),
+            model: "deterministic".into(),
+            samples: 0,
+            samples_parsed: 0,
+            agreement: 1.0,
+            parse_failures: 0,
+            injection_suspected: false,
+            determinism: Determinism::Exact,
+            batch_size: None,
+            screened: Some("answer".into()),
+        };
+        let d = rubric_detail(&o);
+        assert!(d
+            .notes
+            .iter()
+            .any(|n| n.contains("screened") && n.contains("'answer'")));
+        let style = d
+            .dimensions
+            .iter()
+            .find(|x| x.key == "style")
+            .expect("style");
+        assert!(style.voided && style.reasoning[0].contains("skipped"));
     }
 }

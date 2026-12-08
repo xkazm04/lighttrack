@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use lighttrack_core::Rubric;
 
+use super::screen;
 use super::spend::{FailKind, Failed, Spend};
 use super::{weighted, SampleDims};
 use crate::parse::Parsed;
@@ -24,6 +25,7 @@ pub(super) fn aggregate(
     model: &str,
     k: u32,
     det: &[DetScore],
+    screened: Option<&str>,
 ) -> Result<RubricOutcome, Failed> {
     let mut per_dim: HashMap<String, Vec<f64>> = HashMap::new();
     // Every sample's reasoning, in index order — not just the first. Samples 2..k were billed; their
@@ -115,7 +117,10 @@ pub(super) fn aggregate(
             let v = per_dim.get(&d.key).cloned().unwrap_or_default();
             // A voided dimension (an `exec` whose sandbox was unavailable) reports 0.0 as a
             // placeholder and is excluded from the math below by `voided`, never by its score.
+            // A model-judged dimension of a screened case was never asked: skipped, not scored.
+            let skipped = screened.is_some() && local.is_none() && !d.kind.is_mechanical();
             let (mean, voided) = match local {
+                _ if skipped => (0.0, true),
                 Some(s) => match s.score {
                     Some(x) => (x, false),
                     None => (0.0, true),
@@ -128,6 +133,7 @@ pub(super) fn aggregate(
                 key: d.key.clone(),
                 score: mean,
                 reasonings: match local {
+                    _ if skipped => vec![screen::skipped_reason(screened.unwrap_or_default())],
                     Some(s) => vec![s.reasoning.clone()],
                     None => reasonings.get(&d.key).cloned().unwrap_or_default(),
                 },
@@ -136,6 +142,7 @@ pub(super) fn aggregate(
                 // A measurement that did not happen cannot breach a floor.
                 floor_hit: !voided && d.floor.is_some_and(|f| mean < f),
                 voided,
+                skipped,
                 grounding: None,
             }
         })
@@ -171,7 +178,9 @@ pub(super) fn aggregate(
     let unmeasured: Vec<String> = dimensions
         .iter()
         .zip(&rubric.dimensions)
-        .filter(|(d, spec)| d.voided && d.floor.is_some() && !spec.kind.is_grounding())
+        .filter(|(d, spec)| {
+            d.voided && !d.skipped && d.floor.is_some() && !spec.kind.is_grounding()
+        })
         .map(|(d, _)| format!("'{}' (floor {:.2})", d.key, d.floor.unwrap_or_default()))
         .collect();
     if !unmeasured.is_empty() {
@@ -221,6 +230,7 @@ pub(super) fn aggregate(
         // Judged alone unless a batched caller stamps its size afterwards — aggregate itself is
         // batch-agnostic on purpose, so no verdict is scored by different code for having shared a call.
         batch_size: None,
+        screened: screened.map(str::to_string),
         dimensions,
         overall,
         pass,

@@ -620,6 +620,18 @@ Rules that make a mixed rubric honest:
   nor a case `expected`, is a hard error naming the dimension — never a candidate silently scored 0.
 - **An all-deterministic rubric makes no provider call at all**: `samples = 0`, `cost_usd = null`,
   `scored_by = "deterministic"`, determinism `exact`.
+- **A failed gate screens the case before any model is paid.** The deterministic dimensions are
+  scored first. If one carrying a `floor` scored below it, `pass` is already decided (every floor must
+  hold), so the case is **screened**: no judge call is made, in the single and the batched path alike (a
+  batched case is removed from the batch before it is sent, not judged and discarded). Every
+  model-judged dimension is then **`skipped`** — carried as unscored (`voided`) with a reason, never a
+  0.0 — the verdict is a fail naming the breached floor (`screened` on the outcome, a note on the stored
+  score detail, `screened_cases` on the run report), `model = "deterministic"`, `samples = 0`. The
+  `overall` of a screened case is the weighted mean over the deterministic dimensions **only**; the
+  skipped dimensions leave numerator and denominator exactly as a voided one does. Skipped dimensions
+  are also left out of the run's per-dimension means (a mean over measured cases, not a fabricated 0).
+  A voided deterministic dimension screens nothing, and a rubric with no model-judged dimension has
+  nothing to skip so is never marked screened.
 
 ### 3a. Creating a rubric, and where its id is accepted
 A rubric is a stored object, not a flag: you create it once per project and then reference it by id.

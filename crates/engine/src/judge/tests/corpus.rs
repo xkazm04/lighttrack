@@ -28,7 +28,7 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < EPS
 }
 
-fn cases() -> Vec<Value> {
+pub(super) fn cases() -> Vec<Value> {
     let doc: Value =
         serde_json::from_str(CORPUS_JSON).expect("evals/judge/corpus.json is valid JSON");
     doc["cases"]
@@ -58,7 +58,7 @@ fn strings(v: &Value) -> Vec<&str> {
 /// Judge one corpus case exactly as `run_rubric_judge` would, with the provider call replaced by the
 /// case's canned replies. Everything else — deterministic scorers, prompt build, fence, aggregation
 /// — is the production path.
-fn run(case: &Value) -> (RubricOutcome, Prompt) {
+pub(super) fn run(case: &Value) -> (RubricOutcome, Prompt) {
     let id = s(case, "id");
     let r: Rubric = serde_json::from_value(case["rubric"].clone())
         .unwrap_or_else(|e| panic!("case `{id}`: rubric does not deserialize: {e}"));

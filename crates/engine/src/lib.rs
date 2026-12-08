@@ -316,6 +316,10 @@ pub struct DimScore {
     /// dimensions keep their relative weights instead of being silently re-based. `score` is 0.0 as
     /// a placeholder and means nothing; read this flag before reading it.
     pub voided: bool,
+    /// **Skipped**: a model-judged dimension never asked because a deterministic floor already
+    /// failed the case (see `RubricOutcome::screened`). Always also `voided` — it carries no score
+    /// and leaves the overall — but distinct from an outage: nothing went wrong, nothing was spent.
+    pub skipped: bool,
     /// `grounding` only: the per-claim verdicts, counters and instrument pin behind `score`.
     pub grounding: Option<lighttrack_core::GroundingDetail>,
 }
@@ -367,6 +371,11 @@ pub struct RubricOutcome {
     /// `Some(n)`, `cost_usd` and the token counts are this case's *share* of one indivisible call,
     /// not a measurement of it, while `latency_ms` is the whole batch's wall clock.
     pub batch_size: Option<u32>,
+    /// **Screened**: the key of the deterministic gating dimension whose floor breach failed this
+    /// case before any model was called. Every model-judged dimension is then `skipped`, `pass` is
+    /// `false`, and `overall` is the weighted mean over the deterministic dimensions only — the
+    /// ones that were measured — never a blend with a score nobody asked for. `None` = judged normally.
+    pub screened: Option<String>,
 }
 
 /// Whether the structured-output constraint the caller asked for actually reached the model.
