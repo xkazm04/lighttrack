@@ -748,6 +748,8 @@ fn trace_filters_and_keyset_pagination() {
         e.span_id = Some(format!("s-{trace}"));
         e.status = status;
         e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
+        // Pages key on first arrival (`MIN(received_at)`), so the fixture makes arrival follow `ts`.
+        e.received_at = e.ts;
         e
     };
     s.insert_event(&mk("tr-a", 10, 0.01, Status::Success))

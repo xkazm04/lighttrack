@@ -425,7 +425,9 @@ const TRACE_SUMMARY_COLS: &str = "trace_id, MIN(project_id) AS project_id, MIN(t
         + COALESCE(latency_ms, 0)) AS finish_ms, \
     COUNT(*) AS spans, COALESCE(SUM(cost_usd),0.0) AS cost, \
     COALESCE(SUM(input_tokens),0) AS it, COALESCE(SUM(output_tokens),0) AS ot, \
-    SUM(CASE WHEN status <> 'success' THEN 1 ELSE 0 END) AS errs";
+    SUM(CASE WHEN status <> 'success' THEN 1 ELSE 0 END) AS errs, \
+    MIN(COALESCE(received_at, ts)) AS first_seen, \
+    SUM(CASE WHEN cost_usd IS NULL THEN 1 ELSE 0 END) AS unpriced";
 
 pub(super) fn list_trace_summaries(
     conn: &Connection,
@@ -435,8 +437,8 @@ pub(super) fn list_trace_summaries(
     Ok(list_trace_summaries_filtered(conn, project, &TraceFilter::default(), limit)?.traces)
 }
 
-/// Filtered, keyset-paginated trace summaries (newest `ended` first), paging on `(ended, trace_id)`
-/// descending. `since` is pushed to the event-time `WHERE` so the project+window slice is served by
+/// Filtered, keyset-paginated trace summaries (newest `first_seen` first), paging on
+/// `(first_seen, trace_id)` descending, `first_seen` = `MIN(received_at)` (see `trace_cursor`). `since` is pushed to the event-time `WHERE` so the project+window slice is served by
 /// `idx_events_project_ts` (project-scoped) / `idx_events_project_trace` for the grouping rather than
 /// scanning the whole table; `until`, `status`, `min_cost`, and the keyset cursor are aggregate-level
 /// and so applied in `HAVING`, after grouping. Fetches `limit + 1` rows to detect a further page.
@@ -478,13 +480,17 @@ pub(super) fn list_trace_summaries_filtered(
         args.push(Box::new(mc));
     }
     if let Some(cursor) = &filter.cursor {
-        let (cts, cid) = decode_event_cursor(cursor)
+        let pos = crate::trace_cursor::decode(cursor)
             .ok_or_else(|| StoreError::Other(format!("invalid cursor {cursor:?}")))?;
-        // Strictly after (ended, trace_id) in DESC order.
-        having.push("(MAX(ts) < ? OR (MAX(ts) = ? AND trace_id < ?))");
-        args.push(Box::new(cts.clone()));
-        args.push(Box::new(cts));
-        args.push(Box::new(cid));
+        // Strictly after (first_seen, trace_id) in DESC order. `first_seen` is the trace's
+        // MIN(received_at), which a late span cannot move (see `trace_cursor`).
+        having.push(
+            "(MIN(COALESCE(received_at, ts)) < ? \
+              OR (MIN(COALESCE(received_at, ts)) = ? AND trace_id < ?))",
+        );
+        args.push(Box::new(pos.first_seen.clone()));
+        args.push(Box::new(pos.first_seen));
+        args.push(Box::new(pos.trace_id));
     }
 
     let where_clause = format!("WHERE {} ", where_conds.join(" AND "));
@@ -497,25 +503,23 @@ pub(super) fn list_trace_summaries_filtered(
     args.push(Box::new(fetch));
     let sql = format!(
         "SELECT {TRACE_SUMMARY_COLS} FROM events {where_clause}GROUP BY trace_id \
-         {having_clause}ORDER BY ended DESC, trace_id DESC LIMIT ?"
+         {having_clause}ORDER BY first_seen DESC, trace_id DESC LIMIT ?"
     );
     let mut stmt = conn.prepare(&sql)?;
     let raws = stmt
         .query_map(params_from_iter(args.iter()), map_trace_summary)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let more = raws.len() > limit;
+    let next_cursor = limit
+        .checked_sub(1)
+        .and_then(|i| raws.get(i))
+        .filter(|_| more)
+        .map(|r| crate::trace_cursor::encode(&r.first_seen, &r.trace_id));
     let mut summaries = raws
         .into_iter()
+        .take(limit)
         .map(trace_summary_from_raw)
         .collect::<Result<Vec<_>>>()?;
-
-    let next_cursor = if summaries.len() as i64 > limit as i64 {
-        summaries.truncate(limit);
-        summaries
-            .last()
-            .map(|t| encode_event_cursor(&fmt_ts(t.ended_at), &t.trace_id))
-    } else {
-        None
-    };
     attach_models(conn, project, &mut summaries)?;
     Ok(TracePage {
         traces: summaries,
@@ -592,6 +596,9 @@ struct TraceSummaryRaw {
     input_tokens: i64,
     output_tokens: i64,
     errors: i64,
+    /// `MIN(received_at)` — the paging key.
+    first_seen: String,
+    unpriced: i64,
 }
 
 fn map_trace_summary(row: &Row) -> rusqlite::Result<TraceSummaryRaw> {
@@ -606,6 +613,8 @@ fn map_trace_summary(row: &Row) -> rusqlite::Result<TraceSummaryRaw> {
         input_tokens: row.get(7)?,
         output_tokens: row.get(8)?,
         errors: row.get(9)?,
+        first_seen: row.get(10)?,
+        unpriced: row.get(11)?,
     })
 }
 
@@ -638,6 +647,7 @@ fn trace_summary_from_raw(r: TraceSummaryRaw) -> Result<TraceSummary> {
         total_tokens: (r.input_tokens + r.output_tokens) as u64,
         errors: r.errors as usize,
         status: shape.status(),
+        unpriced_spans: r.unpriced as usize,
         models: Vec::new(),
     })
 }

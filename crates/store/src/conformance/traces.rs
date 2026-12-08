@@ -45,6 +45,8 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
     let mut lone = sample_event(&pid, "m-first", 1, 1, 0.05);
     lone.trace_id = Some(tid2.clone());
     lone.ts = t0 - chrono::Duration::seconds(30);
+    // Listings order on first arrival (`MIN(received_at)`), so the fixture arrives earlier too.
+    lone.received_at = lone.ts;
     store.insert_event(&lone)?;
     // The collision: another project reusing the *same* trace id, with its own cost and model.
     let mut intruder = sample_event(&other, "m-intruder", 999, 999, 100.0);
@@ -161,7 +163,7 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
     assert_eq!(
         page2.traces.len(),
         1,
-        "the (ended, trace_id) keyset continues, not restarts"
+        "the (first_seen, trace_id) keyset continues, not restarts"
     );
     assert_ne!(
         page1.traces[0].trace_id, page2.traces[0].trace_id,
@@ -280,5 +282,6 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
         1,
         "…and that project sees exactly its own"
     );
+    super::trace_paging::late_span_does_not_cause_a_skip(store)?;
     Ok(())
 }

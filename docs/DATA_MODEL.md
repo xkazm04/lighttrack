@@ -139,8 +139,9 @@ boundary — two projects can both pick `req-1`. Every trace read (listing, deta
 and the models on a summary) filters on `project_id` in SQL, so a colliding id in another project is
 *invisible* rather than merged and then authorized away; asking for someone else's trace is a **404**,
 not a 403. **Backend support:** SQLite and Postgres serve the full surface (same semantics, asserted
-by the shared conformance suite — grouping, filters, the `(ended, trace_id)` keyset, the span cap and
-its truncation signal, and the one `TraceShape` duration rule). Firestore has no server-side grouping
+by the shared conformance suite — grouping, filters, the `(first_seen, trace_id)` keyset — `first_seen` is the trace's `MIN(received_at)`, which a
+late span cannot move, so paging never skips a trace; cursors minted before that change are still
+accepted — the `unpriced_spans` count on every summary, the span cap and its truncation signal, and the one `TraceShape` duration rule). Firestore has no server-side grouping
 by `trace_id` and refuses with **501 `unsupported`** (see `docs/FIRESTORE.md`) — never an empty page.
 `Store::serves_traces()` is the capability flag the suite branches on.
 

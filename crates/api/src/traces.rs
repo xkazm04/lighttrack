@@ -60,8 +60,9 @@ fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<DateTime<Utc>>,
     }
 }
 
-/// List recent traces (one rollup row per `trace_id`), newest `ended` first. Optional `since`/`until`
-/// window, `status`, and `min_cost` filters narrow the set; keyset paging on `(ended, trace_id)`
+/// List recent traces (one rollup row per `trace_id`), newest first-seen first
+/// (`MIN(received_at)`, which a late span cannot move). Optional `since`/`until` window, `status`,
+/// and `min_cost` filters narrow the set; keyset paging on `(first_seen, trace_id)`
 /// returns the next cursor in the `X-Next-Cursor` header when more traces remain (mirrors
 /// `/v1/events`). The JSON body stays a bare array so render/CLI shape is unchanged.
 pub(crate) async fn list_traces(

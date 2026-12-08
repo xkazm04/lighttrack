@@ -3,7 +3,7 @@
 //!
 //! Port of the SQLite reference (`store/src/sqlite/events.rs::list_trace_summaries_filtered` /
 //! `list_by_trace` and `sqlite/scores.rs::list_by_trace`) — the semantics, not just the shape:
-//! grouping, the `(ended, trace_id)` DESC keyset, first-seen model ordering in one extra query
+//! grouping, the `(first_seen, trace_id)` DESC keyset, first-seen model ordering in one extra query
 //! (never N+1), the span cap with its true-total truncation signal, and the `TraceShape` duration
 //! rule the list and the detail view must both report.
 //!
@@ -19,7 +19,6 @@ use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
 use lighttrack_core::{Score, TraceShape, TraceSummary};
-use lighttrack_store::codec::{decode_event_cursor, encode_event_cursor};
 use lighttrack_store::{Result, StoreError, TraceEvents, TraceFilter, TracePage};
 
 use crate::events::{from_row as event_from_row, COLS as EVENT_COLS};
@@ -64,7 +63,12 @@ const SUMMARY_COLS: &str = "trace_id, MIN(project_id) AS project_id, MIN(ts) AS 
         + COALESCE(latency_ms, 0)) AS finish_ms, \
     COUNT(*)::bigint AS spans, COALESCE(SUM(cost_usd),0.0) AS cost, \
     COALESCE(SUM(input_tokens),0)::bigint AS it, COALESCE(SUM(output_tokens),0)::bigint AS ot, \
-    COUNT(*) FILTER (WHERE status <> 'success')::bigint AS errs";
+    COUNT(*) FILTER (WHERE status <> 'success')::bigint AS errs, \
+    MIN(COALESCE(received_at, ts)) AS first_seen, \
+    COUNT(*) FILTER (WHERE cost_usd IS NULL)::bigint AS unpriced";
+
+/// The paging key: the trace's first server arrival, which a late span cannot move.
+const FIRST_SEEN: &str = "MIN(COALESCE(received_at, ts))";
 
 /// Unfiltered, unpaginated listing — the plain "most recent traces" read.
 pub(crate) async fn list_summaries(
@@ -79,8 +83,8 @@ pub(crate) async fn list_summaries(
     )
 }
 
-/// Filtered, keyset-paginated trace summaries (newest `ended` first), paging on `(ended, trace_id)`
-/// descending. `since` is pushed to the event-level `WHERE` so the project+window slice is served by
+/// Filtered, keyset-paginated trace summaries (newest `first_seen` first), paging on
+/// `(first_seen, trace_id)` descending, `first_seen` = `MIN(received_at)` (see `trace_cursor`). `since` is pushed to the event-level `WHERE` so the project+window slice is served by
 /// `idx_events_project_ts`; `until`, `status`, `min_cost`, and the cursor constrain *grouped* values
 /// and so live in `HAVING`. Postgres can't reference select-list aliases in `HAVING`, so those
 /// predicates repeat the aggregate expression. Fetches `limit + 1` rows to detect a further page.
@@ -119,15 +123,15 @@ pub(crate) async fn list_summaries_filtered(
         having.push(format!("COALESCE(SUM(cost_usd),0.0) >= ${}", args.len()));
     }
     if let Some(cursor) = &filter.cursor {
-        let (cts, cid) = decode_event_cursor(cursor)
+        let pos = lighttrack_store::trace_cursor::decode(cursor)
             .ok_or_else(|| StoreError::Other(format!("invalid cursor {cursor:?}")))?;
-        args.push(Arg::S(cts));
+        args.push(Arg::S(pos.first_seen));
         let i = args.len();
-        args.push(Arg::S(cid));
+        args.push(Arg::S(pos.trace_id));
         let j = args.len();
-        // Strictly after (ended, trace_id) in DESC order.
+        // Strictly after (first_seen, trace_id) in DESC order.
         having.push(format!(
-            "(MAX(ts) < ${i} OR (MAX(ts) = ${i} AND trace_id < ${j}))"
+            "({FIRST_SEEN} < ${i} OR ({FIRST_SEEN} = ${i} AND trace_id < ${j}))"
         ));
     }
 
@@ -141,26 +145,29 @@ pub(crate) async fn list_summaries_filtered(
     };
     let sql = format!(
         "SELECT {SUMMARY_COLS} FROM events WHERE {} GROUP BY trace_id {having_clause}\
-         ORDER BY ended DESC, trace_id DESC LIMIT ${limit_ph}",
+         ORDER BY first_seen DESC, trace_id DESC LIMIT ${limit_ph}",
         conds.join(" AND ")
     );
     let rows = bind_all(sqlx::query(&sql), &args)
         .fetch_all(pool)
         .await
         .map_err(pgerr)?;
+    let next_cursor = match limit.checked_sub(1).and_then(|i| rows.get(i)) {
+        Some(row) if rows.len() > limit => {
+            let first_seen: String = row.try_get(10).map_err(pgerr)?;
+            let trace_id: String = row.try_get(0).map_err(pgerr)?;
+            Some(lighttrack_store::trace_cursor::encode(
+                &first_seen,
+                &trace_id,
+            ))
+        }
+        _ => None,
+    };
     let mut summaries = rows
         .iter()
+        .take(limit)
         .map(summary_from_row)
         .collect::<Result<Vec<_>>>()?;
-
-    let next_cursor = if summaries.len() as i64 > limit as i64 {
-        summaries.truncate(limit);
-        summaries
-            .last()
-            .map(|t| encode_event_cursor(&fmt_ts(t.ended_at), &t.trace_id))
-    } else {
-        None
-    };
     attach_models(pool, project, &mut summaries).await?;
     Ok(TracePage {
         traces: summaries,
@@ -241,6 +248,7 @@ fn summary_from_row(row: &PgRow) -> Result<TraceSummary> {
         total_tokens: (input_tokens + output_tokens) as u64,
         errors: errors as usize,
         status: shape.status(),
+        unpriced_spans: row.try_get::<i64, _>(11).map_err(pgerr)? as usize,
         models: Vec::new(),
     })
 }

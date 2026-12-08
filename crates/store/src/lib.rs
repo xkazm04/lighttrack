@@ -20,6 +20,7 @@ pub mod scope;
 pub mod scope_usage;
 pub mod sqlite;
 pub mod threshold;
+pub mod trace_cursor;
 
 use std::collections::HashMap;
 
@@ -241,8 +242,8 @@ pub struct EventPage {
 /// `None` fields don't constrain. `since`/`until` bound the trace's `ended` (its newest event); of
 /// these `since` is pushed to the event scan (index-served) while `until`, `status`, and `min_cost`
 /// are aggregate-level (applied after grouping). `cursor` is an opaque token minted by a previous
-/// page ([`TracePage::next_cursor`]) that the backend decodes into an `(ended, trace_id)` keyset
-/// position. `status` is `"success"` or `"error"` (a trace is `error` iff any span errored).
+/// page ([`TracePage::next_cursor`]) that the backend decodes into a `(first_seen, trace_id)` keyset
+/// position (see [`trace_cursor`]; pre-`v2` cursors are still honoured). `status` is `"success"` or `"error"` (a trace is `error` iff any span errored).
 #[derive(Debug, Clone, Default)]
 pub struct TraceFilter {
     pub since: Option<DateTime<Utc>>,
@@ -1315,8 +1316,9 @@ pub trait Store: Send + Sync {
     fn list_traces(&self, _project: Scope<'_>, _limit: usize) -> Result<Vec<TraceSummary>> {
         Err(StoreError::Unsupported("traces"))
     }
-    /// Filtered, keyset-paginated trace listing (newest `ended` first). Applies the [`TraceFilter`]
-    /// and pages on `(ended, trace_id)` descending, returning up to `limit` summaries plus a
+    /// Filtered, keyset-paginated trace listing (newest `first_seen` first). Applies the
+    /// [`TraceFilter`] and pages on `(first_seen, trace_id)` descending (`first_seen` = the trace's
+    /// `MIN(received_at)`, which a late span cannot move), returning up to `limit` summaries plus a
     /// `next_cursor` when more remain.
     ///
     /// The default delegates an **empty** filter to [`Store::list_traces`] (no pagination) and

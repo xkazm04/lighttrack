@@ -49,6 +49,7 @@ mod scope_family;
 mod score_summary;
 mod scores;
 mod tenancy;
+mod trace_paging;
 mod traces;
 mod unscored;
 mod use_case_evidence;

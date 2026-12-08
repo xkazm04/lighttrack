@@ -264,6 +264,11 @@ pub struct TraceSummary {
     pub errors: usize,
     /// `success` unless any span errored, then `error`.
     pub status: String,
+    /// Spans whose `cost_usd` is `None` (unpriced) and so folded into `cost_usd` as nothing: the
+    /// same disclosure [`TraceTotals::unpriced_spans`] makes on the detail view, so a list row's
+    /// cost is not read as a confident total when it is a floor.
+    #[serde(default)]
+    pub unpriced_spans: usize,
     /// Distinct models touched in the trace.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub models: Vec<String>,
