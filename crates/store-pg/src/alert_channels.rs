@@ -6,7 +6,7 @@ use chrono::Utc;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
-use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, Severity};
+use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, DecodedFilters};
 use lighttrack_store::{Result, StoreError};
 
 use crate::util::{fmt_ts, parse_ts, pgerr};
@@ -111,6 +111,8 @@ fn from_row(r: &PgRow) -> Result<AlertChannel> {
     let min_severity: String = r.try_get(6).map_err(pgerr)?;
     let kinds: Option<String> = r.try_get(7).map_err(pgerr)?;
     let created_at: Option<String> = r.try_get(9).map_err(pgerr)?;
+    let enabled: bool = r.try_get(8).map_err(pgerr)?;
+    let filters = DecodedFilters::decode(Some(&min_severity), kinds.as_deref());
     Ok(AlertChannel {
         id,
         project_id: r.try_get(1).map_err(pgerr)?,
@@ -118,14 +120,10 @@ fn from_row(r: &PgRow) -> Result<AlertChannel> {
         target: r.try_get(3).map_err(pgerr)?,
         secret_hash: r.try_get(4).map_err(pgerr)?,
         prev_secret_hash: r.try_get(5).map_err(pgerr)?,
-        min_severity: Severity::from_wire(&min_severity),
-        // A kind this build does not know is dropped from the *filter*, not from the channel: the
-        // alternative is refusing to route anything through a channel a newer release widened.
-        kinds: kinds
-            .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-            .map(|v| v.iter().filter_map(|s| AlertKind::from_wire(s)).collect())
-            .unwrap_or_default(),
-        enabled: r.try_get(8).map_err(pgerr)?,
+        // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
+        min_severity: filters.min_severity,
+        kinds: filters.kinds,
+        enabled: enabled && !filters.degraded,
         created_at: created_at
             .as_deref()
             .map(parse_ts)

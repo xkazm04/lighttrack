@@ -128,7 +128,10 @@ A create body:
   "min_severity": "warning", "kinds": ["limit_breach", "error_spike"], "signed": true }
 ```
 
-`kinds: []` (or absent) means every kind. With `"signed": true` the server mints the secret and
+`kinds: []` (or absent) means every kind. Stored filters are decoded **fail-closed**, so a row written
+by a newer release can narrow routing but never widen it: an unrecognised `min_severity` reads as
+`critical`; unrecognised kinds are dropped from the filter, and a filter that named kinds but kept
+none (or is not valid JSON) loads the channel **disabled** rather than as "every kind". With `"signed": true` the server mints the secret and
 returns it **once**, in that response only — the API-key show-once pattern.
 
 ## Signature contract

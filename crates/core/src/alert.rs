@@ -144,6 +144,17 @@ impl Severity {
         }
     }
 
+    /// Strict parse: `None` for anything unrecognised. A channel's severity floor uses this so an
+    /// unknown floor cannot silently become `Info` (see [`crate::DecodedFilters`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "critical" => Some(Severity::Critical),
+            "warning" => Some(Severity::Warning),
+            "info" => Some(Severity::Info),
+            _ => None,
+        }
+    }
+
     /// Parse a wire literal, defaulting to [`Severity::Info`] for anything unrecognised — a stored
     /// row must never be unreadable because a newer release added a level.
     pub fn from_wire(s: &str) -> Self {

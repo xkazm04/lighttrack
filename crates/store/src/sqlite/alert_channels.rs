@@ -6,7 +6,7 @@
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
-use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, Severity};
+use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, DecodedFilters};
 
 use crate::codec::{fmt_ts, parse_ts};
 use crate::{Result, StoreError};
@@ -123,6 +123,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<ChannelRaw> {
 }
 
 fn from_raw(r: ChannelRaw) -> Result<AlertChannel> {
+    let filters = DecodedFilters::decode(Some(&r.6), r.7.as_deref());
     Ok(AlertChannel {
         kind: ChannelKind::from_wire(&r.2).ok_or_else(|| {
             StoreError::Other(format!(
@@ -135,15 +136,56 @@ fn from_raw(r: ChannelRaw) -> Result<AlertChannel> {
         target: r.3,
         secret_hash: r.4,
         prev_secret_hash: r.5,
-        min_severity: Severity::from_wire(&r.6),
-        // A kind this build does not know is dropped from the *filter*, not from the channel: the
-        // alternative is refusing to route anything through a channel a newer release widened.
-        kinds: r
-            .7
-            .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-            .map(|v| v.iter().filter_map(|s| AlertKind::from_wire(s)).collect())
-            .unwrap_or_default(),
-        enabled: r.8 != 0,
+        // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
+        min_severity: filters.min_severity,
+        kinds: filters.kinds,
+        enabled: r.8 != 0 && !filters.degraded,
         created_at: parse_ts(&r.9)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn raw_row(floor: &str, kinds: Option<&str>) -> Connection {
+        let c = Connection::open_in_memory().expect("in-memory db");
+        c.execute_batch(
+            "CREATE TABLE alert_channels (id TEXT, project_id TEXT, kind TEXT, target TEXT, \
+             secret_hash TEXT, prev_secret_hash TEXT, min_severity TEXT, kinds TEXT, \
+             enabled INTEGER, created_at TEXT);",
+        )
+        .expect("table");
+        c.execute(
+            &format!("INSERT INTO alert_channels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"),
+            params![
+                "c1",
+                Option::<String>::None,
+                "webhook",
+                "https://x.test/h",
+                Option::<String>::None,
+                Option::<String>::None,
+                floor,
+                kinds,
+                1i64,
+                "2026-01-01T00:00:00.000000000Z"
+            ],
+        )
+        .expect("insert");
+        c
+    }
+
+    /// A row a newer release wrote must narrow, never widen, who is paged.
+    #[test]
+    fn unknown_stored_filters_fail_closed() {
+        let c = raw_row("urgent", Some(r#"["future_kind"]"#));
+        let ch = get(&c, None, "c1").unwrap().expect("row");
+        assert_eq!(ch.min_severity, lighttrack_core::Severity::Critical);
+        assert!(!ch.enabled, "an all-unknown kind filter must match nothing");
+
+        let ok = raw_row("warning", Some(r#"["score_drop","future_kind"]"#));
+        let ch = get(&ok, None, "c1").unwrap().expect("row");
+        assert_eq!(ch.kinds, vec![AlertKind::ScoreDrop]);
+        assert!(ch.enabled);
+    }
 }

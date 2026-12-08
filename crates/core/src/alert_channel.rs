@@ -126,6 +126,58 @@ fn yes() -> bool {
     true
 }
 
+/// A channel's stored routing filters, decoded **fail-closed**. A stored row must stay readable when
+/// a newer release wrote a level or kind this build does not know, but "unknown" may never *widen*
+/// who gets paged:
+/// - an unknown severity floor reads as [`Severity::Critical`] (the most restrictive);
+/// - unknown kinds are dropped from the filter, and a filter that named kinds but kept none (or is
+///   unparseable) leaves the channel **disabled** rather than "every kind".
+///
+/// `degraded` tells the backend to force `enabled = false` for the last case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodedFilters {
+    pub min_severity: Severity,
+    pub kinds: Vec<AlertKind>,
+    pub degraded: bool,
+}
+
+impl DecodedFilters {
+    /// `floor` is the stored severity text (`None` = column absent, the default floor);
+    /// `kinds_json` is the stored JSON array (`None` = no filter, every kind).
+    pub fn decode(floor: Option<&str>, kinds_json: Option<&str>) -> Self {
+        let min_severity = match floor {
+            None => Severity::default(),
+            Some(s) => Severity::parse(s).unwrap_or(Severity::Critical),
+        };
+        let Some(raw) = kinds_json else {
+            return Self {
+                min_severity,
+                kinds: Vec::new(),
+                degraded: false,
+            };
+        };
+        match serde_json::from_str::<Vec<String>>(raw) {
+            Ok(names) => {
+                let kinds: Vec<AlertKind> = names
+                    .iter()
+                    .filter_map(|s| AlertKind::from_wire(s))
+                    .collect();
+                let degraded = kinds.is_empty() && !names.is_empty();
+                Self {
+                    min_severity,
+                    kinds,
+                    degraded,
+                }
+            }
+            Err(_) => Self {
+                min_severity,
+                kinds: Vec::new(),
+                degraded: true,
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +223,34 @@ mod tests {
         let r = c.redacted();
         assert!(r.secret_hash.is_none() && r.prev_secret_hash.is_none());
         assert_eq!(r.target, c.target);
+    }
+    #[test]
+    fn an_unknown_floor_reads_as_the_most_restrictive() {
+        let d = DecodedFilters::decode(Some("urgent"), None);
+        assert_eq!(d.min_severity, Severity::Critical);
+        assert!(!d.degraded);
+        assert_eq!(
+            DecodedFilters::decode(Some("warning"), None).min_severity,
+            Severity::Warning
+        );
+        assert_eq!(
+            DecodedFilters::decode(None, None).min_severity,
+            Severity::Info
+        );
+    }
+    #[test]
+    fn an_unknown_kind_never_widens_the_filter() {
+        // A known kind next to an unknown one keeps just the known one.
+        let d = DecodedFilters::decode(Some("info"), Some(r#"["score_drop","future_kind"]"#));
+        assert_eq!(d.kinds, vec![AlertKind::ScoreDrop]);
+        assert!(!d.degraded);
+        // All-unknown, or unparseable, must match nothing: the channel loads disabled.
+        for raw in [r#"["future_kind"]"#, "not json"] {
+            let d = DecodedFilters::decode(Some("info"), Some(raw));
+            assert!(d.kinds.is_empty() && d.degraded, "{raw}");
+        }
+        // An explicitly empty list is the "no filter" a channel created without one stores.
+        assert!(!DecodedFilters::decode(Some("info"), Some("[]")).degraded);
     }
     #[test]
     fn a_target_that_cannot_mean_anything_is_refused() {

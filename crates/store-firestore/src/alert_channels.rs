@@ -6,7 +6,7 @@
 
 use serde_json::json;
 
-use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, Severity};
+use lighttrack_core::{AlertChannel, ChannelKind, DecodedFilters};
 use lighttrack_store::codec::{fmt_ts, parse_ts};
 use lighttrack_store::{Result, StoreError};
 
@@ -80,6 +80,10 @@ fn channel_from(m: &Fields) -> Result<AlertChannel> {
         ))
     })?;
     let created_at = fstr(m, "created_at").ok_or_else(|| missing("created_at"))?;
+    let filters = DecodedFilters::decode(
+        fstr(m, "min_severity").as_deref(),
+        fstr(m, "kinds").as_deref(),
+    );
     Ok(AlertChannel {
         id,
         project_id: fstr(m, "project_id"),
@@ -87,13 +91,10 @@ fn channel_from(m: &Fields) -> Result<AlertChannel> {
         target: fstr(m, "target").unwrap_or_default(),
         secret_hash: fstr(m, "secret_hash"),
         prev_secret_hash: fstr(m, "prev_secret_hash"),
-        min_severity: Severity::from_wire(&fstr(m, "min_severity").unwrap_or_default()),
-        // A kind this build does not know is dropped from the *filter*, not from the channel.
-        kinds: fstr(m, "kinds")
-            .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
-            .map(|v| v.iter().filter_map(|s| AlertKind::from_wire(s)).collect())
-            .unwrap_or_default(),
-        enabled: fbool(m, "enabled"),
+        // Fail-closed decode (see `DecodedFilters`): an unknown floor/kind never widens routing.
+        min_severity: filters.min_severity,
+        kinds: filters.kinds,
+        enabled: fbool(m, "enabled") && !filters.degraded,
         created_at: parse_ts(&created_at)?,
     })
 }

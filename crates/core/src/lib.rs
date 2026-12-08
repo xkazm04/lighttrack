@@ -67,7 +67,7 @@ mod vocab_check;
 pub mod test_env;
 
 pub use alert::{Alert, AlertKind, Delivery, Severity};
-pub use alert_channel::{AlertChannel, ChannelKind};
+pub use alert_channel::{AlertChannel, ChannelKind, DecodedFilters};
 pub use alert_sign::{
     derive_key as derive_signing_key, signature_header, verify as verify_signature,
     SIGNATURE_HEADER,
