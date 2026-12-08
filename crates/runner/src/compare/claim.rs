@@ -2,14 +2,17 @@ use serde_json::{json, Value};
 
 use crate::stats::{superiority, CaseScore};
 
-/// Whether a run stopped early, and why — the honest status a partial run carries instead of a
-/// verdict it did not earn.
+/// Whether a run stopped early or left cases without a verdict, and why — the honest status a
+/// partial run carries instead of a verdict it did not earn. `errored` counts cells that produced no
+/// candidate: like a skipped cell, the mean over the rest says nothing about them, so the target is
+/// `partial` (the gate reads it as unverified), matching rubric and simple mode.
 pub(super) fn halt_status(
     cancelled: bool,
     skipped: u32,
+    errored: u32,
     verdict_status: &'static str,
 ) -> &'static str {
-    match (cancelled, skipped) {
+    match (cancelled, skipped + errored) {
         (true, _) => "cancelled",
         (false, s) if s > 0 => "partial",
         _ => verdict_status,
@@ -94,4 +97,17 @@ pub(super) fn best_claim(per_target: &[(String, f64, Vec<CaseScore>)]) -> Value 
         }
     }
     claim
+}
+
+#[cfg(test)]
+mod halt_tests {
+    use super::halt_status;
+
+    #[test]
+    fn an_errored_cell_keeps_a_target_from_reading_green() {
+        assert_eq!(halt_status(false, 0, 0, "passed"), "passed");
+        assert_eq!(halt_status(false, 0, 1, "passed"), "partial");
+        assert_eq!(halt_status(false, 1, 0, "regressed"), "partial");
+        assert_eq!(halt_status(true, 0, 3, "passed"), "cancelled");
+    }
 }

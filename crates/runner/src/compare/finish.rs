@@ -113,7 +113,7 @@ impl TargetAcc {
         // the money reached — it must never be published under a verdict vocabulary that reads as a
         // completed run. `partial` is that honest status (the `--gate` contract treats it as
         // unverified, like `no_baseline`).
-        let status = halt_status(cancelled, self.skipped, sig.status);
+        let status = halt_status(cancelled, self.skipped, self.errored, sig.status);
         match &self.latch {
             Some(Latch::Refused { kind, detail }) => println!(
                 "  REFUSED ({}): this target's configuration cannot run — {detail}. {} of {n_c}                  case(s) were not attempted after the first refusal. This says nothing about the                  provider's health and no breaker was involved; fix or drop the target and re-run.",
