@@ -41,7 +41,9 @@ LIGHTTRACK_URL=http://127.0.0.1:8787 LIGHTTRACK_KEY=<project key> lt-gateway
 
 | Env | Default | Meaning |
 |---|---|---|
-| `LIGHTTRACK_GATEWAY_BIND` | `127.0.0.1:8790` | bind address — keep it loopback; the endpoint has no auth of its own |
+| `LIGHTTRACK_GATEWAY_BIND` | `127.0.0.1:8790` | bind address — loopback only; a non-loopback bind is **refused at startup** unless the opt-in below is set |
+| `LIGHTTRACK_GATEWAY_ALLOW_NONLOOPBACK` | off | `1` permits a non-loopback bind (e.g. `0.0.0.0` in a container), warns on stderr, and disables the Host check; only with an external authentication layer in front |
+| (always on) loopback guard | — | every route refuses (403 `loopback_only`) a `Host` that is not a loopback name on the bound port (DNS rebinding) and any `Origin` that is not a loopback page (cross-site browser requests). SDK clients send no `Origin` and are unaffected |
 | `LIGHTTRACK_GATEWAY_CONFIG` | `gateway.toml` | routes (see `gateway.example.toml`); missing = literal targets only |
 | `LIGHTTRACK_URL` / `LIGHTTRACK_KEY` / `LIGHTTRACK_PROJECT` | — | where events go; key **or** project (dev-mode API) must be set for telemetry and admission, else both are off |
 | `LIGHTTRACK_GATEWAY_OMIT_CONTENT` | off | `1` never sends prompts/outputs on events (the project's redaction policy still applies on the API side) |

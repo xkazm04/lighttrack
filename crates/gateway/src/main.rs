@@ -11,6 +11,7 @@
 //!
 //! Env:
 //!   LIGHTTRACK_GATEWAY_BIND     default 127.0.0.1:8790
+//!   LIGHTTRACK_GATEWAY_ALLOW_NONLOOPBACK=1   permit a non-loopback bind (refused otherwise)
 //!   LIGHTTRACK_GATEWAY_CONFIG   default gateway.toml (missing = literal targets only)
 //!   LIGHTTRACK_URL / LIGHTTRACK_KEY / LIGHTTRACK_PROJECT   where events go (unset = no telemetry)
 //!   LIGHTTRACK_GATEWAY_OMIT_CONTENT=1   never send prompts/outputs on events
@@ -24,6 +25,7 @@ mod cooldown;
 mod error;
 mod failover;
 mod generator;
+mod guard;
 mod router;
 mod routes;
 mod state;
@@ -72,6 +74,17 @@ async fn main() -> anyhow::Result<()> {
     }
     let _ = dotenvy::dotenv();
     let bind = std::env::var("LIGHTTRACK_GATEWAY_BIND").unwrap_or_else(|_| "127.0.0.1:8790".into());
+    let allow_remote = matches!(
+        std::env::var(guard::ALLOW_NONLOOPBACK_ENV).as_deref(),
+        Ok("1") | Ok("true") | Ok("yes")
+    );
+    let bind_verdict = guard::check_bind(&bind, allow_remote).map_err(anyhow::Error::msg)?;
+    if bind_verdict == guard::BindVerdict::OptedIn {
+        eprintln!(
+            "WARNING: binding {bind}, which is not loopback. The gateway has no auth of its own \
+             and spends your logged-in seats: an external authentication layer must front it."
+        );
+    }
     let config_path = PathBuf::from(
         std::env::var("LIGHTTRACK_GATEWAY_CONFIG").unwrap_or_else(|_| "gateway.toml".into()),
     );
@@ -107,6 +120,10 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(&bind)
         .await
         .with_context(|| format!("binding {bind}"))?;
-    axum::serve(listener, router::build(state)).await?;
+    let guard = guard::Guard {
+        port: listener.local_addr()?.port(),
+        any_host: bind_verdict == guard::BindVerdict::OptedIn,
+    };
+    axum::serve(listener, router::build(state, guard)).await?;
     Ok(())
 }

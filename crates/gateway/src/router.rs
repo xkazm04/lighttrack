@@ -6,14 +6,20 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 
 use crate::chat;
+use crate::guard::{self, Guard};
 use crate::state::AppState;
 
-pub fn build(state: AppState) -> Router {
+pub fn build(state: AppState, guard: Guard) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/v1/models", get(models))
         .route("/v1/chat/completions", post(chat::chat))
         .with_state(state)
+        // Outermost, so no route (present or future) is reachable around it.
+        .layer(axum::middleware::from_fn_with_state(
+            guard,
+            guard::middleware,
+        ))
 }
 
 /// Liveness plus the state an operator wants at a glance: which seats are on hold.

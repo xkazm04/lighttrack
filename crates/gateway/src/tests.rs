@@ -28,14 +28,21 @@ fn app(script: Script, dev: bool) -> axum::Router {
         "#,
     )
     .unwrap();
-    router::build(AppState {
-        cfg: Arc::new(cfg),
-        gen: Arc::new(script),
-        cooldowns: Arc::new(Cooldowns::default()),
-        telemetry: None,
-        admission: Arc::new(Admission::default()),
-        dev,
-    })
+    let guard = crate::guard::Guard {
+        port: 8790,
+        any_host: false,
+    };
+    router::build(
+        AppState {
+            cfg: Arc::new(cfg),
+            gen: Arc::new(script),
+            cooldowns: Arc::new(Cooldowns::default()),
+            telemetry: None,
+            admission: Arc::new(Admission::default()),
+            dev,
+        },
+        guard,
+    )
 }
 
 async fn post(
