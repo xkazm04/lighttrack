@@ -156,6 +156,27 @@ async fn unknown_models_and_tools_on_a_cli_route_are_refused_before_any_seat_is_
         .contains("anthropic/claude-sonnet-5@medium"));
 }
 
+/// A continuation turn replays tool history but carries no `tools` field. It is still a tool
+/// request: refused 400 up front, not after the primary (which would answer 200 here) is spent.
+#[tokio::test]
+async fn tool_history_without_a_tools_field_is_refused_before_dispatch() {
+    let calls = json!([{ "id": "c1", "type": "function",
+        "function": { "name": "now", "arguments": "{}" } }]);
+    let history = |model: &str, extra: Value| {
+        let mut msgs = vec![json!({ "role": "user", "content": "time?" })];
+        msgs.push(extra);
+        json!({ "model": model, "messages": msgs })
+    };
+    let assistant = json!({ "role": "assistant", "content": null, "tool_calls": calls });
+    let result = json!({ "role": "tool", "tool_call_id": "c1", "content": "12:00" });
+    for extra in [assistant, result] {
+        let app = app(Script::new(vec![("anthropic", Ok("prose"))]), false);
+        let (status, body, _) = post(&app, history("summarize", extra), &[]).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["error"]["code"], "unsupported");
+    }
+}
+
 #[tokio::test]
 async fn tools_pass_through_an_openai_shaped_target_and_come_back_as_tool_calls() {
     let app = app(Script::new(vec![("openai", Ok("TOOL:now"))]), false);
