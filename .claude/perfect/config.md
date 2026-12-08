@@ -180,5 +180,10 @@ No browser surface — LightTrack ships an operator API, a CLI and an MCP server
 - 2026-12-08 — Two builders misreported their own final commit sha; one Director brief claim (SQLite had its own
   list_unscored_events) was wrong because the Director extrapolated a scout line without a grep. Re-measure shas from
   `git log`, and grep every "backend X already does Y" premise before it enters a brief.
+- 2026-12-08-2 — FIX PROPOSAL (2 lots): whole-file `git commit --only` on a shared Class-B file (api main.rs) swept a
+  sibling's route line before its handler existed, leaving a commit that does not build alone. Brief rule: a Class-B
+  line is committed in the SAME commit as the code it wires, and the shared file's diff is re-read before `--only`.
+- 2026-12-08-2 — FIX PROPOSAL (2 lots): lots touching crates/core miss store-crate guards (ts_format_guard) in their own
+  gates; `## Gates › builder` should add `cargo test -p lighttrack-store --no-fail-fast` for any core-touching lot.
 - 2026-12-08 — Non-Rust lots (SDKs) do not share the cargo target dir, so `lot_caps: {rust: 2}` leaves room for a third
   concurrent lot; waves 4-5 ran 3 lots this way at no collision cost.
