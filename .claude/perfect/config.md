@@ -173,10 +173,10 @@ No browser surface — LightTrack ships an operator API, a CLI and an MCP server
   a shared protocol file in the scratchpad cut brief size ~70% with no observable quality loss across 13 lots. The
   common-protocol file must carry the repo's regen env vars (UPDATE_SCHEMA_SQL, UPDATE_PARITY_DOC,
   LIGHTTRACK_WRITE_API_MATRIX, LIGHTTRACK_PIN_TOOL_CONTRACT) and the legacy-ALTER rule up front.
-- 2026-12-08 — FIX PROPOSAL (seen 4x: lots A, P, K + Director): shell-embedded python/perl edits corrupt escape
-  sequences (`
-` lands as a newline, perl `\|` becomes alternation). The builder-brief template should say "Edit tool
-  only for source edits", not "prefer Edit". Needs /perfect reflect + the user.
+- 2026-12-08 — FIX PROPOSAL (seen 5x: lots A, P, K + the Director twice, the second time WRITING THIS ENTRY):
+  shell-embedded python/perl edits corrupt escape sequences (a backslash-n lands as a real newline, perl `\|` becomes
+  alternation). The builder-brief template should say "Edit tool only for source edits", not "prefer Edit" - and the
+  Director's own vault/overlay writes should follow it. Needs /perfect reflect + the user.
 - 2026-12-08 — Two builders misreported their own final commit sha; one Director brief claim (SQLite had its own
   list_unscored_events) was wrong because the Director extrapolated a scout line without a grep. Re-measure shas from
   `git log`, and grep every "backend X already does Y" premise before it enters a brief.
