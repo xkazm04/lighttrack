@@ -211,10 +211,17 @@ fn main() -> Result<()> {
                 &runctl::RunControl::inert(),
             )?;
             if *gate {
-                let code = gate::gate_exit_code(&status);
-                if code != 0 {
-                    eprintln!("gate: benchmark verdict '{status}' — failing build (exit {code})");
-                    std::process::exit(code);
+                let trust = gate::fetch_judge_trust(&cli, &http, benchmark);
+                let d = gate::decide(&status, trust.as_deref());
+                if let Some(r) = &d.reason {
+                    eprintln!("gate: {r}");
+                }
+                if d.code != 0 {
+                    eprintln!(
+                        "gate: benchmark verdict '{status}' — failing build (exit {})",
+                        d.code
+                    );
+                    std::process::exit(d.code);
                 }
                 println!("gate: benchmark verdict '{status}' — ok");
             }

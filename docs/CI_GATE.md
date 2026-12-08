@@ -36,7 +36,13 @@ did not judge every case — it was halted by `--max-cost`, or at least one case
 judge call failed, its output was unparseable, or a gating dimension could not be measured), and a
 mean over the rest says nothing about those; `aborted` is a run the cost pre-flight refused to
 start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
-regression (e.g. warn instead of hard-fail). In compare mode the exit code reflects the **aggregate** verdict
+regression (e.g. warn instead of hard-fail).
+
+`--gate` also reads `judge_trust` from the benchmark's `/gate` endpoint (section 2). A `regressed`
+verdict from a judge that is `untrusted` (failed its κ bar), `unknown` (never calibrated against a
+human for this rubric), or not reported by the server exits `4`, not `3`, and prints why: the
+regression is the judge's say-so, not a verified finding. A `passed` verdict from such a judge still
+exits `0` but prints a `caveat:` line. A `trusted` judge changes nothing. In compare mode the exit code reflects the **aggregate** verdict
 across all targets (`regressed` if any target regressed).
 
 ```bash
