@@ -14,7 +14,8 @@ use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
 
-use lighttrack_core::{input_fingerprint, new_id, DatasetItem, Label, LabelFilter, LabelSubject};
+use lighttrack_core::{new_id, DatasetItem, Label, LabelFilter, LabelSubject};
+use lighttrack_store::dataset_import::{to_item, Candidate};
 
 use crate::datasets::load_dataset_authorized;
 use crate::error::ApiError;
@@ -82,28 +83,20 @@ pub(crate) async fn item_from_label(
         .await?
         .ok_or_else(|| ApiError::not_found(format!("event '{event_id}' not found")))?;
 
-    let item = DatasetItem {
-        id: new_id(),
-        dataset_id: ds.id.clone(),
-        // The fingerprint every writer of a case stamps (M24), so a later `import --dedupe` into
-        // this set can see the promoted case is already here.
-        input_hash: Some(input_fingerprint(
-            &as_text(ev.input.as_ref()).unwrap_or_default(),
-        )),
+    // Production text enters the corpus through the same scrub + audit the import path uses
+    // (`dataset_import::to_item`), so the two doors cannot disagree about what a stored case may
+    // contain. Only the case text is scrubbed: the label's verdict and note are the labeler's own.
+    let candidate = Candidate {
+        event_id: event_id.clone(),
         input: as_text(ev.input.as_ref()).unwrap_or_default(),
         output: as_text(ev.output.as_ref()),
-        // The human's verdict is what makes this a *golden* case, so the expectation the case
-        // carries is the labeler's note when there is one — never a guess.
-        expected: label.note.clone(),
-        context: None,
         tags: vec!["from-label".to_string()],
-        source_event_id: Some(event_id.clone()),
-        anonymization: Value::Null,
-        // The labeler said whether the output was good, never how hard the case was. Promoting the
-        // one into the other would put a grade nobody gave on a case that is otherwise entirely
-        // human-vouched — so it arrives ungraded, like any other promoted case.
-        difficulty: None,
     };
+    let mut item = to_item(&ds.id, &candidate);
+    // The human's verdict is what makes this a *golden* case, so the expectation the case
+    // carries is the labeler's note when there is one - never a guess. Difficulty stays ungraded
+    // (`to_item`): the labeler said whether the output was good, never how hard the case was.
+    item.expected = label.note.clone();
     let store = st.store.clone();
     let item2 = item.clone();
     spawn_db(move || store.create_dataset_item(&item2)).await?;
@@ -153,3 +146,7 @@ async fn find_label(st: &AppState, project: &str, id: &str) -> Result<Label, Api
         .find(|l| l.id == id)
         .ok_or_else(|| ApiError::not_found(format!("label '{id}' not found in this project")))
 }
+
+#[cfg(test)]
+#[path = "tests_labels_scrub.rs"]
+mod scrub_tests;
