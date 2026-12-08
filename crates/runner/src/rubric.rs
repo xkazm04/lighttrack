@@ -405,12 +405,11 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     // Significance-aware verdict (CI-excludes-baseline for n≥2, scalar fallback otherwise).
     let summary = Summary::of(&scores);
     let (verdict_status, scalar_fallback) = significance_verdict(bench.baseline_score, &summary);
-    // A cancelled run judged only part of its dataset — it never reads as a finished one.
-    let status = if cancelled {
-        "cancelled"
-    } else {
-        verdict_status
-    };
+    // A cancelled run judged only part of its dataset — it never reads as a finished one. Nor does a
+    // run with an unverified case: a gating dimension that never ran left that case without a
+    // verdict, and a mean over the rest says nothing about it (the gate reads `partial` as unverified).
+    let unverified_run = tally.unverified > 0;
+    let status = tally.run_status(cancelled, verdict_status);
 
     let mut report = json!({
         "rubric": rubric.name, "threshold": rubric.threshold, "samples": samples,
@@ -418,7 +417,7 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
         "weakest_dimension": weakest, "recommendations": recs,
         "dropped_samples": sample_failures,
         "injection_suspected_cases": injected, "score_post_failures": score_post_failures,
-        "cancelled": cancelled, "partial": cancelled, "cases_planned": n_cases,
+        "cancelled": cancelled, "partial": cancelled || unverified_run, "cases_planned": n_cases,
     });
     // Rubric mode judges outputs the caller supplied — it generates nothing, so the generation half
     // of the stamp is `null` rather than a claim. The headline `determinism` is unchanged for this

@@ -993,11 +993,13 @@ first, so a model that returns `{"code": "..."}` can have the code extracted bef
     still charged for the calls it made.
   - **A non-gating dimension (no floor) that is `unavailable` is excluded** from the case's numerator
     and denominator, so the dimensions that were measured keep their relative weights.
-  - **Disclosure, not a threshold.** The run report counts both: `unverified_cases` (gating voids)
-    and `voided_dimensions` (non-gating voids inside judged cases), and the scorecard line prints
-    `no_verdict=` and `voided_dims=`. There is **no run-level threshold that fails a run** — the
-    counts are disclosed and the cases are absent rather than failing; a gate that wants a ceiling
-    reads `unverified_cases` from the report.
+  - **A run with an unverified case is never green.** The run report counts both:
+    `unverified_cases` (gating voids) and `voided_dimensions` (non-gating voids inside judged
+    cases), and the scorecard line prints `no_verdict=` and `voided_dims=`. Any unverified case
+    makes the run's status `partial` (`"partial": true` in the report), which the gate already reads
+    as unverified — the mean over the cases that *were* verified says nothing about the ones that
+    were not. There is no tolerance threshold: one unverified case is enough. A non-gating void
+    alone does not make the run partial; it is disclosed.
 - **The command's exit code is the verdict; its output is never parsed for one.** A harness that
   prints "FAILED" and exits 0 is a broken harness, and reading its stdout to rescue it would make the
   dimension unfalsifiable. Exit code only.

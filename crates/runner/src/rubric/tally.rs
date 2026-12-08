@@ -73,6 +73,18 @@ impl FailTally {
         self.screened_cases += u32::from(o.screened.is_some());
     }
 
+    /// The run's status: `cancelled` wins, then `partial` when any case is unverified (a gating
+    /// dimension that never ran — the mean over the rest says nothing about it), else the verdict.
+    pub(crate) fn run_status(&self, cancelled: bool, verdict: &'static str) -> &'static str {
+        if cancelled {
+            "cancelled"
+        } else if self.unverified > 0 {
+            "partial"
+        } else {
+            verdict
+        }
+    }
+
     pub(crate) fn cases(&self) -> u32 {
         self.unparseable + self.unverified + self.call_failed
     }
@@ -158,6 +170,18 @@ mod tests {
         f.kind = kind;
         f.spend = Spend::default();
         f
+    }
+
+    #[test]
+    fn an_unverified_case_keeps_the_run_from_reading_green() {
+        let mut t = FailTally::default();
+        assert_eq!(t.run_status(false, "pass"), "pass");
+        t.record(&failed(FailKind::Unparseable));
+        assert_eq!(t.run_status(false, "pass"), "pass");
+        t.record(&failed(FailKind::Unverified));
+        assert_eq!(t.run_status(false, "pass"), "partial");
+        assert_eq!(t.run_status(false, "regressed"), "partial");
+        assert_eq!(t.run_status(true, "pass"), "cancelled");
     }
 
     #[test]
