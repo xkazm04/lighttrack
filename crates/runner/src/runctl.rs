@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
 use serde_json::json;
 
 use crate::cli::Cli;
@@ -37,6 +38,8 @@ struct JobSink<'a> {
     cli: &'a Cli,
     http: &'a reqwest::blocking::Client,
     job_id: String,
+    /// The lease this run holds, sent with every progress post so the API can refuse a zombie's.
+    fence: Mutex<Option<DateTime<Utc>>>,
 }
 
 impl<'a> RunControl<'a> {
@@ -57,8 +60,18 @@ impl<'a> RunControl<'a> {
                 cli,
                 http,
                 job_id: job_id.to_string(),
+                fence: Mutex::new(None),
             }),
             ..RunControl::inert()
+        }
+    }
+
+    /// Record the lease progress posts must carry (the claim's, then each renewal's).
+    pub(crate) fn set_fence(&self, fence: Option<DateTime<Utc>>) {
+        if let Some(sink) = &self.job {
+            if let Ok(mut g) = sink.fence.lock() {
+                *g = fence;
+            }
         }
     }
 
@@ -109,7 +122,7 @@ impl<'a> RunControl<'a> {
             sink.cli,
             sink.http,
             &format!("/v1/jobs/{}/progress", sink.job_id),
-            &json!({ "progress": text }),
+            &json!({ "progress": text, "claimed_at": sink.fence.lock().ok().and_then(|g| *g) }),
         );
     }
 

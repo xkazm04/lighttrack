@@ -5,7 +5,8 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
 use lighttrack_core::{
-    job_is_terminal, Job, JobCancel, JobFinish, JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
+    finish_refusal, progress_refusal, Job, JobCancel, JobFinish, JobProgress, JobStatus,
+    JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
 };
 use lighttrack_store::{Result, StoreError};
 
@@ -43,11 +44,41 @@ pub(crate) fn list_jobs(
     docs.iter().map(from_fields).collect()
 }
 
-pub(crate) fn update_job_progress(rest: &Rest, id: &str, progress: &str) -> Result<()> {
-    let mut m = Fields::new();
-    m.insert("progress".into(), json!(progress));
-    m.insert("updated_at".into(), json!(fmt_ts(Utc::now())));
-    rest.patch_fields("jobs", id, &m, &["progress", "updated_at"])
+/// Publish progress: only on a live job (`running`/`cancelling`) and, when a fence is given, only by
+/// its current holder — read-compare-commit under an `updateTime` precondition, like the finish.
+pub(crate) fn update_job_progress(
+    rest: &Rest,
+    id: &str,
+    progress: &str,
+    fence: Option<DateTime<Utc>>,
+) -> Result<JobProgress> {
+    let want = fence.map(fmt_ts);
+    for _ in 0..5 {
+        let Some(doc) = doc_by_id(rest, id)? else {
+            return Ok(JobProgress::NoSuchJob);
+        };
+        let (name, update_time) = doc_handle(&doc);
+        let fields = decode_doc(&doc);
+        let live = matches!(
+            fields.get("status").and_then(Value::as_str),
+            Some("running") | Some("cancelling")
+        );
+        let mine = want
+            .as_ref()
+            .is_none_or(|w| fstr(&fields, "claimed_at").as_deref() == Some(w.as_str()));
+        if !live || !mine {
+            return Ok(progress_refusal(Some(&from_fields(&fields)?)));
+        }
+        let mut m = Fields::new();
+        m.insert("progress".into(), json!(progress));
+        m.insert("updated_at".into(), json!(fmt_ts(Utc::now())));
+        if rest.commit_update(&name, &m, &["progress", "updated_at"], Some(&update_time))? {
+            return Ok(JobProgress::Recorded);
+        }
+    }
+    Err(StoreError::Conflict(format!(
+        "job '{id}' changed under every progress attempt; retry"
+    )))
 }
 
 /// Extend the holder's lease. Firestore has no conditional `UPDATE … WHERE`, so the condition is an
@@ -116,24 +147,19 @@ pub(crate) fn finish_job(
     error: Option<&str>,
     fence: Option<DateTime<Utc>>,
 ) -> Result<JobFinish> {
-    let want = fence.map(fmt_ts);
+    let to = lighttrack_store::finish_target(status)?;
     for _ in 0..5 {
         let Some(doc) = doc_by_id(rest, id)? else {
             return Ok(JobFinish::NoSuchJob);
         };
         let (name, update_time) = doc_handle(&doc);
         let fields = decode_doc(&doc);
-        let current = freq(&fields, "status")?;
-        let claimed_at = fstr(&fields, "claimed_at");
-        let refused = job_is_terminal(&current)
-            || want
-                .as_ref()
-                .is_some_and(|w| claimed_at.as_deref() != Some(w.as_str()));
-        if refused {
-            return Ok(JobFinish::NotHeld {
-                status: current,
-                claimed_at: claimed_at.as_deref().map(parse_ts).transpose()?,
-            });
+        let job = from_fields(&fields)?;
+        let current = JobStatus::from_wire(&job.status);
+        let mine = fence.is_none_or(|f| job.claimed_at == Some(f));
+        let legal = current.is_some_and(|c| to.finishable_from().contains(&c));
+        if !legal || !mine {
+            return Ok(finish_refusal(&job, to, fence));
         }
 
         let mut m = Fields::new();

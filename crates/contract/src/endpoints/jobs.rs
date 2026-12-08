@@ -126,9 +126,12 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         params: &[
             p("id", "job id"),
             br("progress", JsonTy::String, "a short human-readable progress line"),
+            b("claimed_at", JsonTy::String, "the lease fence; omitted for an operator-shaped write"),
         ],
-        response: TypeRef::Untyped("{ ok: true }"),
-        doc: "Record a running job's progress line; carried apart from the heartbeat on purpose.",
+        response: TypeRef::Untyped(
+            "{ ok: true } — a **409** when the job is not live (queued or finished) or the lease              is not this worker's, a **404** for an unknown job; the line was NOT recorded.",
+        ),
+        doc: "Record a running job's progress line, fenced by the lease; carried apart from the heartbeat on purpose.",
         ..Endpoint::DEFAULT
     },
     Endpoint {
@@ -159,16 +162,16 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         machine: true,
         params: &[
             p("id", "job id"),
-            br("status", JsonTy::String, "the terminal status to record (done | failed | cancelled)"),
+            br("status", JsonTy::String, "the status to record: done | failed | cancelled, or queued to retry a running job; any other value is a 400"),
             b("result", JsonTy::Object, "the verdict payload"),
             b("error", JsonTy::String, "why it failed, when it did"),
             b("claimed_at", JsonTy::String, "the lease fence; omitted for an operator-shaped finish"),
         ],
         response: TypeRef::Untyped(
             "{ ok: true } — or a **409** naming the lease that beat this one, meaning the verdict \
-             sent was NOT recorded.",
+             sent was NOT recorded. An illegal move is also a **409** — a `cancelling` job can end              only as cancelled, done or failed, never re-queued.",
         ),
-        doc: "Record a job's verdict, conditioned on it being non-terminal and still held.",
+        doc: "Record a job's verdict, conditioned on a legal transition and on the job still being held.",
         ..Endpoint::DEFAULT
     },
     Endpoint {

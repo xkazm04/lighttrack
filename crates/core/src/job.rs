@@ -198,6 +198,10 @@ pub enum JobFinish {
     },
     /// There is no such job (→ 404). Distinct from `NotHeld`, which is a live job someone else owns.
     NoSuchJob,
+    /// The caller holds the job (or waived the fence) but the move is not in the lifecycle — most
+    /// importantly `cancelling → queued`, which would undo an operator's cancel (→ 409). See
+    /// [`crate::JobStatus::finishable_from`].
+    IllegalTransition { from: String, to: String },
 }
 
 /// Prefix on a stored job error that means **the worker died**, not that the benchmark failed. The

@@ -73,8 +73,8 @@ use serde_json::Value;
 use lighttrack_core::{
     Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
     ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device, DeviceEligibility,
-    Dimension, Job, JobCancel, JobFinish, Label, LabelFilter, LeaseHeld, LimitRule, LimitScope,
-    LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
+    Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter, LeaseHeld, LimitRule,
+    LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
     RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule, Score,
     TokensByDimension, TraceSummary, UseCase,
 };
@@ -804,8 +804,15 @@ impl Store for SqliteStore {
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
         self.with_op(DbOp::JobsWrite, |c| jobs::cancel(c, scope.project(), id))
     }
-    fn update_job_progress(&self, id: &str, progress: &str) -> Result<()> {
-        self.with_op(DbOp::JobsWrite, |c| jobs::update_progress(c, id, progress))
+    fn update_job_progress(
+        &self,
+        id: &str,
+        progress: &str,
+        fence: Option<DateTime<Utc>>,
+    ) -> Result<JobProgress> {
+        self.with_op(DbOp::JobsWrite, |c| {
+            jobs::update_progress(c, id, progress, fence)
+        })
     }
     fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
         self.with_op(DbOp::JobsWrite, |c| jobs::renew_lease(c, id, fence))

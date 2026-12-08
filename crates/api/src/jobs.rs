@@ -9,7 +9,7 @@ use axum::{
 use chrono::Utc;
 use serde::Deserialize;
 
-use lighttrack_core::{Job, JobCancel, JobFinish};
+use lighttrack_core::{Job, JobCancel, JobFinish, JobProgress, JobStatus};
 
 use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin};
@@ -152,6 +152,10 @@ pub(crate) async fn cancel_job(
 #[derive(Deserialize)]
 pub(crate) struct ProgressReq {
     progress: String,
+    /// The lease the caller holds. A worker sends it; omitting it is the operator-shaped write,
+    /// which waives ownership but never liveness (a queued or finished job takes no progress).
+    #[serde(default)]
+    claimed_at: Option<chrono::DateTime<Utc>>,
 }
 
 pub(crate) async fn job_progress(
@@ -162,8 +166,16 @@ pub(crate) async fn job_progress(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     let store = st.store.clone();
-    spawn_db(move || store.update_job_progress(&id, &req.progress)).await?;
-    Ok(Json(serde_json::json!({ "ok": true })))
+    let id2 = id.clone();
+    let outcome =
+        spawn_db(move || store.update_job_progress(&id2, &req.progress, req.claimed_at)).await?;
+    match outcome {
+        JobProgress::Recorded => Ok(Json(serde_json::json!({ "ok": true }))),
+        JobProgress::NoSuchJob => Err(ApiError::not_found(format!("job '{id}' not found"))),
+        JobProgress::NotHeld { status, claimed_at } => Err(ApiError::conflict(format!(
+            "job '{id}' is {status} and not held by that lease (its lease is {claimed_at:?});              the progress you sent was NOT recorded"
+        ))),
+    }
 }
 
 #[derive(Deserialize)]
@@ -225,6 +237,14 @@ pub(crate) async fn job_finish(
     Json(req): Json<FinishReq>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
+    // A closed vocabulary: an unknown literal is the caller's mistake (400), not a string to store.
+    if JobStatus::from_wire(&req.status).is_none() {
+        return Err(ApiError::bad_request(format!(
+            "unknown job status '{}'; expected {}",
+            req.status,
+            JobStatus::vocabulary()
+        )));
+    }
     let store = st.store.clone();
     let id2 = id.clone();
     let outcome = spawn_db(move || {
@@ -240,6 +260,9 @@ pub(crate) async fn job_finish(
     match outcome {
         JobFinish::Finished => Ok(Json(serde_json::json!({ "ok": true }))),
         JobFinish::NoSuchJob => Err(ApiError::not_found(format!("job '{id}' not found"))),
+        JobFinish::IllegalTransition { from, to } => Err(ApiError::conflict(format!(
+            "job '{id}' is {from}; it cannot be finished as {to}, and nothing was recorded"
+        ))),
         JobFinish::NotHeld { status, claimed_at } => Err(ApiError::conflict(format!(
             "job '{id}' is {status} and not held by that lease (its lease is {claimed_at:?}); \
              the verdict you sent was NOT recorded"

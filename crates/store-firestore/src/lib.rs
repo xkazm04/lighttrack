@@ -37,8 +37,8 @@ use serde_json::Value;
 use lighttrack_core::{
     Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
     ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Job, JobCancel, JobFinish,
-    Label, LabelFilter, LimitRule, LimitScope, LlmEvent, ModelPriceRow, Project, Prompt,
-    PromptVersion, RevenueEvent, RollupQuery, RollupRow, Rubric, Score, TraceSummary,
+    JobProgress, Label, LabelFilter, LimitRule, LimitScope, LlmEvent, ModelPriceRow, Project,
+    Prompt, PromptVersion, RevenueEvent, RollupQuery, RollupRow, Rubric, Score, TraceSummary,
 };
 use lighttrack_store::{
     capabilities::{Capabilities, Surface},
@@ -415,8 +415,13 @@ impl Store for FirestoreStore {
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
         jobs::cancel_job(&self.rest, scope.project(), id)
     }
-    fn update_job_progress(&self, id: &str, progress: &str) -> Result<()> {
-        jobs::update_job_progress(&self.rest, id, progress)
+    fn update_job_progress(
+        &self,
+        id: &str,
+        progress: &str,
+        fence: Option<DateTime<Utc>>,
+    ) -> Result<JobProgress> {
+        jobs::update_job_progress(&self.rest, id, progress, fence)
     }
     fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
         jobs::renew_job_lease(&self.rest, id, fence)

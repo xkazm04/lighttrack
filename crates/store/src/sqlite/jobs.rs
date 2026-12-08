@@ -5,7 +5,8 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::Value;
 
 use lighttrack_core::{
-    Job, JobCancel, JobFinish, JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
+    finish_refusal, progress_refusal, Job, JobCancel, JobFinish, JobProgress,
+    JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
 };
 
 use crate::codec::{fmt_ts, json_or_null, parse_ts, val_or_null};
@@ -141,12 +142,22 @@ pub(super) fn claim(
     raw.map(from_raw).transpose()
 }
 
-pub(super) fn update_progress(conn: &Connection, id: &str, progress: &str) -> Result<()> {
-    conn.execute(
-        "UPDATE jobs SET progress = ?2, updated_at = ?3 WHERE id = ?1",
-        params![id, progress, fmt_ts(Utc::now())],
+/// Publish progress: only on a live job (`running`/`cancelling`) and, when a fence is given, only
+/// by its current holder. Zero rows is reported, never swallowed.
+pub(super) fn update_progress(
+    conn: &Connection,
+    id: &str,
+    progress: &str,
+    fence: Option<DateTime<Utc>>,
+) -> Result<JobProgress> {
+    let n = conn.execute(
+        "UPDATE jobs SET progress = ?2, updated_at = ?3          WHERE id = ?1 AND status IN ('running','cancelling')            AND (?4 IS NULL OR claimed_at = ?4)",
+        params![id, progress, fmt_ts(Utc::now()), fence.map(fmt_ts)],
     )?;
-    Ok(())
+    if n > 0 {
+        return Ok(JobProgress::Recorded);
+    }
+    Ok(progress_refusal(get(conn, None, id)?.as_ref()))
 }
 
 /// Extend the holder's lease. One conditioned statement: move `claimed_at` forward only where it is
@@ -189,26 +200,29 @@ pub(super) fn finish(
     error: Option<&str>,
     fence: Option<DateTime<Utc>>,
 ) -> Result<JobFinish> {
+    let to = crate::finish_target(status)?;
     let result_s = json_or_null(result)?;
     let fence_s = fence.map(fmt_ts);
-    let n = conn.execute(
-        "UPDATE jobs SET status = ?2, result = ?3, error = ?4, updated_at = ?5, \
-                failures = failures + (?4 IS NOT NULL) \
-         WHERE id = ?1 \
-           AND status NOT IN ('done','failed','cancelled') \
-           AND (?6 IS NULL OR claimed_at = ?6)",
-        params![id, status, result_s, error, fmt_ts(Utc::now()), fence_s],
-    )?;
-    if n > 0 {
-        return Ok(JobFinish::Finished);
+    // The legal source set is part of the WHERE, so the transition is checked in the same statement
+    // that makes it: a cancel landing between a read and this write cannot be undone.
+    if let Some(from) = to.finishable_from_sql() {
+        let n = conn.execute(
+            &format!(
+                "UPDATE jobs SET status = ?2, result = ?3, error = ?4, updated_at = ?5, \
+                        failures = failures + (?4 IS NOT NULL) \
+                 WHERE id = ?1 AND status IN ({from}) \
+                   AND (?6 IS NULL OR claimed_at = ?6)"
+            ),
+            params![id, status, result_s, error, fmt_ts(Utc::now()), fence_s],
+        )?;
+        if n > 0 {
+            return Ok(JobFinish::Finished);
+        }
     }
     // Refused. Say what the record actually holds now, so the loser can name what beat it instead
     // of reporting a bare failure.
     Ok(match get(conn, None, id)? {
-        Some(j) => JobFinish::NotHeld {
-            status: j.status,
-            claimed_at: j.claimed_at,
-        },
+        Some(j) => finish_refusal(&j, to, fence),
         None => JobFinish::NoSuchJob,
     })
 }

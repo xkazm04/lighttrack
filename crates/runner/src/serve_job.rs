@@ -37,6 +37,7 @@ pub(crate) fn run_claimed_job(
     // The lease this worker holds. The claim handed it over; the heartbeat moves it forward; and
     // every write this worker makes about the job carries the current value as its fencing token.
     let lease = Lease::new(job.claimed_at);
+    ctl.set_fence(job.claimed_at);
 
     let outcome = std::thread::scope(|scope| {
         // Watcher: ask the API whether an operator cancelled this job. The run itself notices at its
@@ -65,7 +66,10 @@ pub(crate) fn run_claimed_job(
                     break;
                 }
                 match renew_lease(cli, http, &job.id, lease.get()) {
-                    Ok(Some(next)) => lease.set(next),
+                    Ok(Some(next)) => {
+                        lease.set(next);
+                        ctl.set_fence(Some(next));
+                    }
                     Ok(None) => {
                         // The lease is gone: a reaper expired it, an operator requeued the job, or
                         // someone reclaimed it. A gate whose result nobody reads gates nothing —
@@ -102,7 +106,11 @@ pub(crate) fn run_claimed_job(
             );
         }
         Err(e) => {
-            let (status, note) = retry_decision(job.failures, job.max_attempts);
+            // Ask the API, not just the local flag: the watcher polls every few seconds, so a cancel
+            // can land between its last poll and this failure, and a re-queue then would be refused
+            // as an illegal transition (leaving the job `cancelling` until the stale sweep).
+            let cancel_requested = ctl.cancelled() || ctl.poll_cancelled();
+            let (status, note) = retry_decision(job.failures, job.max_attempts, cancel_requested);
             let error = format!("{JOB_ERROR_PREFIX_FAILURE}{e}");
             report(
                 finish(
@@ -157,10 +165,22 @@ impl Lease {
 
 /// Whether a *reported* failure retries, given how many real failures the job has already had.
 /// Returns the next status and a human note. Pure, so the accounting is testable.
-fn retry_decision(failures: u32, max_attempts: u32) -> (&'static str, String) {
+///
+/// A run that failed after an operator cancelled it ends `cancelled` (the error is still recorded):
+/// re-queuing it would undo the cancel and pay for the run again — and the store refuses that move.
+fn retry_decision(
+    failures: u32,
+    max_attempts: u32,
+    cancel_requested: bool,
+) -> (&'static str, String) {
     // `failures` is the count BEFORE this one; finishing with an error records it.
     let after = failures + 1;
-    if after < max_attempts {
+    if cancel_requested {
+        (
+            "cancelled",
+            format!("failure {after}/{max_attempts}, but a cancel was requested - not retrying"),
+        )
+    } else if after < max_attempts {
         (
             "queued",
             format!("failure {after}/{max_attempts}, retrying"),
@@ -180,14 +200,21 @@ mod tests {
     #[test]
     fn only_reported_failures_consume_the_retry_budget() {
         // First real failure of three → retry.
-        assert_eq!(retry_decision(0, 3).0, "queued");
-        assert_eq!(retry_decision(1, 3).0, "queued");
+        assert_eq!(retry_decision(0, 3, false).0, "queued");
+        assert_eq!(retry_decision(1, 3, false).0, "queued");
         // Third → give up, and say which failure it was.
-        let (status, note) = retry_decision(2, 3);
+        let (status, note) = retry_decision(2, 3, false);
         assert_eq!(status, "failed");
         assert!(note.contains("3/3"), "{note}");
         // The regression this replaces: a job whose worker was killed twice (attempts=3) but which
         // never actually failed still gets its full retry budget, because `failures` is what counts.
-        assert_eq!(retry_decision(0, 3).0, "queued");
+        assert_eq!(retry_decision(0, 3, false).0, "queued");
+    }
+
+    #[test]
+    fn a_failure_after_a_cancel_never_requeues() {
+        // First failure of three would normally retry; with a cancel in flight it must not.
+        assert_eq!(retry_decision(0, 3, true).0, "cancelled");
+        assert_eq!(retry_decision(2, 3, true).0, "cancelled");
     }
 }

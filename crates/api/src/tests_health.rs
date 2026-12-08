@@ -32,8 +32,8 @@ use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
 use lighttrack_core::{
-    ApiKey, Benchmark, BenchmarkRun, Dataset, DatasetItem, Job, JobFinish, LimitRule, LlmEvent,
-    ModelPriceRow, Project, Rubric, Score,
+    ApiKey, Benchmark, BenchmarkRun, Dataset, DatasetItem, Job, JobFinish, JobProgress, LimitRule,
+    LlmEvent, ModelPriceRow, Project, Rubric, Score,
 };
 use lighttrack_store::{
     Capabilities, CostRow, Result as StoreResult, Scope, SqliteStore, Store, StoreError, Usage,
@@ -124,7 +124,7 @@ impl Store for SeverableStore {
         fn list_rubrics(&self, project: &str) -> StoreResult<Vec<Rubric>>;
         fn create_job(&self, j: &Job) -> StoreResult<()>;
         fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> StoreResult<Option<Job>>;
-        fn update_job_progress(&self, id: &str, progress: &str) -> StoreResult<()>;
+        fn update_job_progress(&self, id: &str, progress: &str, fence: Option<DateTime<Utc>>) -> StoreResult<JobProgress>;
         fn finish_job(&self, id: &str, status: &str, result: &Value, error: Option<&str>, fence: Option<DateTime<Utc>>) -> StoreResult<JobFinish>;
         fn get_job(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<Job>>;
         fn list_jobs(&self, scope: Scope<'_>, status: Option<&str>, limit: usize) -> StoreResult<Vec<Job>>;

@@ -28,6 +28,7 @@ mod events;
 mod fixtures;
 mod forecast;
 mod job_leases;
+mod job_lifecycle;
 mod jobs;
 mod labels;
 mod maintenance;

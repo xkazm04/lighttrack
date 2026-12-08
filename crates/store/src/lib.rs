@@ -12,6 +12,7 @@ pub mod codec;
 pub mod collective;
 pub mod conformance;
 pub mod dataset_import;
+mod job_finish;
 pub mod pricing;
 mod rollup_compat;
 pub mod schema;
@@ -30,15 +31,17 @@ use thiserror::Error;
 use lighttrack_core::{
     scope_matches, Alert, AlertChannel, AlertKind, ApiKey, Benchmark, BenchmarkRun,
     CalibrationRecord, CollectiveEntry, ContributionRecord, CostByDimension, CostEvidence, Dataset,
-    DatasetItem, Delivery, Device, DeviceEligibility, ImportSpec, Job, JobCancel, JobFinish, Label,
-    LabelFilter, LeaseHeld, LimitMetric, LimitRule, LimitScope, LimitStatus, LimitWindow, LlmEvent,
-    MarginPolicy, ModelPriceRow, Project, Prompt, PromptVersion, RedactionStamp, RelayCancel,
-    RelayOutcome, RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule,
-    Score, ThresholdBasis, TokensByDimension, Trace, TraceSummary, UnpricedRow, UseCase,
+    DatasetItem, Delivery, Device, DeviceEligibility, ImportSpec, Job, JobCancel, JobFinish,
+    JobProgress, Label, LabelFilter, LeaseHeld, LimitMetric, LimitRule, LimitScope, LimitStatus,
+    LimitWindow, LlmEvent, MarginPolicy, ModelPriceRow, Project, Prompt, PromptVersion,
+    RedactionStamp, RelayCancel, RelayOutcome, RelaySettle, RelayTask, RevenueEvent, RollupQuery,
+    RollupRow, Rubric, Schedule, Score, ThresholdBasis, TokensByDimension, Trace, TraceSummary,
+    UnpricedRow, UseCase,
 };
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
+pub use job_finish::finish_target;
 pub use schema::fingerprint as schema_fingerprint;
 pub use scope::Scope;
 pub use sqlite::SqliteStore;
@@ -1475,7 +1478,16 @@ pub trait Store: Send + Sync {
     fn cancel_job(&self, _scope: Scope<'_>, _id: &str) -> Result<Option<JobCancel>> {
         Err(StoreError::Unsupported("cancelling a job"))
     }
-    fn update_job_progress(&self, id: &str, progress: &str) -> Result<()>;
+    /// Publish a progress line for a job — **conditioned on the job being live** (`running` or
+    /// `cancelling`) and, when `fence` is given, **still held by this caller**. A refusal is a
+    /// value ([`JobProgress::NotHeld`] / `NoSuchJob`), not a silent success: progress is a write
+    /// about a job the caller believes it holds, and a zombie must not paint its successor's job.
+    fn update_job_progress(
+        &self,
+        id: &str,
+        progress: &str,
+        fence: Option<DateTime<Utc>>,
+    ) -> Result<JobProgress>;
     /// Extend the holder's lease: move `claimed_at` forward, **conditioned on it still being
     /// `fence`** and the job still live. Returns the new `claimed_at` on success, `None` when the
     /// lease is no longer this caller's (expired and reclaimed, requeued, cancelled, finished).
@@ -1498,6 +1510,11 @@ pub trait Store: Send + Sync {
     /// `fence` is the `claimed_at` the caller believes it holds. Pass it from every worker; `None`
     /// is for an operator/administrative finish that is not claiming to be the holder, and even
     /// then a terminal verdict is never overwritten.
+    ///
+    /// `status` must be in [`lighttrack_core::JobStatus`]'s vocabulary and the move legal
+    /// ([`lighttrack_core::JobStatus::finishable_from`]): an illegal one (a `cancelling` job
+    /// re-queued, a claim literal sent as a verdict) is [`JobFinish::IllegalTransition`]. An
+    /// unknown literal is an error — the API rejects it with a 400 before it reaches a store.
     ///
     /// Returns [`JobFinish::NotHeld`] rather than an error when the write is refused, carrying the
     /// status and lease the record actually has, so a slow worker that lost the finish-line race

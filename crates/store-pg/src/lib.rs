@@ -68,8 +68,8 @@ use tokio::runtime::Runtime;
 use lighttrack_core::{
     Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
     ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device, DeviceEligibility,
-    Dimension, Job, JobCancel, JobFinish, Label, LabelFilter, LeaseHeld, LimitRule, LimitScope,
-    LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
+    Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter, LeaseHeld, LimitRule,
+    LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
     RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule, Score,
     TraceSummary, UseCase,
 };
@@ -585,9 +585,14 @@ impl Store for PgStore {
         self.rt
             .block_on(jobs::cancel(&self.pool, scope.project(), id))
     }
-    fn update_job_progress(&self, id: &str, progress: &str) -> Result<()> {
+    fn update_job_progress(
+        &self,
+        id: &str,
+        progress: &str,
+        fence: Option<DateTime<Utc>>,
+    ) -> Result<JobProgress> {
         self.rt
-            .block_on(jobs::update_progress(&self.pool, id, progress))
+            .block_on(jobs::update_progress(&self.pool, id, progress, fence))
     }
     fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
         self.rt.block_on(jobs::renew_lease(&self.pool, id, fence))

@@ -30,6 +30,7 @@ pub mod gen_spend;
 pub mod grounding;
 pub mod job;
 pub mod job_kinds;
+pub mod job_status;
 pub mod label;
 pub mod lease;
 pub mod limits;
@@ -109,6 +110,7 @@ pub use job_kinds::{
     validate_payload, BenchRunPayload, CalibratePayload, ContributePayload, DatasetSamplePayload,
     JudgeSpec, ScoreEventsPayload, ScoreTracesPayload,
 };
+pub use job_status::{finish_refusal, progress_refusal, JobProgress, JobStatus};
 pub use label::{Label, LabelFilter, LabelSubject, MAX_LABEL_DIMENSIONS, MAX_LABEL_TEXT};
 pub use lease::{LeaseFence, LeaseHeld};
 pub use limits::{

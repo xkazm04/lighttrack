@@ -50,7 +50,16 @@ pub(super) fn jobs(store: &dyn Store) -> Result<()> {
     assert!(claimed.attempts >= 1, "claim bumps attempts");
 
     // Our specific job's lifecycle by id (independent of which job claim() returned).
-    store.update_job_progress(&j.id, "50%")?;
+    // The claim is global, so on a shared DB it may have taken another job; progress is only
+    // accepted on a job that is actually ours and running.
+    let own = claimed.id == j.id;
+    let ack =
+        store.update_job_progress(&j.id, "50%", own.then_some(claimed.claimed_at).flatten())?;
+    assert_eq!(
+        ack == lighttrack_core::JobProgress::Recorded,
+        own,
+        "{ack:?}"
+    );
     store.finish_job(&j.id, "done", &json!({ "ok": true }), None, None)?;
     let done = store
         .get_job(Scope::Operator, &j.id)?

@@ -6,7 +6,8 @@ use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
 use lighttrack_core::{
-    Job, JobCancel, JobFinish, JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
+    finish_refusal, progress_refusal, Job, JobCancel, JobFinish, JobProgress,
+    JOB_ERROR_CANCEL_ORPHANED, JOB_ERROR_WORKER_LOST,
 };
 use lighttrack_store::Result;
 
@@ -134,15 +135,28 @@ pub(crate) async fn cancel(
     Ok(existing.map(|status| JobCancel::AlreadyFinished { status }))
 }
 
-pub(crate) async fn update_progress(pool: &PgPool, id: &str, progress: &str) -> Result<()> {
-    sqlx::query("UPDATE jobs SET progress = $2, updated_at = $3 WHERE id = $1")
-        .bind(id.to_string())
-        .bind(progress.to_string())
-        .bind(fmt_ts(Utc::now()))
-        .execute(pool)
-        .await
-        .map_err(pgerr)?;
-    Ok(())
+/// Publish progress: only on a live job (`running`/`cancelling`) and, when a fence is given, only
+/// by its current holder. Zero rows is reported, never swallowed.
+pub(crate) async fn update_progress(
+    pool: &PgPool,
+    id: &str,
+    progress: &str,
+    fence: Option<DateTime<Utc>>,
+) -> Result<JobProgress> {
+    let landed: Option<String> = sqlx::query_scalar(
+        "UPDATE jobs SET progress = $2, updated_at = $3          WHERE id = $1 AND status IN ('running','cancelling')            AND ($4::text IS NULL OR claimed_at = $4)          RETURNING id",
+    )
+    .bind(id.to_string())
+    .bind(progress.to_string())
+    .bind(fmt_ts(Utc::now()))
+    .bind(fence.map(fmt_ts))
+    .fetch_optional(pool)
+    .await
+    .map_err(pgerr)?;
+    if landed.is_some() {
+        return Ok(JobProgress::Recorded);
+    }
+    Ok(progress_refusal(get(pool, None, id).await?.as_ref()))
 }
 
 /// Extend the holder's lease: one conditioned statement moving `claimed_at` forward only where it
@@ -186,36 +200,33 @@ pub(crate) async fn finish(
     error: Option<&str>,
     fence: Option<DateTime<Utc>>,
 ) -> Result<JobFinish> {
+    let to = lighttrack_store::finish_target(status)?;
     let result_s = json_or_null(result)?;
-    // An error means the job RAN and the work failed → it consumes the retry budget (`failures`).
-    // A clean finish, including a cancellation, never does.
-    let landed: Option<String> = sqlx::query_scalar(
-        "UPDATE jobs SET status = $2, result = $3, error = $4, updated_at = $5, \
-                failures = failures + (CASE WHEN $4::text IS NULL THEN 0 ELSE 1 END) \
-         WHERE id = $1 \
-           AND status NOT IN ('done','failed','cancelled') \
-           AND ($6::text IS NULL OR claimed_at = $6) \
-         RETURNING id",
-    )
-    .bind(id.to_string())
-    .bind(status.to_string())
-    .bind(result_s)
-    .bind(error.map(str::to_string))
-    .bind(fmt_ts(Utc::now()))
-    .bind(fence.map(fmt_ts))
-    .fetch_optional(pool)
-    .await
-    .map_err(pgerr)?;
-    if landed.is_some() {
-        return Ok(JobFinish::Finished);
+    // The legal source set is in the WHERE, so the transition is checked in the statement that makes
+    // it. `None` = nothing may finish into this status (a claim/cancel literal): straight to refusal.
+    if let Some(from) = to.finishable_from_sql() {
+        // An error means the job RAN and the work failed -> it consumes the retry budget
+        // (`failures`). A clean finish, including a cancellation, never does.
+        let landed: Option<String> = sqlx::query_scalar(&format!(
+            "UPDATE jobs SET status = $2, result = $3, error = $4, updated_at = $5,                     failures = failures + (CASE WHEN $4::text IS NULL THEN 0 ELSE 1 END)              WHERE id = $1 AND status IN ({from})                AND ($6::text IS NULL OR claimed_at = $6)              RETURNING id"
+        ))
+        .bind(id.to_string())
+        .bind(status.to_string())
+        .bind(result_s)
+        .bind(error.map(str::to_string))
+        .bind(fmt_ts(Utc::now()))
+        .bind(fence.map(fmt_ts))
+        .fetch_optional(pool)
+        .await
+        .map_err(pgerr)?;
+        if landed.is_some() {
+            return Ok(JobFinish::Finished);
+        }
     }
     // Refused: report what the record actually holds now, so the loser can name what beat it
     // instead of reporting a bare failure.
     Ok(match get(pool, None, id).await? {
-        Some(j) => JobFinish::NotHeld {
-            status: j.status,
-            claimed_at: j.claimed_at,
-        },
+        Some(j) => finish_refusal(&j, to, fence),
         None => JobFinish::NoSuchJob,
     })
 }
