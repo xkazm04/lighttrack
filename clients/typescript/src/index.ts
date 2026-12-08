@@ -6,6 +6,9 @@
  * global `fetch` (Node 18+ / browsers); zero runtime dependencies. A send that fails is reported via
  * `console.warn` (rate-limited; `LIGHTTRACK_QUIET=1` to silence) rather than vanishing.
  *
+ * BROWSERS: any API key shipped to a browser is public. Use an ingest-only key (`scopes:
+ * ["ingest"]`) there, or send from your server; see `LightTrackConfig.apiKey` and the README.
+ *
  *   import { LightTrack } from "lighttrack-client";
  *   const lt = new LightTrack();                  // LIGHTTRACK_URL + LIGHTTRACK_KEY from env (Node)
  *   const resp = await openai.chat.completions.create(...);
@@ -22,6 +25,7 @@ import {
   META_ERROR_STATUS, META_ERROR_TYPE, META_PROVIDER, META_USAGE_UNREPORTED,
   errorFacts, normProvider, originalProvider, usageBlock,
 } from "./normalize.ts";
+import { warnIfBrowserKey } from "./browser_key.ts";
 import { PII_RULES } from "./pii.ts";
 
 export type ProviderName = "openai" | "anthropic" | "google" | (string & {});
@@ -63,7 +67,20 @@ export interface TrackOptions {
 
 export interface LightTrackConfig {
   baseUrl?: string;
+  /**
+   * The project API key. **Any key shipped to a browser is public**: every visitor can read it from
+   * the page source or the network tab. A project key can write events, enqueue relay tasks and
+   * (unless minted narrower) read the project's stored prompts and completions back. For browser
+   * use mint an ingest-only key — `POST /v1/projects/:id/keys {"scopes": ["ingest"]}` or
+   * `lt keys create --scope ingest` — which can write events and enqueue relay tasks but cannot read
+   * stored data or change configuration; otherwise send from your server. A key configured in a
+   * detectable browser context prints one `console.warn` per page load (see `browserKeyWarning`).
+   */
   apiKey?: string;
+  /** Set `false` to silence the one-time browser-key warning once the key is deliberately
+   * ingest-only. Deliberately NOT governed by `quiet`: a security warning should not disappear with
+   * the routine send diagnostics. */
+  browserKeyWarning?: boolean;
   project?: string;
   source?: string;
   tags?: string[];
@@ -406,6 +423,7 @@ export class LightTrack {
   constructor(cfg: LightTrackConfig = {}) {
     this.baseUrl = (cfg.baseUrl ?? env("LIGHTTRACK_URL") ?? DEFAULT_URL).replace(/\/+$/, "");
     this.apiKey = cfg.apiKey ?? env("LIGHTTRACK_KEY");
+    warnIfBrowserKey(this.apiKey, cfg.browserKeyWarning);
     this.project = cfg.project ?? env("LIGHTTRACK_PROJECT");
     this.source = cfg.source;
     this.defaultTags = cfg.tags ?? [];
@@ -897,6 +915,9 @@ export function errorOpts(error: unknown): { errorType: string; errorStatus?: nu
 
 // Provider spelling, measured-usage and error facts (see normalize.ts).
 export { PROVIDER_ALIASES, errorFacts, normProvider, originalProvider, usageBlock } from "./normalize.ts";
+
+// The one-time "a key in a browser is public" warning (see browser_key.ts).
+export { BROWSER_KEY_MESSAGE, isBrowserContext, warnIfBrowserKey } from "./browser_key.ts";
 
 // Rate-limited failure reporting (see diagnostics.ts) — exported so a host app can inspect or reuse it.
 export { Diagnostics, diagnosticKind, noProjectMessage, sendFailureMessage } from "./diagnostics.ts";

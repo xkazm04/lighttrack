@@ -21,6 +21,38 @@ npm run build    # emits dist/ (ESM + types)
 You can also vendor `src/index.ts` directly. Node 22.18+/23+/24 runs the `.ts` sources without a build
 step (type stripping): `node example.ts`.
 
+## Browser use: any key you ship is public
+
+This client runs in browsers, but a browser cannot keep a secret: every visitor can read an API key out
+of your page source or the network tab. So treat a browser-held key as published. What a leaked
+**project key** can do depends on its scopes (`crates/api/src/auth_scopes.rs`; three capabilities,
+not RBAC):
+
+| Scope | Lets the key |
+|---|---|
+| `ingest` | write events (`/v1/events`, batch, OTLP) **and enqueue relay tasks** (`POST /v1/relay/tasks`, which a device then runs) |
+| `read` | read the project's stored data back: prompts, completions, scores, relay task status, `/v1/limits/status` |
+| `manage` | configure the project: limits, prompts, benchmarks, datasets, rubrics |
+
+A key minted before scopes existed reads as `["ingest","read"]`, i.e. it can read every stored prompt
+and completion. **An ingest-only key exists; use it for any browser:**
+
+```bash
+lt keys create --scope ingest                       # or
+POST /v1/projects/:id/keys {"scopes": ["ingest"]}
+```
+
+Even that key can still write junk events into the project (and spend its ingest budget) and enqueue
+relay tasks, so rotate it if abused (`POST /v1/projects/:id/keys/:kid/rotate`) and prefer sending from
+your server where you can. Because an ingest-only key cannot read, `refreshLimits()`,
+`getRelayTask()` and `waitRelayTask()` with it are refused (403): admission then runs only on what
+ingest responses carry, and the failed refresh is reported rather than silent.
+
+The client prints one `console.warn` per page load when it finds an API key in a detectable browser
+context (a page with a `document`, or a web worker). It is a nudge, not a refusal. Silence it with
+`new LightTrack({ browserKeyWarning: false })` once the key is deliberately ingest-only (`quiet` does
+not silence it; a security warning should not vanish with the routine send diagnostics).
+
 ## Configure
 
 **Where do my events land?** Every event is attributed to a project. A **project key** pins it
