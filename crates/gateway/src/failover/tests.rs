@@ -194,20 +194,62 @@ fn a_success_clears_an_earlier_hold_and_a_simulated_limit_never_calls_the_seat()
     };
     let r = run.run(&chain(), &prompt());
     assert!(r.fell_back());
-    assert_eq!(cooldowns.snapshot().len(), 1);
-    // Only codex was actually called: the simulation short-circuits the seat.
+    // Only codex was actually called: the simulation short-circuits the seat, and the drill is
+    // scoped to its own request: no hold is left behind for live traffic.
     assert_eq!(gen.calls.lock().unwrap().as_slice(), ["codex/gpt-5.5"]);
+    assert_eq!(cooldowns.snapshot().len(), 0);
 
-    cooldowns.clear("anthropic");
     let run = ChainRun {
         simulate_exhausted: None,
         ..run
     };
     let r = run.run(&chain(), &prompt());
     assert!(!r.fell_back());
-    assert_eq!(cooldowns.snapshot().len(), 0);
     let rep = report(&r);
     assert_eq!(rep[0]["outcome"], "served");
+}
+
+/// A hold is on the seat, not the provider string: exhausting `codex` also holds `openai/...`
+/// (same OpenAI seat), and leaves a different lab's seat alone.
+#[test]
+fn a_hold_covers_every_provider_on_the_same_seat() {
+    let gen = Script::new(vec![
+        ("codex", Err(limit())),
+        ("anthropic", Ok("from claude")),
+        ("anthropic", Ok("from claude again")),
+    ]);
+    let cooldowns = Cooldowns::default();
+    let run = ChainRun {
+        gen: &gen,
+        cooldowns: &cooldowns,
+        default_hold: Duration::from_secs(300),
+        simulate_exhausted: None,
+    };
+    let codex_first = vec![
+        Target::parse("codex/gpt-5.5").unwrap(),
+        Target::parse("anthropic/claude-sonnet-5").unwrap(),
+    ];
+    assert!(run.run(&codex_first, &prompt()).fell_back());
+
+    let openai_first = vec![
+        Target::parse("openai/gpt-5.5").unwrap(),
+        Target::parse("anthropic/claude-sonnet-5").unwrap(),
+    ];
+    let r = run.run(&openai_first, &prompt());
+    assert!(matches!(
+        r.attempts[0].kind,
+        AttemptKind::SkippedCooling { .. }
+    ));
+    assert_eq!(r.served, Some(1));
+    // openai/ was never called: the hold earned on codex covered it.
+    assert_eq!(
+        gen.calls.lock().unwrap().as_slice(),
+        [
+            "codex/gpt-5.5",
+            "anthropic/claude-sonnet-5",
+            "anthropic/claude-sonnet-5"
+        ]
+    );
 }
 
 fn refused(kind: lighttrack_engine::Refusal) -> EngineError {

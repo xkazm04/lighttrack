@@ -107,7 +107,8 @@ impl ChainRun<'_> {
     pub fn run(&self, chain: &[Target], req: &ChatRequest) -> ChainResult {
         let mut attempts = Vec::with_capacity(chain.len());
         for target in chain {
-            if let Some(remaining_secs) = self.cooldowns.remaining(&target.provider) {
+            let seat = target.seat_key();
+            if let Some(remaining_secs) = self.cooldowns.remaining(&seat) {
                 attempts.push(Attempt {
                     target: target.clone(),
                     latency_ms: 0,
@@ -116,7 +117,8 @@ impl ChainRun<'_> {
                 continue;
             }
             let started = Instant::now();
-            let result = if self.simulate_exhausted == Some(target.provider.as_str()) {
+            let simulated = self.simulate_exhausted == Some(target.provider.as_str());
+            let result = if simulated {
                 Err(EngineError::RateLimited {
                     who: format!("{} (simulated)", target.provider),
                     retry_after: None,
@@ -127,7 +129,7 @@ impl ChainRun<'_> {
             let latency_ms = started.elapsed().as_millis() as u64;
             match result {
                 Ok(outcome) => {
-                    self.cooldowns.clear(&target.provider);
+                    self.cooldowns.clear(&seat);
                     attempts.push(Attempt {
                         target: target.clone(),
                         latency_ms,
@@ -138,8 +140,10 @@ impl ChainRun<'_> {
                 }
                 Err(err) => {
                     let verdict = classify(&err, self.default_hold);
-                    if let Verdict::Exhausted(hold) = verdict {
-                        self.cooldowns.mark(&target.provider, hold);
+                    // A drill's pretend limit is scoped to this request: holding the seat would
+                    // divert real traffic for a window that never existed.
+                    if let (Verdict::Exhausted(hold), false) = (&verdict, simulated) {
+                        self.cooldowns.mark(&seat, *hold);
                     }
                     let stop = verdict == Verdict::Terminal;
                     attempts.push(Attempt {

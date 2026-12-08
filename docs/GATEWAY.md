@@ -73,7 +73,7 @@ Each failure is classified by what it says about the **seat**, not the call:
 
 | Verdict | When | What happens |
 |---|---|---|
-| `exhausted` | a 429, a CLI stderr naming a usage limit or a logged-out session, an auth failure, a stated wait longer than the budget | next target, **and the seat is held out** for `cooldown_secs` (or the provider's stated retry-after) — later calls skip it (`skipped_cooling`) until the hold expires or a call succeeds |
+| `exhausted` | a 429, a CLI stderr naming a usage limit or a logged-out session, an auth failure, a stated wait longer than the budget | next target, **and the seat is held out** for `cooldown_secs` (or the provider's stated retry-after) — later calls skip it (`skipped_cooling`) until the hold expires or a call succeeds. The hold is keyed on the *seat* (the same notion as the same-seat config check): exhausting `codex` also holds `openai/...`. A `X-LightTrack-Simulate` drill is scoped to its own request and never leaves a hold |
 | `refused` | the target cannot run as configured: an effort its adapter cannot express, a missing API key, no adapter for the provider | next target, no hold — the seat is unconfigured, not spent |
 | `transient` | 5xx, timeout, transport, empty completion, a crashed child | next target, no hold |
 | `terminal` | a rejected schema, an unparseable envelope, a bad posture, a refusal of the request's own contract (tools sent to a single-prompt provider) | stop — another seat would fail the same way, and trying it would spend a second seat on one bad request |

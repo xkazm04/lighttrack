@@ -28,7 +28,7 @@ async fn health(State(st): State<AppState>) -> Json<Value> {
         .cooldowns
         .snapshot()
         .into_iter()
-        .map(|(p, secs)| json!({ "provider": p, "remaining_secs": secs }))
+        .map(|(p, secs)| json!({ "seat": p, "provider": p, "remaining_secs": secs }))
         .collect();
     Json(json!({
         "ok": true,

@@ -52,6 +52,20 @@ impl Target {
         family_of(&self.provider)
     }
 
+    /// The identity a cooldown is held under: the same notion as [`Target::same_seat`], so a hold
+    /// earned on `codex` also holds `openai/...` (one OpenAI seat), while two unclassified
+    /// providers stay two seats and are keyed by their own id.
+    pub fn seat_key(&self) -> String {
+        match self.family() {
+            ProviderFamily::OpenAi => "openai".into(),
+            ProviderFamily::Anthropic => "anthropic".into(),
+            ProviderFamily::Google => "google".into(),
+            ProviderFamily::Mistral => "mistral".into(),
+            ProviderFamily::Meta => "meta".into(),
+            ProviderFamily::Other => self.provider.clone(),
+        }
+    }
+
     /// A fallback earns its place only when it is metered apart from what it replaces.
     pub fn same_seat(&self, other: &Target) -> bool {
         if self.provider == other.provider {
@@ -90,5 +104,29 @@ mod tests {
         assert_eq!(codex.family(), ProviderFamily::OpenAi);
         assert!(codex.same_seat(&openai));
         assert!(!codex.same_seat(&claude));
+    }
+
+    #[test]
+    fn seat_key_agrees_with_same_seat() {
+        let t = |s: &str| Target::parse(s).unwrap();
+        let all = [
+            t("codex/gpt-5.5"),
+            t("openai/gpt-5.5"),
+            t("anthropic/claude-sonnet-5"),
+            t("mystery-a/m"),
+            t("mystery-b/m"),
+            t("mystery-a/other"),
+        ];
+        for a in &all {
+            for b in &all {
+                assert_eq!(
+                    a.seat_key() == b.seat_key(),
+                    a.same_seat(b),
+                    "{} vs {}",
+                    a.spec(),
+                    b.spec()
+                );
+            }
+        }
     }
 }
