@@ -136,7 +136,7 @@ fn score_events(
     ctl.note("scoring recent events");
     // `interval = 0` is the whole adaptation: one cycle, then return. The daemon loop this
     // replaces is now the schedule row that enqueued this job.
-    score::score_recent(
+    let stats = score::score_cycles(
         cli,
         http,
         engine,
@@ -147,7 +147,9 @@ fn score_events(
         0,
         cli.jobs,
     )?;
-    Ok(json!({ "kind": "score_events", "project": p.project, "limit": p.limit }))
+    Ok(json!({
+        "kind": "score_events", "project": p.project, "limit": p.limit, "result": stats.to_json(),
+    }))
 }
 
 fn score_traces(
@@ -182,8 +184,8 @@ fn score_traces(
         once: true,
         jobs: cli.jobs,
     };
-    score_traces::run(cli, http, &eng, &params)?;
-    Ok(json!({ "kind": "score_traces", "project": p.project }))
+    let stats = score_traces::run_stats(cli, http, &eng, &params)?;
+    Ok(json!({ "kind": "score_traces", "project": p.project, "result": stats.to_json() }))
 }
 
 fn dataset_sample(

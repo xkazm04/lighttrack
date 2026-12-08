@@ -25,11 +25,12 @@ use chrono::{SecondsFormat, Utc};
 use serde_json::{json, Value};
 
 use lighttrack_core::TraceSummary;
-use lighttrack_engine::EngineConfig;
+use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
 use crate::cli::Cli;
+use crate::cycle::{CycleStats, RetryLedger, MAX_ATTEMPTS};
 use crate::http::{get, get_paged, post};
-use crate::judge_spec::{Judge, Verdict};
+use crate::judge_spec::{Judge, JudgeFailure, Verdict};
 use crate::util::{parallel_map, short, value_to_text};
 
 /// Everything one `score-traces` invocation needs (borrows the parsed CLI strings).
@@ -59,6 +60,18 @@ pub(crate) fn run(
     engine: &EngineConfig,
     p: &Params,
 ) -> Result<()> {
+    run_stats(cli, http, engine, p).map(|_| ())
+}
+
+/// [`run`] returning the last cycle's counts (the only one, for `--once`), so a queue job can
+/// report them. A one-shot cycle that had work and scored none of it is an error; the daemon logs
+/// the same condition loudly and carries on.
+pub(crate) fn run_stats(
+    cli: &Cli,
+    http: &reqwest::blocking::Client,
+    engine: &EngineConfig,
+    p: &Params,
+) -> Result<CycleStats> {
     let judge = Judge::resolve(cli, http, p.rubric_text, p.rubric_id)?;
     let daemon = p.interval > 0 && !p.once;
     if daemon {
@@ -67,9 +80,20 @@ pub(crate) fn run(
             p.project, p.interval, p.settle_secs, p.sample_every, p.errors_always, engine.model
         );
     }
+    let mut ledger = RetryLedger::default();
+    let mut last = CycleStats::default();
     loop {
-        match run_cycle(cli, http, engine, p, &judge) {
-            Ok(n) => println!("cycle: scored {n} trace(s)"),
+        match run_cycle(cli, http, engine, p, &judge, &mut ledger) {
+            Ok(st) => {
+                println!("{}", st.summary());
+                if st.scored_nothing_with_work() {
+                    if !daemon {
+                        return Err(st.failure_error());
+                    }
+                    eprintln!("ERROR: {}", st.failure_error());
+                }
+                last = st;
+            }
             // A backend that doesn't serve traces (HTTP 501 `unsupported`) is not transient: every
             // future cycle fails identically. Say so once and stop, instead of logging the same
             // error every interval forever.
@@ -90,7 +114,7 @@ pub(crate) fn run(
         }
         std::thread::sleep(Duration::from_secs(p.interval));
     }
-    Ok(())
+    Ok(last)
 }
 
 /// Whether a cycle failed because the store has no trace surface at all — the API's 501
@@ -107,8 +131,10 @@ fn run_cycle(
     engine: &EngineConfig,
     p: &Params,
     judge: &Judge,
-) -> Result<usize> {
+    ledger: &mut RetryLedger,
+) -> Result<CycleStats> {
     let label = judge.label();
+    let mut stats = CycleStats::default();
     // Traces whose newest event is older than the settle window count as completed.
     let cutoff = (Utc::now() - chrono::Duration::seconds(p.settle_secs))
         .to_rfc3339_opts(SecondsFormat::Nanos, true);
@@ -117,7 +143,22 @@ fn run_cycle(
     // this rubric, and whose root span carries an output to judge).
     let mut eligible: Vec<Eligible> = Vec::new();
     for ts in collect_sampled(cli, http, p, &cutoff)? {
-        let detail: Value = get(cli, http, &format!("/v1/traces/{}", ts.trace_id))?;
+        if !ledger.allows(&ts.trace_id) {
+            stats.capped += 1;
+            continue;
+        }
+        // One unreadable trace is that trace's problem, not the cycle's: skip it, count it, go on.
+        let detail: Value = match get(cli, http, &format!("/v1/traces/{}", ts.trace_id)) {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!(
+                    "  ! trace {} skipped — detail fetch failed: {e:#}",
+                    short(&ts.trace_id)
+                );
+                stats.fetch_failed += 1;
+                continue;
+            }
+        };
         let root = detail.pointer("/spans/0/event");
         let root_id = root
             .and_then(|e| e.get("id"))
@@ -150,22 +191,24 @@ fn run_cycle(
     }
 
     // Judge concurrently (unbudgeted, read-only); post in fetch order so output is deterministic.
-    let judged: Vec<Result<Verdict>> = parallel_map(eligible.len(), p.jobs, |i| {
-        judge.judge(engine, &eligible[i].input, &eligible[i].output)
-    });
-    let mut scored = 0usize;
-    let mut failed = 0usize;
+    let judged: Vec<std::result::Result<Verdict, JudgeFailure>> =
+        parallel_map(eligible.len(), p.jobs, |i| {
+            judge.judge(engine, &eligible[i].input, &eligible[i].output)
+        });
     for (i, verdict) in judged.into_iter().enumerate() {
         let e = &eligible[i];
         // One bad verdict used to discard every other verdict this cycle had already paid for.
         let v = match verdict {
             Ok(v) => v,
-            Err(err) => {
+            Err(f) => {
                 eprintln!(
-                    "  ! trace {} skipped — judge failed: {err:#}",
-                    short(&e.trace_id)
+                    "  ! trace {} skipped — judge failed: {:#}",
+                    short(&e.trace_id),
+                    f.error
                 );
-                failed += 1;
+                stats.judge_failed += 1;
+                stats.failed_spend.add(&f.spend);
+                note_failure(ledger, &e.trace_id);
                 continue;
             }
         };
@@ -186,10 +229,12 @@ fn run_cycle(
                 "  ! trace {} verdict not persisted — score post failed: {err:#}",
                 short(&e.trace_id)
             );
-            failed += 1;
+            stats.post_failed += 1;
+            note_failure(ledger, &e.trace_id);
             continue;
         }
-        scored += 1;
+        ledger.succeeded(&e.trace_id);
+        stats.scored += 1;
         println!(
             "  - trace {} score={:.2}/{:.0} pass={} :: {}",
             short(&e.trace_id),
@@ -199,10 +244,21 @@ fn run_cycle(
             v.reasoning.chars().take(80).collect::<String>()
         );
     }
-    if failed > 0 {
-        eprintln!("  {failed} trace(s) not scored this cycle (see above)");
+    if stats.failed_spend.tokens() > 0 || stats.failed_spend.cost_usd.is_some() {
+        let (jp, jm) = parse_judge_spec(&engine.model);
+        stats.price(&crate::bench::fetch_prices(cli, http), &jp, &jm);
     }
-    Ok(scored)
+    Ok(stats)
+}
+
+/// Record a failure against the ledger and say so when it is the one that sets the trace aside.
+fn note_failure(ledger: &mut RetryLedger, id: &str) {
+    if ledger.failed(id) {
+        eprintln!(
+            "  ! trace {} failed {MAX_ATTEMPTS} times — set aside until this process restarts",
+            short(id)
+        );
+    }
 }
 
 /// Walk settled traces newest-ended-first through the keyset window, cheap-filtering (already-scored

@@ -24,6 +24,7 @@ mod calibration_post;
 mod case_spend;
 mod cli;
 mod compare;
+mod cycle;
 mod dataset;
 mod dataset_import;
 mod dispatch;

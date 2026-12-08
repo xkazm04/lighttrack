@@ -11,8 +11,8 @@ use anyhow::{bail, Context, Result};
 
 use lighttrack_core::{Rubric, ScoreDetail, ScoreKind};
 use lighttrack_engine::{
-    build_freeform_prompt, parse_judge_spec, run_freeform_judge, run_rubric_judge, EngineConfig,
-    FreeformContract,
+    build_freeform_prompt, parse_judge_spec, run_freeform_judge_accounted,
+    run_rubric_judge_accounted, EngineConfig, Failed, FreeformContract, Spend,
 };
 
 use crate::cli::Cli;
@@ -39,6 +39,21 @@ pub(crate) struct Verdict {
     /// Per-dimension provenance (D11). Posted by the event/ad-hoc scorers; the trace door stamps its
     /// own coverage instead, so `score-traces` does not send it.
     pub detail: ScoreDetail,
+}
+
+/// A judge call that produced no verdict, with what the attempt cost.
+pub(crate) struct JudgeFailure {
+    pub error: anyhow::Error,
+    pub spend: Spend,
+}
+
+impl JudgeFailure {
+    fn of(f: Failed, what: &'static str) -> Self {
+        JudgeFailure {
+            error: anyhow::Error::new(f.error).context(what),
+            spend: f.spend,
+        }
+    }
 }
 
 impl Judge {
@@ -96,13 +111,14 @@ impl Judge {
         }
     }
 
-    /// Judge one input/output pair under this contract.
+    /// Judge one input/output pair under this contract. A failure keeps the spend of the calls it
+    /// made (a paid-for failure is still paid for), so online scoring can account for it.
     pub(crate) fn judge(
         &self,
         engine: &EngineConfig,
         input: &str,
         output: &str,
-    ) -> Result<Verdict> {
+    ) -> std::result::Result<Verdict, JudgeFailure> {
         let (jp, jm) = parse_judge_spec(&engine.model);
         match self {
             Judge::Freeform(c) => {
@@ -110,8 +126,8 @@ impl Judge {
                 // The *builder* is the one the benchmark uses, so a judge calibrated on labelled
                 // cases and a judge scoring production read the same instruction text.
                 let prompt = build_freeform_prompt(c, input, None, output);
-                let o = run_freeform_judge(engine, &jp, &jm, c, &prompt, 1, 1)
-                    .context("judge failed")?;
+                let o = run_freeform_judge_accounted(engine, &jp, &jm, c, &prompt, 1, 1)
+                    .map_err(|f| JudgeFailure::of(f, "judge failed"))?;
                 Ok(Verdict {
                     value: o.verdict.score,
                     max: o.verdict.max,
@@ -125,8 +141,8 @@ impl Judge {
                 })
             }
             Judge::Structured(r) => {
-                let o = run_rubric_judge(engine, &jp, &jm, r, input, None, output, 1, 1)
-                    .context("rubric judge failed")?;
+                let o = run_rubric_judge_accounted(engine, &jp, &jm, r, input, None, output, 1, 1)
+                    .map_err(|f| JudgeFailure::of(f, "rubric judge failed"))?;
                 let detail = rubric_detail(&o);
                 Ok(Verdict {
                     value: o.overall,
