@@ -6,13 +6,16 @@
 /// Translate a client error string into agent-facing guidance + the preserved original.
 pub(crate) fn map_error(raw: &str) -> String {
     match parse_http(raw) {
-        // The prompt-registry promotion gate returns 409 with a "promotion blocked: …" body. Lead
-        // with a plain-language verdict so an agent reads it as a decision, not a transport failure.
-        Some((409, body)) if body.contains("promotion blocked") => format!(
-            "error: promotion blocked by the benchmark regression gate — the linked benchmark's latest \
-             mean is below its baseline (or it has no scored run yet). Re-run the benchmark and re-check, \
-             or promote with force=true to override intentionally.\n\n{body}"
-        ),
+        // The prompt-registry promotion gate returns 409 with a "promotion blocked: …" body naming
+        // the actual refusal. The reason is the API's, carried verbatim; the headline asserts no
+        // cause of its own (the gate has several: regression, unscored, wrong version, incomplete,
+        // incomparable baseline) and only the hint beneath it is keyed on which one fired.
+        Some((409, body)) if body.contains("promotion blocked") => {
+            let hint = promotion_hint(body)
+                .map(|h| format!("\n\nnext step: {h}"))
+                .unwrap_or_default();
+            format!("error: promotion refused by the registry gate (HTTP 409)\n\n{body}{hint}")
+        }
         Some((code, body)) => match guidance(code) {
             // 429 and other 4xx already carry a human-facing body (the breach details / bad-request
             // message); show it without inventing guidance that might contradict it.
@@ -20,6 +23,27 @@ pub(crate) fn map_error(raw: &str) -> String {
             Some(g) => format!("error: {g}\n\n{body}"),
         },
         None => format!("error: {raw}"),
+    }
+}
+
+/// Guidance keyed on the refusal family the API named. `None` for an unrecognised reason: the
+/// body already says it, and an invented hint could contradict a refusal added later.
+fn promotion_hint(body: &str) -> Option<&'static str> {
+    // Order matters: the more specific phrases first.
+    if body.contains("baseline not comparable") || body.contains("not comparable") {
+        Some("the stored baseline cannot be compared with this run; re-run the benchmark against a frozen dataset with the same judge and rubric, or re-baseline.")
+    } else if body.contains("generated with prompt version")
+        || body.contains("resolved_prompt_version")
+    {
+        Some("the run did not exercise the version being promoted; re-run the benchmark for that version with a worker that resolves prompt refs.")
+    } else if body.contains("is incomplete") {
+        Some("the run stopped early; re-run the benchmark to completion.")
+    } else if body.contains("no scored run") || body.contains("no run that scored") {
+        Some("run the linked benchmark for this version, then retry the promotion.")
+    } else if body.contains("regressed") || body.contains("significantly below") {
+        Some("improve the version and re-run the benchmark, or re-check the baseline.")
+    } else {
+        None
     }
 }
 
@@ -98,7 +122,7 @@ mod tests {
         let body = "{\"error\":{\"message\":\"promotion blocked: benchmark mean 0.720 regressed below baseline 0.800 (pass force=true to override)\"}}";
         let out = map_error(&format!("HTTP 409: {body}"));
         assert!(
-            out.contains("promotion blocked by the benchmark regression gate"),
+            out.contains("promotion refused by the registry gate"),
             "{out}"
         );
         assert!(out.contains("force=true"));
@@ -106,6 +130,40 @@ mod tests {
             out.contains("regressed below baseline 0.800"),
             "original body preserved: {out}"
         );
+    }
+
+    /// One case per refusal family in `crates/api/src/prompts_gate.rs`: the API's reason survives
+    /// verbatim and no hand-written cause (the old "latest mean is below its baseline") is added.
+    #[test]
+    fn every_refusal_family_carries_its_own_reason() {
+        let cases = [
+            ("promotion blocked: the linked benchmark has no run that scored version 3 yet (run it before promoting, or pass force=true)", "run the linked benchmark"),
+            ("promotion blocked: the benchmark run backing this promotion generated with prompt version 2, not the version 3 being promoted", "did not exercise the version"),
+            ("promotion blocked: the benchmark run backing this promotion reports no `resolved_prompt_version`, so it never fetched", "did not exercise the version"),
+            ("promotion blocked: linked benchmark has no scored run yet (run it before promoting, or pass force=true)", "run the linked benchmark"),
+            ("promotion blocked: the benchmark run that scored this version reported status 'regressed' (mean 0.700 vs baseline 0.800)", "improve the version"),
+            ("promotion blocked: the benchmark run that scored this version is incomplete (cancelled) — its mean 0.900 covers only", "run stopped early"),
+            ("promotion blocked: benchmark mean 0.700 (95% CI upper 0.750) is significantly below baseline 0.800", "improve the version"),
+            ("promotion blocked: baseline not comparable: dataset is not frozen (pass force=true to override)", "frozen dataset"),
+        ];
+        for (reason, hint) in cases {
+            let body = format!("{{\"error\":{{\"message\":\"{reason}\"}}}}");
+            let out = map_error(&format!("HTTP 409: {body}"));
+            assert!(out.contains(reason), "reason verbatim: {out}");
+            assert!(out.contains(hint), "hint {hint:?} for {reason}: {out}");
+            assert!(
+                !out.contains("latest mean is below its baseline"),
+                "no invented cause: {out}"
+            );
+        }
+    }
+
+    #[test]
+    fn unrecognised_promotion_reason_gets_no_invented_hint() {
+        let out =
+            map_error("HTTP 409: {\"error\":{\"message\":\"promotion blocked: something new\"}}");
+        assert!(out.contains("something new"));
+        assert!(!out.contains("next step"), "{out}");
     }
 
     #[test]
