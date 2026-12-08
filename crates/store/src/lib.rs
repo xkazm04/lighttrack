@@ -1260,49 +1260,23 @@ pub trait Store: Send + Sync {
     /// re-judges events (burning paid judge calls) or skips new ones, so every backend implements it
     /// and the conformance suite pins it. Backed by `idx_scores_event`.
     fn scored_event_ids(&self, scope: Scope<'_>, event_ids: &[String]) -> Result<Vec<String>>;
-    /// Recent events (newest first, optionally project-scoped) that do **not** yet have a score — the
-    /// online scorer's work list. The default fetches a page via [`Store::list_events`] and removes the
-    /// scored ones via [`Store::scored_event_ids`], which is correct and bounded on every backend (it
-    /// reads scores only for the page's ids, unlike the old client-side top-1000 anti-join that
-    /// silently re-judged once a project passed 1000 scores). SQL backends may override with a single
-    /// `LEFT JOIN scores ... WHERE s.id IS NULL` for one round-trip.
+    /// Events (newest first, optionally project-scoped) that do **not** yet have a score - the online
+    /// scorer's work list. `limit` counts *unscored* events: an implementation must filter before it
+    /// limits (an anti-join), because reading the newest `limit` events and dropping the scored ones
+    /// afterwards answers "nothing to do" whenever the newest page is fully scored, and the scorer
+    /// reads an empty list as done. There is deliberately no default that does that: every backend
+    /// implements this, or refuses with [`StoreError::Unsupported`].
     ///
     /// `prompt` narrows the work list to events carrying that `metadata.prompt` tag (M23), which is
-    /// what lets the online scorer put its paid judge calls on **canary** traffic first: a fresh
-    /// version has minutes of traffic against production's days, so an unprioritized scorer spends
-    /// its budget re-judging the version nobody is asking a question about. `None` is the unchanged
-    /// whole-project work list.
+    /// what lets the online scorer put its paid judge calls on **canary** traffic first. `None` is the
+    /// unchanged whole-project work list.
     fn list_unscored_events(
         &self,
-        project: Scope<'_>,
-        prompt: Option<&str>,
-        limit: usize,
+        _project: Scope<'_>,
+        _prompt: Option<&str>,
+        _limit: usize,
     ) -> Result<Vec<LlmEvent>> {
-        // The default over-fetches when narrowing, because the page is filtered after it is read:
-        // asking for `limit` tagged events out of a mixed stream otherwise returns almost none.
-        let fetch = if prompt.is_some() {
-            limit.saturating_mul(10).min(2000).max(limit)
-        } else {
-            limit
-        };
-        let events = self.list_events(project, fetch)?;
-        let events: Vec<LlmEvent> = match prompt {
-            None => events,
-            Some(tag) => events
-                .into_iter()
-                .filter(|e| e.metadata.get("prompt").and_then(Value::as_str) == Some(tag))
-                .collect(),
-        };
-        let ids: Vec<String> = events.iter().map(|e| e.id.clone()).collect();
-        let scored: std::collections::HashSet<String> = self
-            .scored_event_ids(Scope::Operator, &ids)?
-            .into_iter()
-            .collect();
-        Ok(events
-            .into_iter()
-            .filter(|e| !scored.contains(&e.id))
-            .take(limit)
-            .collect())
+        Err(StoreError::Unsupported("list_unscored_events"))
     }
 
     // --- traces: roll events sharing a trace_id into one end-to-end view ---

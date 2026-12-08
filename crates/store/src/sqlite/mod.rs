@@ -42,6 +42,7 @@ mod schedules;
 mod schema;
 mod score_summary;
 mod scores;
+mod unscored;
 mod usage_cache;
 mod use_cases;
 
@@ -599,6 +600,17 @@ impl Store for SqliteStore {
     fn scored_event_ids(&self, scope: Scope<'_>, event_ids: &[String]) -> Result<Vec<String>> {
         self.read_op(DbOp::ScoresRead, |c| {
             scores::scored_event_ids(c, scope.project(), event_ids)
+        })
+    }
+    fn list_unscored_events(
+        &self,
+        project: Scope<'_>,
+        prompt: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<LlmEvent>> {
+        let project = project.project();
+        self.read_op(DbOp::EventsRead, |c| {
+            unscored::list_unscored(c, project, prompt, limit)
         })
     }
     /// Verdicts grouped by a value on the joined event row (M23) — the served-version quality

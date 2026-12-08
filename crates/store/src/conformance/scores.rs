@@ -68,6 +68,7 @@ pub(super) fn scores(store: &dyn Store, pid: &str) -> Result<()> {
         !unscored.iter().any(|e| e.id == scored_ev.id),
         "scored event is excluded from the work list",
     );
+    super::unscored::unscored_beyond_the_newest_page(store)?;
     run_scoped_cases(store, pid)?;
     Ok(())
 }

@@ -55,6 +55,7 @@ mod schedules;
 mod score_summary;
 mod scores;
 mod traces;
+mod unscored;
 mod util;
 
 use chrono::{DateTime, Utc};
@@ -440,6 +441,19 @@ impl Store for PgStore {
         let project = project.project();
         self.rt
             .block_on(scores::list_by_run(&self.pool, run_id, project, limit))
+    }
+    fn list_unscored_events(
+        &self,
+        project: Scope<'_>,
+        prompt: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<LlmEvent>> {
+        self.rt.block_on(unscored::list_unscored(
+            &self.pool,
+            project.project(),
+            prompt,
+            limit,
+        ))
     }
     fn scored_event_ids(&self, scope: Scope<'_>, event_ids: &[String]) -> Result<Vec<String>> {
         self.rt.block_on(scores::scored_event_ids(

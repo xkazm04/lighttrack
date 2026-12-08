@@ -47,6 +47,7 @@ mod score_summary;
 mod scores;
 mod tenancy;
 mod traces;
+mod unscored;
 mod use_cases;
 
 use crate::{Result, Store};

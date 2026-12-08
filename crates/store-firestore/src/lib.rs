@@ -29,6 +29,7 @@ mod rollup;
 mod rubrics;
 mod scope;
 mod scores;
+mod unscored;
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -332,6 +333,14 @@ impl Store for FirestoreStore {
     ) -> Result<Vec<Score>> {
         let project = project.project();
         scores::list_run_scores(&self.rest, run_id, project, limit)
+    }
+    fn list_unscored_events(
+        &self,
+        project: Scope<'_>,
+        prompt: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<LlmEvent>> {
+        unscored::list_unscored(&self.rest, project.project(), prompt, limit)
     }
     fn scored_event_ids(&self, scope: Scope<'_>, event_ids: &[String]) -> Result<Vec<String>> {
         scores::scored_event_ids(&self.rest, scope.project(), event_ids)

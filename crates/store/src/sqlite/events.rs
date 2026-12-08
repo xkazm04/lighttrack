@@ -44,7 +44,7 @@ fn insert_err(e: rusqlite::Error, id: &str) -> StoreError {
 /// column mid-list without moving the reads shifts every field after it — a silent corruption no
 /// type error would catch, since most of these are strings. Deriving it means the list can only
 /// change when the model does, and the arity assertion in the tests below fails the moment it has.
-static COLS: crate::schema::SelectList = crate::schema::SelectList::new(|| {
+pub(super) static COLS: crate::schema::SelectList = crate::schema::SelectList::new(|| {
     crate::schema::tables::EVENTS.select_list(crate::schema::Dialect::Sqlite)
 });
 
@@ -844,7 +844,7 @@ pub(super) fn usage_by_scope(
 }
 
 /// Raw column values as stored, before reconstructing an `LlmEvent`.
-struct RawEvent {
+pub(super) struct RawEvent {
     id: String,
     project_id: String,
     trace_id: Option<String>,
@@ -871,7 +871,7 @@ struct RawEvent {
     received_at: String,
 }
 
-fn map_raw(row: &Row) -> rusqlite::Result<RawEvent> {
+pub(super) fn map_raw(row: &Row) -> rusqlite::Result<RawEvent> {
     Ok(RawEvent {
         id: row.get(0)?,
         project_id: row.get(1)?,
@@ -900,7 +900,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<RawEvent> {
     })
 }
 
-fn from_raw(r: RawEvent) -> Result<LlmEvent> {
+pub(super) fn from_raw(r: RawEvent) -> Result<LlmEvent> {
     let ts = parse_ts(&r.ts)?;
     let received_at = parse_ts(&r.received_at)?;
     let input = match r.input {

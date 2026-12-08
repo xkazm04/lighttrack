@@ -14,7 +14,7 @@ use lighttrack_store::{
 use crate::codec::*;
 use crate::rest::Rest;
 
-const COLL: &str = "events";
+pub(crate) const COLL: &str = "events";
 
 /// What [`fold_usage`] reads off a document — the projection every rolling-usage read asks for,
 /// instead of the whole event with its payloads.
@@ -349,7 +349,7 @@ pub(crate) fn usecase_costs(
     Ok(rows)
 }
 
-fn project_filter(project: Option<&str>) -> Vec<(&str, &str, Value)> {
+pub(crate) fn project_filter(project: Option<&str>) -> Vec<(&str, &str, Value)> {
     match project {
         Some(p) => vec![("project_id", "EQUAL", json!(p))],
         None => vec![],
@@ -394,7 +394,7 @@ fn to_fields(ev: &LlmEvent) -> Result<Fields> {
     Ok(m)
 }
 
-fn from_fields(m: &Fields) -> Result<LlmEvent> {
+pub(crate) fn from_fields(m: &Fields) -> Result<LlmEvent> {
     Ok(LlmEvent {
         id: freq(m, "id")?,
         project_id: freq(m, "project_id")?,
