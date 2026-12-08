@@ -246,7 +246,8 @@ The sentinel builds **no parallel alert channel**. Two complementary signals cov
    This fires on the **very next** bad run — no warm-up window needed.
 
 2. **Server-side, over the window (the existing alert machinery).** Every `POST /v1/scores` feeds the
-   API's rolling `score_drop` detector, keyed by `(project, rubric)`. Because calibration κ is posted
+   API's rolling `score_drop` detector, keyed by `(project, series)` - for a calibration score the series is
+   `lt:calibration:<judge>[:<rubric_id>]`, never the rubric's own quality series. Because calibration κ is posted
    as scores under the reserved rubric, a **degrading κ trend rides the configured alert channels
    automatically** (webhook / ntfy / email) — the same path that catches a quality regression on any
    rubric. No calibration-specific wiring.

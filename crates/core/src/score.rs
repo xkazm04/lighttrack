@@ -341,6 +341,16 @@ impl Score {
             }
             return self.rubric.clone();
         }
+        // A calibration probe measures the judge, not the product: it must never accumulate in the
+        // rubric's own quality series (where a κ of 0.4 reads as a collapse in product quality).
+        // The reserved `lt:calibration:<judge>` label names the judge; the rubric id, when the
+        // calibration was run under one, keeps two rubrics' κ histories apart.
+        if self.kind == ScoreKind::Calibration {
+            return match &self.rubric_id {
+                Some(id) => format!("{}:{id}", self.rubric),
+                None => self.rubric.clone(),
+            };
+        }
         self.rubric_id
             .clone()
             .unwrap_or_else(|| self.rubric.clone())
@@ -592,6 +602,27 @@ mod tests {
         assert_eq!(
             score(ScoreKind::BenchCase, "bench:quality#case9", None).alert_key(),
             "bench:quality"
+        );
+    }
+
+    /// κ from a calibration run is the judge's series, never the rubric's quality series, even when
+    /// the row carries the rubric id it was measured under.
+    #[test]
+    fn calibration_scores_key_on_the_reserved_judge_series_not_the_rubric() {
+        let label = "lt:calibration:anthropic/haiku";
+        let cal = score(ScoreKind::Calibration, label, Some("rub-1"));
+        let quality = score(ScoreKind::Rubric, "quality", Some("rub-1"));
+        assert_eq!(cal.alert_key(), "lt:calibration:anthropic/haiku:rub-1");
+        assert_ne!(cal.alert_key(), quality.alert_key());
+        // Rubric-less calibration keys on the reserved label alone.
+        assert_eq!(
+            score(ScoreKind::Calibration, label, None).alert_key(),
+            label
+        );
+        // Two rubrics calibrated against one judge are two series.
+        assert_ne!(
+            cal.alert_key(),
+            score(ScoreKind::Calibration, label, Some("rub-2")).alert_key()
         );
     }
 
