@@ -54,6 +54,7 @@ use serde_json::Value;
 use crate::error::ApiError;
 use crate::events::candidate::Candidate;
 use crate::ingest_proximity::{Proximity, WithProximity};
+use crate::shed::IngestPermit;
 use crate::state::AppState;
 
 #[derive(Deserialize)]
@@ -112,6 +113,7 @@ struct SpanOutcome {
 pub(crate) async fn post_traces(
     State(st): State<AppState>,
     headers: HeaderMap,
+    held: IngestPermit,
     Query(q): Query<OtlpParams>,
     Json(req): Json<proto::ExportTraceServiceRequest>,
 ) -> Result<WithProximity<OtlpResponse>, ApiError> {
@@ -165,7 +167,7 @@ pub(crate) async fn post_traces(
         .zip(ts_supplied)
         .map(|(ev, ts_supplied)| Ok(Candidate { ev, ts_supplied }))
         .collect();
-    let batch = crate::events_batch::ingest_items(st, headers, items).await?;
+    let batch = crate::events_batch::ingest_items(st, headers, held, items).await?;
     let body = serde_json::to_value(&batch.body)
         .map_err(|e| ApiError::internal(format!("batch response encode error: {e}")))?;
 

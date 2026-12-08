@@ -24,7 +24,8 @@ use crate::guards::{
     authenticate, ensure_dev_default_project, resolve_ingest_project, NO_PROJECT_MSG,
 };
 use crate::ingest_proximity::{Proximity, WithProximity};
-use crate::state::{spawn_db, AppState};
+use crate::shed::IngestPermit;
+use crate::state::{spawn_db_held, AppState};
 use lighttrack_store::Scope as TenantScope;
 
 pub(crate) use types::{BatchItem, BatchResponse};
@@ -32,6 +33,7 @@ pub(crate) use types::{BatchItem, BatchResponse};
 pub(crate) async fn post_batch(
     State(st): State<AppState>,
     headers: HeaderMap,
+    held: IngestPermit,
     EnvelopeJson(body): EnvelopeJson,
 ) -> Result<WithProximity<BatchResponse>, ApiError> {
     let serde_json::Value::Array(raw) = body else {
@@ -56,7 +58,7 @@ pub(crate) async fn post_batch(
     // Each item parses on its own: one structurally malformed event is that item's `invalid`
     // result, not a rejection of its 499 healthy siblings.
     let items = raw.into_iter().map(Candidate::from_value).collect();
-    ingest_items(st, headers, items).await
+    ingest_items(st, headers, held, items).await
 }
 
 /// The batch pipeline over already-parsed items; the OTLP door calls it once per chunk. The caller
@@ -64,6 +66,7 @@ pub(crate) async fn post_batch(
 pub(crate) async fn ingest_items(
     st: AppState,
     headers: HeaderMap,
+    held: IngestPermit,
     items: Vec<Result<Candidate, ParseFailure>>,
 ) -> Result<WithProximity<BatchResponse>, ApiError> {
     let principal = authenticate(&st, &headers).await?;
@@ -172,7 +175,7 @@ pub(crate) async fn ingest_items(
         (valid, Vec::new())
     } else {
         let store = st.store.clone();
-        spawn_db(move || {
+        spawn_db_held(held.clone(), move || {
             let admissions = store.insert_events_checked(&valid);
             Ok((valid, admissions))
         })
@@ -226,7 +229,11 @@ pub(crate) async fn ingest_items(
                 // minting new ids for an event that is already recorded. Report the failure as
                 // what it is, so the item is retried rather than rewritten.
                 let sc = ev.project_id.clone();
-                match spawn_db(move || store.get_event(TenantScope::Project(&sc), &id)).await {
+                match spawn_db_held(held.clone(), move || {
+                    store.get_event(TenantScope::Project(&sc), &id)
+                })
+                .await
+                {
                     Ok(Some(s)) if same_logical_event(&s, ev, valid_ts[k]) => BatchItem::Accepted {
                         index,
                         id: ev.id.clone(),

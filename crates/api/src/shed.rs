@@ -27,6 +27,15 @@
 //! batch transaction still commits or rolls back on its own terms; the client simply learns nothing
 //! about it, exactly as if its own HTTP client had timed out. That case is already covered by the
 //! replay-safe ingest contract: resending the same id is acknowledged, never double-counted.
+//!
+//! **The permit outlives the deadline, on purpose.** The 504 frees the client, not the backend: the
+//! store write it abandoned is still running. The permit therefore rides in a request extension
+//! ([`IngestPermit`]) that the blocking store closures hold, and returns to the semaphore only when
+//! that work ends. In-flight stays the number of requests *the backend is still working on*, so a
+//! slow store cannot be handed more than the configured cap by timing its callers out. The price is
+//! that a stuck write keeps its slot (new requests are shed with 503 rather than piled on), which is
+//! the honest signal. This covers the three event doors (`/v1/events`, `/batch`, OTLP), whose
+//! handlers take the permit; any other route behind this layer still frees it at the deadline.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -45,6 +54,9 @@ use tokio::sync::Semaphore;
 use crate::error::{ApiError, ErrorCode};
 use crate::guards::authenticate;
 use crate::state::AppState;
+
+mod permit;
+pub(crate) use permit::IngestPermit;
 
 /// Env: max ingest requests allowed in flight at once. `0` disables shedding (unbounded, the old
 /// behavior). Default [`DEFAULT_MAX_INFLIGHT`].
@@ -169,7 +181,7 @@ pub(crate) async fn ingest_admission(
     let guard = st.ingest_guard.clone();
     // `try_acquire_owned` is the whole point: it never waits. A request that cannot get a permit is
     // rejected in microseconds instead of joining a queue whose depth nobody bounds.
-    let _permit = match &guard.permits {
+    let permit = match &guard.permits {
         Some(sem) => match sem.clone().try_acquire_owned() {
             Ok(p) => Some(p),
             Err(_) => {
@@ -180,6 +192,10 @@ pub(crate) async fn ingest_admission(
         None => None,
     };
     guard.admitted_total.fetch_add(1, Ordering::Relaxed);
+    // Hand the permit to the handler so the store work it spawns can keep holding it; this scope
+    // keeps only a clone, which is dropped on return whether or not the deadline fired.
+    let mut req = req;
+    req.extensions_mut().insert(IngestPermit::new(permit));
 
     match guard.timeout {
         None => next.run(req).await,

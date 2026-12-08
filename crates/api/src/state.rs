@@ -226,6 +226,23 @@ where
         .map_err(ApiError::from)
 }
 
+/// [`spawn_db`] for the ingest doors: the closure owns the request's shed permit, so the permit is
+/// released when the store work ends rather than when the HTTP wait times out (see `shed::permit`).
+pub(crate) async fn spawn_db_held<T, F>(
+    held: crate::shed::IngestPermit,
+    f: F,
+) -> Result<T, ApiError>
+where
+    F: FnOnce() -> Result<T, StoreError> + Send + 'static,
+    T: Send + 'static,
+{
+    spawn_db(move || {
+        let _held = held;
+        f()
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

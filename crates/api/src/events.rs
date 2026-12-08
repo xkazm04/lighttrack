@@ -19,7 +19,8 @@ use crate::events_admission::{breach_reason, on_admission};
 use crate::events_validate::{policy, Rejection};
 use crate::guards::{authenticate, resolve_ingest_project_ensuring};
 use crate::ingest_proximity::{BindingScope, Proximity, WithProximity};
-use crate::state::{spawn_db, AppState};
+use crate::shed::IngestPermit;
+use crate::state::{spawn_db_held, AppState};
 use lighttrack_store::Scope as TenantScope;
 
 /// Scope one event to its project, validate it, enforce the project's payload-persistence policy,
@@ -264,6 +265,7 @@ pub(crate) fn disabled_project_msg(pid: &str) -> String {
 pub(crate) async fn post_event(
     State(st): State<AppState>,
     headers: HeaderMap,
+    held: IngestPermit,
     EnvelopeJson(body): EnvelopeJson,
 ) -> Result<WithProximity<IngestResponse>, ApiError> {
     let Candidate {
@@ -283,9 +285,15 @@ pub(crate) async fn post_event(
     // a cooperating client backs off. This is what makes a configured cap an actual cap, not a flag.
     let store = st.store.clone();
     let to_insert = ev.clone();
-    let inserted = tokio::task::spawn_blocking(move || store.insert_event_checked(&to_insert))
-        .await
-        .map_err(|e| ApiError::internal(format!("task join error: {e}")))?;
+    // The closure owns the shed permit: it is released when the write ends, not when a deadline
+    // abandons the wait (see `shed::permit`).
+    let write_permit = held.clone();
+    let inserted = tokio::task::spawn_blocking(move || {
+        let _held = write_permit;
+        store.insert_event_checked(&to_insert)
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("task join error: {e}")))?;
     let admission = match inserted {
         Ok(a) => a,
         // A PK collision is a RETRY until proven otherwise: a client whose POST timed out after the
@@ -297,8 +305,10 @@ pub(crate) async fn post_event(
             let store = st.store.clone();
             let id = ev.id.clone();
             let owner = ev.project_id.clone();
-            let stored =
-                spawn_db(move || store.get_event(TenantScope::Project(&owner), &id)).await?;
+            let stored = spawn_db_held(held, move || {
+                store.get_event(TenantScope::Project(&owner), &id)
+            })
+            .await?;
             return match stored {
                 Some(s) if same_logical_event(&s, &ev, ts_supplied) => Ok(WithProximity::new(
                     IngestResponse {
