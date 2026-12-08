@@ -28,7 +28,7 @@ mod matrix_tests;
 #[cfg(test)]
 mod render_tests;
 #[cfg(test)]
-mod stub;
+pub(crate) mod stub;
 
 use anyhow::Result;
 

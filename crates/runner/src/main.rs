@@ -45,6 +45,8 @@ mod score_traces;
 mod serve;
 mod serve_api;
 mod serve_job;
+#[cfg(test)]
+mod simple_tests;
 mod stats;
 mod targets;
 mod util;

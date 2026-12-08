@@ -11,8 +11,9 @@ use lighttrack_core::{
     ScoreDetail, ScoreKind, RESOLVED_PROMPT_VERSION,
 };
 use lighttrack_engine::{
-    build_freeform_prompt, parse_judge_spec, run_freeform_judge, run_rubric_judge, Determinism,
-    EngineConfig, FreeformContract, FreeformOutcome, DEFAULT_FREEFORM_THRESHOLD,
+    build_freeform_prompt, parse_judge_spec, run_freeform_judge, run_freeform_judge_accounted,
+    run_rubric_judge, Determinism, EngineConfig, Failed, FreeformContract, FreeformOutcome,
+    DEFAULT_FREEFORM_THRESHOLD,
 };
 
 use crate::cli::Cli;
@@ -20,6 +21,7 @@ use crate::compare::{run_compare, CompareParams};
 use crate::http::{get, post};
 use crate::provenance::{freeform_detail, rubric_detail};
 use crate::rubric::run_rubric_benchmark;
+use crate::rubric::tally::{spend_cost, FailTally};
 use crate::runctl::RunControl;
 use crate::stats::{annotate_significance, significance_verdict, Summary};
 use crate::targets::{resolve_targets, run_resolved_version};
@@ -252,7 +254,7 @@ pub(crate) fn run_benchmark(
 // args) and this function still take the same leading arguments positionally and should follow in
 // their own reviewed change rather than in a mechanical lint pass.
 #[allow(clippy::too_many_arguments)]
-fn run_simple(
+pub(crate) fn run_simple(
     cli: &Cli,
     http: &reqwest::blocking::Client,
     engine: &EngineConfig,
@@ -283,27 +285,29 @@ fn run_simple(
     // below), never abandoned mid-call, and whatever was judged is kept and marked partial.
     let n_cases = cases.len();
     let contract = freeform_contract(bench);
-    let judged: Vec<Result<Option<FreeformOutcome>>> = parallel_map(n_cases, jobs, |i| {
-        if ctl.cancelled() {
-            return Ok(None);
-        }
-        let out = match &cases[i].output {
-            None => Ok(None),
-            Some(output) => {
-                let prompt = build_freeform_prompt(
-                    &contract,
-                    &cases[i].input,
-                    cases[i].expected.as_deref(),
-                    output,
-                );
-                run_freeform_judge(engine, &jp, &jm, &contract, &prompt, 1, 1)
-                    .context("judge failed")
-                    .map(Some)
+    // A judge failure is a per-case value, not a run-ending `Err`: it carries the spend of the calls
+    // it made, and the fold below counts it by kind exactly as rubric mode does.
+    let judged: Vec<std::result::Result<Option<FreeformOutcome>, Failed>> =
+        parallel_map(n_cases, jobs, |i| {
+            if ctl.cancelled() {
+                return Ok(None);
             }
-        };
-        ctl.tick(n_cases);
-        out
-    });
+            let out = match &cases[i].output {
+                None => Ok(None),
+                Some(output) => {
+                    let prompt = build_freeform_prompt(
+                        &contract,
+                        &cases[i].input,
+                        cases[i].expected.as_deref(),
+                        output,
+                    );
+                    run_freeform_judge_accounted(engine, &jp, &jm, &contract, &prompt, 1, 1)
+                        .map(Some)
+                }
+            };
+            ctl.tick(n_cases);
+            out
+        });
     let cancelled = ctl.cancelled();
 
     let (mut sum, mut n, mut passes, mut cost) = (0.0_f64, 0u32, 0u32, 0.0_f64);
@@ -320,10 +324,23 @@ fn run_simple(
     // its worst case's, and the collective digest reads this stamp to tell a pinned run from a
     // sampled one. Compare/rubric/pairwise modes already stamp it; simple mode used to drop it.
     let mut determinism: Option<Determinism> = None;
+    // Cases the judge gave no verdict for, by kind, with what their calls cost — rubric mode's tally.
+    let mut tally = FailTally::default();
     for (i, outcome) in judged.into_iter().enumerate() {
-        let outcome = match outcome? {
-            Some(o) => o,
-            None => {
+        let outcome = match outcome {
+            // One garbage judge response must not end the run (nor become a phantom 0.0): the case
+            // is skipped loudly and counted, so the scorecard's denominator stays honest.
+            Err(f) => {
+                eprintln!(
+                    "  case {} skipped — {}: {f}",
+                    i + 1,
+                    FailTally::label(f.kind)
+                );
+                tally.record(&f);
+                continue;
+            }
+            Ok(Some(o)) => o,
+            Ok(None) => {
                 // A case with an output that produced no verdict was skipped by the cancellation,
                 // not by missing data — the log must not blame the dataset for an operator's stop.
                 let why = if cancelled && cases[i].output.is_some() {
@@ -402,6 +419,15 @@ fn run_simple(
         }
     }
 
+    // Cases without a verdict still burned tokens: charge them to the run so the cost it posts is
+    // what the judge actually spent, not what its survivors spent.
+    let (unscored_cost, unscored_priced) = spend_cost(&tally.spend, &prices, &jp, &jm);
+    if !unscored_priced {
+        price_warnings.insert(format!("{jp}/{jm}"));
+    }
+    cost += unscored_cost;
+    total_tokens += tally.spend.tokens();
+
     let mean = if n > 0 { sum / n as f64 } else { 0.0 };
     let pass_rate = if n > 0 { passes as f64 / n as f64 } else { 0.0 };
     let (p50, p95) = percentiles(&mut latencies);
@@ -415,19 +441,19 @@ fn run_simple(
     let (verdict_status, scalar_fallback) = significance_verdict(baseline, &summary);
     // A cancelled run judged only part of its dataset — it must never be published under a verdict
     // that reads as a finished one.
-    let status = if cancelled {
-        "cancelled"
-    } else {
-        verdict_status
-    };
+    let status = tally.run_status(cancelled, verdict_status);
     println!(
-        "\nscorecard: mean={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms p95={}ms  tokens={total_tokens}  status={status}",
+        "\nscorecard: mean={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms p95={}ms  tokens={total_tokens}  no_verdict={}  status={status}",
         summary.stderr,
         summary.n,
         pass_rate * 100.0,
         p50.unwrap_or(0),
         p95.unwrap_or(0),
+        tally.cases(),
     );
+    for note in tally.notes(0, unscored_cost) {
+        println!("note: {note}");
+    }
     if let Some(b) = bench.baseline_score {
         let verdict = if status == "regressed" {
             "REGRESSION"
@@ -454,6 +480,7 @@ fn run_simple(
         "mode": "simple", "score_post_failures": score_post_failures,
         "cancelled": cancelled, "partial": cancelled, "cases_planned": n_cases,
     });
+    tally.stamp(&mut report, unscored_cost);
     attach_cases(&mut report, "cases", case_reports);
     annotate_significance(&mut report, &summary, scalar_fallback);
     // Simple mode judges pre-existing outputs, so only the judging half is ours to claim; the

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
-pub(super) type Posts = Arc<Mutex<Vec<(String, Value)>>>;
+pub(crate) type Posts = Arc<Mutex<Vec<(String, Value)>>>;
 
 fn read_request(s: &mut TcpStream) -> Option<(String, String, Vec<u8>)> {
     let mut buf = Vec::new();
@@ -66,7 +66,11 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
             "id": "rub", "project_id": "p", "name": "hit",
             "dimensions": [{ "key": "hit", "description": "contains the reference", "kind": "contains" }],
         }),
-        ("GET", "/v1/prices") => json!([]),
+        // One priced judge model, at $1 per token, so any token a test sees spent is a visible dollar.
+        ("GET", "/v1/prices") => json!([{
+            "provider": "openai", "model": "judge-x", "input_per_mtok": 1_000_000.0,
+            "output_per_mtok": 1_000_000.0,
+        }]),
         ("GET", _) => json!([]),
         // `strong` answers every case; `weak` only the easy ones — so the tiers separate them.
         ("POST", "/t/strong") | ("POST", "/t/weak") => {
@@ -79,6 +83,20 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
                 "cost_usd": cost, "latency_ms": if path == "/t/strong" { 200 } else { 50 },
             })
         }
+        // An OpenAI-shaped judge: a verdict, unless the prompt carries the word BAD — then prose
+        // that no repair re-ask can parse. 10 + 5 tokens per call either way.
+        ("POST", "/v1/chat/completions") => {
+            let bad = body.to_string().contains("BAD");
+            let content = if bad {
+                "I cannot give a verdict."
+            } else {
+                r#"{"score":1,"max":1,"pass":true,"reasoning":"ok"}"#
+            };
+            json!({
+                "choices": [{ "message": { "content": content }, "finish_reason": "stop" }],
+                "usage": { "prompt_tokens": 10, "completion_tokens": 5 },
+            })
+        }
         ("POST", p) => {
             posts.lock().unwrap().push((p.to_string(), body));
             json!({})
@@ -87,7 +105,7 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
     }
 }
 
-pub(super) fn serve(posts: Posts) -> String {
+pub(crate) fn serve(posts: Posts) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let base = format!("http://{}", listener.local_addr().expect("addr"));
     std::thread::spawn(move || {
