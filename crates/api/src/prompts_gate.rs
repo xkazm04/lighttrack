@@ -10,7 +10,7 @@
 //! The new evidence is [`RESOLVED_PROMPT_VERSION`], written only by the runner code that fetched
 //! the registry content and handed it to the generator.
 
-use lighttrack_core::{BenchmarkRun, RESOLVED_PROMPT_VERSION};
+use lighttrack_core::{Benchmark, BenchmarkRun, RESOLVED_PROMPT_VERSION};
 use serde_json::Value;
 
 const EPS: f64 = 1e-9;
@@ -237,11 +237,22 @@ pub(crate) fn evidence_of(run: &BenchmarkRun) -> GateEvidence {
 /// the tagging (no tagged run at all), falls back to the newest scored run of any version, so legacy
 /// projects keep a working gate rather than an always-blocking one; once tagged runs exist for the
 /// version, only they count — a tagged-but-unscored set correctly reads as "no scored run yet".
+#[cfg(test)]
 pub(crate) fn version_scored_run(
     runs: &[BenchmarkRun],
     prompt_id: &str,
     version: u32,
 ) -> Option<GateEvidence> {
+    version_scored_run_ref(runs, prompt_id, version).map(evidence_of)
+}
+
+/// The run [`version_scored_run`] reads its evidence from. Split out so the comparability check
+/// inspects the SAME run the gate scored, not a second guess at which run that was.
+pub(crate) fn version_scored_run_ref<'a>(
+    runs: &'a [BenchmarkRun],
+    prompt_id: &str,
+    version: u32,
+) -> Option<&'a BenchmarkRun> {
     let mut tagged: Vec<&BenchmarkRun> = runs
         .iter()
         .filter(|r| {
@@ -250,19 +261,37 @@ pub(crate) fn version_scored_run(
         })
         .collect();
     if tagged.is_empty() {
-        return runs
-            .iter()
-            .find(|r| r.mean_score.is_some())
-            .map(evidence_of);
+        return runs.iter().find(|r| r.mean_score.is_some());
     }
     tagged.sort_by_key(|r| r.finished_at);
-    tagged
-        .iter()
-        .rev()
-        .find(|r| r.mean_score.is_some())
-        .map(|r| evidence_of(r))
+    tagged.into_iter().rev().find(|r| r.mean_score.is_some())
+}
+
+/// The comparability half of `/gate`, applied to promotion: `Some(reason)` when the run backing the
+/// promotion cannot be subtracted from the stored baseline (unfrozen dataset, moved judge or
+/// rubric). Uses [`crate::benchmarks::baseline_not_comparable`] — the one predicate behind
+/// `/gate`'s `no_baseline` — so both doors name the same condition. `/gate` reports that as the
+/// unverified lane; promotion has no such lane, so it refuses, and `force` is the existing
+/// override. Only consulted when a baseline exists, as in `/gate`.
+pub(crate) fn comparability_refusal(
+    run: Option<&BenchmarkRun>,
+    bench: &Benchmark,
+    force: bool,
+) -> Option<String> {
+    if force {
+        return None;
+    }
+    bench.baseline_score?;
+    let why = crate::benchmarks::baseline_not_comparable(run?, bench)?;
+    Some(format!(
+        "promotion blocked: {why} (pass force=true to override)"
+    ))
 }
 
 #[cfg(test)]
 #[path = "tests_prompt_gate.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests_prompt_comparable.rs"]
+mod comparable_tests;

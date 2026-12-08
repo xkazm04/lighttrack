@@ -47,8 +47,11 @@ Returns the verdict of the **latest finished run**, without re-running anything:
 { "status": "regressed", "run_id": "…", "mean": 0.5, "baseline": 0.8, "n": 30 }
 ```
 
-`status` is one of `pass | regressed | no_baseline | no_runs` (`no_runs` when no finished run
-exists yet). Useful for a dashboard badge or a pipeline step that reads the last recorded run
+`status` is one of `pass | regressed | no_baseline | no_runs | partial` (`no_runs` when no finished
+run exists yet; `partial` for a cancelled, aborted or budget-halted run, which is unverified). Two
+optional fields qualify it: `caveat` names the condition that turned a would-be `pass`/`regressed`
+into `no_baseline` (unfrozen dataset, moved judge or rubric), and `judge_trust` reports whether the
+judge has been checked against a human for this rubric. Useful for a dashboard badge or a pipeline step that reads the last recorded run
 instead of running the benchmark itself.
 
 ## 2a. Promotion gate — `POST /v1/projects/:id/prompts/:name/promote`
@@ -67,7 +70,13 @@ ready. Two questions, in this order:
    the runner's own significance-aware verdict, its 95% interval, and its completeness all count.
    A cancelled or budget-halted run never promotes, however good its partial mean looks.
 
-`force: true` overrides both, as before.
+A third check follows when the benchmark has a baseline: **can the run be compared with it?** The
+same predicate `/gate` uses to answer `no_baseline` is applied to the run that backs the
+promotion - an UNFROZEN dataset, or a judge/rubric that moved since the run was scored. `/gate`
+reports that as the unverified lane; promotion has no such lane, so it refuses (**409**) with
+`promotion blocked: baseline not comparable: ...` naming the mismatched condition.
+
+`force: true` overrides all three, as before.
 
 **Advisory for one release.** A benchmark whose targets carry **no** `prompt_ref` cannot resolve
 anything, so requiring proof from it would break every gate that works today. Those promotions

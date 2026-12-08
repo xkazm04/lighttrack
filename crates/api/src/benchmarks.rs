@@ -348,7 +348,7 @@ pub(crate) struct GateResponse {
 ///
 /// A moved judge or rubric is the same defect reached through the instrument instead of through
 /// the population, and it is the one this predicate used to miss: see [`instrument_moved`].
-fn baseline_not_comparable(run: &BenchmarkRun, bench: &Benchmark) -> Option<String> {
+pub(crate) fn baseline_not_comparable(run: &BenchmarkRun, bench: &Benchmark) -> Option<String> {
     match run.report.get("dataset_frozen") {
         Some(serde_json::Value::Bool(false)) => {
             let v = run
@@ -357,10 +357,16 @@ fn baseline_not_comparable(run: &BenchmarkRun, bench: &Benchmark) -> Option<Stri
                 .and_then(serde_json::Value::as_i64);
             Some(match v {
                 Some(v) => format!(
-                    "baseline not comparable: this run scored an UNFROZEN dataset (version {v}),                      so its case set may differ from the one the baseline was established on;                      freeze the dataset and re-establish the baseline"
+                    "baseline not comparable: this run scored an UNFROZEN dataset (version {v}), \
+                     so its case set may differ from the one the baseline was established on; \
+                     freeze the dataset and re-establish the baseline"
                 ),
-                None => "baseline not comparable: this run scored an UNFROZEN dataset, so its case                          set may differ from the one the baseline was established on; freeze the                          dataset and re-establish the baseline"
-                    .into(),
+                None => {
+                    "baseline not comparable: this run scored an UNFROZEN dataset, so its case \
+                     set may differ from the one the baseline was established on; freeze the \
+                     dataset and re-establish the baseline"
+                        .into()
+                }
             })
         }
         _ => instrument_moved(run, bench),

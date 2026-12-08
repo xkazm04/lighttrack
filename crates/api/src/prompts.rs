@@ -25,7 +25,9 @@ use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin, resolve_read_project};
 use crate::jobs_enqueue::enqueue_bench_run;
 use crate::judges;
-use crate::prompts_gate::{gate_promotion, version_scored_run};
+use crate::prompts_gate::{
+    comparability_refusal, evidence_of, gate_promotion, version_scored_run_ref,
+};
 use crate::state::{spawn_db, AppState};
 use lighttrack_store::Scope as TenantScope;
 
@@ -430,7 +432,8 @@ pub(crate) async fn promote(
         let store = st.store.clone();
         let sc = p.scope_owned();
         let runs = spawn_db(move || store.list_benchmark_runs(sc.as_deref().into(), &bid)).await?;
-        let latest = version_scored_run(&runs, &prompt.id, req.version);
+        let scored = version_scored_run_ref(&runs, &prompt.id, req.version);
+        let latest = scored.map(evidence_of);
         let outcome = gate_promotion(
             latest,
             bench.baseline_score,
@@ -441,6 +444,9 @@ pub(crate) async fn promote(
         );
         if let Some(reason) = outcome.blocked() {
             return Err(ApiError::conflict(reason.to_string()));
+        }
+        if let Some(reason) = comparability_refusal(scored, &bench, req.force) {
+            return Err(ApiError::conflict(reason));
         }
         warning = outcome.warning().map(str::to_string);
     }
