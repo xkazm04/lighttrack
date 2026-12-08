@@ -17,6 +17,7 @@ use lighttrack_core::{new_id, UseCase, UseCaseKind, UseCaseStatus};
 use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin, resolve_read_project};
 use crate::state::{spawn_db, AppState};
+use crate::use_case_evidence::{self, resolve_max_age, EvidenceView};
 
 #[derive(Deserialize)]
 pub(crate) struct UpsertUseCaseReq {
@@ -126,6 +127,10 @@ pub(crate) struct CoverageQuery {
     /// RFC3339 lower bound on `ts`. Absent means all history.
     #[serde(default)]
     since: Option<String>,
+    /// How old a benchmark run may be before its evidence reads `stale`. Default
+    /// [`lighttrack_core::DEFAULT_EVIDENCE_MAX_AGE_DAYS`] (30).
+    #[serde(default)]
+    max_age_days: Option<i64>,
 }
 
 /// One declared call site, with what its traffic actually did.
@@ -139,6 +144,9 @@ pub(crate) struct DeclaredRow {
     /// declaration is not a violation, and reporting it as one would light up every project that
     /// has not filled the field in.
     undeclared_models: Vec<String>,
+    /// What the newest finished benchmark run says about it. Always present: `state: "none"` is the
+    /// finding for a use case nothing certifies.
+    evidence: EvidenceView,
 }
 
 /// Traffic with no registry row behind it.
@@ -155,6 +163,8 @@ pub(crate) struct Coverage {
     project_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     since: Option<String>,
+    /// The staleness threshold the `evidence` column was judged against.
+    evidence_max_age_days: i64,
     /// Registered call sites, each with its observed traffic.
     declared: Vec<DeclaredRow>,
     /// Observed names nobody registered — a call site that shipped without being declared, or a
@@ -183,6 +193,8 @@ pub(crate) async fn coverage(
     let (p1, p2) = (pid.clone(), pid.clone());
     let since = q.since.clone();
     let declared_rows = spawn_db(move || store.list_use_cases(&p1)).await?;
+    let max_age = resolve_max_age(q.max_age_days)?;
+    let mut evidence = use_case_evidence::load(&st, &pid, &declared_rows, max_age).await?;
     let store = st.store.clone();
     let observed = spawn_db(move || store.observed_use_case_names(&p2, since.as_deref())).await?;
 
@@ -200,6 +212,7 @@ pub(crate) async fn coverage(
                     .cloned()
                     .collect();
                 declared.push(DeclaredRow {
+                    evidence: evidence.remove(&uc.key).expect("one view per declared key"),
                     use_case: uc,
                     calls: *calls,
                     undeclared_models,
@@ -208,6 +221,7 @@ pub(crate) async fn coverage(
             None => {
                 quiet.push(uc.key.clone());
                 declared.push(DeclaredRow {
+                    evidence: evidence.remove(&uc.key).expect("one view per declared key"),
                     use_case: uc,
                     calls: 0,
                     undeclared_models: Vec::new(),
@@ -231,6 +245,7 @@ pub(crate) async fn coverage(
     Ok(Json(Coverage {
         project_id: pid,
         since: q.since,
+        evidence_max_age_days: max_age,
         declared,
         shadow,
         quiet,

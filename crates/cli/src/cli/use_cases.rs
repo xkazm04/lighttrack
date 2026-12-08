@@ -60,6 +60,15 @@ pub(crate) enum UseCasesCmd {
         /// RFC3339 lower bound on the event timestamp. Omit for all history.
         #[arg(long)]
         since: Option<String>,
+        /// How old a benchmark run may be before its evidence reads `stale` (default 30).
+        #[arg(long)]
+        max_age_days: Option<i64>,
+    },
+    /// The benchmarks that certify one declared call site (empty = no evidence, not an error).
+    Benchmarks {
+        #[arg(long)]
+        project: String,
+        key: String,
     },
     /// Remove a registration. The events that referenced it are untouched — they simply become
     /// shadow usage again, which is the honest state.

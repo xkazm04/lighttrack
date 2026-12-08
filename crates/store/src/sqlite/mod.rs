@@ -44,6 +44,7 @@ mod score_summary;
 mod scores;
 mod unscored;
 mod usage_cache;
+mod use_case_evidence;
 mod use_cases;
 
 #[cfg(test)]
@@ -785,6 +786,12 @@ impl Store for SqliteStore {
         since: Option<&str>,
     ) -> Result<Vec<(String, u64, Vec<String>)>> {
         self.read(|c| use_cases::observed(c, project, since))
+    }
+    fn list_benchmarks_for_use_case(&self, project: &str, key: &str) -> Result<Vec<Benchmark>> {
+        self.read(|c| use_case_evidence::benchmarks_for(c, project, key))
+    }
+    fn use_case_evidence(&self, project: &str) -> Result<Vec<crate::UseCaseEvidenceRow>> {
+        self.read(|c| use_case_evidence::latest(c, project))
     }
 
     // --- jobs ---

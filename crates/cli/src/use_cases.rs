@@ -61,11 +61,23 @@ pub(crate) fn run(cli: &Cli, action: &UseCasesCmd) -> Result<()> {
             None,
             "get_use_case",
         ),
-        UseCasesCmd::Coverage { project, since } => {
-            let q = since
-                .as_deref()
-                .map(|s| format!("?since={s}"))
-                .unwrap_or_default();
+        UseCasesCmd::Coverage {
+            project,
+            since,
+            max_age_days,
+        } => {
+            let params: Vec<String> = [
+                since.as_deref().map(|s| format!("since={s}")),
+                max_age_days.map(|d| format!("max_age_days={d}")),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            let q = if params.is_empty() {
+                String::new()
+            } else {
+                format!("?{}", params.join("&"))
+            };
             call(
                 cli,
                 Method::GET,
@@ -74,6 +86,13 @@ pub(crate) fn run(cli: &Cli, action: &UseCasesCmd) -> Result<()> {
                 "use_case_coverage",
             )
         }
+        UseCasesCmd::Benchmarks { project, key } => call(
+            cli,
+            Method::GET,
+            &format!("/v1/projects/{project}/use-cases/{key}/benchmarks"),
+            None,
+            "use_case_benchmarks",
+        ),
         UseCasesCmd::Delete { project, key } => call(
             cli,
             Method::DELETE,

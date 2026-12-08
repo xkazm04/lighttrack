@@ -116,6 +116,7 @@ fn add_run(store: &SqliteStore, project: &str, model: &str, score: f64) {
             difficulty: None,
         }],
         baseline_score: None,
+        use_case: None,
         created_at: Utc::now(),
     };
     store.create_benchmark(&b).unwrap();

@@ -55,6 +55,10 @@ pub(crate) struct CreateBenchmarkReq {
     /// reads out of caller-authored free-form JSON is a policy anyone can set by accident.
     #[serde(default)]
     regression_dataset: Option<String>,
+    /// The key of the declared use case this benchmark certifies. Checked against the project's
+    /// registry: an unknown key is a 400 naming the declared ones. Absent stays allowed.
+    #[serde(default)]
+    use_case: Option<String>,
 }
 
 /// Judging is the one call in this product whose quality *is* the product, and it is deliberately
@@ -203,6 +207,15 @@ pub(crate) async fn create_benchmark(
             .map_err(ApiError::bad_request)?,
         None => target,
     };
+    let use_case = req
+        .use_case
+        .as_deref()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .map(str::to_string);
+    if let Some(key) = &use_case {
+        crate::use_case_evidence::ensure_declared(&st, &pid, key).await?;
+    }
     let b = Benchmark {
         id: new_id(),
         project_id: pid,
@@ -214,6 +227,7 @@ pub(crate) async fn create_benchmark(
         dataset,
         rubric_id: req.rubric_id,
         baseline_score: req.baseline_score,
+        use_case,
         created_at: Utc::now(),
     };
     let store = st.store.clone();

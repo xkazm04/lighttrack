@@ -306,12 +306,19 @@ fn use_cases(store: &dyn Store) -> Vec<&'static str> {
         "observed_use_case_names",
         store.observed_use_case_names("p", None),
     );
+    refused(
+        "list_benchmarks_for_use_case",
+        store.list_benchmarks_for_use_case("p", "k"),
+    );
+    refused("use_case_evidence", store.use_case_evidence("p"));
     vec![
         "upsert_use_case",
         "get_use_case",
         "list_use_cases",
         "delete_use_case",
         "observed_use_case_names",
+        "list_benchmarks_for_use_case",
+        "use_case_evidence",
     ]
 }
 

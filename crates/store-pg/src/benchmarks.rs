@@ -8,10 +8,12 @@ use lighttrack_store::Result;
 
 use crate::util::{fmt_ts, json_or_null, parse_ts, pgerr, val_or_null};
 
-const BENCH_COLS: &str = "id, project_id, name, rubric, judge_model, target, dataset_ref, \
-    dataset, rubric_id, baseline_score, created_at";
+pub(crate) const BENCH_COLS: &str =
+    "id, project_id, name, rubric, judge_model, target, dataset_ref, \
+    dataset, rubric_id, baseline_score, created_at, use_case";
 
-const RUN_COLS: &str = "id, benchmark_id, started_at, finished_at, n_cases, mean_score, \
+pub(crate) const RUN_COLS: &str =
+    "id, benchmark_id, started_at, finished_at, n_cases, mean_score, \
     pass_rate, cost_usd, status, p50_latency_ms, p95_latency_ms, total_tokens, report";
 
 pub(crate) async fn create(pool: &PgPool, b: &Benchmark) -> Result<()> {
@@ -19,8 +21,8 @@ pub(crate) async fn create(pool: &PgPool, b: &Benchmark) -> Result<()> {
     let dataset = serde_json::to_string(&b.dataset)?;
     sqlx::query(
         "INSERT INTO benchmarks (id, project_id, name, rubric, judge_model, target, \
-         dataset_ref, dataset, rubric_id, baseline_score, created_at) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+         dataset_ref, dataset, rubric_id, baseline_score, created_at, use_case) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
     )
     .bind(b.id.clone())
     .bind(b.project_id.clone())
@@ -33,6 +35,7 @@ pub(crate) async fn create(pool: &PgPool, b: &Benchmark) -> Result<()> {
     .bind(b.rubric_id.clone())
     .bind(b.baseline_score)
     .bind(fmt_ts(b.created_at))
+    .bind(b.use_case.clone())
     .execute(pool)
     .await
     .map_err(pgerr)?;
@@ -115,7 +118,7 @@ pub(crate) async fn list_runs(
     rows.iter().map(run_from_row).collect()
 }
 
-fn bench_from_row(row: &PgRow) -> Result<Benchmark> {
+pub(crate) fn bench_from_row(row: &PgRow) -> Result<Benchmark> {
     let target: Option<String> = row.try_get(5).map_err(pgerr)?;
     let dataset: Option<String> = row.try_get(7).map_err(pgerr)?;
     let created_at: String = row.try_get(10).map_err(pgerr)?;
@@ -133,11 +136,12 @@ fn bench_from_row(row: &PgRow) -> Result<Benchmark> {
         },
         rubric_id: row.try_get(8).map_err(pgerr)?,
         baseline_score: row.try_get(9).map_err(pgerr)?,
+        use_case: row.try_get(11).map_err(pgerr)?,
         created_at: parse_ts(&created_at)?,
     })
 }
 
-fn run_from_row(row: &PgRow) -> Result<BenchmarkRun> {
+pub(crate) fn run_from_row(row: &PgRow) -> Result<BenchmarkRun> {
     let started_at: String = row.try_get(2).map_err(pgerr)?;
     let finished_at: Option<String> = row.try_get(3).map_err(pgerr)?;
     let report: Option<String> = row.try_get(12).map_err(pgerr)?;

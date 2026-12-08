@@ -320,6 +320,19 @@ pub struct UseCaseCostRow {
     pub unpriced_calls: i64,
 }
 
+/// The newest finished benchmark run among those certifying one declared use case.
+///
+/// A use case with no row here has no evidence - the coverage report states that explicitly rather
+/// than leaving an empty cell. `running` and `cancelled` runs are skipped: neither certifies
+/// anything.
+#[derive(Debug, Clone, Serialize)]
+pub struct UseCaseEvidenceRow {
+    pub use_case: String,
+    pub benchmark_id: String,
+    pub benchmark_name: String,
+    pub run: BenchmarkRun,
+}
+
 /// One UTC calendar day's aggregated usage for a project — a point in the dense daily series that
 /// trend forecasting fits. `day` is the `YYYY-MM-DD` prefix of the (fixed-width, UTC) event `ts`.
 /// Days with no traffic are simply absent; the caller densifies the gaps to zero.
@@ -1428,6 +1441,15 @@ pub trait Store: Send + Sync {
         _project: &str,
         _since: Option<&str>,
     ) -> Result<Vec<(String, u64, Vec<String>)>> {
+        Err(StoreError::Unsupported("the use-case registry"))
+    }
+    /// Benchmarks whose `use_case` is `key`, newest first.
+    fn list_benchmarks_for_use_case(&self, _project: &str, _key: &str) -> Result<Vec<Benchmark>> {
+        Err(StoreError::Unsupported("the use-case registry"))
+    }
+    /// Per declared use case, the newest finished run of a benchmark that certifies it (one row per
+    /// use case that has any; a use case absent from the result has no evidence).
+    fn use_case_evidence(&self, _project: &str) -> Result<Vec<UseCaseEvidenceRow>> {
         Err(StoreError::Unsupported("the use-case registry"))
     }
 

@@ -117,28 +117,15 @@ mod tests {
         assert!(degraded(&caps).is_empty());
     }
 
-    /// Postgres carries production traffic (Neon) and refuses three surfaces — and this is the
-    /// finding the join produced: only ONE of the three removes any route. `maintenance` and
-    /// `metrics` are published as refused today under a sentence promising a 501 that no route
-    /// returns.
+    /// Postgres carries production traffic (Neon). Since it serves the use-case registry it refuses
+    /// no route at all: `maintenance` and `metrics` remain refused surfaces, but neither removes a
+    /// route - they null two fields of `GET /v1/storage/status`, which is published as degradation
+    /// rather than as a 501 no route returns.
     #[test]
-    fn postgres_refuses_the_use_case_routes_and_degrades_storage_status() {
+    fn postgres_refuses_no_route_and_degrades_storage_status() {
         let caps = PgStore::manifest();
         let refused = unsupported(&caps);
-        let mut expected: Vec<String> = lighttrack_contract::endpoints()
-            .filter(|e| e.surface == "use_cases")
-            .map(name)
-            .collect();
-        expected.sort();
-        let mut got = refused.clone();
-        got.sort();
-        assert_eq!(got, expected, "refused routes on Postgres");
-        assert!(
-            refused
-                .iter()
-                .any(|r| r.contains("/v1/projects/{id}/use-cases")),
-            "the use-case registry 501s here: {refused:?}"
-        );
+        assert!(refused.is_empty(), "Postgres refuses no route: {refused:?}");
         assert!(
             !refused.iter().any(|r| r.contains("/v1/storage/status")),
             "maintenance/metrics do NOT take this route out — it answers 200 with null fields"
@@ -163,6 +150,7 @@ mod tests {
             "GET /v1/traces",
             "GET /v1/traces/{id}",
             "GET /v1/projects/{id}/redaction",
+            "GET /v1/projects/{id}/use-cases/coverage",
         ] {
             assert!(
                 refused.iter().any(|r| r == want),

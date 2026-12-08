@@ -1875,3 +1875,29 @@ Purely additive, and deliberately **no new `Store` method**: the arithmetic is a
 cannot diverge on it — the backend-parity gap a `score_deltas_by_dimension` trait method would have
 opened cannot exist here. Nothing stored changes and `GET .../gate` is byte-identical for all five of
 its statuses.
+
+## A benchmark certifies a declared use case
+
+A benchmark may name the use case it certifies: `use_case` on `POST /v1/projects/{id}/benchmarks`,
+checked against the project's registry (an unknown key is a `400` naming the declared keys; absent
+stays allowed). `GET /v1/projects/{id}/use-cases/{key}/benchmarks` lists the benchmarks that cover one.
+It is a registry join by convention, not a foreign key, and **an unbenchmarked use case is a finding,
+never a refusal**.
+
+`GET /v1/projects/{id}/use-cases/coverage` gains an `evidence` object on every declared row, all keys
+always present:
+
+- **`state`** is `none` (with `reason`: `no_benchmark` or `no_finished_run`), `fresh`, or `stale`. The
+  evidence is the newest *finished* run (`running` and `cancelled` runs certify nothing) among the
+  covering benchmarks, picked by `started_at DESC, id DESC`.
+- **Shelf life.** A run older than `max_age_days` (query parameter; default
+  `DEFAULT_EVIDENCE_MAX_AGE_DAYS` = 30, bounds 1-3650) reads `stale`, not as coverage. A benchmark is a
+  perishable: the model behind an alias moves, the prompt drifts, the corpus ages.
+- **`model_agreement`** compares the use case's `expected_models` (`[provider/]model[@effort]`) with the
+  target the run's report recorded: `agrees`, `disagrees` (names both sides) or `not_comparable` (with
+  the reason: no `expected_models`, a simple-mode run whose report names no generator, or an opaque HTTP
+  endpoint). Effort is part of identity: an expected `opus@xhigh` is not met by `opus` at the provider
+  default, whose report says `effort: null`. Model ids compare exactly; aliases are not resolved.
+
+Both SQLite and Postgres implement `list_benchmarks_for_use_case` and `use_case_evidence`
+(surface `use_cases`); Firestore does not serve the registry and answers `501`.

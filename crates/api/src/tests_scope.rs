@@ -59,6 +59,7 @@ async fn a_foreign_id_is_not_found_rather_than_forbidden() {
         rubric_id: None,
         dataset: Vec::new(),
         baseline_score: None,
+        use_case: None,
         created_at: Utc::now(),
     };
     store.create_benchmark(&bench).unwrap();
@@ -130,6 +131,7 @@ async fn the_job_queue_is_read_under_a_scope() {
         rubric_id: None,
         dataset: Vec::new(),
         baseline_score: None,
+        use_case: None,
         created_at: Utc::now(),
     };
     let (ba, bb) = (mk("proj-a"), mk("proj-b"));

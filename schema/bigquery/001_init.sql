@@ -152,7 +152,10 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.benchmarks` (
   -- optional structured rubric for per-dimension judging
   rubric_id STRING,
   baseline_score FLOAT64,
-  created_at STRING NOT NULL
+  created_at STRING NOT NULL,
+  -- key of the declared use case this benchmark certifies; a registry join by convention, not a
+  -- foreign key - an unbenchmarked or unknown use case is a report, never a refusal
+  use_case STRING
 );
 
 -- Weighted, anchored rubrics.

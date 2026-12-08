@@ -20,6 +20,7 @@ pub(crate) fn create_benchmark(rest: &Rest, b: &Benchmark) -> Result<()> {
     m.insert("dataset".into(), json!(serde_json::to_string(&b.dataset)?));
     m.insert("rubric_id".into(), json!(b.rubric_id));
     m.insert("baseline_score".into(), json!(b.baseline_score));
+    m.insert("use_case".into(), json!(b.use_case));
     m.insert("created_at".into(), json!(fmt_ts(b.created_at)));
     rest.put_doc("benchmarks", &b.id, &m)
 }
@@ -108,6 +109,7 @@ fn bench_from(m: &Fields) -> Result<Benchmark> {
         },
         rubric_id: fstr(m, "rubric_id"),
         baseline_score: ff64(m, "baseline_score"),
+        use_case: fstr(m, "use_case"),
         created_at: parse_ts(&freq(m, "created_at")?)?,
     })
 }

@@ -82,17 +82,17 @@ fn the_served_body_names_the_routes_each_backend_refuses() {
 
     let pg = CapabilitiesBody::from(lighttrack_store_pg::PgStore::manifest());
     assert!(
-        pg.unsupported.contains(&"use_cases")
-            && pg.unsupported.contains(&"maintenance")
-            && pg.unsupported.contains(&"metrics"),
-        "Postgres refuses exactly these three: {:?}",
+        pg.unsupported.contains(&"maintenance") && pg.unsupported.contains(&"metrics"),
+        "Postgres refuses exactly these two: {:?}",
         pg.unsupported
     );
     assert!(
-        pg.unsupported_routes
-            .iter()
-            .any(|r| r == "GET /v1/projects/{id}/use-cases"),
-        "the use-case registry 501s on the backend carrying production traffic: {:?}",
+        !pg.unsupported.contains(&"use_cases")
+            && !pg
+                .unsupported_routes
+                .iter()
+                .any(|r| r == "GET /v1/projects/{id}/use-cases"),
+        "the use-case registry is served on the backend carrying production traffic: {:?}",
         pg.unsupported_routes
     );
     // The finding this field exists to publish: two of those three refusals remove no route, so a
@@ -116,6 +116,7 @@ fn the_served_body_names_the_routes_each_backend_refuses() {
         "GET /v1/traces",
         "GET /v1/traces/{id}",
         "GET /v1/projects/{id}/redaction",
+        "GET /v1/projects/{id}/use-cases/coverage",
     ] {
         assert!(
             fs.unsupported_routes.iter().any(|r| r == want),

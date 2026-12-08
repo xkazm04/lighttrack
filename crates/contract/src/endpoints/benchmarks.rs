@@ -19,6 +19,12 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             b("rubric", JsonTy::String, "freeform rubric text (single-score mode)"),
             b("rubric_id", JsonTy::String, "structured rubric id (per-dimension mode)"),
             b("judge_model", JsonTy::String, "[provider/]model (default opus@xhigh)"),
+            b(
+                "use_case",
+                JsonTy::String,
+                "key of the declared use case this benchmark certifies; an unknown key is a 400 \
+                 naming the declared keys, absent stays allowed",
+            ),
             // The first row to carry a removal marker. `target` and `targets` have been two ways
             // to say the same thing since the comparison matrix landed; a self-hosted caller that
             // still sends `target` now learns the version that stops accepting it from
@@ -77,7 +83,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             read_only: false,
             args: &[
                 "id", "name", "rubric", "rubric_id", "judge_model", "dataset_ref", "dataset",
-                "targets", "baseline_score",
+                "targets", "baseline_score", "use_case",
             ],
             ..McpTool::DEFAULT
         }),

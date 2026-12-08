@@ -258,6 +258,7 @@ mod shed;
 mod state;
 mod storage;
 mod traces;
+mod use_case_evidence;
 mod use_cases;
 
 #[cfg(test)]
@@ -314,6 +315,8 @@ mod tests_tenancy;
 mod tests_traces;
 #[cfg(test)]
 mod tests_unpriced;
+#[cfg(test)]
+mod tests_use_case_evidence;
 #[cfg(test)]
 mod tests_verdict_identity;
 
@@ -684,6 +687,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/projects/{id}/use-cases/{key}",
             get(use_cases::get_use_case).delete(use_cases::delete_use_case),
+        )
+        .route(
+            "/v1/projects/{id}/use-cases/{key}/benchmarks",
+            get(use_case_evidence::list_covering_benchmarks),
         )
         .route("/v1/rubrics/{id}", get(rubrics::get_rubric))
         .route(

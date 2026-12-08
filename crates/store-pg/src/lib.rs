@@ -56,6 +56,7 @@ mod score_summary;
 mod scores;
 mod traces;
 mod unscored;
+mod use_case_evidence;
 mod use_cases;
 mod util;
 
@@ -77,6 +78,7 @@ use lighttrack_store::{
     Admission, AlertAdmission, AlertFilter, CollectiveFilter, CostRow, EventFilter, EventPage,
     RedactionPostureRow, ReplaceAck, RepriceReport, Result, ScopeUsage, ScoreFilter,
     ScoreSummaryRow, Store, StoreError, TraceEvents, TraceFilter, TracePage, Usage, UseCaseCostRow,
+    UseCaseEvidenceRow,
 };
 
 use lighttrack_store::Scope;
@@ -1005,6 +1007,15 @@ impl Store for PgStore {
     ) -> Result<Vec<(String, u64, Vec<String>)>> {
         self.rt
             .block_on(use_cases::observed(&self.pool, project, since))
+    }
+
+    fn list_benchmarks_for_use_case(&self, project: &str, key: &str) -> Result<Vec<Benchmark>> {
+        self.rt
+            .block_on(use_case_evidence::benchmarks_for(&self.pool, project, key))
+    }
+    fn use_case_evidence(&self, project: &str) -> Result<Vec<UseCaseEvidenceRow>> {
+        self.rt
+            .block_on(use_case_evidence::latest(&self.pool, project))
     }
 
     // --- eval corpus lineage (M24) ---

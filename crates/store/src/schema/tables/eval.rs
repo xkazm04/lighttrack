@@ -71,6 +71,9 @@ pub static BENCHMARKS: Table = Table::new(
         C::new("rubric_id", Text).doc("optional structured rubric for per-dimension judging"),
         C::new("baseline_score", Real),
         C::new("created_at", Ts).nn(),
+        C::new("use_case", Text).added("use-case-evidence").doc(
+            "key of the declared use case this benchmark certifies; a registry join by convention, not a foreign key - an unbenchmarked or unknown use case is a report, never a refusal",
+        ),
     ],
 )
 .indexes(&[I::new("idx_benchmarks_project", "project_id, created_at").doc(

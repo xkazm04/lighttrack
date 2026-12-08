@@ -29,6 +29,10 @@ pub(crate) fn read_dispatch(c: &Client, name: &str, args: &Value) -> Option<Resu
             (Ok(p), Ok(k)) => c.get(&format!("{}/{k}", base(&p))),
             (Err(e), _) | (_, Err(e)) => Err(e),
         },
+        "use_case_benchmarks" => match (need(args, "project"), need(args, "use_case")) {
+            (Ok(p), Ok(k)) => c.get(&format!("{}/{k}/benchmarks", base(&p))),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        },
         "use_case_coverage" => need(args, "project").and_then(|p| c.get(&coverage_path(&p, args))),
         _ => return None,
     };
@@ -56,13 +60,21 @@ fn base(project: &str) -> String {
 }
 
 fn coverage_path(project: &str, args: &Value) -> String {
-    let mut p = format!("{}/coverage", base(project));
+    let mut params = Vec::new();
     if let Some(s) = args
         .get("since")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
     {
-        p.push_str(&format!("?since={}", enc_q(s)));
+        params.push(format!("since={}", enc_q(s)));
+    }
+    if let Some(d) = args.get("max_age_days").and_then(Value::as_i64) {
+        params.push(format!("max_age_days={d}"));
+    }
+    let mut p = format!("{}/coverage", base(project));
+    if !params.is_empty() {
+        p.push('?');
+        p.push_str(&params.join("&"));
     }
     p
 }
@@ -83,6 +95,10 @@ mod tests {
             coverage_path("p1", &json!({})),
             "/v1/projects/p1/use-cases/coverage"
         );
+        assert_eq!(
+            coverage_path("p1", &json!({ "max_age_days": 7 })),
+            "/v1/projects/p1/use-cases/coverage?max_age_days=7"
+        );
         assert_eq!(need(&json!({ "k": "a/b" }), "k").unwrap(), enc_seg("a/b"));
     }
 
@@ -93,6 +109,7 @@ mod tests {
             ("get_use_case", json!({ "project": "p" })),
             ("list_use_cases", json!({})),
             ("use_case_coverage", json!({})),
+            ("use_case_benchmarks", json!({ "project": "p" })),
         ] {
             let e = read_dispatch(&c, n, &a).expect("routed").expect_err(n);
             assert!(e.contains("missing required argument"), "{n}: {e}");

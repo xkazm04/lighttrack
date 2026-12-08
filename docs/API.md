@@ -10,10 +10,10 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 134 |
-| Distinct `/v1` routes | 104 |
-| MCP tools | 70 (48 read, 22 write) |
-| CLI verbs | 94 |
+| Endpoints (method × path) | 135 |
+| Distinct `/v1` routes | 105 |
+| MCP tools | 71 (49 read, 22 write) |
+| CLI verbs | 95 |
 | Endpoints with a Markdown renderer | 46 |
 | Machine doors (SDK / device / provider) | 17 |
 | Paged reads | 6 |
@@ -80,6 +80,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/projects/{id}/use-cases` | `read` | `list_use_cases` | `lt use-cases list` |  |
 | GET | `/v1/projects/{id}/use-cases/coverage` | `read` | `use_case_coverage` | `lt use-cases coverage` |  |
 | GET | `/v1/projects/{id}/use-cases/{key}` | `read` | `get_use_case` | `lt use-cases show` |  |
+| GET | `/v1/projects/{id}/use-cases/{key}/benchmarks` | `read` | `use_case_benchmarks` | `lt use-cases benchmarks` |  |
 | DELETE | `/v1/projects/{id}/use-cases/{key}` | admin |  | `lt use-cases delete` |  |
 | POST | `/v1/projects/{id}/benchmarks` | admin | `create_benchmark` |  |  |
 | GET | `/v1/projects/{id}/benchmarks` | `read` | `list_benchmarks` |  | `list_benchmarks` |
@@ -165,7 +166,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 
 ## Response types
 
-64 of 134 endpoints return a named type that derives `schemars::JsonSchema`, so
+65 of 135 endpoints return a named type that derives `schemars::JsonSchema`, so
 `/openapi.json` describes their fields. The other 69 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named

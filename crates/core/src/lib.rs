@@ -56,6 +56,7 @@ pub mod trace_ref;
 pub mod unpriced;
 pub mod usage_split;
 pub mod use_case;
+pub mod use_case_evidence;
 
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
@@ -162,6 +163,9 @@ pub use trace_ref::TraceRef;
 pub use unpriced::{UnpricedLedger, UnpricedRow, UNPRICED_NOTES};
 pub use usage_split::SubcountOverflow;
 pub use use_case::{UseCase, UseCaseKind, UseCaseStatus};
+pub use use_case_evidence::{
+    age_days, assess_models, is_stale, ModelAgreement, DEFAULT_EVIDENCE_MAX_AGE_DAYS,
+};
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).
 pub fn new_id() -> String {

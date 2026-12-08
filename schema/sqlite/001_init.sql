@@ -600,6 +600,7 @@ CREATE INDEX IF NOT EXISTS idx_use_cases_project ON use_cases(project_id, key);
 --   ALTER TABLE scores ADD COLUMN case_index INTEGER
 --   ALTER TABLE scores ADD COLUMN rubric_id TEXT
 --   ALTER TABLE scores ADD COLUMN kind TEXT
+--   ALTER TABLE benchmarks ADD COLUMN use_case TEXT
 --   ALTER TABLE rubrics ADD COLUMN version INTEGER NOT NULL DEFAULT 1
 --   ALTER TABLE rubrics ADD COLUMN supersedes TEXT
 --   ALTER TABLE jobs ADD COLUMN failures INTEGER NOT NULL DEFAULT 0

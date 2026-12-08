@@ -77,6 +77,7 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
             },
         ],
         baseline_score: Some(0.8),
+        use_case: None,
         created_at: Utc::now(),
     };
     store.create_benchmark(&b)?;

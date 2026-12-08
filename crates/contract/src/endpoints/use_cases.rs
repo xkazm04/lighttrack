@@ -97,17 +97,27 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         params: &[
             pm("id", "project", "project id"),
             q("since", "RFC3339 lower bound on ts; absent means all history"),
+            qt(
+                "max_age_days",
+                JsonTy::Integer,
+                "how old a benchmark run may be before its evidence reads `stale` rather than as \
+                 coverage (1-3650; default 30)",
+            ),
         ],
         response: TypeRef::Untyped(
-            "{ project_id, since?, declared: [UseCase + calls + undeclared_models],              shadow: [{ name, calls, models }], quiet: [key], unattributed_calls }",
+            "{ project_id, since?, evidence_max_age_days, declared: [UseCase + calls + undeclared_models + evidence],              shadow: [{ name, calls, models }], quiet: [key], unattributed_calls }; evidence = { state: none|fresh|stale, reason, detail, benchmark_id, benchmark_name, run_id, status, mean_score, pass_rate, run_at, age_days, max_age_days, model_agreement: { state: agrees|disagrees|not_comparable, expected?, run?, detail?, reason? } } with every key always present",
         ),
         mcp: Some(McpTool {
             name: "use_case_coverage",
             description: "Registry coverage - what this project DECLARED it uses an LLM for, against what its events \
                           actually did: declared rows with their traffic and any models they never \
                           declared, shadow rows (observed, never declared), quiet rows (declared, \
-                          silent), and the count of calls carrying no use case at all.",
-            args: &["id", "since"],
+                          silent), and the count of calls carrying no use case at all. Each declared \
+                          row also carries `evidence`: the newest finished benchmark run certifying it \
+                          (state none = unbenchmarked, a finding not an error; stale = older than \
+                          `max_age_days`, default 30) and whether that run measured the \
+                          `expected_models` including effort (agrees / disagrees / not_comparable).",
+            args: &["id", "since", "max_age_days"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["use-cases", "coverage"]),
@@ -134,6 +144,28 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         }),
         cli: Some(&["use-cases", "show"]),
         doc: "Read one declared LLM call site.",
+        surface: "use_cases",
+        ..Endpoint::DEFAULT
+    },
+    Endpoint {
+        id: "use_case_benchmarks",
+        method: Method::Get,
+        path: "/v1/projects/{id}/use-cases/{key}/benchmarks",
+        access: Key(Read),
+        params: &[
+            pm("id", "project", "project id"),
+            pm("key", "use_case", "use-case key"),
+        ],
+        response: TypeRef::ArrayOf("Benchmark"),
+        mcp: Some(McpTool {
+            name: "use_case_benchmarks",
+            description: "List the benchmarks that certify one declared use case (those created with \
+                          that `use_case` key). An empty list is the 'no evidence' finding, not an error.",
+            args: &["id", "key"],
+            ..McpTool::DEFAULT
+        }),
+        cli: Some(&["use-cases", "benchmarks"]),
+        doc: "Which benchmarks certify this use case. Empty when none does - an unbenchmarked use case is a finding the coverage report states, never a refusal.",
         surface: "use_cases",
         ..Endpoint::DEFAULT
     },

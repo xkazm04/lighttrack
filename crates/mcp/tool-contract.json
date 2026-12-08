@@ -44,7 +44,8 @@
       "project": "string",
       "rubric": "string",
       "rubric_id": "string",
-      "targets": "array"
+      "targets": "array",
+      "use_case": "string"
     },
     "readOnly": false,
     "required": [
@@ -769,8 +770,20 @@
       "project"
     ]
   },
+  "use_case_benchmarks": {
+    "properties": {
+      "project": "string",
+      "use_case": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "project",
+      "use_case"
+    ]
+  },
   "use_case_coverage": {
     "properties": {
+      "max_age_days": "integer",
       "project": "string",
       "since": "string"
     },

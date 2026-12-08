@@ -430,6 +430,7 @@ async fn digest_includes_only_consenting_projects() {
                 difficulty: None,
             }],
             baseline_score: None,
+            use_case: None,
             created_at: Utc::now(),
         };
         store.create_benchmark(&b).unwrap();

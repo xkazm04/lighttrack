@@ -213,6 +213,7 @@ mod tests {
             rubric_id: None,
             dataset: vec![],
             baseline_score: None,
+            use_case: None,
             created_at: Utc::now(),
         }
     }

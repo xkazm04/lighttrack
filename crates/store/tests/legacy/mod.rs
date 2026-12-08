@@ -123,6 +123,9 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     // could grade it, and a default would file the whole pre-M27 corpus into the middle rung the
     // routing decision reads closest.
     "ALTER TABLE dataset_items ADD COLUMN difficulty TEXT",
+    // The use case a benchmark certifies. Nullable: NULL is a benchmark that certifies none, which
+    // is what every benchmark before this column was.
+    "ALTER TABLE benchmarks ADD COLUMN use_case TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

@@ -8,10 +8,12 @@ use lighttrack_core::{Benchmark, BenchmarkRun};
 use crate::codec::{fmt_ts, parse_ts};
 use crate::Result;
 
-const BENCH_COLS: &str = "id, project_id, name, rubric, judge_model, target, dataset_ref, \
-    dataset, rubric_id, baseline_score, created_at";
+pub(super) const BENCH_COLS: &str =
+    "id, project_id, name, rubric, judge_model, target, dataset_ref, \
+    dataset, rubric_id, baseline_score, created_at, use_case";
 
-const RUN_COLS: &str = "id, benchmark_id, started_at, finished_at, n_cases, mean_score, \
+pub(super) const RUN_COLS: &str =
+    "id, benchmark_id, started_at, finished_at, n_cases, mean_score, \
     pass_rate, cost_usd, status, p50_latency_ms, p95_latency_ms, total_tokens, report";
 
 pub(super) fn create(conn: &Connection, b: &Benchmark) -> Result<()> {
@@ -23,11 +25,11 @@ pub(super) fn create(conn: &Connection, b: &Benchmark) -> Result<()> {
     let dataset = serde_json::to_string(&b.dataset)?;
     conn.execute(
         "INSERT INTO benchmarks \
-         (id, project_id, name, rubric, judge_model, target, dataset_ref, dataset, rubric_id, baseline_score, created_at) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+         (id, project_id, name, rubric, judge_model, target, dataset_ref, dataset, rubric_id, baseline_score, created_at, use_case) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
         params![
             b.id, b.project_id, b.name, b.rubric, b.judge_model, target, b.dataset_ref, dataset,
-            b.rubric_id, b.baseline_score, fmt_ts(b.created_at),
+            b.rubric_id, b.baseline_score, fmt_ts(b.created_at), b.use_case,
         ],
     )?;
     Ok(())
@@ -125,9 +127,10 @@ type BenchRaw = (
     Option<String>,
     Option<f64>,
     String,
+    Option<String>,
 );
 
-fn map_bench(row: &Row) -> rusqlite::Result<BenchRaw> {
+pub(super) fn map_bench(row: &Row) -> rusqlite::Result<BenchRaw> {
     Ok((
         row.get(0)?,
         row.get(1)?,
@@ -140,10 +143,11 @@ fn map_bench(row: &Row) -> rusqlite::Result<BenchRaw> {
         row.get(8)?,
         row.get(9)?,
         row.get(10)?,
+        row.get(11)?,
     ))
 }
 
-fn bench_from_raw(r: BenchRaw) -> Result<Benchmark> {
+pub(super) fn bench_from_raw(r: BenchRaw) -> Result<Benchmark> {
     let target = match r.5 {
         Some(s) => serde_json::from_str(&s)?,
         None => Value::Null,
@@ -163,11 +167,12 @@ fn bench_from_raw(r: BenchRaw) -> Result<Benchmark> {
         dataset,
         rubric_id: r.8,
         baseline_score: r.9,
+        use_case: r.11,
         created_at: parse_ts(&r.10)?,
     })
 }
 
-type RunRaw = (
+pub(super) type RunRaw = (
     String,
     String,
     String,
@@ -183,25 +188,30 @@ type RunRaw = (
     Option<String>,
 );
 
-fn map_run(row: &Row) -> rusqlite::Result<RunRaw> {
+pub(super) fn map_run(row: &Row) -> rusqlite::Result<RunRaw> {
+    map_run_at(row, 0)
+}
+
+/// [`map_run`] for a row whose run columns start at `off` (a join that selects other columns first).
+pub(super) fn map_run_at(row: &Row, off: usize) -> rusqlite::Result<RunRaw> {
     Ok((
-        row.get(0)?,
-        row.get(1)?,
-        row.get(2)?,
-        row.get(3)?,
-        row.get(4)?,
-        row.get(5)?,
-        row.get(6)?,
-        row.get(7)?,
-        row.get(8)?,
-        row.get(9)?,
-        row.get(10)?,
-        row.get(11)?,
-        row.get(12)?,
+        row.get(off)?,
+        row.get(off + 1)?,
+        row.get(off + 2)?,
+        row.get(off + 3)?,
+        row.get(off + 4)?,
+        row.get(off + 5)?,
+        row.get(off + 6)?,
+        row.get(off + 7)?,
+        row.get(off + 8)?,
+        row.get(off + 9)?,
+        row.get(off + 10)?,
+        row.get(off + 11)?,
+        row.get(off + 12)?,
     ))
 }
 
-fn run_from_raw(r: RunRaw) -> Result<BenchmarkRun> {
+pub(super) fn run_from_raw(r: RunRaw) -> Result<BenchmarkRun> {
     Ok(BenchmarkRun {
         id: r.0,
         benchmark_id: r.1,

@@ -529,6 +529,8 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "list_use_cases",
             "delete_use_case",
             "observed_use_case_names",
+            "list_benchmarks_for_use_case",
+            "use_case_evidence",
         ],
     ),
 ];

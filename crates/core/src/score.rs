@@ -441,6 +441,11 @@ pub struct Benchmark {
     /// Baseline mean score to detect regressions against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline_score: Option<f64>,
+    /// The key of the declared use case this benchmark certifies, if any. Validated against the
+    /// project's registry at create time; absent stays allowed - an unbenchmarked use case is a
+    /// finding in the coverage report, never a refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_case: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
@@ -656,6 +661,7 @@ mod tests {
             rubric_id: None,
             dataset: vec![],
             baseline_score: None,
+            use_case: None,
             created_at: Utc::now(),
         };
         assert_eq!(caller_authored.regression_dataset(), Some("my-own-note"));

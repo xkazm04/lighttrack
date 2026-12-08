@@ -169,6 +169,7 @@ fn benchmarks(store: &dyn Store, t: &Tenants) -> Result<()> {
         rubric_id: None,
         dataset: Vec::new(),
         baseline_score: None,
+        use_case: None,
         created_at: Utc::now(),
     };
     let (mine, theirs) = (mk(&t.mine), mk(&t.theirs));
