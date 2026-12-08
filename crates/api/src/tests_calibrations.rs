@@ -117,3 +117,25 @@ async fn a_negative_kappa_score_reaches_the_score_store() {
     let (st, _) = post(&app, "/v1/scores", score("freeform", -0.5)).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn an_invented_determinism_label_is_not_stored_and_says_why() {
+    let (state, _s) = setup(Redactor::off());
+    let app = crate::build_router(state);
+    let body = |d: &str| {
+        json!({
+            "project_id": "p1", "rubric": "quality", "value": 0.8, "max": 1.0,
+            "scored_by": "anthropic/haiku", "detail": { "determinism": d },
+        })
+    };
+    let (st, v) = post(&app, "/v1/scores", body("Best-Effort")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["detail"]["determinism"], "best-effort");
+    let (st, v) = post(&app, "/v1/scores", body("perfectly-reproducible")).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(v["detail"].get("determinism").is_none(), "{v}");
+    assert!(v["detail"]["notes"][0]
+        .as_str()
+        .unwrap()
+        .contains("perfectly-reproducible"));
+}

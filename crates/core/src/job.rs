@@ -233,6 +233,31 @@ fn default_max_attempts() -> u32 {
 mod tests {
     use super::*;
 
+    /// Adding a `JobKind` breaks this build until the match (no wildcard) and `listed` are
+    /// updated, and `assert_exhaustive` then fails until `ALL` agrees.
+    #[test]
+    fn all_lists_every_job_kind() {
+        let listed = [
+            JobKind::BenchRun,
+            JobKind::ScoreEvents,
+            JobKind::ScoreTraces,
+            JobKind::DatasetSample,
+            JobKind::Calibrate,
+            JobKind::Contribute,
+        ];
+        for k in listed {
+            match k {
+                JobKind::BenchRun
+                | JobKind::ScoreEvents
+                | JobKind::ScoreTraces
+                | JobKind::DatasetSample
+                | JobKind::Calibrate
+                | JobKind::Contribute => {}
+            }
+        }
+        crate::vocab_check::assert_exhaustive(&JobKind::ALL, &listed);
+    }
+
     #[test]
     fn the_kind_vocabulary_round_trips_and_keeps_the_original_wire_string() {
         for k in JobKind::ALL {

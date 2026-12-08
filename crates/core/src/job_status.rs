@@ -140,6 +140,31 @@ pub fn progress_refusal(job: Option<&Job>) -> JobProgress {
 mod tests {
     use super::*;
 
+    /// Adding a `JobStatus` breaks this build until the wildcard-free match and `listed` are
+    /// updated, and `assert_exhaustive` then fails until `ALL` agrees.
+    #[test]
+    fn all_lists_every_job_status() {
+        let listed = [
+            JobStatus::Queued,
+            JobStatus::Running,
+            JobStatus::Cancelling,
+            JobStatus::Cancelled,
+            JobStatus::Done,
+            JobStatus::Failed,
+        ];
+        for s in listed {
+            match s {
+                JobStatus::Queued
+                | JobStatus::Running
+                | JobStatus::Cancelling
+                | JobStatus::Cancelled
+                | JobStatus::Done
+                | JobStatus::Failed => {}
+            }
+        }
+        crate::vocab_check::assert_exhaustive(&JobStatus::ALL, &listed);
+    }
+
     #[test]
     fn the_vocabulary_round_trips() {
         for s in JobStatus::ALL {

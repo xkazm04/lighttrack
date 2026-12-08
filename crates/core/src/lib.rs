@@ -60,6 +60,8 @@ pub mod usage_marker;
 pub mod usage_split;
 pub mod use_case;
 pub mod use_case_evidence;
+#[cfg(test)]
+mod vocab_check;
 
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;

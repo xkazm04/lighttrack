@@ -160,6 +160,24 @@ impl ScoreDetail {
             }
             d.grounding = d.grounding.take().map(|g| g.capped());
         }
+        // `determinism` is a closed vocabulary (`DETERMINISM_LEVELS`): a stamp outside it would
+        // become a fourth level downstream (rigor folds, leaderboard filters). Case/space variants
+        // are canonicalized; anything else is dropped to "not recorded" with the reason kept as a
+        // note, so the verdict stays honest without a producer's typo being silently erased.
+        if let Some(raw) = self.determinism.take() {
+            match crate::canon_determinism(&raw) {
+                Some(canon) => self.determinism = Some(canon),
+                None => {
+                    // Make room, so the reason itself cannot be the note the cap drops.
+                    self.notes.truncate(MAX_NOTES - 1);
+                    self.notes.push(format!(
+                        "determinism label {} is outside the vocabulary ({}); not recorded",
+                        cap_str(&raw).chars().take(40).collect::<String>(),
+                        crate::collective::rigor::DETERMINISM_LEVELS.join("|")
+                    ));
+                }
+            }
+        }
         self.notes.truncate(MAX_NOTES);
         for n in &mut self.notes {
             *n = cap_str(n);
@@ -603,6 +621,78 @@ mod tests {
             score(ScoreKind::BenchCase, "bench:quality#case9", None).alert_key(),
             "bench:quality"
         );
+    }
+
+    /// Adding a `ScoreKind` breaks this build until the wildcard-free match and `listed` are
+    /// updated, and `assert_exhaustive` then fails until `ALL` agrees.
+    #[test]
+    fn all_lists_every_score_kind() {
+        let listed = [
+            ScoreKind::Freeform,
+            ScoreKind::Rubric,
+            ScoreKind::BenchCase,
+            ScoreKind::CompareCell,
+            ScoreKind::PairwiseGame,
+            ScoreKind::Calibration,
+            ScoreKind::Trace,
+            ScoreKind::Other,
+        ];
+        for k in listed {
+            match k {
+                ScoreKind::Freeform
+                | ScoreKind::Rubric
+                | ScoreKind::BenchCase
+                | ScoreKind::CompareCell
+                | ScoreKind::PairwiseGame
+                | ScoreKind::Calibration
+                | ScoreKind::Trace
+                | ScoreKind::Other => {}
+            }
+        }
+        crate::vocab_check::assert_exhaustive(&ScoreKind::ALL, &listed);
+    }
+
+    #[test]
+    fn the_exhaustiveness_helper_can_go_red() {
+        let r = std::panic::catch_unwind(|| {
+            crate::vocab_check::assert_exhaustive(&[1, 2], &[1, 2, 3]);
+        });
+        assert!(r.is_err(), "a variant missing from ALL must fail");
+        let r = std::panic::catch_unwind(|| {
+            crate::vocab_check::assert_exhaustive(&[1, 2, 2], &[1, 2]);
+        });
+        assert!(r.is_err(), "a duplicate in ALL must fail");
+    }
+
+    #[test]
+    fn a_determinism_stamp_is_clamped_to_the_closed_vocabulary_with_a_recorded_reason() {
+        let with = |d: &str| {
+            ScoreDetail {
+                determinism: Some(d.into()),
+                ..Default::default()
+            }
+            .capped()
+        };
+        let d = with(" Exact ");
+        assert_eq!(d.determinism.as_deref(), Some("exact"));
+        assert!(d.notes.is_empty());
+        let d = with("perfectly-reproducible");
+        assert!(d.determinism.is_none(), "an invented level is not stored");
+        assert!(
+            d.notes[0].contains("perfectly-reproducible"),
+            "{:?}",
+            d.notes
+        );
+        // Idempotent, and the reason survives a full notes list.
+        assert_eq!(d.clone().capped(), d);
+        let full = ScoreDetail {
+            determinism: Some("bogus".into()),
+            notes: (0..MAX_NOTES).map(|i| format!("n{i}")).collect(),
+            ..Default::default()
+        }
+        .capped();
+        assert_eq!(full.notes.len(), MAX_NOTES);
+        assert!(full.notes.last().unwrap().contains("bogus"));
     }
 
     /// κ from a calibration run is the judge's series, never the rubric's quality series, even when

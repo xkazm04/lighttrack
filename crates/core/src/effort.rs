@@ -99,6 +99,25 @@ pub fn split_effort(spec: &str) -> (&str, Option<Effort>) {
 mod tests {
     use super::*;
 
+    /// Adding an `Effort` breaks this build until the wildcard-free match and `listed` are
+    /// updated, and `assert_exhaustive` then fails until `ALL` agrees.
+    #[test]
+    fn all_lists_every_effort() {
+        let listed = [
+            Effort::Low,
+            Effort::Medium,
+            Effort::High,
+            Effort::XHigh,
+            Effort::Max,
+        ];
+        for e in listed {
+            match e {
+                Effort::Low | Effort::Medium | Effort::High | Effort::XHigh | Effort::Max => {}
+            }
+        }
+        crate::vocab_check::assert_exhaustive(&Effort::ALL, &listed);
+    }
+
     #[test]
     fn split_effort_only_splits_known_levels() {
         assert_eq!(split_effort("opus@xhigh"), ("opus", Some(Effort::XHigh)));
