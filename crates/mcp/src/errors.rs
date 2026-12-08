@@ -16,6 +16,16 @@ pub(crate) fn map_error(raw: &str) -> String {
                 .unwrap_or_default();
             format!("error: promotion refused by the registry gate (HTTP 409)\n\n{body}{hint}")
         }
+        // 501 is the store saying "this surface is not implemented by my backend" — a permanent
+        // capability gap, not an outage (so no "is the server healthy?") and not empty data. Name
+        // the surface when the API's message does, and point at the manifest of what IS served.
+        Some((501, body)) => {
+            let what = unsupported_surface(body).unwrap_or_else(|| "this surface".to_string());
+            format!(
+                "error: this backend does not serve {what} — a permanent gap of the configured store, \
+                 not an outage; retrying will not help. get_capabilities lists what it does serve.\n\n{body}"
+            )
+        }
         Some((code, body)) => match guidance(code) {
             // 429 and other 4xx already carry a human-facing body (the breach details / bad-request
             // message); show it without inventing guidance that might contradict it.
@@ -24,6 +34,15 @@ pub(crate) fn map_error(raw: &str) -> String {
         },
         None => format!("error: {raw}"),
     }
+}
+
+/// The surface named by the API's `unsupported` message (`"{surface} is not supported by this store
+/// backend"`), read from the error body's JSON when it parses.
+fn unsupported_surface(body: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let msg = v.pointer("/error/message")?.as_str()?;
+    let surface = msg.strip_suffix(" is not supported by this store backend")?;
+    (!surface.is_empty()).then(|| surface.to_string())
 }
 
 /// Guidance keyed on the refusal family the API named. `None` for an unrecognised reason: the
@@ -156,6 +175,24 @@ mod tests {
                 "no invented cause: {out}"
             );
         }
+    }
+
+    #[test]
+    fn not_implemented_is_a_capability_gap_not_an_outage() {
+        let body = "{\"error\":{\"code\":\"unsupported\",\"message\":\"traces is not supported by this store backend\"}}";
+        let out = map_error(&format!("HTTP 501: {body}"));
+        assert!(out.contains("does not serve traces"), "{out}");
+        assert!(out.contains("get_capabilities"), "{out}");
+        assert!(!out.contains("server healthy"), "{out}");
+        assert!(
+            out.contains("not supported by this store backend"),
+            "body kept"
+        );
+        // Unparseable body: still a gap, surface unnamed.
+        let out = map_error("HTTP 501: nope");
+        assert!(out.contains("does not serve this surface"), "{out}");
+        // Other 5xx keep the outage guidance.
+        assert!(map_error("HTTP 503: x").contains("server healthy"));
     }
 
     #[test]

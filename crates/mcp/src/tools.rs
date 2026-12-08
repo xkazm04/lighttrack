@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::client::Client;
 use crate::errors::map_error;
-use crate::rpc::{more_results_line, tool_rendered, tool_text};
+use crate::rpc::{more_results_line, tool_rendered, tool_text, ProtocolError, INVALID_PARAMS};
 use crate::{prompts_tools, read, relay_tools, use_case_tools, write};
 
 /// The `tools/list` payload. Write tools appear only when `allow_writes`.
@@ -37,13 +37,31 @@ pub(crate) fn list(allow_writes: bool) -> Value {
 /// The two channels stay distinct: protocol-level faults (unknown method, bad params) are JSON-RPC
 /// errors raised by the caller in `main`; anything that goes wrong *inside* a tool — including this
 /// — is a tool result with `isError: true`, which is what an agent can actually read and act on.
-pub(crate) fn call(c: &Client, allow_writes: bool, params: &Value) -> Value {
-    let name = params
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    guarded(&name, || call_inner(c, allow_writes, params))
+///
+/// A request that is not a well-formed `tools/call` (no string `name`, non-object `arguments`, a
+/// tool this server has never listed) is a JSON-RPC `-32602` error, as the MCP tools spec puts
+/// "unknown tools" and malformed requests under protocol errors. A *known* tool whose own argument
+/// validation fails, or that is write-gated, stays an in-band `isError` result: the model can read
+/// that and retry, which is the point of the second channel.
+pub(crate) fn call(c: &Client, allow_writes: bool, params: &Value) -> Result<Value, ProtocolError> {
+    let bad = |m: &str| Err((INVALID_PARAMS, m.to_string()));
+    let Some(obj) = params.as_object() else {
+        return bad("tools/call params must be an object with a string `name`");
+    };
+    let name = match obj.get("name") {
+        Some(Value::String(n)) if !n.is_empty() => n.clone(),
+        _ => return bad("tools/call requires a non-empty string `name`"),
+    };
+    if !matches!(
+        obj.get("arguments"),
+        None | Some(Value::Null | Value::Object(_))
+    ) {
+        return bad("tools/call `arguments` must be an object");
+    }
+    if !lighttrack_contract::mcp::tool_names().contains(&name.as_str()) {
+        return Err((INVALID_PARAMS, format!("unknown tool: {name}")));
+    }
+    Ok(guarded(&name, || call_inner(c, allow_writes, params)))
 }
 
 /// Run one tool handler with the panic guard around it. Separate from [`call`] so the guard itself

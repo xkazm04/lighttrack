@@ -4,12 +4,34 @@ use std::io::Write;
 
 use serde_json::{json, Value};
 
+/// JSON-RPC 2.0 reserved error codes this server raises.
+pub(crate) const PARSE_ERROR: i64 = -32700;
+pub(crate) const INVALID_REQUEST: i64 = -32600;
+pub(crate) const METHOD_NOT_FOUND: i64 = -32601;
+pub(crate) const INVALID_PARAMS: i64 = -32602;
+
+/// A protocol-level fault: the caller's request was malformed, as opposed to a tool that ran and
+/// failed (which is an in-band `isError` result the agent can read).
+pub(crate) type ProtocolError = (i64, String);
+
+/// MCP revisions this server's behaviour is written against, newest first. `structuredContent` and
+/// `outputSchema` are 2025-06-18 features; the older two are accepted because a client that only
+/// speaks them still gets the text `content`, which every revision defines.
+pub(crate) const SUPPORTED_PROTOCOL_VERSIONS: [&str; 3] =
+    ["2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Version negotiation per the MCP lifecycle: answer with the client's version when it is one we
+/// support, otherwise with our newest, and let the client decide whether it can speak that.
+/// Echoing an arbitrary string would claim a revision this server has never been checked against.
+fn negotiate_version(requested: Option<&str>) -> &'static str {
+    requested
+        .and_then(|r| SUPPORTED_PROTOCOL_VERSIONS.iter().find(|v| **v == r))
+        .copied()
+        .unwrap_or(SUPPORTED_PROTOCOL_VERSIONS[0])
+}
+
 pub(crate) fn initialize_result(params: &Value) -> Value {
-    // Echo the client's protocol version for maximum compatibility.
-    let pv = params
-        .get("protocolVersion")
-        .and_then(Value::as_str)
-        .unwrap_or("2024-11-05");
+    let pv = negotiate_version(params.get("protocolVersion").and_then(Value::as_str));
     json!({
         "protocolVersion": pv,
         "capabilities": { "tools": {}, "prompts": {}, "resources": {} },
@@ -82,6 +104,22 @@ fn send(out: &mut impl Write, msg: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protocol_version_is_negotiated_not_echoed() {
+        for v in SUPPORTED_PROTOCOL_VERSIONS {
+            let r = initialize_result(&json!({ "protocolVersion": v }));
+            assert_eq!(r["protocolVersion"], v);
+        }
+        let newest = SUPPORTED_PROTOCOL_VERSIONS[0];
+        for unknown in [
+            json!({ "protocolVersion": "1999-01-01" }),
+            json!({}),
+            json!(null),
+        ] {
+            assert_eq!(initialize_result(&unknown)["protocolVersion"], newest);
+        }
+    }
 
     #[test]
     fn tool_rendered_without_cursor_is_unchanged() {

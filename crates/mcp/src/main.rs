@@ -20,14 +20,13 @@ mod relay_tools;
 mod resources;
 mod rpc;
 mod schemas;
+mod server;
 mod tool_contract;
 mod tools;
 mod use_case_tools;
 mod write;
 
 use std::io::{self, BufRead};
-
-use serde_json::{json, Value};
 
 use client::Client;
 
@@ -60,43 +59,7 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let msg: Value = match serde_json::from_str(&line) {
-            Ok(v) => v,
-            Err(e) => {
-                eprintln!("ignoring non-JSON line: {e}");
-                continue;
-            }
-        };
-
-        let id = msg.get("id").cloned();
-        let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
-        let params = msg.get("params").cloned().unwrap_or(Value::Null);
-        eprintln!("-> {method}");
-
-        match method {
-            "initialize" => rpc::send_result(&mut out, id, rpc::initialize_result(&params)),
-            "tools/list" => rpc::send_result(&mut out, id, tools::list(allow_writes)),
-            "tools/call" => {
-                rpc::send_result(&mut out, id, tools::call(&client, allow_writes, &params))
-            }
-            "ping" => rpc::send_result(&mut out, id, json!({})),
-            "prompts/list" => rpc::send_result(&mut out, id, prompts::list()),
-            "prompts/get" => match prompts::get(&params) {
-                Ok(v) => rpc::send_result(&mut out, id, v),
-                Err(e) => rpc::send_error(&mut out, id, -32602, &e),
-            },
-            "resources/list" => rpc::send_result(&mut out, id, resources::list()),
-            "resources/templates/list" => {
-                rpc::send_result(&mut out, id, resources::templates_list())
-            }
-            "resources/read" => match resources::read(&client, &params) {
-                Ok(v) => rpc::send_result(&mut out, id, v),
-                Err(e) => rpc::send_error(&mut out, id, -32602, &errors::map_error(&e)),
-            },
-            // Notifications carry no id and need no response.
-            _ if id.is_none() => {}
-            other => rpc::send_error(&mut out, id, -32601, &format!("method not found: {other}")),
-        }
+        server::handle_line(&client, allow_writes, &line, &mut out);
     }
 }
 
