@@ -48,8 +48,9 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         response: TypeRef::Named("UseCase"),
         mcp: Some(McpTool {
             name: "upsert_use_case",
-            description: "Register a place this project calls an LLM, or correct one already \
-                          registered. Idempotent on (project, key).",
+            description: "Register a place this project calls an LLM in the use-case REGISTRY, or \
+                          correct one already registered. Idempotent on (project, key). \
+                          Declares only; it records no usage or cost (see `get_usecases`).",
             read_only: false,
             idempotent: true,
             args: &[
@@ -78,7 +79,8 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         response: TypeRef::ArrayOf("UseCase"),
         mcp: Some(McpTool {
             name: "list_use_cases",
-            description: "List the LLM call sites this project has declared.",
+            description: "List the REGISTRY of LLM call sites this project has declared (no cost or \
+                          traffic numbers - for spend per use case use `get_usecases`).",
             args: &["id"],
             ..McpTool::DEFAULT
         }),
@@ -101,7 +103,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         ),
         mcp: Some(McpTool {
             name: "use_case_coverage",
-            description: "What this project DECLARED it uses an LLM for, against what its events \
+            description: "Registry coverage - what this project DECLARED it uses an LLM for, against what its events \
                           actually did: declared rows with their traffic and any models they never \
                           declared, shadow rows (observed, never declared), quiet rows (declared, \
                           silent), and the count of calls carrying no use case at all.",
@@ -125,7 +127,8 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         response: TypeRef::Named("UseCase"),
         mcp: Some(McpTool {
             name: "get_use_case",
-            description: "Read one declared LLM call site.",
+            description: "Read one declared registry row (an LLM call site) by key. For its cost use \
+                          `get_usecases`; for its observed traffic use `use_case_coverage`.",
             args: &["id", "key"],
             ..McpTool::DEFAULT
         }),

@@ -251,7 +251,7 @@ fn import_spec(args: &Value) -> Value {
 /// Require a string arg, percent-encoded as the path segment every caller uses it as (the one
 /// `need` whose value goes into a body, `enqueue_job`'s `type`, is only checked here and re-read
 /// by `pick`).
-fn need(args: &Value, key: &str) -> Result<String, String> {
+pub(crate) fn need(args: &Value, key: &str) -> Result<String, String> {
     args.get(key)
         .and_then(Value::as_str)
         .map(enc_seg)
@@ -259,7 +259,7 @@ fn need(args: &Value, key: &str) -> Result<String, String> {
 }
 
 /// First missing/null required key, as an error, or `None` if all present.
-fn missing(args: &Value, required: &[&str]) -> Option<String> {
+pub(crate) fn missing(args: &Value, required: &[&str]) -> Option<String> {
     required
         .iter()
         .find(|k| args.get(**k).is_none_or(Value::is_null))
@@ -267,7 +267,7 @@ fn missing(args: &Value, required: &[&str]) -> Option<String> {
 }
 
 /// Build a JSON object from `args`, copying each present (non-null) key in `keys`.
-fn pick(args: &Value, keys: &[&str]) -> Value {
+pub(crate) fn pick(args: &Value, keys: &[&str]) -> Value {
     let mut m = serde_json::Map::new();
     for k in keys {
         if let Some(v) = args.get(*k) {

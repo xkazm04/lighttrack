@@ -133,7 +133,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         ),
         mcp: Some(McpTool {
             name: "get_usecases",
-            description: "Use-case cost rollup: usage + cost grouped by (name, provider, model) for a project, optionally windowed from `since`. A call's use-case is its `name`, or its model when unnamed.",
+            description: "Use-case COST rollup computed from events: usage + cost grouped by (name, provider, model) for a project, optionally windowed from `since`. A call's use-case is its `events.name`, or its model when unnamed. This reads traffic only, not the declared registry - for the declared inventory of LLM call sites use `list_use_cases` / `get_use_case`, and for declared-vs-observed use `use_case_coverage`.",
             args: &["project", "since"],
             ..McpTool::DEFAULT
         }),

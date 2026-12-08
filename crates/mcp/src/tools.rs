@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use crate::client::Client;
 use crate::errors::map_error;
 use crate::rpc::{more_results_line, tool_rendered, tool_text};
-use crate::{prompts_tools, read, relay_tools, write};
+use crate::{prompts_tools, read, relay_tools, use_case_tools, write};
 
 /// The `tools/list` payload. Write tools appear only when `allow_writes`.
 ///
@@ -101,10 +101,13 @@ fn call_inner(c: &Client, allow_writes: bool, params: &Value) -> Value {
         r
     } else if let Some(r) = relay_tools::read_dispatch(c, name, &args) {
         r
+    } else if let Some(r) = use_case_tools::read_dispatch(c, name, &args) {
+        r
     } else if lighttrack_contract::mcp::is_write_tool(name) {
         if allow_writes {
             write::dispatch(c, name, &args)
                 .or_else(|| prompts_tools::write_dispatch(c, name, &args))
+                .or_else(|| use_case_tools::write_dispatch(c, name, &args))
                 .unwrap_or_else(|| Err(format!("unknown tool: {name}")))
         } else {
             Err(format!(
@@ -171,5 +174,40 @@ mod tests {
         assert_eq!(panic_message(&"literal"), "literal");
         assert_eq!(panic_message(&format!("formatted {}", 1)), "formatted 1");
         assert_eq!(panic_message(&42u8), "non-string panic payload");
+    }
+
+    /// A tool the contract lists but no dispatcher handles falls through to `unknown tool` at call
+    /// time - listed and dead, which is what the four use-case tools were. Every listed tool is
+    /// called with no arguments against a client that cannot reach any API: a routed tool fails on
+    /// a missing argument or a refused connection, an unrouted one says it is unknown.
+    #[test]
+    fn every_listed_tool_has_a_dispatcher_arm() {
+        let c = Client::for_test();
+        let mut dead = Vec::new();
+        for name in lighttrack_contract::mcp::tool_names() {
+            let out = call_inner(&c, true, &json!({ "name": name, "arguments": {} }));
+            let text = out["content"][0]["text"].as_str().unwrap_or_default();
+            if text.contains("unknown tool") {
+                dead.push(name);
+            }
+        }
+        assert!(dead.is_empty(), "listed but not dispatched: {dead:?}");
+    }
+
+    #[test]
+    fn the_use_case_writer_stays_behind_the_write_gate() {
+        let c = Client::for_test();
+        let out = call_inner(
+            &c,
+            false,
+            &json!({ "name": "upsert_use_case", "arguments": {} }),
+        );
+        assert_eq!(out["isError"], true);
+        let text = out["content"][0]["text"].as_str().unwrap_or_default();
+        assert!(text.contains("writes, which are disabled"), "{text}");
+        assert!(lighttrack_contract::mcp::is_write_tool("upsert_use_case"));
+        for n in ["list_use_cases", "get_use_case", "use_case_coverage"] {
+            assert!(!lighttrack_contract::mcp::is_write_tool(n), "{n} is a read");
+        }
     }
 }

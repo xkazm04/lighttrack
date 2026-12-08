@@ -67,6 +67,21 @@ impl Client {
         }
     }
 
+    /// A client pointed at a port nothing listens on, so a test that reaches the network gets a
+    /// connection error instead of whatever API happens to run on the dev default.
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
+        Self {
+            base: "http://127.0.0.1:1".into(),
+            key: None,
+            // Windows takes ~2s to report a refused loopback connect; the tests only need "failed".
+            http: reqwest::blocking::Client::builder()
+                .timeout(Duration::from_millis(200))
+                .build()
+                .expect("HTTP client init"),
+        }
+    }
+
     pub(crate) fn base(&self) -> &str {
         &self.base
     }

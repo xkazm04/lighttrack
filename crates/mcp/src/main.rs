@@ -22,6 +22,7 @@ mod rpc;
 mod schemas;
 mod tool_contract;
 mod tools;
+mod use_case_tools;
 mod write;
 
 use std::io::{self, BufRead};
