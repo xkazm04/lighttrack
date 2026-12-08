@@ -216,6 +216,7 @@ mod idempotency;
 mod ingest_proximity;
 mod jobs;
 mod jobs_enqueue;
+mod json_envelope;
 mod judges;
 mod labels;
 mod labels_promote;
@@ -930,6 +931,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth_throttle::source_scope,
+        ))
+        // Outside everything: extractor rejections (plain text) leave in the API error envelope.
+        .layer(axum::middleware::map_response(
+            json_envelope::envelope_rejections,
         ))
         .with_state(state)
 }

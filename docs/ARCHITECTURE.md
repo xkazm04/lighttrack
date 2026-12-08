@@ -417,6 +417,9 @@ their canonical HTTP status (see `crates/api/src/error.rs`):
 | `project_disabled` | 403 | the key is fine, but its project is disabled — re-enable the project |
 | `not_found`    | 404 | resource does not exist |
 | `conflict`     | 409 | conflicts with current state (duplicate / frozen / gated regression) |
+| `payload_too_large` | 413 | request body over the route's size limit |
+| `unsupported_media_type` | 415 | JSON route called without a JSON `Content-Type` |
+| `unprocessable_body` | 422 | well-formed JSON that does not fit the route (missing / mistyped field) |
 | `rate_limited` | 429 | ingest rejected: an enforcing (`throttle`/`block`) limit was breached (see §7) |
 | `internal`     | 500 | unexpected server fault (store / serialization / I/O) |
 

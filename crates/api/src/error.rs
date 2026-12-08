@@ -107,13 +107,22 @@ pub(crate) enum ErrorCode {
     /// capability gap — "this deploy's backend doesn't do traces" — from a transient outage, and
     /// never confuses it with an empty-but-authoritative result.
     Unsupported,
+    /// The request body exceeded the route's size limit. HTTP 413. Produced by the framework's body
+    /// limit and rewritten into the envelope by [`crate::json_envelope`].
+    PayloadTooLarge,
+    /// A body was sent without (or with the wrong) `Content-Type` for a JSON route. HTTP 415.
+    UnsupportedMediaType,
+    /// The body was well-formed JSON that does not fit the route's shape (a missing or mistyped
+    /// field). HTTP 422. Distinct from `bad_request` (400, syntactically broken body) because the
+    /// fix lives in the payload's structure, not its encoding.
+    UnprocessableBody,
 }
 
 impl ErrorCode {
     /// Every code, for the test that holds the frozen wire table to the enum (a variant added here
     /// and not there fails the build - five codes had shipped unpinned before it existed).
     #[cfg(test)]
-    pub(crate) const ALL: [ErrorCode; 16] = [
+    pub(crate) const ALL: [ErrorCode; 19] = [
         ErrorCode::BadRequest,
         ErrorCode::TsTooOld,
         ErrorCode::TsTooNew,
@@ -130,6 +139,9 @@ impl ErrorCode {
         ErrorCode::Timeout,
         ErrorCode::Internal,
         ErrorCode::Unsupported,
+        ErrorCode::PayloadTooLarge,
+        ErrorCode::UnsupportedMediaType,
+        ErrorCode::UnprocessableBody,
     ];
 
     /// The canonical HTTP status for this code.
@@ -142,7 +154,11 @@ impl ErrorCode {
             ErrorCode::Unauthorized | ErrorCode::KeyExpired => StatusCode::UNAUTHORIZED,
             ErrorCode::Forbidden | ErrorCode::ProjectDisabled => StatusCode::FORBIDDEN,
             ErrorCode::NotFound => StatusCode::NOT_FOUND,
-            ErrorCode::RelayUnroutable => StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorCode::RelayUnroutable | ErrorCode::UnprocessableBody => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+            ErrorCode::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            ErrorCode::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             ErrorCode::Conflict => StatusCode::CONFLICT,
             ErrorCode::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             ErrorCode::Overloaded => StatusCode::SERVICE_UNAVAILABLE,
@@ -171,6 +187,9 @@ impl ErrorCode {
             ErrorCode::Timeout => "timeout",
             ErrorCode::Internal => "internal",
             ErrorCode::Unsupported => "unsupported",
+            ErrorCode::PayloadTooLarge => "payload_too_large",
+            ErrorCode::UnsupportedMediaType => "unsupported_media_type",
+            ErrorCode::UnprocessableBody => "unprocessable_body",
         }
     }
 }
@@ -351,6 +370,17 @@ mod tests {
             (Timeout, "timeout", S::GATEWAY_TIMEOUT),
             (Internal, "internal", S::INTERNAL_SERVER_ERROR),
             (Unsupported, "unsupported", S::NOT_IMPLEMENTED),
+            (PayloadTooLarge, "payload_too_large", S::PAYLOAD_TOO_LARGE),
+            (
+                UnsupportedMediaType,
+                "unsupported_media_type",
+                S::UNSUPPORTED_MEDIA_TYPE,
+            ),
+            (
+                UnprocessableBody,
+                "unprocessable_body",
+                S::UNPROCESSABLE_ENTITY,
+            ),
         ];
         let mut seen = std::collections::HashSet::new();
         for code in ErrorCode::ALL {
