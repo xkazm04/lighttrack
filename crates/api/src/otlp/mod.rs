@@ -162,15 +162,49 @@ pub(crate) async fn post_traces(
     // The OTLP envelope is the exporter's shape, not ours, so the proximity signal cannot ride in
     // the body at all here — it is carried through unchanged from the batch door onto the response
     // headers, which is the one channel all three ingest doors share.
-    let items = events
+    let mut items: Vec<_> = events
         .into_iter()
         .zip(ts_supplied)
         .map(|(ev, ts_supplied)| Ok(Candidate { ev, ts_supplied }))
         .collect();
-    let batch = crate::events_batch::ingest_items(st, headers, held, items).await?;
-    let body = serde_json::to_value(&batch.body)
-        .map_err(|e| ApiError::internal(format!("batch response encode error: {e}")))?;
 
+    // An export may carry more mapped spans than the native batch cap. Answering 400 would lose them
+    // (OTel exporters treat 400 as permanent), and a partial-success reject would drop spans that are
+    // perfectly valid, so the export is written in cap-sized chunks, each its own atomic batch with
+    // the same per-item admission. If a later chunk fails outright the whole export gets an error
+    // status and the exporter retries: the earlier chunks replay as duplicates (deterministic ids),
+    // so nothing is double-counted.
+    let cap = crate::events_validate::max_batch();
+    let mut accepted = 0usize;
+    let mut proximity = Proximity::default();
+    let mut base = 0usize;
+    while !items.is_empty() {
+        let rest = items.split_off(cap.min(items.len()));
+        let chunk = std::mem::replace(&mut items, rest);
+        let n = chunk.len();
+        let batch =
+            crate::events_batch::ingest_items(st.clone(), headers.clone(), held.clone(), chunk)
+                .await?;
+        proximity.merge(&batch.proximity);
+        let body = serde_json::to_value(&batch.body)
+            .map_err(|e| ApiError::internal(format!("batch response encode error: {e}")))?;
+        accepted += record_chunk(&body, base, &span_of_event, &spans, &mut outcomes);
+        base += n;
+    }
+
+    let results: Vec<SpanOutcome> = outcomes.into_iter().flatten().collect();
+    Ok(WithProximity::new(finish(accepted, results), proximity))
+}
+
+/// Fold one chunk's per-item results into the per-span outcomes; returns how many were accepted.
+/// `base` is the chunk's offset into the export's mapped events.
+fn record_chunk(
+    body: &Value,
+    base: usize,
+    span_of_event: &[usize],
+    spans: &[proto::FlatSpan<'_>],
+    outcomes: &mut [Option<SpanOutcome>],
+) -> usize {
     let mut accepted = 0usize;
     for item in body
         .get("results")
@@ -178,7 +212,7 @@ pub(crate) async fn post_traces(
         .into_iter()
         .flatten()
     {
-        let k = item.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let k = base + item.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
         let Some(&i) = span_of_event.get(k) else {
             continue;
         };
@@ -203,12 +237,7 @@ pub(crate) async fn post_traces(
             id: str_field(item, "id"),
         });
     }
-
-    let results: Vec<SpanOutcome> = outcomes.into_iter().flatten().collect();
-    Ok(WithProximity::new(
-        finish(accepted, results),
-        batch.proximity,
-    ))
+    accepted
 }
 
 fn str_field(v: &Value, key: &str) -> Option<String> {

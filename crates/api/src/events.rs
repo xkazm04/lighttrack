@@ -11,6 +11,8 @@ use lighttrack_store::StoreError;
 
 pub(crate) mod candidate;
 #[cfg(test)]
+mod tests_batch_parse;
+#[cfg(test)]
 mod tests_retry;
 use candidate::{Candidate, EnvelopeJson};
 

@@ -56,6 +56,8 @@ Structural fields:
   existing duplicate-acknowledgement path instead of double-counting.
   A span with no start time takes the server clock for `ts`; that defaulted `ts` is not compared on
   replay, so the retry is still acknowledged.
+- An export with more mapped spans than the native batch cap (`LIGHTTRACK_MAX_BATCH`, 500) is written in
+  cap-sized chunks and answered once; it is never refused as a whole (exporters treat 400 as permanent).
 
 Notes and deliberate gaps:
 
