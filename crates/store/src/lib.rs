@@ -29,14 +29,14 @@ use serde_json::Value;
 use thiserror::Error;
 
 use lighttrack_core::{
-    scope_matches, Alert, AlertChannel, AlertKind, ApiKey, Benchmark, BenchmarkRun,
-    CalibrationRecord, CollectiveEntry, ContributionRecord, CostByDimension, CostEvidence, Dataset,
-    DatasetItem, Delivery, Device, DeviceEligibility, ImportSpec, Job, JobCancel, JobFinish,
-    JobProgress, Label, LabelFilter, LeaseHeld, LimitMetric, LimitRule, LimitScope, LimitStatus,
-    LimitWindow, LlmEvent, MarginPolicy, ModelPriceRow, Project, Prompt, PromptVersion,
-    RedactionStamp, RelayCancel, RelayOutcome, RelaySettle, RelayTask, RevenueEvent, RollupQuery,
-    RollupRow, Rubric, Schedule, Score, ThresholdBasis, TokensByDimension, Trace, TraceSummary,
-    UnpricedRow, UseCase,
+    scope_matches, Alert, AlertChannel, AlertKind, ApiKey, Benchmark, BenchmarkMatrix,
+    BenchmarkRun, CalibrationRecord, CollectiveEntry, ContributionRecord, CostByDimension,
+    CostEvidence, Dataset, DatasetItem, Delivery, Device, DeviceEligibility, ImportSpec, Job,
+    JobCancel, JobFinish, JobProgress, Label, LabelFilter, LeaseHeld, LimitMetric, LimitRule,
+    LimitScope, LimitStatus, LimitWindow, LlmEvent, MarginPolicy, ModelPriceRow, Project, Prompt,
+    PromptVersion, RedactionStamp, RelayCancel, RelayOutcome, RelaySettle, RelayTask, RevenueEvent,
+    RollupQuery, RollupRow, Rubric, Schedule, Score, ThresholdBasis, TokensByDimension, Trace,
+    TraceSummary, UnpricedRow, UseCase,
 };
 
 pub use capabilities::{Capabilities, Surface};
@@ -1388,6 +1388,32 @@ pub trait Store: Send + Sync {
         scope: Scope<'_>,
         benchmark_id: &str,
     ) -> Result<Vec<BenchmarkRun>>;
+
+    // --- comparison-matrix verdicts: what only the whole matrix can say ---
+    /// Persist one comparison's cross-target verdict. Append-only; a duplicate id is
+    /// [`StoreError::Conflict`]. The record carries its project (stamped by the API).
+    fn create_benchmark_matrix(&self, _m: &BenchmarkMatrix) -> Result<()> {
+        Err(StoreError::Unsupported("comparison-matrix verdicts"))
+    }
+    /// One matrix of a benchmark, or its newest when `matrix_id` is `None`. `Ok(None)` is "no
+    /// such matrix in this scope" (a foreign benchmark's is indistinguishable from a missing one).
+    fn get_benchmark_matrix(
+        &self,
+        _scope: Scope<'_>,
+        _benchmark_id: &str,
+        _matrix_id: Option<&str>,
+    ) -> Result<Option<BenchmarkMatrix>> {
+        Err(StoreError::Unsupported("comparison-matrix verdicts"))
+    }
+    /// A benchmark's matrices, newest first, at most `limit` (clamped to 1..=200).
+    fn list_benchmark_matrices(
+        &self,
+        _scope: Scope<'_>,
+        _benchmark_id: &str,
+        _limit: usize,
+    ) -> Result<Vec<BenchmarkMatrix>> {
+        Err(StoreError::Unsupported("comparison-matrix verdicts"))
+    }
 
     // --- model prices (Phase 3.6a) ---
     fn upsert_price(&self, p: &ModelPriceRow) -> Result<()>;

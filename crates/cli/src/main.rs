@@ -39,6 +39,7 @@
 
 mod alert_channels;
 mod alerts;
+mod benchmarks;
 mod cli;
 mod collective;
 mod contract;
@@ -77,6 +78,7 @@ fn main() -> Result<()> {
         Cmd::Limits { action } => limits::run(&cli, action),
         Cmd::MarginPolicies { action } => revenue::run_policies(&cli, action),
         Cmd::Alerts { action } => alerts::run(&cli, action),
+        Cmd::Benchmarks { action } => benchmarks::run(&cli, action),
         Cmd::Rubrics { action } => rubrics::run(&cli, action),
         Cmd::UseCases { action } => use_cases::run(&cli, action),
         Cmd::Datasets { action } => datasets::run(&cli, action),

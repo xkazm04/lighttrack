@@ -30,6 +30,7 @@
 mod admission;
 mod alert_channels;
 mod alerts;
+mod benchmark_matrices;
 mod benchmarks;
 mod calibrations;
 mod collective;
@@ -66,12 +67,12 @@ use sqlx::postgres::{PgPool, PgPoolOptions};
 use tokio::runtime::Runtime;
 
 use lighttrack_core::{
-    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
-    ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device, DeviceEligibility,
-    Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter, LeaseHeld, LimitRule,
-    LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
-    RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule, Score,
-    TraceSummary, UseCase,
+    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord,
+    CollectiveEntry, ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device,
+    DeviceEligibility, Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter,
+    LeaseHeld, LimitRule, LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion,
+    RelayCancel, RelayOutcome, RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow,
+    Rubric, Schedule, Score, TraceSummary, UseCase,
 };
 use lighttrack_store::{
     capabilities::{Capabilities, Surface},
@@ -584,6 +585,35 @@ impl Store for PgStore {
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
         self.rt
             .block_on(jobs::cancel(&self.pool, scope.project(), id))
+    }
+    fn create_benchmark_matrix(&self, m: &BenchmarkMatrix) -> Result<()> {
+        self.rt.block_on(benchmark_matrices::insert(&self.pool, m))
+    }
+    fn get_benchmark_matrix(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        matrix_id: Option<&str>,
+    ) -> Result<Option<BenchmarkMatrix>> {
+        self.rt.block_on(benchmark_matrices::get(
+            &self.pool,
+            scope.project(),
+            benchmark_id,
+            matrix_id,
+        ))
+    }
+    fn list_benchmark_matrices(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        limit: usize,
+    ) -> Result<Vec<BenchmarkMatrix>> {
+        self.rt.block_on(benchmark_matrices::list(
+            &self.pool,
+            scope.project(),
+            benchmark_id,
+            limit,
+        ))
     }
     fn update_job_progress(
         &self,

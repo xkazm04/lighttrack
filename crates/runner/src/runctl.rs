@@ -24,6 +24,15 @@ const PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(2);
 /// How often the watcher asks the API whether its job was cancelled.
 pub(crate) const CANCEL_POLL_INTERVAL: Duration = Duration::from_secs(3);
 
+/// What became of a comparison's matrix-level verdict, for the job result that names it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum MatrixOutcome {
+    /// Stored under this id (`GET /v1/benchmarks/{id}/matrices/{matrix_id}`).
+    Stored(String),
+    /// The post failed; the verdict exists only in the run's output. Carries why.
+    NotStored(String),
+}
+
 /// Cancel signal + progress sink for one benchmark run. A CLI-driven run gets [`RunControl::inert`]
 /// (nothing to cancel, nowhere to report); a queued run gets [`RunControl::for_job`].
 pub(crate) struct RunControl<'a> {
@@ -32,6 +41,8 @@ pub(crate) struct RunControl<'a> {
     started: Instant,
     job: Option<JobSink<'a>>,
     last_post: Mutex<Option<Instant>>,
+    /// Set once by a comparison run, read by the job result.
+    matrix: Mutex<Option<MatrixOutcome>>,
 }
 
 struct JobSink<'a> {
@@ -51,7 +62,20 @@ impl<'a> RunControl<'a> {
             started: Instant::now(),
             job: None,
             last_post: Mutex::new(None),
+            matrix: Mutex::new(None),
         }
+    }
+
+    /// Record what happened to this run's matrix verdict (compare mode only).
+    pub(crate) fn set_matrix(&self, outcome: MatrixOutcome) {
+        if let Ok(mut g) = self.matrix.lock() {
+            *g = Some(outcome);
+        }
+    }
+
+    /// The matrix verdict's fate, or `None` for a run that is not a comparison (or never got there).
+    pub(crate) fn matrix(&self) -> Option<MatrixOutcome> {
+        self.matrix.lock().ok().and_then(|g| g.clone())
     }
 
     pub(crate) fn for_job(cli: &'a Cli, http: &'a reqwest::blocking::Client, job_id: &str) -> Self {

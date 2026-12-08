@@ -8,10 +8,10 @@
 use lighttrack_core::new_id;
 
 use super::{
-    admission, alerts, catalog, collective, contributions, dataset_lineage, devices, events,
-    forecast, job_leases, job_lifecycle, jobs, labels, maintenance, margin, margin_policy, pricing,
-    projects, prompts, refusals, relay, revenue, revenue_batch, rollup, schedules, scope_family,
-    score_summary, scores, tenancy, traces, use_case_evidence, use_cases,
+    admission, alerts, benchmark_matrices, catalog, collective, contributions, dataset_lineage,
+    devices, events, forecast, job_leases, job_lifecycle, jobs, labels, maintenance, margin,
+    margin_policy, pricing, projects, prompts, refusals, relay, revenue, revenue_batch, rollup,
+    schedules, scope_family, score_summary, scores, tenancy, traces, use_case_evidence, use_cases,
 };
 use crate::{Result, Store, Surface};
 
@@ -46,6 +46,7 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
             scores::scores(store, pid)?;
             catalog::prices(store)?;
             catalog::benchmarks(store, pid)?;
+            benchmark_matrices::benchmark_matrices(store, pid)?;
             catalog::datasets(store, pid)?;
             catalog::rubrics(store, pid)?;
             jobs::jobs(store)?;

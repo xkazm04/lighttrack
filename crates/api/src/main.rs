@@ -45,6 +45,7 @@
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
 //!   GET  /v1/benchmarks/{id}/gate         CI-gate verdict from the latest finished run
+//!   POST|GET /v1/benchmarks/{id}/matrices  GET .../matrices/{matrix_id|latest}   a comparison's cross-target verdict
 //!   GET  /v1/benchmarks/{id}/regression?run=&against=   per-dimension deltas, flipped cases, failure families
 //!                                        (pass|regressed|no_baseline|no_runs + run_id/mean/baseline/n)
 //!   POST /v1/projects/{id}/prompts  GET /v1/projects/{id}/prompts          prompt registry
@@ -185,6 +186,7 @@ mod alerts_relay;
 mod auth;
 mod auth_scopes;
 mod auth_throttle;
+mod benchmark_matrices;
 mod benchmarks;
 mod benchmarks_regression;
 mod benchmarks_target;
@@ -267,6 +269,8 @@ mod tests_access_matrix;
 mod tests_access_probe;
 #[cfg(test)]
 mod tests_auth_throttle;
+#[cfg(test)]
+mod tests_benchmark_matrices;
 #[cfg(test)]
 mod tests_capabilities;
 #[cfg(test)]
@@ -712,6 +716,15 @@ pub(crate) fn build_router(state: AppState) -> Router {
             get(benchmarks_regression::benchmark_regression),
         )
         .route("/v1/benchmark-runs", post(benchmarks::post_benchmark_run))
+        .route(
+            "/v1/benchmarks/{id}/matrices",
+            post(benchmark_matrices::post_benchmark_matrix)
+                .get(benchmark_matrices::list_benchmark_matrices),
+        )
+        .route(
+            "/v1/benchmarks/{id}/matrices/{matrix_id}",
+            get(benchmark_matrices::get_benchmark_matrix),
+        )
         .route(
             "/v1/benchmarks/{id}/enqueue",
             post(jobs_enqueue::enqueue_benchmark),

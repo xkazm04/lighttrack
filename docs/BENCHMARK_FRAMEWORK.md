@@ -390,13 +390,20 @@ when in fact it learned the best answer available.
    cannot be paired, so `superiority` returns `None`. That is neither sufficient nor insufficient; it
    is untested, it is listed as such, and the walk steps past it rather than accepting it.
 
-**Stated limitation: the frontier is not persisted per run.** It lives only in the printed and
-rendered leaderboard summary. Compare mode posts **one benchmark run per target from inside the
-per-target loop**, as each target finishes, so a crash mid-matrix still records the targets that
-completed — and the frontier is only knowable once every target is done. Stamping it onto those run
-reports would mean deferring the posts, trading a real durability property for a reporting nicety.
-Persisting a matrix-level artefact needs new API surface and is a separate piece of work. A
-per-difficulty-tier frontier (§1b) is likewise out of scope: each tier has fewer cases, so the power
+**The frontier is persisted per matrix, not per run.** Compare mode posts **one benchmark run per
+target from inside the per-target loop**, as each target finishes, so a crash mid-matrix still
+records the targets that completed — and the frontier is only knowable once every target is done.
+Stamping it onto those run reports would mean deferring the posts, trading a real durability
+property for a reporting nicety. So the whole matrix summary — `best`, `frontier`,
+`recommendation` with its caveats, `tier_discrimination`, the effort curve, spend and the
+partial/cancelled flags — is posted **once, after the last target**, as a `benchmark_matrices`
+record that names the per-target runs it summarizes (`run_ids`). It is stored verbatim, so what is
+read back is what the operator was shown. Read it with
+`GET /v1/benchmarks/{id}/matrices/{matrix_id|latest}` (and `GET .../matrices` for the list), the
+MCP tool `get_benchmark_matrix`, or `lt benchmarks matrix <id> [latest]`. A queued compare job's
+result carries `matrix_id` and `matrix_path`; if the post failed it carries `matrix_error`
+instead, and the run prints `MATRIX VERDICT NOT STORED`. A crash between the last target and that
+post still loses the matrix (the runs survive). A per-difficulty-tier frontier (§1b) is likewise out of scope: each tier has fewer cases, so the power
 disclosure above gets strictly harder, not easier. §2c reports the tiers **descriptively** for the
 same reason — it says what the targets scored per tier and whether those numbers differed, and tests
 nothing.

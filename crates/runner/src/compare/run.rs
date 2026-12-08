@@ -12,6 +12,7 @@ use super::cell::{compute_cell, Cell, CellCtx};
 use super::health::{TargetHealth, OPEN_AFTER_FAILURES};
 use super::matrix::MatrixAcc;
 use super::params::{CompareParams, RunCtx};
+use super::persist::persist_matrix;
 use super::summary::build_summary;
 use crate::budget::{estimate_compare, Budget};
 use crate::http::get;
@@ -191,6 +192,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         all_price_warnings: estimate.unpriced.clone(),
         any_skipped: false,
         ladder: Vec::new(),
+        run_ids: Vec::new(),
     };
 
     for rt in targets {
@@ -229,9 +231,13 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         }
         let verdict = acc.finish(&cx, rt, &label, &mut mx);
         acc.post_run(&cx, rt, &label, &run_id, verdict, &mut mx)?;
+        mx.run_ids.push(run_id);
     }
 
     let (status, summary) = build_summary(&cx, &mx);
+    // Minted here, not at the start: an aborted or failed comparison has nothing to name.
+    let matrix_id = lighttrack_core::new_id();
+    persist_matrix(p, &matrix_id, &mx, &status, &summary);
     Ok(Outcome::Done(Box::new(Done {
         status,
         summary,

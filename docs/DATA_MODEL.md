@@ -283,7 +283,8 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `labels` | 11 | 0 | 3 | `id` |
 | `calibrations` | 14 | 0 | 1 | `id` |
 | `use_cases` | 12 | 0 | 1 | `id` |
+| `benchmark_matrices` | 8 | 0 | 1 | `id` |
 
-Totals: **26 tables**, **317 columns**, of which **45** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-818563e01778190f` — the same value `GET /v1/capabilities` reports.
+Totals: **27 tables**, **325 columns**, of which **45** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-db3fbdc2fa7cb9a6` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

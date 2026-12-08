@@ -23,7 +23,7 @@ use lighttrack_engine::EngineConfig;
 use crate::bench::run_benchmark;
 use crate::cli::Cli;
 use crate::judge_spec::Judge;
-use crate::runctl::RunControl;
+use crate::runctl::{MatrixOutcome, RunControl};
 use crate::{calibrate_watch, schedule, score, score_traces};
 
 pub(crate) fn process_job(
@@ -100,12 +100,24 @@ fn bench_run(
         extra.as_ref(),
         ctl,
     )?;
-    Ok(json!({
+    let mut result = json!({
         "benchmark_id": p.benchmark_id,
         "status": status,
         "cancelled": ctl.cancelled(),
         "partial": ctl.cancelled(),
-    }))
+    });
+    // A comparison's cross-target verdict (frontier, recommendation) is stored beside its runs; the
+    // job result points at it instead of carrying it, and says so plainly when nothing was stored.
+    match ctl.matrix() {
+        Some(MatrixOutcome::Stored(id)) => {
+            result["matrix_id"] = json!(id);
+            result["matrix_path"] =
+                json!(format!("/v1/benchmarks/{}/matrices/{id}", p.benchmark_id));
+        }
+        Some(MatrixOutcome::NotStored(why)) => result["matrix_error"] = json!(why),
+        None => {}
+    }
+    Ok(result)
 }
 
 fn score_events(

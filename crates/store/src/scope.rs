@@ -206,6 +206,10 @@ mod trait_signature {
             "create_prompt_version",
             "the version's project is its prompt's",
         ),
+        (
+            "create_benchmark_matrix",
+            "the matrix carries its project, stamped by the API from the authorized benchmark",
+        ),
         ("insert_revenue_event", "the event carries its project"),
         ("insert_revenue_events", "the events carry their project"),
         ("create_relay_task", "the task carries its project"),

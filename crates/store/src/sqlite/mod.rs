@@ -11,6 +11,7 @@
 
 mod alert_channels;
 mod alerts;
+mod benchmark_matrices;
 mod benchmarks;
 mod calibrations;
 mod collective;
@@ -71,12 +72,12 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use lighttrack_core::{
-    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
-    ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device, DeviceEligibility,
-    Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter, LeaseHeld, LimitRule,
-    LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion, RelayCancel, RelayOutcome,
-    RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow, Rubric, Schedule, Score,
-    TokensByDimension, TraceSummary, UseCase,
+    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord,
+    CollectiveEntry, ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Device,
+    DeviceEligibility, Dimension, Job, JobCancel, JobFinish, JobProgress, Label, LabelFilter,
+    LeaseHeld, LimitRule, LimitScope, LlmEvent, ModelPriceRow, Project, Prompt, PromptVersion,
+    RelayCancel, RelayOutcome, RelaySettle, RelayTask, RevenueEvent, RollupQuery, RollupRow,
+    Rubric, Schedule, Score, TokensByDimension, TraceSummary, UseCase,
 };
 
 use crate::{
@@ -803,6 +804,25 @@ impl Store for SqliteStore {
     }
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
         self.with_op(DbOp::JobsWrite, |c| jobs::cancel(c, scope.project(), id))
+    }
+    fn create_benchmark_matrix(&self, m: &BenchmarkMatrix) -> Result<()> {
+        self.with(|c| benchmark_matrices::insert(c, m))
+    }
+    fn get_benchmark_matrix(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        matrix_id: Option<&str>,
+    ) -> Result<Option<BenchmarkMatrix>> {
+        self.read(|c| benchmark_matrices::get(c, scope.project(), benchmark_id, matrix_id))
+    }
+    fn list_benchmark_matrices(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        limit: usize,
+    ) -> Result<Vec<BenchmarkMatrix>> {
+        self.read(|c| benchmark_matrices::list(c, scope.project(), benchmark_id, limit))
     }
     fn update_job_progress(
         &self,

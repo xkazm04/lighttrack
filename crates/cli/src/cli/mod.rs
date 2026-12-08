@@ -5,6 +5,7 @@
 //! keeps one file from owning the whole verb tree as the contract's endpoint table grows.
 
 mod alerts;
+mod benchmarks;
 mod collective;
 mod evals;
 mod limits;
@@ -16,6 +17,7 @@ mod use_cases;
 mod work;
 
 pub(crate) use alerts::{AlertChannelsCmd, AlertsCmd};
+pub(crate) use benchmarks::BenchmarksCmd;
 pub(crate) use collective::CollectiveCmd;
 pub(crate) use evals::{DatasetsCmd, JudgesCmd, LabelsCmd, RubricsCmd};
 pub(crate) use limits::{LimitsCmd, MarginPoliciesCmd};
@@ -95,6 +97,11 @@ pub(crate) enum Cmd {
     UseCases {
         #[command(subcommand)]
         action: UseCasesCmd,
+    },
+    /// A comparison run's stored cross-target verdict (frontier, recommendation, tier discrimination).
+    Benchmarks {
+        #[command(subcommand)]
+        action: BenchmarksCmd,
     },
     /// Manage rubrics — the weighted, anchored contract the LLM judge scores against.
     Rubrics {

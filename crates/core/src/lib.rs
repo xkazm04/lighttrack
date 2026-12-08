@@ -12,6 +12,7 @@ pub mod alert_channel;
 pub mod alert_sign;
 pub mod alias_table;
 pub mod bench_target;
+pub mod benchmark_matrix;
 pub mod calibration;
 pub mod calibration_record;
 pub mod case_limits;
@@ -72,6 +73,7 @@ pub use alias_table::AliasTable;
 pub use bench_target::{
     url_host, BenchTarget, PromptRef, TargetKind, INPUT_PLACEHOLDER, RESOLVED_PROMPT_VERSION,
 };
+pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
 pub use calibration::{agreement, Agreement, CalibrationItem};
 pub use calibration_record::{CalibrationRecord, JudgeTrust, JudgeTrustVerdict};
 pub use case_limits::{CaseLimits, LimitCheck};

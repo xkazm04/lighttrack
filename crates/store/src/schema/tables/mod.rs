@@ -16,7 +16,8 @@ mod registry;
 use super::model::Table;
 
 pub use eval::{
-    BENCHMARKS, BENCHMARK_RUNS, CALIBRATIONS, DATASETS, DATASET_ITEMS, LABELS, RUBRICS, SCORES,
+    BENCHMARKS, BENCHMARK_MATRICES, BENCHMARK_RUNS, CALIBRATIONS, DATASETS, DATASET_ITEMS, LABELS,
+    RUBRICS, SCORES,
 };
 pub use ingest::{API_KEYS, EVENTS, JOBS, LIMIT_RULES, PROJECTS, SCHEDULES};
 pub use ops::{
@@ -59,6 +60,7 @@ pub static ALL: &[&Table] = &[
     &LABELS,
     &CALIBRATIONS,
     &USE_CASES,
+    &BENCHMARK_MATRICES,
 ];
 
 /// The table with this name, if the model declares one.

@@ -14,6 +14,7 @@ mod datasets;
 mod jobs;
 mod labels;
 mod limits;
+mod matrices;
 mod observability;
 mod platform;
 mod projects;
@@ -37,6 +38,7 @@ pub(crate) const GROUPS: &[&[Endpoint]] = &[
     rubrics::ENDPOINTS,
     use_cases::ENDPOINTS,
     benchmarks::ENDPOINTS,
+    matrices::ENDPOINTS,
     prompts::ENDPOINTS,
     jobs::ENDPOINTS,
     projects::ENDPOINTS,

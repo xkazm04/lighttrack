@@ -579,6 +579,26 @@ CREATE TABLE IF NOT EXISTS use_cases (
 );
 CREATE INDEX IF NOT EXISTS idx_use_cases_project ON use_cases(project_id, key);
 
+-- The cross-target verdict of one comparison run. Append-only. A compare posts one
+-- benchmark_runs row per target as each finishes; what only the whole matrix can say lived in
+-- the console of whoever ran it.
+CREATE TABLE IF NOT EXISTS benchmark_matrices (
+  id TEXT PRIMARY KEY,
+  benchmark_id TEXT NOT NULL,
+  -- the benchmark's tenant, stamped by the API; reads are scoped on it
+  project_id TEXT NOT NULL,
+  -- the matrix's headline status, as the printed summary leads with it
+  status TEXT NOT NULL,
+  n_cases INTEGER NOT NULL,
+  -- JSON array of the per-target benchmark_runs ids this matrix summarizes
+  run_ids TEXT NOT NULL,
+  -- the runner's matrix summary verbatim: targets, best, frontier, recommendation with its
+  -- caveats, tier_discrimination, effort curve, spend and partial flags
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT

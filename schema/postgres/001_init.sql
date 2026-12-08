@@ -502,6 +502,25 @@ CREATE TABLE IF NOT EXISTS use_cases (
   UNIQUE (project_id, key)
 );
 
+-- The cross-target verdict of one comparison run. Append-only. A compare posts one
+-- benchmark_runs row per target as each finishes; what only the whole matrix can say lived in
+-- the console of whoever ran it.
+CREATE TABLE IF NOT EXISTS benchmark_matrices (
+  id TEXT PRIMARY KEY,
+  benchmark_id TEXT NOT NULL,
+  -- the benchmark's tenant, stamped by the API; reads are scoped on it
+  project_id TEXT NOT NULL,
+  -- the matrix's headline status, as the printed summary leads with it
+  status TEXT NOT NULL,
+  n_cases INTEGER NOT NULL,
+  -- JSON array of the per-target benchmark_runs ids this matrix summarizes
+  run_ids TEXT NOT NULL,
+  -- the runner's matrix summary verbatim: targets, best, frontier, recommendation with its
+  -- caveats, tier_discrimination, effort curve, spend and partial flags
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 -- 2. Post-ship columns. Every widening precedes every index below, so an index over a
 -- column an older deployment does not have yet can never be attempted first.
 
@@ -679,3 +698,4 @@ CREATE INDEX IF NOT EXISTS idx_labels_rubric ON labels(rubric_id, created_at);
 -- The lookup every gate makes: exactly one (project, judge, rubric) pair, newest first.
 CREATE INDEX IF NOT EXISTS idx_calibrations_key ON calibrations(project_id, judge, rubric_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_use_cases_project ON use_cases(project_id, key);
+CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);

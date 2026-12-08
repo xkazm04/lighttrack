@@ -45,6 +45,9 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "get_benchmark_runs" => bind(args, "benchmark", |b| {
             c.get(&format!("/v1/benchmarks/{b}/runs"))
         }),
+        "get_benchmark_matrix" => bind2(args, "benchmark", "matrix_id", |b, m| {
+            c.get(&format!("/v1/benchmarks/{b}/matrices/{m}"))
+        }),
         "check_benchmark_gate" => bind(args, "benchmark", |b| {
             c.get(&format!("/v1/benchmarks/{b}/gate"))
         }),

@@ -248,3 +248,35 @@ pub static CALIBRATIONS: Table = Table::new(
     "project_id, judge, rubric_id, created_at",
 )
 .doc("The lookup every gate makes: exactly one (project, judge, rubric) pair, newest first.")]);
+
+pub static BENCHMARK_MATRICES: Table = Table::new(
+    "benchmark_matrices",
+    &[
+        C::new("id", Text).pk(),
+        C::new("benchmark_id", Text).nn(),
+        C::new("project_id", Text)
+            .nn()
+            .doc("the benchmark's tenant, stamped by the API; reads are scoped on it"),
+        C::new("status", Text)
+            .nn()
+            .doc("the matrix's headline status, as the printed summary leads with it"),
+        C::new("n_cases", Int32).nn(),
+        C::new("run_ids", Json)
+            .nn()
+            .doc("JSON array of the per-target benchmark_runs ids this matrix summarizes"),
+        C::new("summary", Json).nn().doc(
+            "the runner's matrix summary verbatim: targets, best, frontier, recommendation with \
+             its caveats, tier_discrimination, effort curve, spend and partial flags",
+        ),
+        C::new("created_at", Ts).nn(),
+    ],
+)
+.doc(
+    "The cross-target verdict of one comparison run. Append-only. A compare posts one \
+     benchmark_runs row per target as each finishes; what only the whole matrix can say lived \
+     in the console of whoever ran it.",
+)
+.indexes(&[I::new(
+    "idx_benchmark_matrices_bench",
+    "benchmark_id, created_at",
+)]);

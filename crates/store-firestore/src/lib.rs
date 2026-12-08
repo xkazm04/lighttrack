@@ -9,6 +9,7 @@
 
 mod alert_channels;
 mod alerts;
+mod benchmark_matrices;
 mod benchmarks;
 mod codec;
 mod collective;
@@ -35,10 +36,11 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use lighttrack_core::{
-    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkRun, CalibrationRecord, CollectiveEntry,
-    ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Job, JobCancel, JobFinish,
-    JobProgress, Label, LabelFilter, LimitRule, LimitScope, LlmEvent, ModelPriceRow, Project,
-    Prompt, PromptVersion, RevenueEvent, RollupQuery, RollupRow, Rubric, Score, TraceSummary,
+    Alert, AlertChannel, ApiKey, Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord,
+    CollectiveEntry, ContributionRecord, CostByDimension, Dataset, DatasetItem, Delivery, Job,
+    JobCancel, JobFinish, JobProgress, Label, LabelFilter, LimitRule, LimitScope, LlmEvent,
+    ModelPriceRow, Project, Prompt, PromptVersion, RevenueEvent, RollupQuery, RollupRow, Rubric,
+    Score, TraceSummary,
 };
 use lighttrack_store::{
     capabilities::{Capabilities, Surface},
@@ -405,6 +407,25 @@ impl Store for FirestoreStore {
     }
     fn list_rubrics(&self, project: &str) -> Result<Vec<Rubric>> {
         rubrics::list_rubrics(&self.rest, project)
+    }
+    fn create_benchmark_matrix(&self, m: &BenchmarkMatrix) -> Result<()> {
+        benchmark_matrices::create(&self.rest, m)
+    }
+    fn get_benchmark_matrix(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        matrix_id: Option<&str>,
+    ) -> Result<Option<BenchmarkMatrix>> {
+        benchmark_matrices::get(&self.rest, scope.project(), benchmark_id, matrix_id)
+    }
+    fn list_benchmark_matrices(
+        &self,
+        scope: Scope<'_>,
+        benchmark_id: &str,
+        limit: usize,
+    ) -> Result<Vec<BenchmarkMatrix>> {
+        benchmark_matrices::list(&self.rest, scope.project(), benchmark_id, limit)
     }
     fn create_job(&self, j: &Job) -> Result<()> {
         jobs::create_job(&self.rest, j)

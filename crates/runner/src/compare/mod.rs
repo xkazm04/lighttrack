@@ -14,6 +14,7 @@ mod finish;
 mod health;
 mod matrix;
 mod params;
+mod persist;
 mod report;
 mod row;
 mod run;

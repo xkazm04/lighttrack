@@ -194,6 +194,17 @@
       "benchmark"
     ]
   },
+  "get_benchmark_matrix": {
+    "properties": {
+      "benchmark": "string",
+      "matrix_id": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "benchmark",
+      "matrix_id"
+    ]
+  },
   "get_benchmark_regression": {
     "properties": {
       "against": "string",

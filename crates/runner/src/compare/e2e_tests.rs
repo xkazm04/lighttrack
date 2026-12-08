@@ -14,7 +14,7 @@ use super::params::CompareParams;
 use super::run::{compare_matrix, Outcome};
 use super::stub::{serve, Posts};
 use crate::cli::Cli;
-use crate::runctl::RunControl;
+use crate::runctl::{MatrixOutcome, RunControl};
 use crate::targets::ResolvedTarget;
 
 #[test]
@@ -109,5 +109,82 @@ fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {
         posted.iter().filter(|(p, _)| p == "/v1/scores").count(),
         12,
         "every judged cell posts its verdict"
+    );
+
+    // The matrix-level verdict is POSTed once, after every target's run, and is the same summary the
+    // operator was shown — so the frontier and recommendation outlive the console.
+    let matrices: Vec<&Value> = posted
+        .iter()
+        .filter(|(p, _)| p == "/v1/benchmarks/bid/matrices")
+        .map(|(_, b)| b)
+        .collect();
+    assert_eq!(matrices.len(), 1, "one matrix verdict per comparison");
+    let m = matrices[0];
+    assert_eq!(
+        m["summary"], done.summary,
+        "stored verbatim, not re-derived"
+    );
+    assert!(m["summary"]["recommendation"].is_object(), "{m}");
+    assert!(m["summary"]["frontier"]["non_dominated"].is_array(), "{m}");
+    assert!(m["summary"]["tier_discrimination"].is_object(), "{m}");
+    assert_eq!(m["status"], done.status.as_str());
+    assert_eq!(m["n_cases"], 6);
+    let posted_run_ids: Vec<&Value> = posted
+        .iter()
+        .filter(|(p, _)| p == "/v1/benchmark-runs")
+        .map(|(_, b)| &b["id"])
+        .collect();
+    let named: Vec<&Value> = m["run_ids"].as_array().unwrap().iter().collect();
+    assert_eq!(
+        named, posted_run_ids,
+        "the matrix names exactly the runs that landed"
+    );
+    // …and a queued run's job result can name it.
+    assert_eq!(
+        ctl.matrix(),
+        Some(MatrixOutcome::Stored(m["id"].as_str().unwrap().to_string()))
+    );
+}
+
+#[test]
+fn a_matrix_verdict_that_could_not_be_stored_is_reported_not_swallowed() {
+    // Nothing listens on the discard port, so the matrix post fails; the persist step is exercised
+    // directly because a dead API would fail the whole run long before the summary.
+    let dead = Cli::parse_from(["lt-runner", "--base", "http://127.0.0.1:9", "serve"]);
+    let http = crate::http::client().expect("client");
+    let bench: Benchmark = serde_json::from_value(json!({
+        "id": "bid", "project_id": "p", "name": "offline", "rubric": "r", "judge_model": "haiku",
+    }))
+    .expect("benchmark");
+    let ctl = RunControl::inert();
+    let engine = EngineConfig::default();
+    let p = CompareParams {
+        cli: &dead,
+        http: &http,
+        engine: &engine,
+        bench: &bench,
+        cases: &[],
+        targets: &[],
+        samples: 1,
+        gen_samples: 1,
+        pairwise: false,
+        jobs: 1,
+        report_extra: None,
+        ctl: &ctl,
+    };
+    let mx = super::matrix::MatrixAcc {
+        rows: vec![],
+        statuses: vec![],
+        per_target: vec![],
+        all_price_warnings: Default::default(),
+        any_skipped: false,
+        ladder: vec![],
+        run_ids: vec![],
+    };
+    super::persist::persist_matrix(&p, "m1", &mx, "passed", &json!({}));
+    assert!(
+        matches!(ctl.matrix(), Some(MatrixOutcome::NotStored(_))),
+        "{:?}",
+        ctl.matrix()
     );
 }

@@ -611,3 +611,22 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.use_cases` (
   created_at STRING NOT NULL,
   updated_at STRING NOT NULL
 );
+
+-- The cross-target verdict of one comparison run. Append-only. A compare posts one
+-- benchmark_runs row per target as each finishes; what only the whole matrix can say lived in
+-- the console of whoever ran it.
+CREATE TABLE IF NOT EXISTS `${DATASET}.benchmark_matrices` (
+  id STRING NOT NULL,
+  benchmark_id STRING NOT NULL,
+  -- the benchmark's tenant, stamped by the API; reads are scoped on it
+  project_id STRING NOT NULL,
+  -- the matrix's headline status, as the printed summary leads with it
+  status STRING NOT NULL,
+  n_cases INT64 NOT NULL,
+  -- JSON array of the per-target benchmark_runs ids this matrix summarizes
+  run_ids STRING NOT NULL,
+  -- the runner's matrix summary verbatim: targets, best, frontier, recommendation with its
+  -- caveats, tier_discrimination, effort curve, spend and partial flags
+  summary STRING NOT NULL,
+  created_at STRING NOT NULL
+);

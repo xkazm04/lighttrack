@@ -10,12 +10,12 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 135 |
-| Distinct `/v1` routes | 105 |
-| MCP tools | 71 (49 read, 22 write) |
-| CLI verbs | 95 |
+| Endpoints (method × path) | 138 |
+| Distinct `/v1` routes | 107 |
+| MCP tools | 72 (50 read, 22 write) |
+| CLI verbs | 97 |
 | Endpoints with a Markdown renderer | 46 |
-| Machine doors (SDK / device / provider) | 17 |
+| Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 6 |
 | Reachable from neither MCP nor CLI | 0 |
 
@@ -89,6 +89,9 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/benchmarks/{id}/gate` | `read` | `check_benchmark_gate` |  | `check_benchmark_gate` |
 | POST | `/v1/benchmark-runs` | `manage` | 🔒 |  |  |
 | POST | `/v1/benchmarks/{id}/enqueue` | admin | `enqueue_benchmark` |  |  |
+| POST | `/v1/benchmarks/{id}/matrices` | `manage` | 🔒 |  |  |
+| GET | `/v1/benchmarks/{id}/matrices` | `read` |  | `lt benchmarks matrices` |  |
+| GET | `/v1/benchmarks/{id}/matrices/{matrix_id}` | `read` | `get_benchmark_matrix` | `lt benchmarks matrix` |  |
 | POST | `/v1/projects/{id}/prompts` | admin |  | `lt prompts create` |  |
 | GET | `/v1/projects/{id}/prompts` | `read` | `list_prompts` | `lt prompts list` | `list_prompts` |
 | GET | `/v1/projects/{id}/prompts/{name}` | `read` | `get_prompt` |  | `get_prompt` |
@@ -166,8 +169,8 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 
 ## Response types
 
-65 of 135 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 69 build their body with
+65 of 138 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 72 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

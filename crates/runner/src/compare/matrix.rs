@@ -26,4 +26,7 @@ pub(super) struct MatrixAcc {
     /// The effort ladder, filled as each target finishes: `(label, group key, display model, level,
     /// per-case spend)`. Only model targets that declared a level take part.
     pub(super) ladder: Vec<(String, String, String, Effort, Vec<CaseSpend>)>,
+    /// The ids of the per-target runs whose report-back landed, in target order: what the stored
+    /// matrix verdict points at.
+    pub(super) run_ids: Vec<String>,
 }
