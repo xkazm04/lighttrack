@@ -205,7 +205,7 @@ impl EscalationDisclosure {
             self.configured_action,
             self.escalated_action,
             self.until
-                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+                .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true)
         )
     }
 }
