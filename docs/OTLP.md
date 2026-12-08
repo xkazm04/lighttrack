@@ -54,6 +54,8 @@ Structural fields:
   attribute, `gen_ai.response.id`, finish reasons, the instrumentation scope and `service.name`.
 - The event id is `"<traceId>-<spanId>"` — deterministic, so an exporter retry replays into the
   existing duplicate-acknowledgement path instead of double-counting.
+  A span with no start time takes the server clock for `ts`; that defaulted `ts` is not compared on
+  replay, so the retry is still acknowledged.
 
 Notes and deliberate gaps:
 

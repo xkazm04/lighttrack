@@ -305,7 +305,10 @@ class LightTrack:
         usage = {"input": int(input_tokens or 0), "output": int(output_tokens or 0)}
         if cached_input is not None:
             usage["cached_input"] = int(cached_input)
-        ev: dict = {"provider": _norm_provider(provider), "model": model or "unknown", "usage": usage}
+        # A client-minted id is the idempotence key: the server acknowledges a re-sent POST of the
+        # same id (and the same call) as a duplicate instead of storing it twice.
+        ev: dict = {"id": uuid.uuid4().hex, "provider": _norm_provider(provider),
+                    "model": model or "unknown", "usage": usage}
         pid = project or self.project
         if pid:
             ev["project_id"] = pid

@@ -52,6 +52,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::ApiError;
+use crate::events::candidate::Candidate;
 use crate::ingest_proximity::{Proximity, WithProximity};
 use crate::state::AppState;
 
@@ -118,12 +119,14 @@ pub(crate) async fn post_traces(
     let mut outcomes: Vec<Option<SpanOutcome>> = (0..spans.len()).map(|_| None).collect();
     let mut events = Vec::new();
     let mut span_of_event: Vec<usize> = Vec::new();
+    let mut ts_supplied: Vec<bool> = Vec::new();
 
     for (i, fs) in spans.iter().enumerate() {
         let span_id = fs.span.span_id.clone();
         match semconv::map_span(fs, q.project.as_deref()) {
             Ok(ev) => {
                 span_of_event.push(i);
+                ts_supplied.push(semconv::start_of(fs).is_some());
                 events.push(ev);
             }
             Err(rej) => {
@@ -157,7 +160,12 @@ pub(crate) async fn post_traces(
     // The OTLP envelope is the exporter's shape, not ours, so the proximity signal cannot ride in
     // the body at all here — it is carried through unchanged from the batch door onto the response
     // headers, which is the one channel all three ingest doors share.
-    let batch = crate::events_batch::post_batch(State(st), headers, Json(events)).await?;
+    let items = events
+        .into_iter()
+        .zip(ts_supplied)
+        .map(|(ev, ts_supplied)| Ok(Candidate { ev, ts_supplied }))
+        .collect();
+    let batch = crate::events_batch::ingest_items(st, headers, items).await?;
     let body = serde_json::to_value(&batch.body)
         .map_err(|e| ApiError::internal(format!("batch response encode error: {e}")))?;
 

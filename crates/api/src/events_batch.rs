@@ -8,14 +8,15 @@
 //! `events_admission::on_admission`. The store call is one critical section (see [`Store::insert_events_checked`]) so a
 //! batch cannot bypass a cap: admission for each item counts the previously-accepted items ahead of it.
 
-use axum::{extract::State, http::HeaderMap, Json};
-use serde::Serialize;
+use axum::{extract::State, http::HeaderMap};
 
-use lighttrack_core::{LimitStatus, LlmEvent};
+mod types;
+use lighttrack_core::LlmEvent;
 use lighttrack_store::{Admission, StoreError};
 
 use crate::auth::Principal;
 use crate::error::{ApiError, ErrorCode};
+use crate::events::candidate::{Candidate, EnvelopeJson, ParseFailure};
 use crate::events::{disabled_project_msg, prepare_event, same_logical_event};
 use crate::events_admission::{breach_reason, on_admission};
 use crate::events_validate;
@@ -26,73 +27,44 @@ use crate::ingest_proximity::{Proximity, WithProximity};
 use crate::state::{spawn_db, AppState};
 use lighttrack_store::Scope as TenantScope;
 
-/// One item's outcome, tagged so a client can branch on `status`:
-/// - `accepted`: stored (with its resolved `cost_usd`) — or an acknowledged **replay** of an
-///   already-stored event (`duplicate: true`), so a retried batch never double-counts;
-/// - `rejected`: an enforcing limit breach turned it away (not stored) — the same condition the
-///   single-event path returns 429 for;
-/// - `invalid`: it failed validation or a store constraint — the batch analogue of a 400/409.
-///   Never stored.
-///
-/// Every variant carries `index` (the item's position in the request array), so positional
-/// correlation is explicit rather than load-bearing-but-unstated, and non-accepted variants carry a
-/// stable machine-readable `code` (the same taxonomy the single-event path returns:
-/// `bad_request` | `ts_too_old` | `ts_too_new` | `project_disabled` | `conflict` | `rate_limited` |
-/// `internal`) so a client can branch without substring-matching English prose. A key that lacks
-/// the `ingest` scope is refused for the whole request with 403, as on the single-event door —
-/// it is a fact about the key, not about any item.
-#[derive(Serialize)]
-#[serde(tag = "status", rename_all = "lowercase")]
-pub(crate) enum BatchItem {
-    Accepted {
-        index: usize,
-        id: String,
-        cost_usd: Option<f64>,
-        /// `true` when this item was a replay of an already-recorded event (same id, same logical
-        /// payload): the original outcome is acknowledged, nothing is double-counted.
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        duplicate: bool,
-        #[serde(skip_serializing_if = "Vec::is_empty")]
-        breached: Vec<LimitStatus>,
-    },
-    Rejected {
-        index: usize,
-        id: String,
-        code: &'static str,
-        reason: String,
-        breached: Vec<LimitStatus>,
-        /// Seconds to wait before retrying this item — short for a graduated throttle shed,
-        /// window-scaled for a hard cap. Mirrors the single-event path's `Retry-After` header, which
-        /// a multi-status batch response has no way to carry per item.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        retry_after_secs: Option<u64>,
-        /// `true` when this item was shed by graduated throttling rather than stopped by a breached
-        /// cap: nothing is over budget, and siblings in the same batch were still accepted.
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        shed: bool,
-    },
-    Invalid {
-        index: usize,
-        /// The client-supplied event id, when the item was well-formed enough to have one.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        id: Option<String>,
-        code: &'static str,
-        reason: String,
-    },
-}
-
-#[derive(Serialize)]
-pub(crate) struct BatchResponse {
-    accepted: usize,
-    rejected: usize,
-    invalid: usize,
-    results: Vec<BatchItem>,
-}
+pub(crate) use types::{BatchItem, BatchResponse};
 
 pub(crate) async fn post_batch(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Json(evs): Json<Vec<LlmEvent>>,
+    EnvelopeJson(body): EnvelopeJson,
+) -> Result<WithProximity<BatchResponse>, ApiError> {
+    let serde_json::Value::Array(raw) = body else {
+        return Err(ApiError::bad_request(
+            "batch body must be a JSON array of events",
+        ));
+    };
+    // The caps are checked on the raw array, before any item is parsed: an oversized request is the
+    // client's whole-request mistake and parsing 10k items first would only waste the work.
+    if raw.is_empty() {
+        return Err(ApiError::bad_request(
+            "batch must contain at least one event",
+        ));
+    }
+    let cap = events_validate::max_batch();
+    if raw.len() > cap {
+        return Err(ApiError::bad_request(format!(
+            "batch of {} events exceeds the limit of {cap} (see LIGHTTRACK_MAX_BATCH)",
+            raw.len()
+        )));
+    }
+    // Each item parses on its own: one structurally malformed event is that item's `invalid`
+    // result, not a rejection of its 499 healthy siblings.
+    let items = raw.into_iter().map(Candidate::from_value).collect();
+    ingest_items(st, headers, items).await
+}
+
+/// The batch pipeline over already-parsed items; the OTLP door calls it once per chunk. The caller
+/// owns the size cap.
+pub(crate) async fn ingest_items(
+    st: AppState,
+    headers: HeaderMap,
+    items: Vec<Result<Candidate, ParseFailure>>,
 ) -> Result<WithProximity<BatchResponse>, ApiError> {
     let principal = authenticate(&st, &headers).await?;
     // The ingest scope is a property of the KEY, not of any item: a read-only key fails every item
@@ -102,29 +74,32 @@ pub(crate) async fn post_batch(
     // caller had in fact supplied.
     crate::auth_scopes::ensure_scope(&principal, lighttrack_core::Scope::Ingest)?;
 
-    if evs.is_empty() {
-        return Err(ApiError::bad_request(
-            "batch must contain at least one event",
-        ));
-    }
-    let cap = events_validate::max_batch();
-    if evs.len() > cap {
-        return Err(ApiError::bad_request(format!(
-            "batch of {} events exceeds the limit of {cap} (see LIGHTTRACK_MAX_BATCH)",
-            evs.len()
-        )));
-    }
-
     // Prepare every item up front (project scoping + validation + redaction + cost-fill). Invalid
     // items get their result now; valid ones are MOVED (not cloned — an 8 MiB batch of prompt/output
     // Value trees is expensive to deep-copy) into the insert set with their original index.
-    let mut results: Vec<Option<BatchItem>> = Vec::with_capacity(evs.len());
+    let mut results: Vec<Option<BatchItem>> = Vec::with_capacity(items.len());
     let mut valid: Vec<LlmEvent> = Vec::new();
     let mut valid_idx: Vec<usize> = Vec::new();
+    let mut valid_ts: Vec<bool> = Vec::new();
     // The dev default project is created-if-missing once per batch, not once per item: the ensure is
     // a store read, and a keyless 500-event dev batch was paying for 500 of them.
     let mut dev_default_ensured = false;
-    for (i, mut ev) in evs.into_iter().enumerate() {
+    for (i, item) in items.into_iter().enumerate() {
+        let Candidate {
+            mut ev,
+            ts_supplied,
+        } = match item {
+            Ok(c) => c,
+            Err(f) => {
+                results.push(Some(BatchItem::Invalid {
+                    index: i,
+                    id: f.id,
+                    code: ErrorCode::BadRequest.as_str(),
+                    reason: f.reason,
+                }));
+                continue;
+            }
+        };
         let item_id = (!ev.id.is_empty()).then(|| ev.id.clone());
         // Same resolution as the single-event door, dev default included: a batching SDK must not be
         // the one client that still fails silently on a zero-config first run.
@@ -177,6 +152,7 @@ pub(crate) async fn post_batch(
         match prepare_event(&st, &mut ev, &pid, principal.key_id(), policy.redaction) {
             Ok(()) => {
                 valid_idx.push(i);
+                valid_ts.push(ts_supplied);
                 valid.push(ev);
                 results.push(None); // filled after admission
             }
@@ -251,7 +227,7 @@ pub(crate) async fn post_batch(
                 // what it is, so the item is retried rather than rewritten.
                 let sc = ev.project_id.clone();
                 match spawn_db(move || store.get_event(TenantScope::Project(&sc), &id)).await {
-                    Ok(Some(s)) if same_logical_event(&s, ev) => BatchItem::Accepted {
+                    Ok(Some(s)) if same_logical_event(&s, ev, valid_ts[k]) => BatchItem::Accepted {
                         index,
                         id: ev.id.clone(),
                         cost_usd: s.cost_usd,

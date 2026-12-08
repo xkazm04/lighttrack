@@ -343,6 +343,15 @@ export function errorCode(body: string): string | undefined {
   }
 }
 
+/** 128 random bits as hex, for the event id (`crypto.randomUUID` when present). */
+function newEventId(): string {
+  const g = globalThis as any;
+  if (g.crypto?.randomUUID) return g.crypto.randomUUID().replace(/-/g, "");
+  let s = "";
+  for (let i = 0; i < 32; i++) s += ((Math.random() * 16) | 0).toString(16);
+  return s;
+}
+
 export class LightTrack {
   private baseUrl: string;
   private apiKey?: string;
@@ -449,6 +458,9 @@ export class LightTrack {
     if (opts.cachedInput != null) usage.cached_input = Math.trunc(opts.cachedInput);
 
     const ev: Record<string, unknown> = {
+      // Client-minted id = the idempotence key: a re-sent POST of the same id is acknowledged as a
+      // duplicate by the server instead of stored twice.
+      id: newEventId(),
       provider: normProvider(provider),
       model: model ?? "unknown",
       usage,

@@ -1,13 +1,18 @@
 //! Event ingest: the prepare pipeline both doors share, and `POST /v1/events`. Reads live in
 //! `events_query`, post-admission side effects in `events_admission`.
 
-use axum::{extract::State, http::HeaderMap, Json};
+use axum::{extract::State, http::HeaderMap};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 
 use lighttrack_core::{normalize_trace_ref, LimitStatus, LlmEvent};
 use lighttrack_store::StoreError;
+
+pub(crate) mod candidate;
+#[cfg(test)]
+mod tests_retry;
+use candidate::{Candidate, EnvelopeJson};
 
 use crate::error::ApiError;
 use crate::events_admission::{breach_reason, on_admission};
@@ -230,9 +235,17 @@ fn is_false(b: &bool) -> bool {
 /// token counts) and deliberately NOT `cost_usd` (the price book may have changed between attempts)
 /// or `input`/`output` (the redaction policy may have). A PK collision that passes this is a client
 /// retry to acknowledge; one that fails it is a true id conflict to refuse.
-pub(crate) fn same_logical_event(stored: &LlmEvent, incoming: &LlmEvent) -> bool {
+///
+/// `ts` is compared only when the client supplied one (`ts_supplied`): a server-defaulted `ts` is the
+/// clock of whichever attempt got there first, so comparing it would turn every retry of an id-only
+/// emitter into a conflict.
+pub(crate) fn same_logical_event(
+    stored: &LlmEvent,
+    incoming: &LlmEvent,
+    ts_supplied: bool,
+) -> bool {
     stored.project_id == incoming.project_id
-        && stored.ts == incoming.ts
+        && (!ts_supplied || stored.ts == incoming.ts)
         && stored.provider == incoming.provider
         && stored.model == incoming.model
         && stored.usage.input == incoming.usage.input
@@ -251,8 +264,12 @@ pub(crate) fn disabled_project_msg(pid: &str) -> String {
 pub(crate) async fn post_event(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Json(mut ev): Json<LlmEvent>,
+    EnvelopeJson(body): EnvelopeJson,
 ) -> Result<WithProximity<IngestResponse>, ApiError> {
+    let Candidate {
+        mut ev,
+        ts_supplied,
+    } = Candidate::from_value(body).map_err(|f| ApiError::bad_request(f.reason))?;
     let principal = authenticate(&st, &headers).await?;
     let pid = resolve_ingest_project_ensuring(&st, &principal, &ev.project_id).await?;
     let policy = crate::state::project_policy_for(&st, &pid).await?;
@@ -283,7 +300,7 @@ pub(crate) async fn post_event(
             let stored =
                 spawn_db(move || store.get_event(TenantScope::Project(&owner), &id)).await?;
             return match stored {
-                Some(s) if same_logical_event(&s, &ev) => Ok(WithProximity::new(
+                Some(s) if same_logical_event(&s, &ev, ts_supplied) => Ok(WithProximity::new(
                     IngestResponse {
                         id: ev.id,
                         project_id: pid,
@@ -366,7 +383,8 @@ mod tests {
         let stored = ev(json!({ "input": "the prompt", "cost_usd": 0.1 }));
         assert!(same_logical_event(
             &stored,
-            &ev(json!({ "input": "<EMAIL>", "cost_usd": 0.2 }))
+            &ev(json!({ "input": "<EMAIL>", "cost_usd": 0.2 })),
+            true
         ));
         for different in [
             json!({ "project_id": "q" }),
@@ -376,9 +394,19 @@ mod tests {
             json!({ "usage": { "input": 11, "output": 5 } }),
         ] {
             assert!(
-                !same_logical_event(&stored, &ev(different.clone())),
+                !same_logical_event(&stored, &ev(different.clone()), true),
                 "{different}"
             );
         }
+    }
+
+    /// A retry of an id-only emitter carries a later server-defaulted ts; it is still the same event.
+    /// When the client DID pin a ts, a different one remains a true conflict.
+    #[test]
+    fn a_server_defaulted_ts_does_not_make_a_retry_look_different() {
+        let stored = ev(json!({}));
+        let later = ev(json!({ "ts": "2026-01-01T00:00:09Z" }));
+        assert!(same_logical_event(&stored, &later, false));
+        assert!(!same_logical_event(&stored, &later, true));
     }
 }

@@ -1468,7 +1468,7 @@ async fn the_unscored_work_list_accepts_every_spelling_its_docs_promise() {
 }
 
 #[tokio::test]
-async fn duplicate_event_id_returns_409() {
+async fn an_id_reused_for_a_different_call_returns_409() {
     let (state, store) = setup(Redactor::off());
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
@@ -1483,11 +1483,11 @@ async fn duplicate_event_id_returns_409() {
     let (s1, _) = ingest(&app, &key, body.clone()).await;
     assert_eq!(s1, StatusCode::OK);
 
-    // Same id, but no client-supplied ts: the server assigned each attempt a different ts, so this
-    // is NOT recognizable as a replay of the same logical event → a clear 409 conflict, not a 500.
-    // (Retry-safe ingest requires the client to send its own id AND ts — the shipped SDKs set both;
-    // see replayed_ingest_is_acknowledged_not_conflicted for that path.)
-    let (s2, b2) = ingest(&app, &key, body).await;
+    // Same id, a different call (other model): not a replay, so a clear 409 conflict, not a 500.
+    // (A same-payload resend without a ts IS a replay: see `events::tests_retry`.)
+    let mut other = body;
+    other["model"] = json!("claude-sonnet-4-5");
+    let (s2, b2) = ingest(&app, &key, other).await;
     assert_eq!(s2, StatusCode::CONFLICT, "{b2}");
     assert_eq!(b2["error"]["code"], "conflict", "{b2}");
     // The row was not duplicated.

@@ -8,7 +8,7 @@ The heart of the system. Emitted by monitored apps, normalized + costed by `api`
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | string (uuid) | event id |
+| `id` | string (uuid) | event id, and the **idempotence key** of ingest: re-POSTing the same `id` with the same logical event (project, provider, model, token counts, and `ts` when you sent one) is acknowledged with `duplicate: true` and stored once; the same `id` for a different event is a `409 conflict`. OTLP spans use the deterministic `<traceId>-<spanId>` (just `<spanId>` when the trace id is absent), so an exporter retry replays the same way. **An id-less POST gets a server-minted id and therefore has no idempotence**: every retry is a new event. The id stays optional on the wire; send one if you retry. The shipped SDKs mint one per event. A `ts` you did not send is server-defaulted and is not compared on replay. |
 | `project_id` | string | FK → projects |
 | `trace_id` | string? | groups multiple calls in one logical operation (OTel-aligned) |
 | `span_id` | string? | this call's span |
@@ -262,7 +262,7 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `events` | 24 | 2 | 8 | `id` |
 | `limit_rules` | 15 | 8 | 0 | `id` |
 | `scores` | 16 | 5 | 6 | `id` |
-| `benchmarks` | 11 | 0 | 1 | `id` |
+| `benchmarks` | 12 | 1 | 1 | `id` |
 | `rubrics` | 8 | 2 | 1 | `id` |
 | `jobs` | 15 | 3 | 2 | `id` |
 | `prompts` | 9 | 2 | 1 | `id` |
@@ -284,6 +284,6 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `calibrations` | 14 | 0 | 1 | `id` |
 | `use_cases` | 12 | 0 | 1 | `id` |
 
-Totals: **26 tables**, **316 columns**, of which **44** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-abe121849f4316e8` — the same value `GET /v1/capabilities` reports.
+Totals: **26 tables**, **317 columns**, of which **45** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-818563e01778190f` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

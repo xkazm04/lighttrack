@@ -146,12 +146,7 @@ pub(crate) fn map_span(
         })?
         .to_string();
 
-    let start = fs
-        .span
-        .start_time_unix_nano
-        .as_ref()
-        .and_then(|n| n.as_i128())
-        .and_then(from_nanos);
+    let start = start_of(fs);
     let end = fs
         .span
         .end_time_unix_nano
@@ -219,6 +214,16 @@ pub(crate) fn map_span(
         source: Some("otlp".to_string()),
         metadata: metadata_of(fs),
     })
+}
+
+/// The span's own start time, when the exporter sent a usable one. Its absence means `ts` falls back
+/// to the server clock, which the replay comparison must not treat as something the client said.
+pub(super) fn start_of(fs: &FlatSpan<'_>) -> Option<DateTime<Utc>> {
+    fs.span
+        .start_time_unix_nano
+        .as_ref()
+        .and_then(|n| n.as_i128())
+        .and_then(from_nanos)
 }
 
 /// A span is GenAI-shaped if it carries any conventional attribute namespace we understand. Anything
