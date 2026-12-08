@@ -474,10 +474,12 @@ impl Store for FirestoreStore {
     }
 
     // ---- revenue + margin (Phase 1 profit tracking) ------------------------
-    // `insert_revenue_events` (batch) uses the trait default loop — Firestore REST has no
-    // multi-document transaction here, matching the Postgres backend's choice.
     fn insert_revenue_event(&self, ev: &RevenueEvent) -> Result<()> {
         revenue::insert(&self.rest, ev)
+    }
+    // One atomic `:commit` (refused past the per-commit limit), not the trait's non-atomic loop.
+    fn insert_revenue_events(&self, evs: &[RevenueEvent]) -> Result<()> {
+        revenue::insert_batch(&self.rest, evs)
     }
     fn list_revenue_events(
         &self,

@@ -1595,8 +1595,9 @@ pub trait Store: Send + Sync {
     /// many events; if one fails a constraint mid-batch, none may be committed, or the provider's
     /// retry would re-fail on the same record and the events after it would be lost permanently (the
     /// handler returns an error, so 1..N-1 are already committed while N..end never land). The default
-    /// loops over [`Store::insert_revenue_event`] and is **not** atomic; backends whose writes share a
-    /// single critical section (e.g. SQLite) override it to wrap the batch in one transaction.
+    /// loops over [`Store::insert_revenue_event`] and is **not** atomic; every shipped backend
+    /// overrides it (SQLite and Postgres in one transaction, Firestore in one `:commit`), and the
+    /// conformance suite pins that a failed batch leaves no committed prefix.
     fn insert_revenue_events(&self, evs: &[RevenueEvent]) -> Result<()> {
         for ev in evs {
             self.insert_revenue_event(ev)?;

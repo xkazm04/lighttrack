@@ -727,6 +727,9 @@ impl Store for PgStore {
     fn insert_revenue_event(&self, ev: &RevenueEvent) -> Result<()> {
         self.rt.block_on(revenue::insert(&self.pool, ev))
     }
+    fn insert_revenue_events(&self, evs: &[RevenueEvent]) -> Result<()> {
+        self.rt.block_on(revenue::insert_batch(&self.pool, evs))
+    }
     fn list_revenue_events(
         &self,
         project: Scope<'_>,

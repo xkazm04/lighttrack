@@ -19,6 +19,30 @@ use crate::rest::Rest;
 const COLL: &str = "revenue_events";
 
 pub(crate) fn insert(rest: &Rest, ev: &RevenueEvent) -> Result<()> {
+    rest.put_doc(COLL, &ev.id, &upsert_fields(rest, ev)?)
+}
+
+/// A webhook delivery in ONE `:commit` — atomic, so the billing handler's "rolled back, nothing
+/// stored" is true here too. A batch over Firestore's per-commit limit is refused before any write
+/// rather than chunked: chunking would quietly give back the stranded-prefix failure this exists
+/// to close, and the provider's retry can split a delivery that large.
+pub(crate) fn insert_batch(rest: &Rest, evs: &[RevenueEvent]) -> Result<()> {
+    if evs.len() > Rest::MAX_BATCH {
+        return Err(lighttrack_store::StoreError::Other(format!(
+            "a revenue batch of {} records exceeds Firestore's atomic commit limit of {}; \
+             nothing was stored",
+            evs.len(),
+            Rest::MAX_BATCH
+        )));
+    }
+    let writes = evs
+        .iter()
+        .map(|ev| Ok(rest.write_update(COLL, &ev.id, &upsert_fields(rest, ev)?)))
+        .collect::<Result<Vec<_>>>()?;
+    rest.commit_batch(&writes)
+}
+
+fn upsert_fields(rest: &Rest, ev: &RevenueEvent) -> Result<crate::codec::Fields> {
     // Create-or-replace by id, so a webhook redelivery (same id) is an idempotent upsert — but a
     // redelivery whose minor-unit figure is unchanged must not restate the money, or a webhook
     // retried against a later FX table would silently move historical revenue with nothing recording
@@ -39,7 +63,7 @@ pub(crate) fn insert(rest: &Rest, ev: &RevenueEvent) -> Result<()> {
             }
         }
     }
-    rest.put_doc(COLL, &ev.id, &fields)
+    Ok(fields)
 }
 
 /// Revenue records recognizable within `[since, until)`, optionally scoped to a project. Mirrors the

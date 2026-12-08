@@ -40,6 +40,7 @@ mod refusals;
 mod relay;
 mod relay_lease;
 mod revenue;
+mod revenue_batch;
 mod rollup;
 mod schedules;
 mod scope_family;

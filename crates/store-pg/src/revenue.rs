@@ -5,7 +5,7 @@
 //! construction: judge/benchmark spend lives in `scores`, not `events`.
 
 use chrono::{DateTime, Utc};
-use sqlx::postgres::{PgPool, PgRow};
+use sqlx::postgres::{PgExecutor, PgPool, PgRow};
 use sqlx::Row;
 
 use lighttrack_core::{CostByDimension, RevenueEvent, RevenueKind};
@@ -20,6 +20,22 @@ const RESTATE_MONEY: &str = "excluded.amount_minor IS NULL OR revenue_events.amo
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 pub(crate) async fn insert(pool: &PgPool, ev: &RevenueEvent) -> Result<()> {
+    insert_on(pool, ev).await
+}
+
+/// A webhook delivery's records in ONE transaction — all-or-nothing, like SQLite's `insert_batch`.
+/// The billing handler tells operators "the batch rolled back and nothing was stored" and drops the
+/// idempotency mark so the provider's retry is reprocessed; with a per-record loop that sentence
+/// was false for the prefix already committed, and the retry re-failed on the same record.
+pub(crate) async fn insert_batch(pool: &PgPool, evs: &[RevenueEvent]) -> Result<()> {
+    let mut tx = pool.begin().await.map_err(pgerr)?;
+    for ev in evs {
+        insert_on(&mut *tx, ev).await?;
+    }
+    tx.commit().await.map_err(pgerr)
+}
+
+async fn insert_on<'e>(ex: impl PgExecutor<'e>, ev: &RevenueEvent) -> Result<()> {
     // Upsert on the (deterministic, for synced records) id so webhook redelivery is idempotent.
     sqlx::query(&format!(
         "INSERT INTO revenue_events \
@@ -55,7 +71,7 @@ pub(crate) async fn insert(pool: &PgPool, ev: &RevenueEvent) -> Result<()> {
     .bind(ev.fx_rate)
     .bind(ev.fx_book_version.clone())
     .bind(ev.converted)
-    .execute(pool)
+    .execute(ex)
     .await
     .map_err(pgerr)?;
     Ok(())

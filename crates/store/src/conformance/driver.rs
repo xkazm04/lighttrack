@@ -10,8 +10,8 @@ use lighttrack_core::new_id;
 use super::{
     admission, alerts, catalog, collective, contributions, dataset_lineage, devices, events,
     forecast, job_leases, jobs, labels, maintenance, margin, margin_policy, pricing, projects,
-    prompts, refusals, relay, revenue, rollup, schedules, scope_family, score_summary, scores,
-    tenancy, traces, use_case_evidence, use_cases,
+    prompts, refusals, relay, revenue, revenue_batch, rollup, schedules, scope_family,
+    score_summary, scores, tenancy, traces, use_case_evidence, use_cases,
 };
 use crate::{Result, Store, Surface};
 
@@ -53,6 +53,7 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
             admission::admission_batch(store)?;
             admission::admission_race(store)?;
             revenue::revenue(store)?;
+            revenue_batch::revenue_batch_is_all_or_nothing(store)?;
         }
         Surface::EventFilters => {
             events::scoped_usage(store)?;
