@@ -18,6 +18,10 @@ import type { Admit, AdmitQuery, Enforce } from "./admission.ts";
 import { Diagnostics, diagnosticKind, noProjectMessage, sendFailureMessage, truncate } from "./diagnostics.ts";
 import { parseLimitView } from "./limits.ts";
 import { RECOVERED_TAG, SpanJournal, unsettledError } from "./journal.ts";
+import {
+  META_ERROR_STATUS, META_ERROR_TYPE, META_PROVIDER, META_USAGE_UNREPORTED,
+  errorFacts, normProvider, originalProvider, usageBlock,
+} from "./normalize.ts";
 import { PII_RULES } from "./pii.ts";
 
 export type ProviderName = "openai" | "anthropic" | "google" | (string & {});
@@ -28,10 +32,15 @@ export interface TrackOptions {
   inputTokens?: number;
   outputTokens?: number;
   cachedInput?: number;
-  /** Omit the usage object instead of sending zeros, for a call whose token counts were never
-   * observed (a recovered unsettled span). The server defaults a missing usage to 0/0, so on the
-   * wire the event's tag, not its numbers, is the discriminator. */
+  /** Declare every token count unobserved (a recovered unsettled span), whatever was passed.
+   * A count left `undefined` is likewise omitted from `usage`, never sent as 0, and named in
+   * `metadata.lt_usage_unreported` (e.g. `["input","output"]`). The server still defaults a missing
+   * count to 0, so that marker, not the number, tells a measured zero from an unobserved count. */
   usageUnknown?: boolean;
+  /** The thrown value's class name / HTTP status, recorded as `metadata.lt_error_type` /
+   * `lt_error_status` beside the flat `error` string (set by the wrappers and `Span.end`). */
+  errorType?: string;
+  errorStatus?: number;
   operation?: "chat" | "completion" | "embedding" | string;
   latencyMs?: number;
   status?: "success" | "error" | "timeout";
@@ -95,30 +104,32 @@ export interface LightTrackConfig {
 
 const DEFAULT_URL = "http://127.0.0.1:8787";
 
-const PROVIDER_ALIASES: Record<string, string> = {
-  openai: "openai", azure: "openai", azure_openai: "openai", oai: "openai",
-  anthropic: "anthropic", claude: "anthropic",
-  google: "google", gemini: "google", vertex: "google", vertexai: "google", genai: "google",
-};
-
 function env(name: string): string | undefined {
   return typeof process !== "undefined" && process.env ? process.env[name] : undefined;
-}
-
-function normProvider(p: string): string {
-  const s = String(p).trim().toLowerCase();
-  return PROVIDER_ALIASES[s] ?? s;
 }
 
 function num(v: unknown): number | undefined {
   return typeof v === "number" && isFinite(v) ? v : undefined;
 }
 
+/** Sum of the parts that were reported; undefined when none were (an absent count is not 0). */
+function sumReported(...parts: Array<number | undefined>): number | undefined {
+  return parts.every((p) => p === undefined) ? undefined : parts.reduce<number>((a, p) => a + (p ?? 0), 0);
+}
+
+/** `[model, input, output, cached]`: a count is `undefined` when the provider did not report it. */
+export type Extracted = [string | undefined, number | undefined, number | undefined, number | undefined];
+
 /** Extract (model, input, output, cached) from an OpenAI chat/responses object. */
-export function extractOpenAI(resp: any): [string | undefined, number, number, number | undefined] {
+export function extractOpenAI(resp: any): Extracted {
   const u = resp?.usage ?? {};
-  const input = num(u.prompt_tokens) ?? num(u.input_tokens) ?? 0;
-  const output = num(u.completion_tokens) ?? num(u.output_tokens) ?? 0;
+  const input = num(u.prompt_tokens) ?? num(u.input_tokens);
+  // An embeddings response reports `total_tokens` and no completion count: the output is then
+  // MEASURED as total - input (0), not absent. Without a total, a missing count stays missing.
+  const total = num(u.total_tokens);
+  const output =
+    num(u.completion_tokens) ?? num(u.output_tokens) ??
+    (total !== undefined && input !== undefined ? Math.max(0, total - input) : undefined);
   // The Responses API renamed the pair AND moved the cache counter: `input_tokens_details`, not
   // `prompt_tokens_details`. Reading only the older place reported every cached Responses call as
   // uncached, which the price book then charged at full input rate.
@@ -127,7 +138,7 @@ export function extractOpenAI(resp: any): [string | undefined, number, number, n
 }
 
 /** Extract (model, input, output, cached) from an Anthropic messages object. */
-export function extractAnthropic(resp: any): [string | undefined, number, number, number | undefined] {
+export function extractAnthropic(resp: any): Extracted {
   const u = resp?.usage ?? {};
   // Anthropic's `input_tokens` is only the UNCACHED remainder: cache reads and cache writes are counted
   // beside it. The event convention is the whole prompt with `cachedInput` a subset of it (the price
@@ -135,19 +146,20 @@ export function extractAnthropic(resp: any): [string | undefined, number, number
   // the fresh tokens saturated away against a larger cache read and cache writes were never billed.
   // Cache-write tokens then bill at the input rate: the price book has no write rate.
   const read = num(u.cache_read_input_tokens);
-  const input = (num(u.input_tokens) ?? 0) + (read ?? 0) + (num(u.cache_creation_input_tokens) ?? 0);
-  return [resp?.model, input, num(u.output_tokens) ?? 0, read];
+  const input = sumReported(num(u.input_tokens), read, num(u.cache_creation_input_tokens));
+  return [resp?.model, input, num(u.output_tokens), read];
 }
 
 /** Extract (model, input, output, cached) from a Gemini generateContent object. */
-export function extractGemini(resp: any): [string | undefined, number, number, number | undefined] {
+export function extractGemini(resp: any): Extracted {
   const u = resp?.usageMetadata ?? resp?.usage_metadata ?? {};
-  const input = num(u.promptTokenCount) ?? num(u.prompt_token_count) ?? 0;
+  const input = num(u.promptTokenCount) ?? num(u.prompt_token_count);
   // Answer + thoughts: a thinking model's thoughts are billed as output, and the answer count alone
   // priced a long-thinking call as a short one.
-  const output =
-    (num(u.candidatesTokenCount) ?? num(u.candidates_token_count) ?? 0) +
-    (num(u.thoughtsTokenCount) ?? num(u.thoughts_token_count) ?? 0);
+  const output = sumReported(
+    num(u.candidatesTokenCount) ?? num(u.candidates_token_count),
+    num(u.thoughtsTokenCount) ?? num(u.thoughts_token_count),
+  );
   const cached = num(u.cachedContentTokenCount) ?? num(u.cached_content_token_count);
   return [resp?.modelVersion ?? resp?.model_version, input, output, cached];
 }
@@ -459,20 +471,17 @@ export class LightTrack {
   /** Record one LLM call. Returns immediately; the send is fire-and-forget. */
   track(provider: ProviderName, model: string | undefined, opts: TrackOptions = {}): void {
     if (!this.enabled) return;
-    const usage: Record<string, number> = {
-      input: Math.trunc(opts.inputTokens ?? 0),
-      output: Math.trunc(opts.outputTokens ?? 0),
-    };
-    if (opts.cachedInput != null) usage.cached_input = Math.trunc(opts.cachedInput);
+    const { usage, unreported } = usageBlock(opts.inputTokens, opts.outputTokens, opts.cachedInput, opts.usageUnknown);
+    const norm = normProvider(provider);
 
     const ev: Record<string, unknown> = {
       // Client-minted id = the idempotence key: a re-sent POST of the same id is acknowledged as a
       // duplicate by the server instead of stored twice.
       id: newEventId(),
-      provider: normProvider(provider),
+      provider: norm,
       model: model ?? "unknown",
     };
-    if (!opts.usageUnknown) ev.usage = usage;
+    if (usage) ev.usage = usage;
     const pid = opts.project ?? this.project;
     if (pid) ev.project_id = pid;
     if (opts.name) ev.name = opts.name;
@@ -492,7 +501,13 @@ export class LightTrack {
     if (opts.spanId) ev.span_id = opts.spanId;
     if (opts.parentSpanId) ev.parent_span_id = opts.parentSpanId;
     if (this.source) ev.source = this.source;
-    if (opts.metadata) ev.metadata = opts.metadata;
+    const meta: Record<string, unknown> = { ...(opts.metadata ?? {}) };
+    const orig = originalProvider(provider, norm);
+    if (orig) meta[META_PROVIDER] ??= orig;
+    if (unreported.length) meta[META_USAGE_UNREPORTED] ??= unreported;
+    if (opts.errorType) meta[META_ERROR_TYPE] ??= opts.errorType;
+    if (opts.errorStatus != null) meta[META_ERROR_STATUS] ??= Math.trunc(opts.errorStatus);
+    if (Object.keys(meta).length) ev.metadata = meta;
 
     this.post("/v1/events", ev);
   }
@@ -622,6 +637,8 @@ export class LightTrack {
   private recordBlockedCall(name: string | undefined, verdict: Admit): void {
     this.track("lighttrack", "blocked", {
       name,
+      inputTokens: 0, // the call was never made: zero is MEASURED here
+      outputTokens: 0,
       status: "error",
       error: `blocked locally by pre-spend admission (${verdict.reason})`,
       tags: [BLOCKED_TAG],
@@ -782,10 +799,7 @@ export class Span {
   private provider: ProviderName;
   private opts: TrackOptions;
   private startedAt: number;
-  private usage: { inputTokens: number; outputTokens: number; cachedInput?: number } = {
-    inputTokens: 0,
-    outputTokens: 0,
-  };
+  private usage: { inputTokens?: number; outputTokens?: number; cachedInput?: number } = {};
   private model?: string;
   private journalKey?: number;
 
@@ -808,7 +822,7 @@ export class Span {
     });
   }
 
-  setUsage(inputTokens: number, outputTokens: number, cachedInput?: number): this {
+  setUsage(inputTokens?: number, outputTokens?: number, cachedInput?: number): this {
     this.usage = { inputTokens, outputTokens, cachedInput };
     return this;
   }
@@ -842,6 +856,7 @@ export class Span {
         cachedInput: this.usage.cachedInput,
         status: error ? "error" : this.opts.status,
         error: error ? String(error) : this.opts.error,
+        ...(error ? errorOpts(error) : {}),
       });
     } finally {
       // Retired on EVERY exit path, success or failure. An unretired breadcrumb would resurface
@@ -851,6 +866,15 @@ export class Span {
     }
   }
 }
+
+/** The `errorType` / `errorStatus` track options for a thrown value. */
+export function errorOpts(error: unknown): { errorType: string; errorStatus?: number } {
+  const f = errorFacts(error);
+  return { errorType: f.type, errorStatus: f.status };
+}
+
+// Provider spelling, measured-usage and error facts (see normalize.ts).
+export { PROVIDER_ALIASES, errorFacts, normProvider, originalProvider, usageBlock } from "./normalize.ts";
 
 // Rate-limited failure reporting (see diagnostics.ts) — exported so a host app can inspect or reuse it.
 export { Diagnostics, diagnosticKind, noProjectMessage, sendFailureMessage } from "./diagnostics.ts";

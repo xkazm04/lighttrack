@@ -11,8 +11,8 @@
       "required": ["model", "input_tokens", "output_tokens"],
       "properties": {
         "model": { "type": ["string", "null"] },
-        "input_tokens": { "type": "integer", "minimum": 0 },
-        "output_tokens": { "type": "integer", "minimum": 0 },
+        "input_tokens": { "type": ["integer", "null"], "minimum": 0, "description": "null = the provider did not report it (not measured), which is not 0." },
+        "output_tokens": { "type": ["integer", "null"], "minimum": 0 },
         "cached_input_tokens": { "type": ["integer", "null"], "minimum": 0 }
       }
     },

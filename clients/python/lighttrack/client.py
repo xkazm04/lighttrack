@@ -33,6 +33,8 @@ from .diagnostics import (Diagnostics, diagnostic_kind, no_project_message, send
                           truncate)
 from .journal import RECOVERED_TAG, SpanJournal, unsettled_error
 from .limits import parse_limit_view
+from .normalize import (META_ERROR_STATUS, META_ERROR_TYPE, META_PROVIDER, META_USAGE_UNREPORTED,
+                        error_facts, norm_provider, original_provider, usage_block)
 from .pii import PII_RULES
 
 _DEFAULT_URL = "http://127.0.0.1:8787"
@@ -40,22 +42,8 @@ _DEFAULT_URL = "http://127.0.0.1:8787"
 #: Tag on the zero-usage event a locally-blocked call leaves behind.
 BLOCKED_TAG = "lt_blocked_locally"
 
-# Spelling aliases for the three first-party providers. Anything else passes through VERBATIM: the
-# provider is an open id the server keys prices, limit scopes and rollups on (M8), not a closed enum,
-# and an unknown vendor is recorded under its own name — never rewritten to "unknown". Note the
-# vendor collapses (`azure` → openai, `vertex` → google) predate M8 and lose the original id; the
-# Rust SDK does not collapse them. Changing that is a wire-semantics decision, recorded in the sweep.
-_PROVIDER_ALIASES = {
-    "openai": "openai", "azure": "openai", "azure_openai": "openai", "oai": "openai",
-    "anthropic": "anthropic", "claude": "anthropic",
-    "google": "google", "gemini": "google", "vertex": "google", "vertexai": "google",
-    "google-genai": "google", "genai": "google",
-}
-
-
-def _norm_provider(p: Any) -> str:
-    s = str(p).strip().lower()
-    return _PROVIDER_ALIASES.get(s, s)
+# Provider spelling aliases live in `normalize.py`: a collapsed spelling (`azure` -> openai) keeps the
+# caller's original string in `metadata.lt_provider`, so the collapse no longer loses the vendor id.
 
 
 def _get(obj: Any, *names: str) -> Any:
@@ -71,17 +59,27 @@ def _get(obj: Any, *names: str) -> Any:
     return None
 
 
+def _count(v: Any) -> Optional[int]:
+    """A token count the provider reported, or None when it did not: an absent count is NOT zero."""
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 def _extract_openai(resp: Any):
     usage = _get(resp, "usage")
-    inp = _get(usage, "prompt_tokens", "input_tokens") or 0
-    out = _get(usage, "completion_tokens", "output_tokens") or 0
+    inp = _get(usage, "prompt_tokens", "input_tokens")
+    out = _get(usage, "completion_tokens", "output_tokens")
+    # An embeddings response reports `total_tokens` and no completion count: the output is then
+    # MEASURED as total - input (0), not absent. Without a total, a missing count stays missing.
+    total = _count(_get(usage, "total_tokens"))
+    if out is None and total is not None and _count(inp) is not None:
+        out = max(0, total - _count(inp))
     # The Responses API renamed the pair AND moved the cache counter: `input_tokens_details`, not
     # `prompt_tokens_details`. Reading only the older place reported every cached Responses call as
     # uncached, which the price book then charged at full input rate.
     cached = _get(_get(usage, "prompt_tokens_details"), "cached_tokens")
     if cached is None:
         cached = _get(_get(usage, "input_tokens_details"), "cached_tokens")
-    return (_get(resp, "model"), int(inp), int(out), cached)
+    return (_get(resp, "model"), _count(inp), _count(out), _count(cached))
 
 
 def _extract_anthropic(resp: Any):
@@ -93,21 +91,21 @@ def _extract_anthropic(resp: Any):
     # never billed. Cache-write tokens then bill at the input rate: the price book has no write rate.
     read = _get(usage, "cache_read_input_tokens")
     write = _get(usage, "cache_creation_input_tokens")
-    inp = (_get(usage, "input_tokens") or 0) + (read or 0) + (write or 0)
-    out = _get(usage, "output_tokens") or 0
-    return (_get(resp, "model"), int(inp), int(out), read)
+    parts = [_count(x) for x in (_get(usage, "input_tokens"), read, write)]
+    inp = None if all(x is None for x in parts) else sum(x or 0 for x in parts)
+    return (_get(resp, "model"), inp, _count(_get(usage, "output_tokens")), _count(read))
 
 
 def _extract_gemini(resp: Any):
     um = _get(resp, "usage_metadata", "usageMetadata")
-    inp = _get(um, "prompt_token_count", "promptTokenCount") or 0
+    inp = _count(_get(um, "prompt_token_count", "promptTokenCount"))
     # Answer + thoughts: a thinking model's thoughts are billed as output, and the answer count alone
     # priced a long-thinking call as a short one.
-    out = (_get(um, "candidates_token_count", "candidatesTokenCount") or 0) + (
-        _get(um, "thoughts_token_count", "thoughtsTokenCount") or 0
-    )
-    cached = _get(um, "cached_content_token_count", "cachedContentTokenCount")
-    return (_get(resp, "model_version", "modelVersion"), int(inp), int(out), cached)
+    parts = [_count(_get(um, "candidates_token_count", "candidatesTokenCount")),
+             _count(_get(um, "thoughts_token_count", "thoughtsTokenCount"))]
+    out = None if all(x is None for x in parts) else sum(x or 0 for x in parts)
+    cached = _count(_get(um, "cached_content_token_count", "cachedContentTokenCount"))
+    return (_get(resp, "model_version", "modelVersion"), inp, out, cached)
 
 
 # ---- Output guardrails ------------------------------------------------------
@@ -294,30 +292,46 @@ class LightTrack:
             self.recover_unsettled_spans()
 
     # ---- public API ----
-    def track(self, provider: str, model: Optional[str], *, name: Optional[str] = None, input_tokens: int = 0,
-              output_tokens: int = 0, cached_input: Optional[int] = None,
+    def track(self, provider: str, model: Optional[str], *, name: Optional[str] = None,
+              input_tokens: Optional[int] = None,
+              output_tokens: Optional[int] = None, cached_input: Optional[int] = None,
               operation: Optional[str] = None, latency_ms: Optional[int] = None,
               status: Optional[str] = None, error: Optional[str] = None, input: Any = None,
               output: Any = None, tags: Optional[list] = None, trace_id: Optional[str] = None,
               span_id: Optional[str] = None, parent_span_id: Optional[str] = None,
               metadata: Any = None, project: Optional[str] = None,
-              usage_unknown: bool = False) -> None:
+              usage_unknown: bool = False, error_type: Optional[str] = None,
+              error_status: Optional[int] = None) -> None:
         """Record one LLM call. Returns immediately; the event is sent best-effort.
 
-        `usage_unknown=True` omits the usage object instead of sending zeros, for a call whose token
-        counts were never observed (a recovered unsettled span). The server defaults a missing usage
-        to 0/0, so on the wire the discriminator is the event's tag, not the numbers."""
+        A token count left as `None` (the default) was not measured: it is omitted from the wire
+        `usage`, never sent as 0, and named in `metadata.lt_usage_unreported` (e.g. `["input",
+        "output"]`). The server still defaults a missing count to 0, so that marker, not the number,
+        is what tells a measured zero from an unobserved count. `usage_unknown=True` declares all of
+        them unobserved (a recovered unsettled span) whatever was passed."""
         if not self.enabled:
             return
-        usage = {"input": int(input_tokens or 0), "output": int(output_tokens or 0)}
-        if cached_input is not None:
-            usage["cached_input"] = int(cached_input)
+        usage, unreported = usage_block(input_tokens, output_tokens, cached_input,
+                                        unknown=usage_unknown)
+        norm = norm_provider(provider)
         # A client-minted id is the idempotence key: the server acknowledges a re-sent POST of the
         # same id (and the same call) as a duplicate instead of storing it twice.
-        ev: dict = {"id": uuid.uuid4().hex, "provider": _norm_provider(provider),
-                    "model": model or "unknown"}
-        if not usage_unknown:
+        ev: dict = {"id": uuid.uuid4().hex, "provider": norm, "model": model or "unknown"}
+        if usage is not None:
             ev["usage"] = usage
+        meta = dict(metadata) if isinstance(metadata, dict) else metadata
+        if isinstance(meta, dict) or meta is None:
+            meta = meta or {}
+            orig = original_provider(provider, norm)
+            if orig:
+                meta.setdefault(META_PROVIDER, orig)
+            if unreported:
+                meta.setdefault(META_USAGE_UNREPORTED, unreported)
+            if error_type:
+                meta.setdefault(META_ERROR_TYPE, error_type)
+            if error_status is not None:
+                meta.setdefault(META_ERROR_STATUS, int(error_status))
+        metadata = meta
         pid = project or self.project
         if pid:
             ev["project_id"] = pid
@@ -529,6 +543,7 @@ class LightTrack:
         """Record a call this client refused: real traffic, zero usage, and explicitly not spend."""
         self.track(
             "lighttrack", "blocked", name=name, status="error",
+            input_tokens=0, output_tokens=0,  # the call was never made: zero is MEASURED here
             error=f"blocked locally by pre-spend admission ({verdict.reason})",
             tags=[BLOCKED_TAG],
             metadata={"lt_admit_reason": verdict.reason,
@@ -705,7 +720,7 @@ class Span:
         self._provider = provider
         self._model = model
         self._kw = kw
-        self._usage = {"input_tokens": 0, "output_tokens": 0, "cached_input": None}
+        self._usage = {"input_tokens": None, "output_tokens": None, "cached_input": None}
         self._t0: Optional[float] = None
         self._jkey: Optional[int] = None
 
@@ -723,7 +738,8 @@ class Span:
         })
         return self
 
-    def set_usage(self, input_tokens: int = 0, output_tokens: int = 0, cached_input: Optional[int] = None) -> "Span":
+    def set_usage(self, input_tokens: Optional[int] = None, output_tokens: Optional[int] = None,
+                  cached_input: Optional[int] = None) -> "Span":
         self._usage = {"input_tokens": input_tokens, "output_tokens": output_tokens, "cached_input": cached_input}
         return self
 
@@ -749,6 +765,8 @@ class Span:
                 self._provider, self._model, latency_ms=latency,
                 status="error" if exc_type else None,
                 error=str(exc) if exc else None,
+                error_type=error_facts(exc).get("type") if exc else None,
+                error_status=error_facts(exc).get("status") if exc else None,
                 input_tokens=self._usage["input_tokens"], output_tokens=self._usage["output_tokens"],
                 cached_input=self._usage["cached_input"], **self._kw,
             )

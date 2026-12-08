@@ -16,9 +16,9 @@
  * provider call is still recorded as a failed span before its error rethrows.
  */
 
-import { LightTrack, extractAnthropic, extractGemini, extractOpenAI } from "./index.ts";
+import { LightTrack, errorOpts, extractAnthropic, extractGemini, extractOpenAI } from "./index.ts";
 
-type Extract = (resp: any) => [string | undefined, number, number, number | undefined];
+type Extract = (resp: any) => [string | undefined, number | undefined, number | undefined, number | undefined];
 
 // ---- trace context ---------------------------------------------------------
 //
@@ -219,8 +219,8 @@ function record(
 ): void {
   try {
     let model = fallbackModel;
-    let input = 0;
-    let output = 0;
+    let input: number | undefined;
+    let output: number | undefined;
     let cached: number | undefined;
     if (resp != null && !stream) {
       const [m, i, o, c] = extract(resp);
@@ -237,6 +237,7 @@ function record(
       latencyMs,
       status: error != null ? "error" : undefined,
       error: error != null ? String(error) : undefined,
+      ...(error != null ? errorOpts(error) : {}),
       traceId: flight.traceId,
       spanId: flight.spanId,
       parentSpanId: flight.parentSpanId,

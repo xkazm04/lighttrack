@@ -56,9 +56,16 @@
     {
       "name": "openai-no-usage",
       "provider": "openai",
-      "why": "A streamed or error-truncated response can carry no usage block. Zeroes, never an exception.",
+      "why": "A streamed or error-truncated response can carry no usage block. null (not measured), never an invented 0 and never an exception. The Rust extractor still returns 0 here (its runner maps null to 0), a recorded gap.",
       "response": { "id": "chatcmpl-empty", "object": "chat.completion", "model": "gpt-4o-mini" },
-      "expect": { "model": "gpt-4o-mini", "input_tokens": 0, "output_tokens": 0, "cached_input_tokens": null }
+      "expect": { "model": "gpt-4o-mini", "input_tokens": null, "output_tokens": null, "cached_input_tokens": null }
+    },
+    {
+      "name": "openai-partial-usage",
+      "provider": "openai",
+      "why": "Only the counts the provider reported are measured: a missing output count is null, not 0, while a reported 0 stays 0.",
+      "response": { "model": "gpt-4o-mini", "usage": { "prompt_tokens": 0 } },
+      "expect": { "model": "gpt-4o-mini", "input_tokens": 0, "output_tokens": null, "cached_input_tokens": null }
     },
     {
       "name": "anthropic-messages-with-cache",
@@ -158,7 +165,7 @@
       "provider": "gemini",
       "why": "A blocked/filtered generation carries a modelVersion and no usage.",
       "response": { "modelVersion": "gemini-2.0-flash", "promptFeedback": { "blockReason": "SAFETY" } },
-      "expect": { "model": "gemini-2.0-flash", "input_tokens": 0, "output_tokens": 0, "cached_input_tokens": null }
+      "expect": { "model": "gemini-2.0-flash", "input_tokens": null, "output_tokens": null, "cached_input_tokens": null }
     }
   ]
 }

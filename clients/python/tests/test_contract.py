@@ -150,6 +150,37 @@ class Journal(unittest.TestCase):
                     self.assertEqual([started_ms(r) for r in found], case["started_ms"])
 
 
+@unittest.skipUnless(supports("normalization"), "this SDK declares no event normalization")
+class Normalization(unittest.TestCase):
+    def test_provider_spelling_keeps_the_original(self):
+        from lighttrack.normalize import norm_provider, original_provider
+        for case in fixture("normalization")["providers"]:
+            with self.subTest(case["name"]):
+                norm = norm_provider(case["input"])
+                self.assertEqual(norm, case["provider"])
+                self.assertEqual(original_provider(case["input"], norm), case["original"])
+
+    def test_usage_holds_only_what_was_measured(self):
+        from lighttrack.normalize import usage_block
+        for case in fixture("normalization")["usage"]:
+            with self.subTest(case["name"]):
+                usage, missing = usage_block(case["input"], case["output"], case["cached"],
+                                             unknown=case.get("usage_unknown", False))
+                self.assertEqual(usage, case["usage"])
+                self.assertEqual(missing, case["unreported"])
+
+    def test_error_facts(self):
+        from lighttrack.normalize import error_facts
+        for case in fixture("normalization")["errors"]:
+            with self.subTest(case["name"]):
+                attrs = {k: (type("R", (), v)() if isinstance(v, dict) else v)
+                         for k, v in case["attrs"].items()}
+                err = type(case["class"], (Exception,), attrs)(case["message"])
+                facts = error_facts(err)
+                self.assertEqual(facts["type"], case["type"])
+                self.assertEqual(facts.get("status"), case["status"])
+
+
 class Limits(unittest.TestCase):
     def test_ingest_limit_signals(self):
         for case in fixture("limits")["limits"]:

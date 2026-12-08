@@ -1,0 +1,34 @@
+{
+  "$schema": "../schema.json",
+  "note": "What an event says about itself: which provider spelling the caller used, which token counts were MEASURED, and what an error was. Metadata keys: lt_provider (the caller's own provider string when the SDK normalized it), lt_usage_unreported (names of the usage fields that were not measured and are therefore omitted from `usage`), lt_error_type / lt_error_status. Rust declares `normalization=not_supported` and skips this file.",
+  "providers": [
+    { "name": "canonical", "input": "openai", "provider": "openai", "original": null },
+    { "name": "case-only-is-not-a-rewrite", "input": "OpenAI", "provider": "openai", "original": null },
+    { "name": "azure-keeps-its-name", "input": "azure", "provider": "openai", "original": "azure" },
+    { "name": "azure-openai", "input": "azure_openai", "provider": "openai", "original": "azure_openai" },
+    { "name": "claude", "input": "claude", "provider": "anthropic", "original": "claude" },
+    { "name": "vertex-trimmed", "input": " Vertex ", "provider": "google", "original": "Vertex" },
+    { "name": "vertexai", "input": "vertexai", "provider": "google", "original": "vertexai" },
+    { "name": "google-genai", "input": "google-genai", "provider": "google", "original": "google-genai" },
+    { "name": "genai", "input": "genai", "provider": "google", "original": "genai" },
+    { "name": "gemini", "input": "gemini", "provider": "google", "original": "gemini" },
+    { "name": "unknown-vendor-verbatim", "input": "mistral", "provider": "mistral", "original": null }
+  ],
+  "usage": [
+    { "name": "all-measured", "input": 10, "output": 5, "cached": 4, "usage": { "input": 10, "output": 5, "cached_input": 4 }, "unreported": [] },
+    { "name": "measured-zero-is-sent", "input": 0, "output": 0, "cached": null, "usage": { "input": 0, "output": 0 }, "unreported": [] },
+    { "name": "nothing-measured", "input": null, "output": null, "cached": null, "usage": null, "unreported": ["input", "output"] },
+    { "name": "only-input-measured", "input": 10, "output": null, "cached": null, "usage": { "input": 10 }, "unreported": ["output"] },
+    { "name": "only-output-measured", "input": null, "output": 7, "cached": null, "usage": { "output": 7 }, "unreported": ["input"] },
+    { "name": "declared-unknown-wins", "input": 10, "output": 5, "cached": 1, "usage_unknown": true, "usage": null, "unreported": ["input", "output"] }
+  ],
+  "errors": [
+    { "name": "plain-error", "class": "ValueError", "message": "boom", "attrs": {}, "type": "ValueError", "status": null },
+    { "name": "status-code", "class": "RateLimitError", "message": "slow down", "attrs": { "status_code": 429 }, "type": "RateLimitError", "status": 429 },
+    { "name": "status", "class": "APIError", "message": "bad gateway", "attrs": { "status": 502 }, "type": "APIError", "status": 502 },
+    { "name": "status-camel", "class": "FetchError", "message": "nope", "attrs": { "statusCode": 503 }, "type": "FetchError", "status": 503 },
+    { "name": "status-on-response", "class": "HTTPStatusError", "message": "denied", "attrs": { "response": { "status_code": 401 } }, "type": "HTTPStatusError", "status": 401 },
+    { "name": "not-an-http-status", "class": "ExitError", "message": "exit", "attrs": { "status": 7 }, "type": "ExitError", "status": null },
+    { "name": "string-status-ignored", "class": "OddError", "message": "odd", "attrs": { "status": "500" }, "type": "OddError", "status": null }
+  ]
+}

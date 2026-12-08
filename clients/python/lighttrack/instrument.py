@@ -26,6 +26,7 @@ import uuid
 from typing import Any, Callable, List, Optional, Tuple
 
 from .client import LightTrack, _extract_anthropic, _extract_gemini, _extract_openai
+from .normalize import error_facts
 
 Extract = Callable[[Any], Tuple[Optional[str], int, int, Optional[int]]]
 
@@ -174,16 +175,18 @@ def _record(lt: LightTrack, provider: str, extract: Extract, operation: str,
             error: Optional[BaseException], flight: _InFlight) -> None:
     """Emit one span for a (possibly failed) provider call. Never raises."""
     try:
-        model, inp, out, cached = fallback_model, 0, 0, None
+        model, inp, out, cached = fallback_model, None, None, None
         if resp is not None:
             m, inp, out, cached = extract(resp)
             model = m or fallback_model
+        facts = error_facts(error) if error is not None else {}
         lt.track(
             provider, model,
             input_tokens=inp, output_tokens=out, cached_input=cached,
             operation=operation, latency_ms=latency_ms,
             status="error" if error is not None else None,
             error=str(error) if error is not None else None,
+            error_type=facts.get("type"), error_status=facts.get("status"),
             trace_id=flight.trace_id,
             span_id=flight.span_id,
             parent_span_id=flight.parent_span_id,

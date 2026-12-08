@@ -11,7 +11,8 @@
     "guard": "supported",
     "relay": "supported",
     "admit": "supported",
-    "batch": "not_supported"
+    "batch": "not_supported",
+    "normalization": "supported"
   },
   "notes": {
     "instrument": "Also patches every installed provider SDK globally via `import lighttrack.auto` - the only language that offers the zero-code form.",

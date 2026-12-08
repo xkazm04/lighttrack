@@ -22,7 +22,10 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import { diagnosticKind, sendFailureMessage } from "./diagnostics.ts";
-import { extractAnthropic, extractGemini, extractOpenAI, guard, type GuardRules } from "./index.ts";
+import {
+  errorFacts, extractAnthropic, extractGemini, extractOpenAI, guard, normProvider, originalProvider,
+  usageBlock, type GuardRules,
+} from "./index.ts";
 import { parseLimitView } from "./limits.ts";
 import { AdmissionCache, shedTicket } from "./admission.ts";
 import { startedMs, unsettled } from "./journal.ts";
@@ -103,6 +106,36 @@ test("contract: every PII pattern compiles in JavaScript", () => {
   }
 });
 
+// ---- normalization ----------------------------------------------------------
+
+test("contract: provider spelling keeps the original", { skip: !supports("normalization") }, () => {
+  for (const c of fixture("normalization").providers) {
+    const norm = normProvider(c.input);
+    assert.equal(norm, c.provider, c.name);
+    assert.equal(originalProvider(c.input, norm) ?? null, c.original, c.name);
+  }
+});
+
+test("contract: usage holds only what was measured", { skip: !supports("normalization") }, () => {
+  for (const c of fixture("normalization").usage) {
+    const { usage, unreported } = usageBlock(c.input, c.output, c.cached, c.usage_unknown ?? false);
+    assert.deepEqual(usage ?? null, c.usage, c.name);
+    assert.deepEqual(unreported, c.unreported, c.name);
+  }
+});
+
+test("contract: error facts", { skip: !supports("normalization") }, () => {
+  for (const c of fixture("normalization").errors) {
+    const named: Record<string, new (m: string) => Error> = { [c.class]: class extends Error {} };
+    const Cls = named[c.class as string]!;
+    const err: any = new Cls(c.message);
+    Object.assign(err, c.attrs);
+    const f = errorFacts(err);
+    assert.equal(f.type, c.type, c.name);
+    assert.equal(f.status ?? null, c.status, c.name);
+  }
+});
+
 // ---- extractors -------------------------------------------------------------
 
 test("contract: provider extractors", () => {
@@ -115,8 +148,8 @@ test("contract: provider extractors", () => {
           : extractGemini(c.response);
     const got = {
       model: model ?? null,
-      input_tokens: input,
-      output_tokens: output,
+      input_tokens: input ?? null,
+      output_tokens: output ?? null,
       cached_input_tokens: cached ?? null,
     };
     assert.deepEqual(got, c.expect, `${c.name}: ${c.why ?? ""}`);
