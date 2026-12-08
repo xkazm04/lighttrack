@@ -13,6 +13,7 @@ mod cloud;
 mod config;
 mod connect;
 mod deliver;
+mod edit_retry;
 mod exec;
 mod inventory;
 mod progress;

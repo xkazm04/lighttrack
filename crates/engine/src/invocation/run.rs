@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::posture::{apply_auth, plan};
-use super::{completion_text, envelope, model_of, token_counts, ClaudeBin, Invocation, RawOutcome};
+use super::{
+    completion_text, envelope, model_of, token_counts, ClaudeBin, Invocation, Mode, RawOutcome,
+};
 use crate::{EngineError, Result};
 
 /// Run one headless Claude call.
@@ -18,6 +20,22 @@ use crate::{EngineError, Result};
 /// child gets a chance to mangle embedded quotes. An empty prompt is the one exception — there
 /// stdin is closed (`Stdio::null()`) so the child cannot block waiting for input that never comes.
 pub fn run(cfg: &ClaudeBin, inv: &Invocation<'_>) -> Result<RawOutcome> {
+    run_inner(cfg, inv).map_err(|e| mark_maybe_applied(inv.mode, e))
+}
+
+/// An edit run that fails after the child started may have written to the workspace — a kill at the
+/// deadline above all, but equally a crash or a non-zero exit mid-edit. Failures that happened
+/// before any child existed (posture, spawn) cannot have, and other modes have no side effects to
+/// disown, so only the rest are wrapped.
+pub(crate) fn mark_maybe_applied(mode: Mode, e: EngineError) -> EngineError {
+    match e {
+        EngineError::Posture(_) | EngineError::Spawn { .. } | EngineError::MaybeApplied { .. } => e,
+        e if mode == Mode::Edit => EngineError::MaybeApplied { cause: Box::new(e) },
+        e => e,
+    }
+}
+
+fn run_inner(cfg: &ClaudeBin, inv: &Invocation<'_>) -> Result<RawOutcome> {
     let plan = plan(inv)?;
 
     let mut cmd = Command::new(&cfg.bin);
@@ -183,7 +201,6 @@ pub(crate) fn spawn_bounded(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::invocation::Mode;
 
     #[test]
     fn the_reaper_kills_a_child_that_outlives_the_timeout() {
@@ -239,6 +256,50 @@ mod tests {
             500,
             "the whole prompt should reach the child, not a truncated command line"
         );
+    }
+
+    /// A killed or failed edit run may have written to the workspace; any other mode's failure
+    /// keeps its own class (a timed-out scan is a transient failure, not a hazard).
+    #[test]
+    fn only_an_edit_runs_failures_are_possibly_applied() {
+        let timeout = || EngineError::Timeout {
+            who: "claude -p".into(),
+        };
+        let nonzero = || EngineError::NonZero {
+            code: 1,
+            stderr: "boom".into(),
+        };
+        for make in [timeout as fn() -> EngineError, nonzero] {
+            match mark_maybe_applied(Mode::Edit, make()) {
+                EngineError::MaybeApplied { cause } => {
+                    assert!(matches!(
+                        *cause,
+                        EngineError::Timeout { .. } | EngineError::NonZero { .. }
+                    ))
+                }
+                other => panic!("an edit failure must be MaybeApplied, got {other:?}"),
+            }
+            for mode in [Mode::Generate, Mode::ReadonlyScan] {
+                assert!(!matches!(
+                    mark_maybe_applied(mode, make()),
+                    EngineError::MaybeApplied { .. }
+                ));
+            }
+        }
+        // A failure that happened before any child existed cannot have applied anything.
+        let pre = EngineError::Posture("no workspace".into());
+        assert!(matches!(
+            mark_maybe_applied(Mode::Edit, pre),
+            EngineError::Posture(_)
+        ));
+        let nospawn = EngineError::Spawn {
+            bin: "x".into(),
+            source: std::io::Error::other("nope"),
+        };
+        assert!(matches!(
+            mark_maybe_applied(Mode::Edit, nospawn),
+            EngineError::Spawn { .. }
+        ));
     }
 
     /// A posture violation must never reach a spawn — even with a binary name that cannot exist.

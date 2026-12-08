@@ -75,6 +75,15 @@ pub(crate) async fn run(
                 lighttrack_engine::EngineError::Timeout { .. } => {
                     format!("claude run timed out after {timeout_secs}s and was killed.")
                 }
+                // An edit run killed at the deadline: the caller keeps (commits) whatever it wrote
+                // and does not re-run it — a retry would stack a second run on a half-edited tree.
+                lighttrack_engine::EngineError::MaybeApplied { cause } => match *cause {
+                    lighttrack_engine::EngineError::Timeout { .. } => format!(
+                        "claude run timed out after {timeout_secs}s and was killed; its edits \
+                         MAY have been applied."
+                    ),
+                    other => format!("claude run failed; its edits MAY have been applied: {other}"),
+                },
                 other => format!("claude run failed: {other}"),
             },
         ),

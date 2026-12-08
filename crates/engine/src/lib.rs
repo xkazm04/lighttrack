@@ -177,6 +177,14 @@ pub enum EngineError {
         last: Box<EngineError>,
         attempts: u32,
     },
+    /// An [`Mode::Edit`](crate::invocation::Mode) run failed or was killed after the child started,
+    /// so the workspace may already hold some of its edits. Wraps what actually went wrong, but is
+    /// **not** the wrapped error's class: a timeout is `Transient` for a completion and would be
+    /// re-run blindly, and re-running an edit on a half-edited tree compounds the damage. Classifies
+    /// [`Terminal`](failure::FailureClass::Terminal) — never retried, never failed over — and says
+    /// so in its message.
+    #[error("edit run did not finish cleanly; its side effects MAY have been applied to the workspace: {cause}")]
+    MaybeApplied { cause: Box<EngineError> },
     /// A non-transient transport error (DNS, TLS, malformed response, …).
     #[error("{who} request failed: {detail}")]
     Http { who: String, detail: String },

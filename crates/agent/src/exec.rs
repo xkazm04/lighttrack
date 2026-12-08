@@ -8,13 +8,14 @@
 //! cancelled run delivered before anybody could ask whether it still should.
 
 use lighttrack_core::RelayTask;
-use lighttrack_engine::invocation::{self, Invocation};
+use lighttrack_engine::invocation::{self, Invocation, Mode};
 use lighttrack_engine::{EngineConfig, EngineError};
 use serde_json::{json, Value};
 
 use crate::actions;
 use crate::config::AgentConfig;
 use crate::deliver::{Pending, Produced};
+use crate::edit_retry;
 use crate::progress::{self, Emitter, Phase};
 use crate::report::{PromptIdentity, RunReport};
 
@@ -93,11 +94,19 @@ fn run(
         Ok(w) => w,
         Err(e) => return (RunReport::failed(format!("action posture: {e:#}")), None),
     };
+    // A re-lease of an edit task may be re-running on the residue of a killed run; verified before
+    // anything is spent, never assumed.
+    if let (Mode::Edit, Some(dir)) = (spec.mode, workspace.as_deref()) {
+        if let Err(why) = edit_retry::allow_edit_retry(task, dir) {
+            return (RunReport::failed(why), None);
+        }
+    }
     let mut inv = Invocation::with_mode(prompt, &spec.model, spec.mode)
         .with_system(spec.system.as_deref())
         .with_schema(action.schema.as_deref())
         .with_allowed_tools(spec.allowed_tools.clone())
         .with_allow_network(spec.allow_network)
+        .with_allow_bypass_permissions(spec.allow_bypass_permissions)
         .with_permission_mode(spec.permission_mode.as_deref())
         .with_budget_usd(spec.max_budget_usd)
         .with_timeout(spec.timeout())

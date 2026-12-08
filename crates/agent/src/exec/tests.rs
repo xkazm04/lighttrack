@@ -156,6 +156,56 @@ fn a_well_formed_edit_action_reaches_the_spawn() {
     );
 }
 
+/// A re-lease of an edit task on a workspace that cannot be shown clean never reaches the spawn:
+/// the earlier run may have left half-applied edits, and the report says so.
+#[test]
+fn a_re_leased_edit_on_an_unverifiable_workspace_is_refused_before_the_spawn() {
+    let lib = tempfile::tempdir().unwrap();
+    let roots = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(roots.path().join("repo")).unwrap(); // not a git checkout
+    write_action(
+        lib.path(),
+        "mode = \"edit\"\nworkspace = \"repo\"\npermission_mode = \"acceptEdits\"\n",
+    );
+    let engine = EngineConfig {
+        claude_bin: "definitely-not-an-executable-lighttrack-test".into(),
+        ..EngineConfig::default()
+    };
+    let cfg = cfg_with_root(
+        lib.path().to_str().unwrap(),
+        Some(roots.path().to_str().unwrap()),
+    );
+    let mut t = task("ns/act");
+    t.attempts = 2;
+    let r = execute(&cfg, &engine, &t, &quiet()).report;
+    assert_eq!(r.status, "failed");
+    let err = r.error.unwrap();
+    assert!(err.contains("MAY have been applied"), "{err}");
+    assert!(!err.contains("lighttrack-test"), "it must not have spawned");
+}
+
+/// Bypassing every permission prompt is a stated decision in `action.toml`, never a default.
+#[test]
+fn an_edit_action_cannot_bypass_permissions_without_saying_so() {
+    let lib = tempfile::tempdir().unwrap();
+    let roots = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(roots.path().join("repo")).unwrap();
+    write_action(
+        lib.path(),
+        "mode = \"edit\"\nworkspace = \"repo\"\npermission_mode = \"bypassPermissions\"\n",
+    );
+    let engine = EngineConfig {
+        claude_bin: "definitely-not-an-executable-lighttrack-test".into(),
+        ..EngineConfig::default()
+    };
+    let cfg = cfg_with_root(
+        lib.path().to_str().unwrap(),
+        Some(roots.path().to_str().unwrap()),
+    );
+    let r = execute(&cfg, &engine, &task("ns/act"), &quiet()).report;
+    assert!(r.error.unwrap().contains("allow_bypass_permissions"));
+}
+
 /// The fingerprint is a property of the RUN, not of a successful one: a report that never
 /// reached the CLI still names the prompt it was about to send, and an action that has not
 /// opted in sends the fingerprint and nothing else. This is the privacy default, tested at the

@@ -130,6 +130,12 @@ fn contradictions_fail_before_spawning() {
             Invocation::generate("x", "m").with_effort(Some("turbo")),
         ),
         (
+            "edit in bypassPermissions without the opt-in",
+            Invocation::edit("x", "m")
+                .with_cwd("/repo")
+                .with_permission_mode(Some("bypassPermissions")),
+        ),
+        (
             "non-positive budget",
             Invocation::edit("x", "m")
                 .with_cwd("/repo")
@@ -143,6 +149,22 @@ fn contradictions_fail_before_spawning() {
             other => panic!("{name}: expected a posture error, got {other:?}"),
         }
     }
+}
+
+/// The bypass is a deliberate, named decision — and only that mode needs it.
+#[test]
+fn bypass_permissions_needs_an_explicit_opt_in() {
+    let edit = |mode| {
+        Invocation::edit("x", "m")
+            .with_cwd("/repo")
+            .with_permission_mode(Some(mode))
+    };
+    let p = plan(&edit("bypassPermissions").with_allow_bypass_permissions(true)).unwrap();
+    assert_eq!(
+        flag(&p.args, "--permission-mode"),
+        Some("bypassPermissions")
+    );
+    assert!(plan(&edit("acceptEdits")).is_ok());
 }
 
 #[test]

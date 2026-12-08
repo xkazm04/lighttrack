@@ -156,6 +156,13 @@ fn check(inv: &Invocation<'_>) -> Result<PathBuf> {
                     "edit runs require a non-empty permission mode".to_string(),
                 ));
             }
+            if mode == "bypassPermissions" && !inv.allow_bypass_permissions {
+                return Err(EngineError::Posture(
+                    "bypassPermissions skips every tool prompt; it needs an explicit \
+                     allow_bypass_permissions opt-in"
+                        .to_string(),
+                ));
+            }
             Ok(cwd)
         }
     }

@@ -103,7 +103,8 @@ impl EngineError {
             | EngineError::Http { .. }
             | EngineError::EmptyCompletion { .. }
             | EngineError::Spawn { .. } => FailureClass::Transient,
-            EngineError::BadRequest { .. }
+            EngineError::MaybeApplied { .. }
+            | EngineError::BadRequest { .. }
             | EngineError::Truncated { .. }
             | EngineError::Posture(_)
             | EngineError::Parse(_)
@@ -181,6 +182,23 @@ mod tests {
         assert_eq!(nz("segfault").class(), FailureClass::Transient);
         assert!(names_spent_quota("You've hit your usage limit."));
         assert!(!names_spent_quota("rate limit exceeded"));
+    }
+
+    #[test]
+    fn a_possibly_applied_edit_is_terminal_whatever_killed_it() {
+        // The gateway maps Terminal to "stop the chain, do not retry", which is the right verdict
+        // for a run whose side effects may already exist; it needs no change to read this.
+        for cause in [
+            EngineError::Timeout { who: "x".into() },
+            nz("segfault"),
+            nz("usage limit reached"),
+        ] {
+            let e = EngineError::MaybeApplied {
+                cause: Box::new(cause),
+            };
+            assert_eq!(e.class(), FailureClass::Terminal, "{e}");
+            assert!(e.to_string().contains("MAY have been applied"), "{e}");
+        }
     }
 
     #[test]

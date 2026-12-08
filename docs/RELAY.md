@@ -322,6 +322,15 @@ accepted only for programs with no writing/executing flag (`ls`, `cat`, `head`, 
 must be an exact command line with no such flag, and any shell metacharacter (`&& ; | > < $( \``) is
 refused. `WebFetch`/`WebSearch` are not read-only unless the action sets `allow_network = true`.
 
+An `edit` run that fails or is killed after the CLI started is reported as **possibly applied**
+(`EngineError::MaybeApplied`, class `Terminal`: never retried in-process, never failed over). The
+cloud still re-leases a failed task, so the agent gates the *re-run*: an `edit` task leased again
+(`attempts > 1` or `failures > 0`) runs only if its workspace is a git checkout with a clean tree;
+otherwise it fails before spawning with "side effects MAY have been applied" and the operator resets
+the workspace and re-enqueues. A prior attempt that already committed its edits is not detected.
+`permission_mode = "bypassPermissions"` is refused unless the action sets
+`allow_bypass_permissions = true`.
+
 Two more properties the seam fixes for every caller: the **prompt travels over stdin**, not argv
 (Windows caps a command line at ~32k characters and a quote-heavy judge prompt was fragile there),
 and the **billing key is decided once** — a seat run strips `ANTHROPIC_API_KEY` from the child so

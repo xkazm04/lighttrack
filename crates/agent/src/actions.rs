@@ -46,6 +46,10 @@ pub(crate) struct ActionSpec {
     /// send repository content off the device, so it is an explicit per-action decision.
     #[serde(default)]
     pub allow_network: bool,
+    /// Let an `edit` action use `permission_mode = "bypassPermissions"`. Off by default; without it
+    /// the seam refuses that mode before spawning.
+    #[serde(default)]
+    pub allow_bypass_permissions: bool,
     /// `--permission-mode`. Required by `edit`; `plan`/`default` are the legal values for a scan.
     #[serde(default)]
     pub permission_mode: Option<String>,

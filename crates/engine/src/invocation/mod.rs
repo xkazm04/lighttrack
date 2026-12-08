@@ -97,6 +97,9 @@ pub struct Invocation<'a> {
     /// Admit `WebFetch`/`WebSearch` on a read-only scan. Off by default: a fetched URL or a search
     /// query is a way to send repository content off the machine.
     pub allow_network: bool,
+    /// Permit `--permission-mode bypassPermissions` on an edit run. Off by default: it removes the
+    /// last gate between the model and the workspace, so it must be a stated decision.
+    pub allow_bypass_permissions: bool,
 }
 
 impl<'a> Invocation<'a> {
@@ -115,6 +118,7 @@ impl<'a> Invocation<'a> {
             timeout: DEFAULT_TIMEOUT,
             bare: false,
             allow_network: false,
+            allow_bypass_permissions: false,
         }
     }
 
@@ -153,6 +157,11 @@ impl<'a> Invocation<'a> {
 
     pub fn with_allow_network(mut self, allow: bool) -> Self {
         self.allow_network = allow;
+        self
+    }
+
+    pub fn with_allow_bypass_permissions(mut self, allow: bool) -> Self {
+        self.allow_bypass_permissions = allow;
         self
     }
 
