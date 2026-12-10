@@ -1242,6 +1242,10 @@ pub trait Store: Send + Sync {
     /// that reads back without its provenance, or a case that can't say which run produced it, is a
     /// silently degraded record rather than an obviously missing one.
     fn insert_score(&self, s: &Score) -> Result<()>;
+    /// One verdict by id, inside `scope` (another project's score is `None`). The read a replay
+    /// check makes: a duplicate `insert_score` is a [`StoreError::Conflict`], and the API compares
+    /// the stored row with the replayed body to answer 200 (identical) or 409 (conflicting).
+    fn get_score(&self, scope: Scope<'_>, id: &str) -> Result<Option<Score>>;
     fn list_scores(&self, project: Scope<'_>, limit: usize) -> Result<Vec<Score>>;
     /// Scores narrowed by the typed identity: which rubric, and what sort of verdict.
     ///

@@ -32,6 +32,7 @@ pub(super) fn scores(store: &dyn Store, pid: &str) -> Result<()> {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].scored_by, "judge");
     assert_eq!(listed[0].pass, Some(true));
+    replays(store, pid, &s)?;
 
     // Unscored anti-join (online scorer work list). Insert two events, score exactly one of them, and
     // assert the scoped `scored_event_ids` / `list_unscored_events` see the one and only the one — the
@@ -70,6 +71,37 @@ pub(super) fn scores(store: &dyn Store, pid: &str) -> Result<()> {
     );
     super::unscored::unscored_beyond_the_newest_page(store)?;
     run_scoped_cases(store, pid)?;
+    Ok(())
+}
+
+/// A replayed verdict id: the insert is a typed Conflict (never a 500, never a silent overwrite),
+/// and `get_score` reads the stored row back in scope — the two halves the API's replay rule
+/// (identical body = 200 with the stored row, conflicting body = 409) is built from.
+fn replays(store: &dyn Store, pid: &str, s: &Score) -> Result<()> {
+    let mut changed = s.clone();
+    changed.value = 0.1;
+    let err = store
+        .insert_score(&changed)
+        .expect_err("a duplicate score id must not insert");
+    assert!(
+        matches!(err, crate::StoreError::Conflict(_)),
+        "a duplicate score id is a Conflict, got {err:?}"
+    );
+    let got = store
+        .get_score(Scope::Project(pid), &s.id)?
+        .expect("stored score");
+    assert_eq!(got.value, 0.9, "the first write stands");
+    assert_eq!(got.rubric_id, s.rubric_id);
+    assert!(store.get_score(Scope::Operator, &s.id)?.is_some());
+    assert!(
+        store
+            .get_score(Scope::Project("someone-else"), &s.id)?
+            .is_none(),
+        "another project's score is not found"
+    );
+    assert!(store
+        .get_score(Scope::Project(pid), "no-such-score")?
+        .is_none());
     Ok(())
 }
 

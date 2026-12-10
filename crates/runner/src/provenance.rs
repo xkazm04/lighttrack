@@ -29,6 +29,7 @@ pub(crate) fn rubric_detail(o: &RubricOutcome) -> ScoreDetail {
                 floor_of: d.floor.map(|_| 1),
                 reasoning: d.reasonings.clone(),
                 voided: d.voided,
+                not_applicable: d.not_applicable,
                 grounding: d.grounding.clone(),
             })
             .collect(),
@@ -497,6 +498,7 @@ mod determinism_tests {
             floor_hit: !skipped,
             voided: skipped,
             skipped,
+            not_applicable: false,
             grounding: None,
         };
         let o = RubricOutcome {

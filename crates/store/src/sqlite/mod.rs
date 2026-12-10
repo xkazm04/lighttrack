@@ -573,6 +573,9 @@ impl Store for SqliteStore {
     fn insert_score(&self, s: &Score) -> Result<()> {
         self.with_op(DbOp::ScoresWrite, |c| scores::insert(c, s))
     }
+    fn get_score(&self, scope: Scope<'_>, id: &str) -> Result<Option<Score>> {
+        self.read_op(DbOp::ScoresRead, |c| scores::get(c, scope.project(), id))
+    }
     fn list_scores(&self, project: Scope<'_>, limit: usize) -> Result<Vec<Score>> {
         let project = project.project();
         self.read_op(DbOp::ScoresRead, |c| scores::list(c, project, limit))

@@ -21,7 +21,8 @@ use lighttrack_core::{Label, LabelFilter, Score, ScoreKind, DEFAULT_RUBRIC_THRES
 
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_ingest_project, resolve_read_project};
-use lighttrack_store::ScoreFilter;
+use crate::replay;
+use lighttrack_store::{Scope, ScoreFilter};
 
 use crate::scores_review::review_reasons;
 use crate::state::{spawn_db, AppState};
@@ -44,9 +45,23 @@ pub(crate) async fn post_score(
         .filter(|d| !d.is_empty());
     let store = st.store.clone();
     let s2 = s.clone();
-    spawn_db(move || store.insert_score(&s2)).await?;
+    // A client-keyed write: an identical replay answers the stored verdict, a conflicting body under
+    // the same id 409 (crate::replay). The read stays in the caller's project scope.
+    let outcome = spawn_db(move || {
+        replay::insert_or_read(
+            || store.insert_score(&s2),
+            || store.get_score(Scope::Project(&s2.project_id), &s2.id),
+        )
+    })
+    .await?;
+    let inserted = matches!(outcome, replay::Write::Inserted);
+    let id = s.id.clone();
+    let s = replay::settle("score", &id, s, outcome)?;
     // Best-effort quality-regression detection over the rolling per-(project,rubric) score window.
-    st.alerts.record_score(&s);
+    // A replay is not a new observation, so it is not counted twice.
+    if inserted {
+        st.alerts.record_score(&s);
+    }
     Ok(Json(s))
 }
 

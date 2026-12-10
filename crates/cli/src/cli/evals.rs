@@ -169,6 +169,10 @@ pub(crate) enum LabelsCmd {
         rubric_id: Option<String>,
         #[arg(long)]
         note: Option<String>,
+        /// Your own id for this verdict: re-sending it is a replay (the stored label answers),
+        /// never a second label; a changed body under the same id is a 409.
+        #[arg(long)]
+        id: Option<String>,
     },
 }
 

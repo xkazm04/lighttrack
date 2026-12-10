@@ -241,6 +241,15 @@ pub struct RubricDimension {
     /// Configuration for a deterministic `kind`. Ignored when `kind` is `llm`.
     #[serde(default, skip_serializing_if = "DimensionCheck::is_default")]
     pub check: DimensionCheck,
+    /// `llm` only: the judge may answer **not applicable** for this dimension (e.g. "recovery" on
+    /// an exchange where nothing needed recovering) instead of being forced to a score. An N/A
+    /// dimension leaves the overall like a voided one — numerator and denominator, so the
+    /// remaining weights renormalise — and is stored with `not_applicable` set. Opt-in per
+    /// dimension, so a rubric without it asks the judge exactly what it asked before. Refused on a
+    /// dimension with a `floor`: a floor says the dimension decides the verdict, and one that may
+    /// not apply cannot. See `docs/BENCHMARK_FRAMEWORK.md` §3f.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_na: bool,
 }
 
 fn default_weight() -> f64 {

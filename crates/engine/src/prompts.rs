@@ -135,18 +135,24 @@ fn dim_props(rubric: &Rubric) -> (Map<String, Value>, Vec<Value>) {
     let mut props = Map::new();
     let mut required = Vec::new();
     for d in rubric.dimensions.iter().filter(|d| d.kind.is_llm()) {
-        props.insert(
-            d.key.clone(),
-            json!({
-                "type": "object",
-                "properties": {
-                    "score": { "type": "number", "description": format!("0.0-1.0 — {}", d.description) },
-                    "reasoning": { "type": "string" }
-                },
-                "required": ["score", "reasoning"],
-                "additionalProperties": false
-            }),
-        );
+        let mut dim = json!({
+            "type": "object",
+            "properties": {
+                "score": { "type": "number", "description": format!("0.0-1.0 — {}", d.description) },
+                "reasoning": { "type": "string" }
+            },
+            "required": ["score", "reasoning"],
+            "additionalProperties": false
+        });
+        // Only an `allow_na` dimension carries the flag, so every other rubric's schema is unchanged.
+        if d.allow_na {
+            dim["properties"]["applicable"] = json!({
+                "type": "boolean",
+                "description": "false when nothing in the exchange gives this dimension anything to judge"
+            });
+            dim["required"] = json!(["score", "applicable", "reasoning"]);
+        }
+        props.insert(d.key.clone(), dim);
         required.push(Value::String(d.key.clone()));
     }
     (props, required)
@@ -321,6 +327,11 @@ one of them exactly once.\n\n\
     Prompt::fenced(text, &fence)
 }
 
+/// Appended to an `allow_na` dimension's bullet — the only place the judge learns N/A exists.
+const NA_NOTE: &str = " May be not applicable: if nothing in the exchange gives this dimension \
+anything to judge, set \"applicable\": false (score 0) instead of guessing; otherwise set \
+\"applicable\": true and score it.";
+
 /// The rubric's LLM dimensions rendered as prompt bullets — shared by the single and batched prompts.
 fn narrate_dims(rubric: &Rubric) -> String {
     rubric
@@ -333,8 +344,9 @@ fn narrate_dims(rubric: &Rubric) -> String {
             } else {
                 format!(" Anchors: {}", d.anchors.join("; "))
             };
+            let na = if d.allow_na { NA_NOTE } else { "" };
             format!(
-                "- {} (weight {}): {}.{}",
+                "- {} (weight {}): {}.{}{na}",
                 d.key, d.weight, d.description, anchors
             )
         })

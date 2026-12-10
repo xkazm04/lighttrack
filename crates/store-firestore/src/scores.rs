@@ -36,7 +36,21 @@ pub(crate) fn insert_score(rest: &Rest, s: &Score) -> Result<()> {
     // six encodings that string carries stop being the only way to tell verdicts apart.
     m.insert("rubric_id".into(), json!(s.rubric_id));
     m.insert("kind".into(), json!(s.kind.as_str()));
-    rest.put_doc("scores", &s.id, &m)
+    // Create, not upsert: a duplicate id is a Conflict (as on the SQL backends). The plain PATCH
+    // this used to be silently replaced a stored verdict with whatever a replay carried.
+    rest.create_doc("scores", &s.id, &m)
+}
+
+/// One verdict by id, inside the caller's scope (`None` = admin).
+pub(crate) fn get_score(rest: &Rest, project: Option<&str>, id: &str) -> Result<Option<Score>> {
+    let s = rest
+        .get_doc("scores", id)?
+        .as_ref()
+        .map(score_from)
+        .transpose()?;
+    Ok(crate::scope::keep(project, s, |s| {
+        Some(s.project_id.as_str())
+    }))
 }
 
 pub(crate) fn list_scores(rest: &Rest, project: Option<&str>, limit: usize) -> Result<Vec<Score>> {

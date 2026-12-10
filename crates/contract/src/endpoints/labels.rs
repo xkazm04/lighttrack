@@ -22,17 +22,19 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             b("rubric_id", JsonTy::String, "the rubric this opinion was formed under, if any"),
             b("dimensions", JsonTy::Array, "per-dimension human scores, when the grade was structured"),
             b("note", JsonTy::String, ""),
+            b("id", JsonTy::String, "your own id for this verdict, so re-sending it replays rather than duplicates (one token, at most 200 bytes); omit and the server mints one"),
         ],
         response: TypeRef::Named("Label"),
         mcp: Some(McpTool {
             name: "record_label",
             description: "Record one human verdict (M11) — the ground truth a judge is calibrated against. `labeler` is required: a verdict with no attribution cannot be audited, which is how a calibration result becomes a number nobody can defend.",
             read_only: false,
-            args: &["project_id", "subject", "value", "pass", "rubric_id", "labeler", "note"],
+            args: &["project_id", "subject", "value", "pass", "rubric_id", "labeler", "note", "id"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["labels", "add"]),
         doc: "Record one human verdict; `labeler` is required so a calibration stays auditable.",
+        replay: Some("`id`, when the client sends one"),
         surface: "labels",
         ..Endpoint::DEFAULT
     },

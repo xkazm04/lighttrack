@@ -694,6 +694,7 @@
   },
   "record_label": {
     "properties": {
+      "id": "string",
       "labeler": "string",
       "note": "string",
       "pass": "boolean",

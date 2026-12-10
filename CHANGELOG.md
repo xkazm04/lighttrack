@@ -41,6 +41,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 - `POST /v1/traces/{id}/score` keeps `rubric_id` and `detail` (per-dimension breakdown); the server
   still owns `detail.coverage` / `detail.evidence_redacted_spans`. `lt-runner score-traces` sends both.
 - `GET /v1/scores` takes `dimension=` (verdicts whose breakdown carries that key) and `scored_by=`.
+- **Replay-safe writes** (`docs/API.md`, "Replays"): an identical replay answers `200` with the stored
+  record, a different body under the same key answers `409 conflict`. Applies to `POST /v1/scores`
+  (keyed by `id`), `POST /v1/labels` (keyed by the new optional client `id`; `lt labels add --id`,
+  MCP `record_label.id`) and `POST /v1/projects/{id}/rubrics` (keyed by `name` within the project,
+  against its newest generation; the 409 names `POST /v1/rubrics/{id}/versions`).
+- Rubric dimension **`allow_na`** (`llm` only, refused with a `floor`): the judge may answer *not
+  applicable*; the dimension leaves the overall and the other weights renormalise.
+  `ScoreDetail.dimensions[]` gains `not_applicable`. See `docs/BENCHMARK_FRAMEWORK.md` §3f.
 
 - Rubric dimension kind **`grounding`** (`docs/BENCHMARK_FRAMEWORK.md` §3e): claims cut from the
   output, each verified against the case's evidence passages, scored supported over claims issued;
@@ -106,6 +114,15 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `guidance.staleProjections` because it still carries generator scaffold that contradicts it.
 
 ### Fixed
+
+- `POST /v1/scores` with an id that already exists answered `500 "UNIQUE constraint failed: scores.id"`;
+  it now follows the replay rule (200 identical / 409 conflicting) on SQLite and Postgres, and Firestore
+  no longer silently overwrites the stored verdict (create-only, like events).
+- `GET /v1/labels` and `GET /v1/calibrations` returned a `next_cursor` on a page that was not full;
+  the cursor now comes only with a full page.
+- `LIGHTTRACK_DATABASE_URL=sqlite://path?mode=rwc` (the sqlx form) failed "unable to open database
+  file" because the query string stayed in the path. `mode=rwc` is accepted (it is what the store
+  does); any other mode or parameter is refused at boot rather than ignored.
 
 - **A model-scoped usage cap now counts the traffic it would reject.** `LimitScope::matches` decides
   a `{"model": "gpt-4o"}` rule *applies* by canonical family (so it catches `gpt-4o-2024-08-06` and

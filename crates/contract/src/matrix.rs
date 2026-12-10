@@ -38,7 +38,33 @@ pub fn markdown() -> String {
         s.push_str(&row(e));
     }
     s.push('\n');
+    s.push_str(&replays(&all));
     s.push_str(&untyped_note(&all));
+    s
+}
+
+/// The replay rule, stated once, with the rows it binds generated from `Endpoint::replay`.
+fn replays(all: &[&Endpoint]) -> String {
+    let mut s = String::from(
+        "## Replays\n\n\
+         A client-keyed write is safe to re-send. An **identical** replay answers `200` with the\n\
+         record as stored (its `created_at` included — a server-stamped field is never part of\n\
+         \"identical\"); a **different** body under a key that is already stored answers `409`\n\
+         `conflict` and changes nothing. A harness that re-ships a run can therefore resend\n\
+         everything it sent. Event ingest has its own, older rule: a replayed event id is\n\
+         acknowledged, never double-counted.\n\n\
+         | Method | Path | Keyed by |\n|---|---|---|\n",
+    );
+    for e in all {
+        if let Some(key) = e.replay {
+            s.push_str(&format!(
+                "| {} | `{}` | {key} |\n",
+                e.method.as_str().to_uppercase(),
+                e.path
+            ));
+        }
+    }
+    s.push('\n');
     s
 }
 

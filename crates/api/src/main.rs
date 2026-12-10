@@ -250,6 +250,7 @@ mod relay_devices;
 mod relay_lease;
 mod relay_result;
 mod relay_unroutable;
+mod replay;
 mod revenue;
 mod revenue_reprice;
 mod rollup;

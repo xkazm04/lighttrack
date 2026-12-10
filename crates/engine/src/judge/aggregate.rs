@@ -28,6 +28,8 @@ pub(super) fn aggregate(
     screened: Option<&str>,
 ) -> Result<RubricOutcome, Failed> {
     let mut per_dim: HashMap<String, Vec<f64>> = HashMap::new();
+    // Samples that answered an `allow_na` dimension "not applicable", per dimension.
+    let mut na: HashMap<String, u32> = HashMap::new();
     // Every sample's reasoning, in index order — not just the first. Samples 2..k were billed; their
     // justification is the audit trail for the mean they moved.
     let mut reasonings: HashMap<String, Vec<String>> = HashMap::new();
@@ -61,14 +63,21 @@ pub(super) fn aggregate(
                 parsed += 1;
                 let mut sample: Vec<(String, f64)> = Vec::with_capacity(dims.len());
                 for (key, score, reasoning) in dims {
-                    per_dim.entry(key.clone()).or_default().push(*score);
                     if !reasoning.is_empty() {
                         reasonings
                             .entry(key.clone())
                             .or_default()
                             .push(reasoning.clone());
                     }
-                    sample.push((key.clone(), *score));
+                    // An N/A answer leaves this sample's overall too, so its weights renormalise
+                    // exactly as the case's will.
+                    match score {
+                        Some(x) => {
+                            per_dim.entry(key.clone()).or_default().push(*x);
+                            sample.push((key.clone(), *x));
+                        }
+                        None => *na.entry(key.clone()).or_default() += 1,
+                    }
                 }
                 // A sample that scored no dimension (a grounding-only rubric whose output yielded
                 // zero claims) has no overall to disagree about.
@@ -119,8 +128,12 @@ pub(super) fn aggregate(
             // placeholder and is excluded from the math below by `voided`, never by its score.
             // A model-judged dimension of a screened case was never asked: skipped, not scored.
             let skipped = screened.is_some() && local.is_none() && !d.kind.is_mechanical();
+            // N/A only when no parsed sample scored it: one sample that found something to judge
+            // outweighs any number that did not, and the dimension is the mean of those that did.
+            let not_applicable =
+                !skipped && local.is_none() && v.is_empty() && na.contains_key(&d.key);
             let (mean, voided) = match local {
-                _ if skipped => (0.0, true),
+                _ if skipped || not_applicable => (0.0, true),
                 Some(s) => match s.score {
                     Some(x) => (x, false),
                     None => (0.0, true),
@@ -143,6 +156,7 @@ pub(super) fn aggregate(
                 floor_hit: !voided && d.floor.is_some_and(|f| mean < f),
                 voided,
                 skipped,
+                not_applicable,
                 grounding: None,
             }
         })
@@ -152,13 +166,16 @@ pub(super) fn aggregate(
     // bad. There is no verdict to report, and reporting 0.0/fail would be a confident-looking lie —
     // the same refusal as the no-parseable-sample path above.
     if !dimensions.is_empty() && dimensions.iter().all(|d| d.voided) {
-        let why: Vec<String> = rubric
-            .dimensions
+        let why: Vec<String> = dimensions
             .iter()
-            .map(|d| match d.kind.is_grounding() {
-                true => format!("'{}': the output yielded zero claims", d.key),
-                false => format!("'{}': the sandbox was unavailable", d.key),
-            })
+            .zip(&rubric.dimensions)
+            .map(
+                |(d, spec)| match (d.not_applicable, spec.kind.is_grounding()) {
+                    (true, _) => format!("'{}': not applicable", d.key),
+                    (_, true) => format!("'{}': the output yielded zero claims", d.key),
+                    _ => format!("'{}': the sandbox was unavailable", d.key),
+                },
+            )
             .collect();
         return Err(Failed::new(
             EngineError::Other(format!(
@@ -181,12 +198,25 @@ pub(super) fn aggregate(
         .filter(|(d, spec)| {
             d.voided && !d.skipped && d.floor.is_some() && !spec.kind.is_grounding()
         })
-        .map(|(d, _)| format!("'{}' (floor {:.2})", d.key, d.floor.unwrap_or_default()))
+        .map(|(d, _)| {
+            let why = if d.not_applicable {
+                "not applicable"
+            } else {
+                "unavailable"
+            };
+            format!(
+                "'{}' (floor {:.2}, {why})",
+                d.key,
+                d.floor.unwrap_or_default()
+            )
+        })
         .collect();
+    // An N/A answer on a floored dimension lands here too (the API refuses `allow_na` with a floor;
+    // a rubric file can still carry both): a floor that may not apply decides nothing.
     if !unmeasured.is_empty() {
         return Err(Failed::new(
             EngineError::Other(format!(
-                "gating dimension {} was voided (unavailable), so this case has no verdict",
+                "gating dimension {} was voided, so this case has no verdict",
                 unmeasured.join(", ")
             )),
             FailKind::Unverified,

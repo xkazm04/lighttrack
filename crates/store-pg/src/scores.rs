@@ -45,8 +45,27 @@ pub(crate) async fn insert(pool: &PgPool, s: &Score) -> Result<()> {
     .bind(s.kind.as_str())
     .execute(pool)
     .await
-    .map_err(pgerr)?;
+    // A duplicate id is a typed Conflict (as on SQLite), so a replay is never a 500.
+    .map_err(|e| match &e {
+        sqlx::Error::Database(db) if db.code().as_deref() == Some("23505") => {
+            lighttrack_store::StoreError::Conflict(format!("score '{}' already exists", s.id))
+        }
+        _ => pgerr(e),
+    })?;
     Ok(())
+}
+
+/// One verdict by id, inside the caller's scope (`None` = admin).
+pub(crate) async fn get(pool: &PgPool, project: Option<&str>, id: &str) -> Result<Option<Score>> {
+    let row = sqlx::query(&format!(
+        "SELECT {COLS} FROM scores WHERE id = $1 AND ($2::text IS NULL OR project_id = $2)"
+    ))
+    .bind(id.to_string())
+    .bind(project.map(str::to_string))
+    .fetch_optional(pool)
+    .await
+    .map_err(pgerr)?;
+    row.as_ref().map(from_row).transpose()
 }
 
 /// Every case result recorded for one benchmark run, in case order. Rides `idx_scores_run`.

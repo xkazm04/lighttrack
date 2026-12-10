@@ -46,6 +46,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             ..McpTool::DEFAULT
         }),
         doc: "Record one judge verdict; the rolling quality-regression window sees it.",
+        replay: Some("`id` (the server mints one when it is omitted)"),
         ..Endpoint::DEFAULT
     },
     Endpoint {

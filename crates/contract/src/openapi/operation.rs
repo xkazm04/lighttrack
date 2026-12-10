@@ -51,6 +51,12 @@ fn describe(e: &Endpoint) -> String {
         }
     };
     let mut s = format!("{}\n\n{who}", e.doc);
+    if let Some(key) = e.replay {
+        s.push_str(&format!(
+            "\n\nReplay-safe, keyed by {key}: an identical replay answers 200 with the stored \
+             record; a different body under the same key answers 409 `conflict`."
+        ));
+    }
     if e.paged {
         s.push_str(
             "\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response \
@@ -156,7 +162,7 @@ fn responses(e: &Endpoint, resolve: SchemaResolver<'_>) -> Value {
             "content": { "application/json": { "schema": schema_for(t, resolve) } }
         }),
     };
-    json!({
+    let mut out = json!({
         "200": ok,
         "401": { "description": "Missing or invalid credential." },
         "403": { "description": "The principal lacks the capability this operation declares." },
@@ -165,7 +171,13 @@ fn responses(e: &Endpoint, resolve: SchemaResolver<'_>) -> Value {
                 "This deployment's store backend does not implement the surface. A permanent gap \
                  on this backend, never 'you have no data' — see GET /v1/capabilities."
         }
-    })
+    });
+    if e.replay.is_some() {
+        out["409"] = json!({
+            "description": "A different body under a key that is already stored (see the replay rule)."
+        });
+    }
+    out
 }
 
 fn schema_for(t: TypeRef, resolve: SchemaResolver<'_>) -> Value {

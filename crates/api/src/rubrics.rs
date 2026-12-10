@@ -14,6 +14,7 @@ use lighttrack_core::{
 
 use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin, resolve_read_project};
+use crate::replay;
 use crate::state::{spawn_db, AppState};
 use lighttrack_store::Scope as TenantScope;
 
@@ -85,6 +86,20 @@ fn validate_rubric(
                 return bad(m);
             }
         }
+        // N/A is a judge's answer, so only a judged dimension can carry it; and a floor says the
+        // dimension decides the verdict, which one that may not apply cannot.
+        if d.allow_na && !d.kind.is_llm() {
+            return bad(format!(
+                "dimension {key:?}: allow_na is for llm dimensions (a {} check always applies)",
+                d.kind.as_str()
+            ));
+        }
+        if d.allow_na && d.floor.is_some() {
+            return bad(format!(
+                "dimension {key:?}: allow_na with a floor - a gating dimension must always apply; \
+                 drop the floor or allow_na"
+            ));
+        }
         if let Some(t) = d.check.tolerance {
             if !(t.is_finite() && t >= 0.0) {
                 return bad(format!(
@@ -104,6 +119,15 @@ pub(crate) async fn create_rubric(
 ) -> Result<Json<Rubric>, ApiError> {
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     validate_rubric(&req.name, &req.dimensions, req.threshold)?;
+    // Keyed by name within the project (crate::replay): an identical re-create is the stored rubric,
+    // a changed one is a 409 pointing at the versions route. A check-then-insert, so two creates
+    // racing on one name can both land — acceptable for a setup-time admin call.
+    let store = st.store.clone();
+    let pid2 = pid.clone();
+    let existing = spawn_db(move || store.list_rubrics(&pid2)).await?;
+    if let Some(r) = replay::rubric_by_name(existing, &req.name, &req.dimensions, req.threshold)? {
+        return Ok(Json(r));
+    }
     let r = Rubric {
         id: new_id(),
         project_id: pid,
@@ -223,6 +247,7 @@ mod tests {
             floor: None,
             kind: DimensionKind::Llm,
             check: Default::default(),
+            allow_na: false,
         }
     }
 
@@ -265,6 +290,23 @@ mod tests {
         );
         re.check.pattern = Some("^ok$".into());
         assert!(validate_rubric("q", &[re], 0.7).is_ok());
+
+        // N/A: an llm dimension may allow it, a mechanical or a gating one may not.
+        let mut na = dim("recovery", 1.0);
+        na.allow_na = true;
+        assert!(validate_rubric("q", &[na.clone()], 0.7).is_ok());
+        let mut gated = na.clone();
+        gated.floor = Some(0.5);
+        assert!(
+            validate_rubric("q", &[gated], 0.7).is_err(),
+            "allow_na + floor"
+        );
+        let mut mech = na.clone();
+        mech.kind = DimensionKind::Contains;
+        assert!(
+            validate_rubric("q", &[mech], 0.7).is_err(),
+            "allow_na on a check"
+        );
 
         // An `exec` dimension is validated when the rubric is written, not when the run spends
         // wall clock discovering it.

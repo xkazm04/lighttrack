@@ -309,6 +309,7 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "list_limit_rules",
             "get_event",
             "insert_score",
+            "get_score",
             "list_scores",
             "list_run_scores",
             "scored_event_ids",

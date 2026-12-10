@@ -104,6 +104,7 @@ impl Store for SeverableStore {
         fn list_limit_rules(&self, project: &str, only_enabled: bool) -> StoreResult<Vec<LimitRule>>;
         fn get_event(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<LlmEvent>>;
         fn insert_score(&self, s: &Score) -> StoreResult<()>;
+        fn get_score(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<Score>>;
         fn list_scores(&self, project: Scope<'_>, limit: usize) -> StoreResult<Vec<Score>>;
         fn scored_event_ids(&self, scope: Scope<'_>, event_ids: &[String]) -> StoreResult<Vec<String>>;
         fn create_benchmark(&self, b: &Benchmark) -> StoreResult<()>;

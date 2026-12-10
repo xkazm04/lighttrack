@@ -42,9 +42,11 @@ pub(crate) fn select(database_url: Option<&str>, default_db: &str) -> Result<Sto
         .strip_prefix("sqlite://")
         .or_else(|| url.strip_prefix("sqlite:"))
     {
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
         if path.is_empty() {
             return Err("LIGHTTRACK_DATABASE_URL 'sqlite://' names no file path".to_string());
         }
+        sqlite_options(query)?;
         return Ok(StoreTarget::Sqlite(path.to_string()));
     }
     let scheme = url.split("://").next().unwrap_or(url);
@@ -58,6 +60,35 @@ pub(crate) fn select(database_url: Option<&str>, default_db: &str) -> Result<Sto
          postgres:// (or postgresql://), firestore://<project>, and sqlite://<path> (or leave it \
          unset for SQLite at LIGHTTRACK_DB). duckdb and bigquery are not implemented."
     ))
+}
+
+/// The query string of a `sqlite://` URL, in the sqlx form (`?mode=rwc`) other tools write.
+///
+/// It used to stay glued to the path, so `sqlite://lt.db?mode=rwc` asked SQLite for a file named
+/// `lt.db?mode=rwc` and failed "unable to open database file". The store always opens read-write
+/// and creates a missing file, so `mode=rwc` is exactly what it does and is accepted; any other
+/// mode (`ro`, `rw`, `memory`) or parameter would be a promise this store does not keep, and is
+/// refused rather than ignored.
+fn sqlite_options(query: &str) -> Result<(), String> {
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        match pair.split_once('=') {
+            Some(("mode", "rwc")) => {}
+            Some(("mode", other)) => {
+                return Err(format!(
+                    "LIGHTTRACK_DATABASE_URL sqlite mode '{other}' is not supported: the store \
+                     always opens read-write and creates the file (mode=rwc)"
+                ))
+            }
+            _ => {
+                let key = pair.split('=').next().unwrap_or(pair);
+                return Err(format!(
+                    "LIGHTTRACK_DATABASE_URL sqlite parameter '{key}' is not supported (only \
+                     mode=rwc is)"
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -87,6 +118,31 @@ mod tests {
             Ok(StoreTarget::Sqlite("x.db".into()))
         );
         assert!(select(Some("sqlite://"), "d.db").is_err());
+    }
+
+    /// The sqlx form every other tool writes: the query string is an option, never part of the path.
+    #[test]
+    fn a_sqlite_url_with_the_standard_mode_opens_the_bare_path() {
+        assert_eq!(
+            select(Some("sqlite://data/lt.db?mode=rwc"), "d.db"),
+            Ok(StoreTarget::Sqlite("data/lt.db".into()))
+        );
+        assert_eq!(
+            select(Some("sqlite://C:/x/lt.db?"), "d.db"),
+            Ok(StoreTarget::Sqlite("C:/x/lt.db".into()))
+        );
+        for unkept in [
+            "sqlite://lt.db?mode=ro",
+            "sqlite://lt.db?mode=memory",
+            "sqlite://lt.db?cache=shared",
+        ] {
+            let err = select(Some(unkept), "d.db").unwrap_err();
+            assert!(err.contains("not supported"), "{unkept}: {err}");
+        }
+        assert!(
+            select(Some("sqlite://?mode=rwc"), "d.db").is_err(),
+            "still no path"
+        );
     }
 
     #[test]

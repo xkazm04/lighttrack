@@ -426,6 +426,10 @@ impl Store for PgStore {
     fn insert_score(&self, s: &Score) -> Result<()> {
         self.rt.block_on(scores::insert(&self.pool, s))
     }
+    fn get_score(&self, scope: Scope<'_>, id: &str) -> Result<Option<Score>> {
+        self.rt
+            .block_on(scores::get(&self.pool, scope.project(), id))
+    }
     fn list_scores(&self, project: Scope<'_>, limit: usize) -> Result<Vec<Score>> {
         let project = project.project();
         self.rt.block_on(scores::list(&self.pool, project, limit))

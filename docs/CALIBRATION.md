@@ -200,7 +200,9 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
 - **Overall or one dimension.** Overall pairs `value/max` with `label.value`; `dimension` pairs
   `detail.dimensions[key].value` with `label.dimensions[key].value`. Both sides are binarized at
   `threshold`. A verdict with no breakdown (every trace verdict written before WP7 — the trace door
-  dropped `detail`) is counted as `verdict_missing_dimension`, never scored 0.
+  dropped `detail`) is counted as `verdict_missing_dimension`, never scored 0. So is a verdict whose
+  dimension the judge answered **not applicable** (`allow_na`, `docs/BENCHMARK_FRAMEWORK.md` §3f):
+  there is no judge score on that dimension to agree or disagree with.
 - **Response.** `{ recorded, trust, trust_reasons[], low_n?, metrics: {n, kappa|null, degenerate?,
   pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold,
   kappa_bar}, skips: {...}, scanned: {verdicts, labels}, truncated, calibration? }`. A set whose κ is

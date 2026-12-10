@@ -349,6 +349,10 @@ pub struct DimScore {
     /// failed the case (see `RubricOutcome::screened`). Always also `voided` — it carries no score
     /// and leaves the overall — but distinct from an outage: nothing went wrong, nothing was spent.
     pub skipped: bool,
+    /// **Not applicable**: an `allow_na` dimension every parsed sample answered N/A. Always also
+    /// `voided` (out of the overall, weights renormalised) but neither an outage nor a skip — the
+    /// judge looked and found nothing to measure.
+    pub not_applicable: bool,
     /// `grounding` only: the per-claim verdicts, counters and instrument pin behind `score`.
     pub grounding: Option<lighttrack_core::GroundingDetail>,
 }

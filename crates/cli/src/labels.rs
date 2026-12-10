@@ -39,11 +39,12 @@ pub(crate) fn run(cli: &Cli, action: &LabelsCmd) -> Result<()> {
             rubric_id,
             labeler,
             note,
+            id,
         } => {
             if !(0.0..=1.0).contains(value) {
                 bail!("--value must be in 0..1 (the scale a judge verdict normalizes to)");
             }
-            let body = build_body(
+            let mut body = build_body(
                 project.as_deref(),
                 subject,
                 *value,
@@ -52,6 +53,9 @@ pub(crate) fn run(cli: &Cli, action: &LabelsCmd) -> Result<()> {
                 labeler,
                 note.as_deref(),
             );
+            if let Some(id) = id {
+                body["id"] = json!(id);
+            }
             call(cli, Method::POST, "/v1/labels", Some(body), "list_labels")
         }
     }

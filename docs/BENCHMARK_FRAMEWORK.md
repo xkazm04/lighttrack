@@ -668,6 +668,13 @@ Creation is **admin**; reads are project-scoped (a project key may read its own 
 surface, so rubrics are append-only in practice — an "edit" is a new rubric with a new id, which is
 what keeps an old score interpretable against the exact contract that produced it.
 
+A rubric's **name is its key within the project**, so a setup script can be re-run: re-creating a
+name whose newest generation has the same `dimensions` and `threshold` answers `200` with the stored
+rubric (its id, not a new one); a different definition under that name is a `409` that names the
+rubric's id and the explicit path to change it, `POST /v1/rubrics/{id}/versions`. (The same replay
+rule as every client-keyed write — `docs/API.md`, "Replays". It is a check-then-insert, so two
+creates racing on one new name can still both land.)
+
 The id is then the judging contract for:
 
 | Surface | How the rubric is named |
@@ -1128,6 +1135,40 @@ What it deliberately does not do yet: claim precision/recall against a reference
 per-passage attribution (claims × passages calls, a sampled diagnosis), and retrieval ranking metrics.
 The cutter has no calibration row of its own yet; verdict agreement with humans (docs/CALIBRATION.md)
 says nothing about whether the claims covered the answer.
+
+### 3f. Not applicable — an `llm` dimension with nothing to judge
+
+Some dimensions only exist on some cases: "recovery" means nothing on an exchange where nothing went
+wrong. Forced to a number, a judge scores it 1.0 ("nothing to recover from, so perfect"), which
+inflates every overall and every per-dimension mean it lands in. A dimension can opt in to an explicit
+**not applicable** answer instead:
+
+```json
+{ "key": "recovery", "description": "recovers after a slip", "weight": 1.0, "allow_na": true }
+```
+
+The rule:
+- **Opt-in, per dimension, `llm` only.** Only an `allow_na` dimension is told in the prompt that N/A
+  exists and gets an `applicable` boolean in the judge's schema; every other rubric is asked exactly
+  what it was asked before. On a dimension without the flag an `"applicable": false` is ignored and
+  the score counts, so a judge cannot opt out of a dimension it was never offered the exit on. A
+  mechanical kind always applies, so `allow_na` on one is a 400.
+- **N/A leaves the overall and the weights renormalise.** Like a voided dimension: out of the
+  numerator *and* the denominator, so the dimensions that were measured keep their relative weights.
+  `held` 0.9 (weight 3) with `recovery` N/A (weight 1) is an overall of 0.9 — not 0.675 (N/A as 0)
+  and not 0.925 (N/A as 1.0). Each sample's own overall (what `agreement` compares) renormalises the
+  same way.
+- **Across samples, one scored sample wins.** The dimension is N/A only when *every* parsed sample
+  answered N/A; otherwise it is the mean of the samples that scored it.
+- **Stored as such.** `detail.dimensions[]` carries `not_applicable: true` (always with `voided:
+  true`, a `value` of 0.0 that means nothing, and the judge's reasoning). It is not an outage: the
+  run report's `voided_dimensions` does not count it. A calibration pairing on that dimension skips
+  the verdict (`verdict_missing_dimension`) rather than scoring it.
+- **Floors.** A floor says the dimension decides the verdict, and one that may not apply cannot, so
+  the API refuses `allow_na` together with a `floor` (400). A rubric file that carries both anyway is
+  judged like an `exec` floor whose sandbox was down: an N/A answer there leaves the case with **no
+  verdict** (`unverified`), never a pass on the remaining dimensions.
+- If every dimension of a case is N/A, the case has no verdict and says which ones.
 
 ## 4. Async benchmark queue (non-blocking)  (#4)
 Benchmark runs must never block ingestion. A **jobs** table + a worker loop in `lt-runner`:

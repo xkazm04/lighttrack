@@ -79,6 +79,11 @@ pub struct ScoreDim {
     /// `grounding` output with zero claims). `value` is a placeholder; it left the overall entirely.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub voided: bool,
+    /// The judge answered **not applicable** for this dimension (a rubric dimension with
+    /// `allow_na`). Always also `voided` — no score, out of the overall with its weight — but
+    /// distinct from an outage: the measurement happened and found nothing to measure.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_applicable: bool,
     /// `grounding` only: the per-claim verdicts and counters behind `value`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grounding: Option<crate::grounding::GroundingDetail>,

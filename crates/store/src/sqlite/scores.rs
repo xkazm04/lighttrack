@@ -1,11 +1,11 @@
 //! Scores: insert and list LLM-as-judge results.
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{params, Connection, ErrorCode, OptionalExtension, Row};
 
 use lighttrack_core::{Score, ScoreDetail, ScoreKind};
 
 use crate::codec::{fmt_ts, parse_ts};
-use crate::{Result, ScoreFilter};
+use crate::{Result, ScoreFilter, StoreError};
 
 /// Derived from the schema model (M14); `from_row` reads by position, so the list and the `get`
 /// indices are one contract.
@@ -43,8 +43,27 @@ pub(super) fn insert(conn: &Connection, s: &Score) -> Result<()> {
             s.rubric_id,
             s.kind.as_str(),
         ],
-    )?;
+    )
+    // A duplicate id is a typed Conflict, so the API can tell a replay from a failure (it answers
+    // an identical replay with the stored row and a conflicting one with 409, never a 500).
+    .map_err(|e| match &e {
+        rusqlite::Error::SqliteFailure(f, _) if f.code == ErrorCode::ConstraintViolation => {
+            StoreError::Conflict(format!("score '{}' already exists", s.id))
+        }
+        _ => e.into(),
+    })?;
     Ok(())
+}
+
+/// One verdict by id, inside the caller's scope (`None` = admin). Another project's score is
+/// `None`, not an error: the scope is the authorization.
+pub(super) fn get(conn: &Connection, project: Option<&str>, id: &str) -> Result<Option<Score>> {
+    let sql =
+        format!("SELECT {COLS} FROM scores WHERE id = ?1 AND (?2 IS NULL OR project_id = ?2)");
+    conn.query_row(&sql, params![id, project], map_raw)
+        .optional()?
+        .map(from_raw)
+        .transpose()
 }
 
 /// Every case result recorded for one benchmark run, in case order. Rides `idx_scores_run`.

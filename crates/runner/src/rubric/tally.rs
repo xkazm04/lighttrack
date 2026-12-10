@@ -63,12 +63,13 @@ impl FailTally {
         self.spend.add(s);
     }
 
-    /// A judged case's voids (an outage; *skipped* dimensions are not outages) and its screening.
+    /// A judged case's voids (an outage; *skipped* and *not applicable* dimensions are not
+    /// outages) and its screening.
     pub(crate) fn note_judged(&mut self, o: &RubricOutcome) {
         self.voided_dimensions += o
             .dimensions
             .iter()
-            .filter(|d| d.voided && !d.skipped)
+            .filter(|d| d.voided && !d.skipped && !d.not_applicable)
             .count() as u32;
         self.screened_cases += u32::from(o.screened.is_some());
     }

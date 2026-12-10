@@ -234,6 +234,19 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
                 floor: Some(0.5),
                 kind: DimensionKind::Llm,
                 check: DimensionCheck::default(),
+                allow_na: false,
+            },
+            // An N/A-able judged dimension: the flag must survive the round trip, or a reloaded
+            // rubric would force the judge to score what it was allowed to call not applicable.
+            RubricDimension {
+                key: "recovery".into(),
+                description: "recovers from a mistake".into(),
+                weight: 1.0,
+                anchors: vec![],
+                floor: None,
+                kind: DimensionKind::Llm,
+                check: DimensionCheck::default(),
+                allow_na: true,
             },
             // A deterministic dimension: its kind + config must survive the round-trip on every
             // backend, or a mixed rubric would silently degrade to all-LLM after a reload.
@@ -249,6 +262,7 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
                     tolerance: Some(0.1),
                     ..Default::default()
                 },
+                allow_na: false,
             },
         ],
         threshold: 0.7,
@@ -258,13 +272,15 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
     let got = store
         .get_rubric(Scope::Operator, &r.id)?
         .expect("get_rubric Some");
-    assert_eq!(got.dimensions.len(), 2);
+    assert_eq!(got.dimensions.len(), 3);
     assert_eq!(got.dimensions[0].key, "correct");
     assert_eq!(got.dimensions[0].floor, Some(0.5));
     assert_eq!(got.dimensions[0].kind, DimensionKind::Llm);
-    assert_eq!(got.dimensions[1].kind, DimensionKind::Numeric);
-    assert_eq!(got.dimensions[1].check.expect.as_deref(), Some("42"));
-    assert_eq!(got.dimensions[1].check.tolerance, Some(0.1));
+    assert!(!got.dimensions[0].allow_na);
+    assert!(got.dimensions[1].allow_na, "allow_na round-trips");
+    assert_eq!(got.dimensions[2].kind, DimensionKind::Numeric);
+    assert_eq!(got.dimensions[2].check.expect.as_deref(), Some("42"));
+    assert_eq!(got.dimensions[2].check.tolerance, Some(0.1));
     assert!(store.list_rubrics(pid)?.iter().any(|x| x.id == r.id));
     Ok(())
 }

@@ -101,6 +101,7 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
                 "rubric_id",
                 "labeler",
                 "note",
+                "id",
             ],
             "/v1/labels".to_string(),
         ),

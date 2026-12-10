@@ -590,6 +590,10 @@ mod spend;
 #[cfg(test)]
 mod screen;
 
+/// An `allow_na` dimension the judge calls not applicable. See `not_applicable.rs`.
+#[cfg(test)]
+mod not_applicable;
+
 /// `run_text` reads `cfg.model` as the same `[provider/]model` spec the judges read, not as a raw
 /// `claude -p` model id. A gemini spec with no Gemini key must fail in the Gemini adapter, by name,
 /// and never spawn the Claude CLI (which would have received `gemini/...` as its model).

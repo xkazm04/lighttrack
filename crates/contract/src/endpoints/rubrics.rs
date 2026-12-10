@@ -37,6 +37,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         }),
         cli: Some(&["rubrics", "create"]),
         doc: "Create a structured rubric at generation 1.",
+        replay: Some("`name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions`"),
         ..Endpoint::DEFAULT
     },
     Endpoint {

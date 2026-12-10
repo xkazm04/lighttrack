@@ -294,6 +294,10 @@ pub struct Endpoint {
     /// `GET /v1/storage/status` nulls two fields and says so — so an operator told "these routes
     /// answer 501" about them goes looking for a 501 that does not exist.
     pub degrades: &'static [&'static str],
+    /// A client-keyed write: the key a replay is recognised by. Such a route answers an
+    /// **identical** replay 200 with the stored record and a **conflicting** body under the same
+    /// key 409 — the one rule `docs/API.md` ("Replays") states for every row that sets this.
+    pub replay: Option<&'static str>,
     pub doc: &'static str,
 }
 
@@ -318,6 +322,7 @@ impl Endpoint {
         deprecated: None,
         surface: CORE_SURFACE,
         degrades: &[],
+        replay: None,
         doc: "",
     };
 

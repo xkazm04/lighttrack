@@ -86,7 +86,8 @@ impl Generator for ProviderGen<'_> {
 }
 
 /// One rubric sample's parsed dimensions: `(key, clamped score, reasoning)` for every dimension.
-type SampleDims = Vec<(String, f64, String)>;
+/// The score is `None` when the judge answered **not applicable** for an `allow_na` dimension.
+type SampleDims = Vec<(String, Option<f64>, String)>;
 
 /// Parse a `[provider/]model` judge spec into (provider, model). No prefix => anthropic (claude -p).
 pub fn parse_judge_spec(spec: &str) -> (String, String) {
@@ -119,6 +120,22 @@ pub(crate) fn parse_sample_value(out: &Value, rubric: &Rubric) -> Result<SampleD
     // Only the dimensions the model was actually asked about; deterministic ones are scored locally.
     for d in rubric.dimensions.iter().filter(|d| d.kind.is_llm()) {
         let obj = out.get(&d.key);
+        let reasoning = obj
+            .and_then(|o| o.get("reasoning"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        // Only a dimension the rubric lets be N/A can be; on any other the flag is not read, so a
+        // judge cannot talk its way out of scoring a dimension it was never offered the exit on.
+        let na = d.allow_na
+            && obj
+                .and_then(|o| o.get("applicable"))
+                .and_then(Value::as_bool)
+                == Some(false);
+        if na {
+            dims.push((d.key.clone(), None, reasoning));
+            continue;
+        }
         let score = obj
             .and_then(|o| o.get("score"))
             .and_then(Value::as_f64)
@@ -129,12 +146,7 @@ pub(crate) fn parse_sample_value(out: &Value, rubric: &Rubric) -> Result<SampleD
                 ))
             })?
             .clamp(0.0, 1.0);
-        let reasoning = obj
-            .and_then(|o| o.get("reasoning"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        dims.push((d.key.clone(), score, reasoning));
+        dims.push((d.key.clone(), Some(score), reasoning));
     }
     Ok(dims)
 }

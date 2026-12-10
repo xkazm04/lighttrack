@@ -323,6 +323,9 @@ impl Store for FirestoreStore {
     fn insert_score(&self, s: &Score) -> Result<()> {
         scores::insert_score(&self.rest, s)
     }
+    fn get_score(&self, scope: Scope<'_>, id: &str) -> Result<Option<Score>> {
+        scores::get_score(&self.rest, scope.project(), id)
+    }
     fn list_scores(&self, project: Scope<'_>, limit: usize) -> Result<Vec<Score>> {
         let project = project.project();
         scores::list_scores(&self.rest, project, limit)

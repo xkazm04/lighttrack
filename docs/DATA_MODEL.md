@@ -223,6 +223,14 @@ Beyond `{id, project_id, name, dimensions, threshold, created_at}`:
 | `version` | int | generation, from 1. Omitted from the wire at 1 (absent means 1) |
 | `supersedes` | string? | the rubric id this one replaces |
 
+A dimension may carry `allow_na: true` (`llm` only, never with a `floor`): the judge may answer it
+not applicable, and the stored verdict's `detail.dimensions[]` entry then carries
+`not_applicable: true` (with `voided: true`) and leaves the overall. Both ride inside the existing
+JSON blobs (`rubrics.dimensions`, `scores.detail`), so no column changes on any backend.
+
+Within a project a rubric's `name` is its key for `POST /v1/projects/:id/rubrics` (an identical
+re-create answers the stored rubric, a different one is a 409); versions share the name.
+
 A new version is a **new row with a new id** (`POST /v1/rubrics/:id/versions`), never a mutation:
 verdicts already stored cite the old rubric's id, and rewriting that row would silently change what
 those verdicts claim to have measured. The superseded rubric stays readable and stays cited. The

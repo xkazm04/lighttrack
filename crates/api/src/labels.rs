@@ -23,12 +23,17 @@ use crate::auth::Principal;
 use crate::auth_scopes::ensure_scope;
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project};
+use crate::replay;
 use crate::state::{spawn_db, AppState};
 
 /// A posted label. `project_id` is derived from a project key and required from an admin one, the
 /// same asymmetry every keyed write here has.
 #[derive(Deserialize)]
 pub(crate) struct CreateLabelReq {
+    /// The client's own id for this verdict, so a re-shipped run replays rather than duplicates it
+    /// (crate::replay). Omitted = the server mints one, and every post is a new label.
+    #[serde(default)]
+    id: Option<String>,
     #[serde(default)]
     project_id: Option<String>,
     /// `"event:<id>"` / `"dataset_item:<id>"` / `"score:<id>"`.
@@ -62,8 +67,12 @@ pub(crate) async fn create_label(
             "labeler is required: a human verdict with no attribution cannot be audited",
         ));
     }
+    let id = match req.id {
+        Some(id) => replay::client_id(id)?,
+        None => new_id(),
+    };
     let l = Label {
-        id: new_id(),
+        id,
         project_id: project,
         subject,
         rubric_id: req.rubric_id,
@@ -77,8 +86,25 @@ pub(crate) async fn create_label(
     .capped();
     let store = st.store.clone();
     let l2 = l.clone();
-    spawn_db(move || store.insert_label(&l2)).await?;
-    Ok(Json(l))
+    // The stored row is looked up by its subject: a replay that is identical names the same one,
+    // and a body naming another subject is a conflict whatever the lookup finds.
+    let outcome = spawn_db(move || {
+        replay::insert_or_read(
+            || store.insert_label(&l2),
+            || {
+                let f = LabelFilter {
+                    project: Some(l2.project_id.clone()),
+                    subject: Some(l2.subject.clone()),
+                    limit: LabelFilter::MAX_LIMIT,
+                    ..Default::default()
+                };
+                Ok(store.list_labels(&f)?.into_iter().find(|x| x.id == l2.id))
+            },
+        )
+    })
+    .await?;
+    let id = l.id.clone();
+    Ok(Json(replay::settle("label", &id, l, outcome)?))
 }
 
 /// A project key may write a label when it carries `manage`; an admin key may write any project's.
@@ -138,8 +164,11 @@ pub(crate) async fn list_labels(
         cursor: q.cursor,
     };
     let store = st.store.clone();
+    let page = filter.effective_limit();
     let rows = spawn_db(move || store.list_labels(&filter)).await?;
-    let next = rows.last().map(|l| {
+    // A cursor only on a full page: a short page is the last one, and a cursor there sends a
+    // pager on one more round trip to read nothing.
+    let next = rows.last().filter(|_| rows.len() >= page).map(|l| {
         lighttrack_store::codec::encode_event_cursor(
             &lighttrack_store::codec::fmt_ts(l.created_at),
             &l.id,
@@ -164,6 +193,12 @@ pub(crate) async fn list_calibrations(
     let project = resolve_read_project(&p, q.project.as_deref())?;
     let store = st.store.clone();
     let (limit, cursor) = (q.limit.unwrap_or(0), q.cursor);
+    // Every backend pages the calibration ledger with the label ledger's bounds (0 = 100, max 1000).
+    let page = LabelFilter {
+        limit,
+        ..Default::default()
+    }
+    .effective_limit();
     let rows = spawn_db(move || {
         store.list_calibrations(project.as_deref().into(), limit, cursor.as_deref())
     })
@@ -171,7 +206,7 @@ pub(crate) async fn list_calibrations(
     // The stored badge as today's evidence rule reads it: a pre-WP7 row that never reported its
     // class balance does not keep a `trusted` it would not earn now.
     let rows: Vec<CalibrationRecord> = rows.into_iter().map(CalibrationRecord::earned).collect();
-    let next = rows.last().map(|c| {
+    let next = rows.last().filter(|_| rows.len() >= page).map(|c| {
         lighttrack_store::codec::encode_event_cursor(
             &lighttrack_store::codec::fmt_ts(c.created_at),
             &c.id,

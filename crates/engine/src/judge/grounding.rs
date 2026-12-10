@@ -231,7 +231,7 @@ pub(crate) fn sample(
     };
     // Zero claims: the dimension is absent from this sample, never scored 1.0 or 0.0.
     if let Some(score) = gs.score {
-        dims.push((dim.key.clone(), score, gs.reasoning.clone()));
+        dims.push((dim.key.clone(), Some(score), gs.reasoning.clone()));
     }
     Ok((s, Some(gs)))
 }

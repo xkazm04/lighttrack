@@ -169,6 +169,21 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/alert-channels/{id}/test` | admin |  | `lt alerts channels test` |  |
 | POST | `/v1/alert-channels/{id}/rotate-secret` | admin |  | `lt alerts channels rotate` |  |
 
+## Replays
+
+A client-keyed write is safe to re-send. An **identical** replay answers `200` with the
+record as stored (its `created_at` included — a server-stamped field is never part of
+"identical"); a **different** body under a key that is already stored answers `409`
+`conflict` and changes nothing. A harness that re-ships a run can therefore resend
+everything it sent. Event ingest has its own, older rule: a replayed event id is
+acknowledged, never double-counted.
+
+| Method | Path | Keyed by |
+|---|---|---|
+| POST | `/v1/scores` | `id` (the server mints one when it is omitted) |
+| POST | `/v1/labels` | `id`, when the client sends one |
+| POST | `/v1/projects/{id}/rubrics` | `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions` |
+
 ## Response types
 
 65 of 140 endpoints return a named type that derives `schemars::JsonSchema`, so

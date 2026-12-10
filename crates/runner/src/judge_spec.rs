@@ -181,6 +181,7 @@ mod tests {
                 floor: None,
                 kind: Default::default(),
                 check: Default::default(),
+                allow_na: false,
             }],
             threshold: 0.7,
             version: 1,
