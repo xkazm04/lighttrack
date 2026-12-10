@@ -207,6 +207,9 @@ mod tests {
             n: 20,
             kappa_bar: 0.6,
             trusted: true,
+            provenance: Default::default(),
+            dimension: None,
+            evidence: None,
             created_at: Utc::now(),
         }
     }

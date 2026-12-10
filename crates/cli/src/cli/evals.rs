@@ -184,6 +184,9 @@ pub(crate) enum JudgesCmd {
         /// Omit for the freeform judge; a rubric never inherits that trust.
         #[arg(long)]
         rubric_id: Option<String>,
+        /// One rubric dimension (e.g. `containment`); omit for the overall verdict.
+        #[arg(long)]
+        dimension: Option<String>,
     },
     /// The project's calibration history, newest first — the series a drift check reads.
     History {
@@ -195,12 +198,42 @@ pub(crate) enum JudgesCmd {
         #[arg(long)]
         cursor: Option<String>,
     },
-    /// Record a finished judge-human calibration — the row a trust verdict is decided from.
+    /// Record a judge-human calibration — the row a trust verdict is decided from. With `--file`,
+    /// a client-computed record (stored as `client_claimed`); with `--from-labels`, the server pairs
+    /// the judge's stored verdicts with stored labels and computes it itself (`server_computed`).
     Calibrate {
         /// Path to the CalibrationRecord JSON (`judge`, `kappa`, `pearson`, `mae`, `rmse`, `n`,
-        /// `kappa_bar`, `trusted`, and optionally `rubric_id` / `dataset_id`).
+        /// `kappa_bar`, and optionally `rubric_id` / `dataset_id` / `human_pass` / `judge_pass`).
+        #[arg(
+            long,
+            required_unless_present = "from_labels",
+            conflicts_with = "from_labels"
+        )]
+        file: Option<String>,
+        /// Compute server-side from stored verdicts + labels (`POST /v1/calibrations/compute`).
+        #[arg(long, requires = "judge")]
+        from_labels: bool,
+        /// The judge, exactly as its verdicts' `scored_by` reads (with `--from-labels`).
         #[arg(long)]
-        file: String,
+        judge: Option<String>,
+        /// Only verdicts judged under this rubric; omit for the freeform calibration.
+        #[arg(long)]
+        rubric_id: Option<String>,
+        /// Measure one rubric dimension (e.g. `containment`) instead of the overall verdict.
+        #[arg(long)]
+        dimension: Option<String>,
+        /// Only verdicts of this kind (e.g. `trace`).
+        #[arg(long)]
+        kind: Option<String>,
+        /// Pass threshold both sides are binarized at (server default 0.7).
+        #[arg(long)]
+        threshold: Option<f64>,
+        /// Kappa bar (server default 0.6; never below 0.6).
+        #[arg(long)]
+        kappa_bar: Option<f64>,
+        /// Compute and print without recording.
+        #[arg(long)]
+        dry_run: bool,
         /// Project id — required with an admin key, which cannot derive one.
         #[arg(long)]
         project: Option<String>,

@@ -11,19 +11,19 @@
 
 use rusqlite::{params, Connection, ErrorCode, OptionalExtension, Row};
 
-use lighttrack_core::CalibrationRecord;
+use lighttrack_core::{CalibrationEvidence, CalibrationProvenance, CalibrationRecord};
 
 use crate::codec::{decode_event_cursor, fmt_ts, parse_ts};
 use crate::{Result, StoreError};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
 
 pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
     conn.execute(
         &format!(
             "INSERT INTO calibrations ({COLS}) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)"
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)"
         ),
         params![
             c.id,
@@ -40,6 +40,9 @@ pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
             c.kappa_bar,
             c.trusted as i64,
             fmt_ts(c.created_at),
+            c.provenance.as_str(),
+            c.dimension,
+            evidence_json(c.evidence.as_ref())?,
         ],
     )
     .map_err(|e| match &e {
@@ -51,7 +54,12 @@ pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
     Ok(())
 }
 
-/// The newest record for exactly this `(project, rubric_id, judge)`.
+/// The evidence column: `None` stays NULL.
+pub(crate) fn evidence_json(e: Option<&CalibrationEvidence>) -> Result<Option<String>> {
+    Ok(e.map(serde_json::to_string).transpose()?)
+}
+
+/// The newest record for exactly this `(project, rubric_id, judge, dimension)`.
 ///
 /// `rubric_id IS NULL` is matched as `IS NULL` rather than `= NULL` — the latter is never true in
 /// SQL, so a freeform calibration would have been unfindable and every freeform judge would have
@@ -61,22 +69,19 @@ pub(super) fn latest(
     project: &str,
     rubric_id: Option<&str>,
     judge: &str,
+    dimension: Option<&str>,
 ) -> Result<Option<CalibrationRecord>> {
-    let rubric_clause = match rubric_id {
-        Some(_) => "rubric_id = ?3",
-        None => "rubric_id IS NULL",
-    };
+    // `?3`/`?4` are always bound; `IS ?n` is SQLite's NULL-safe equality, so a NULL rubric or
+    // dimension matches only NULL — never everything, never nothing.
     let sql = format!(
         "SELECT {COLS} FROM calibrations \
-         WHERE project_id = ?1 AND judge = ?2 AND {rubric_clause} \
+         WHERE project_id = ?1 AND judge = ?2 AND rubric_id IS ?3 AND dimension IS ?4 \
          ORDER BY created_at DESC, id DESC LIMIT 1"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let raw = match rubric_id {
-        Some(r) => stmt.query_row(params![project, judge, r], map_raw),
-        None => stmt.query_row(params![project, judge], map_raw),
-    }
-    .optional()?;
+    let raw = stmt
+        .query_row(params![project, judge, rubric_id, dimension], map_raw)
+        .optional()?;
     raw.map(from_raw).transpose()
 }
 
@@ -140,6 +145,9 @@ type CalRaw = (
     f64,
     i64,
     String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
 );
 
 fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
@@ -158,6 +166,9 @@ fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
         row.get(11)?,
         row.get(12)?,
         row.get(13)?,
+        row.get(14)?,
+        row.get(15)?,
+        row.get(16)?,
     ))
 }
 
@@ -177,6 +188,13 @@ fn from_raw(r: CalRaw) -> Result<CalibrationRecord> {
         kappa_bar: r.11,
         trusted: r.12 != 0,
         created_at: parse_ts(&r.13)?,
+        provenance: CalibrationProvenance::parse(r.14.as_deref()),
+        dimension: r.15,
+        // An unreadable blob degrades to "never reported" — the weaker claim, never a stronger one.
+        evidence: r
+            .16
+            .as_deref()
+            .and_then(|j| serde_json::from_str::<CalibrationEvidence>(j).ok()),
     })
 }
 

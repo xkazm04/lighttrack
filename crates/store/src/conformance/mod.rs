@@ -19,6 +19,7 @@
 mod admission;
 mod alerts;
 mod benchmark_matrices;
+mod calibration_dims;
 mod catalog;
 mod collective;
 mod contributions;

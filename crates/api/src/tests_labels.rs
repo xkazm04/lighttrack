@@ -147,6 +147,7 @@ async fn trust_is_unknown_until_a_calibration_says_otherwise() {
             "project_id": "p1", "judge": "anthropic/haiku", "rubric_id": "rb1",
             "kappa": 0.82, "pearson": 0.9, "mae": 0.05, "rmse": 0.07,
             "n": 40, "kappa_bar": 0.6, "trusted": true,
+            "human_pass": 20, "judge_pass": 20,
         }),
     )
     .await;
@@ -198,6 +199,7 @@ async fn a_rubric_version_starts_inactive_and_does_not_inherit_its_predecessors_
             "project_id": "p1", "judge": "anthropic/haiku", "rubric_id": id,
             "kappa": 0.8, "pearson": 0.9, "mae": 0.05, "rmse": 0.07,
             "n": 30, "kappa_bar": 0.6, "trusted": true,
+            "human_pass": 15, "judge_pass": 15,
         }),
     )
     .await;
@@ -296,6 +298,7 @@ async fn require_trusted_judge_blocks_the_benchmark_gate_until_a_calibration_exi
             "project_id": "p1", "judge": "anthropic/haiku", "rubric_id": "rb1",
             "kappa": 0.9, "pearson": 0.95, "mae": 0.03, "rmse": 0.04,
             "n": 50, "kappa_bar": 0.6, "trusted": true,
+            "human_pass": 25, "judge_pass": 25,
         }),
     )
     .await;

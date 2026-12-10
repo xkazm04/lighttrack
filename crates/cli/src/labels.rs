@@ -63,10 +63,12 @@ pub(crate) fn run_judges(cli: &Cli, action: &JudgesCmd) -> Result<()> {
             judge,
             project,
             rubric_id,
+            dimension,
         } => {
             let mut path = format!("/v1/judges/trust?judge={}", urlencode(judge));
             push(&mut path, "project", project.as_deref());
             push(&mut path, "rubric_id", rubric_id.as_deref());
+            push(&mut path, "dimension", dimension.as_deref());
             call(cli, Method::GET, &path, None, "get_judge_trust")
         }
         JudgesCmd::History {
@@ -81,7 +83,13 @@ pub(crate) fn run_judges(cli: &Cli, action: &JudgesCmd) -> Result<()> {
         }
         // The record is structured data (κ, Pearson, MAE, RMSE, n, the bar it was judged against),
         // so it comes from the file the measurement produced rather than from a wall of flags.
-        JudgesCmd::Calibrate { file, project } => {
+        JudgesCmd::Calibrate {
+            from_labels: true, ..
+        } => crate::judges_calibrate::from_labels(cli, action),
+        JudgesCmd::Calibrate { file, project, .. } => {
+            let Some(file) = file.as_deref() else {
+                bail!("--file or --from-labels is required");
+            };
             let text = fs::read_to_string(file).with_context(|| format!("reading {file}"))?;
             let record: Value =
                 serde_json::from_str(&text).with_context(|| format!("{file}: invalid JSON"))?;

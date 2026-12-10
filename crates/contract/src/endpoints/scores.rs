@@ -58,6 +58,8 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             q("run", "only this benchmark run's case results, in case order"),
             q("rubric_id", "only verdicts judged against this stored rubric; survives a rubric rename, unlike the free-text `rubric` label"),
             qe("kind", &["freeform", "rubric", "bench_case", "compare_cell", "pairwise_game", "calibration", "trace", "other"], "only verdicts of this kind"),
+            q("dimension", "only verdicts whose per-dimension breakdown carries this key (e.g. `containment`); a verdict with no breakdown never matches"),
+            q("scored_by", "only verdicts by this judge (exact `scored_by`)"),
             qt("limit", JsonTy::Integer, "max scores (default 50, max 1000; run-scoped: default 5000)"),
             q("needs_review", "1/true keeps only verdicts a human should look at (M11)"),
             qt("threshold", JsonTy::Number, "the pass threshold `needs_review` measures near-misses against (default 0.7)"),
@@ -66,7 +68,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         mcp: Some(McpTool {
             name: "list_scores",
             description: "Recent LLM-as-judge scores (newest first). Optionally narrowed to one project, one rubric (`rubric_id`), or one kind of verdict (`kind`) - a benchmark case is not the same measurement as an ad-hoc score, and averaging them together is the mistake this filter exists to prevent.",
-            args: &["project", "rubric_id", "kind", "limit"],
+            args: &["project", "rubric_id", "kind", "dimension", "scored_by", "limit"],
             ..McpTool::DEFAULT
         }),
         render_kind: Some("list_scores"),

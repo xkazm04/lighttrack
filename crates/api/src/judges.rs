@@ -31,6 +31,9 @@ pub(crate) struct TrustParams {
     /// question and never answers for a rubric.
     rubric_id: Option<String>,
     judge: String,
+    /// One rubric dimension (WP7). Omitted = the overall verdict; a dimension's trust never
+    /// answers for the overall verdict, nor the reverse.
+    dimension: Option<String>,
 }
 
 /// The trust of one `(project, rubric, judge)` triple, with the record that decided it.
@@ -45,28 +48,47 @@ pub(crate) async fn judge_trust(
     if q.judge.trim().is_empty() {
         return Err(ApiError::bad_request("judge is required"));
     }
+    let dimension = q.dimension.as_deref().filter(|d| !d.is_empty());
     Ok(Json(
-        lookup(&st, &project, q.rubric_id.as_deref(), &q.judge).await?,
+        lookup_dimension(&st, &project, q.rubric_id.as_deref(), &q.judge, dimension).await?,
     ))
 }
 
 /// The lookup a gate makes. Errors propagate rather than degrading to `unknown`: a backend that
 /// cannot answer must produce a 501, because silently reporting "nobody has measured this" would
 /// turn a capability gap into a permanent policy verdict.
+///
+/// Gates judge the overall verdict, so this is always the overall (`dimension IS NULL`) record.
 pub(crate) async fn lookup(
     st: &AppState,
     project: &str,
     rubric_id: Option<&str>,
     judge: &str,
 ) -> Result<JudgeTrustVerdict, ApiError> {
+    lookup_dimension(st, project, rubric_id, judge, None).await
+}
+
+/// [`lookup`] for one dimension (or the overall verdict with `None`). The verdict is re-derived
+/// from the record's evidence on read ([`JudgeTrustVerdict::from_record`]), so a stored badge the
+/// current rule does not support reads `untrusted` with its reasons.
+pub(crate) async fn lookup_dimension(
+    st: &AppState,
+    project: &str,
+    rubric_id: Option<&str>,
+    judge: &str,
+    dimension: Option<&str>,
+) -> Result<JudgeTrustVerdict, ApiError> {
     let store = st.store.clone();
-    let (project, rubric_id, judge) = (
+    let (project, rubric_id, judge, dimension) = (
         project.to_string(),
         rubric_id.map(str::to_string),
         judge.to_string(),
+        dimension.map(str::to_string),
     );
-    let rec =
-        spawn_db(move || store.latest_calibration(&project, rubric_id.as_deref(), &judge)).await?;
+    let rec = spawn_db(move || {
+        store.latest_calibration(&project, rubric_id.as_deref(), &judge, dimension.as_deref())
+    })
+    .await?;
     Ok(JudgeTrustVerdict::from_record(rec))
 }
 
@@ -92,12 +114,13 @@ pub(crate) fn policy_block(project: Option<&Project>, v: &JudgeTrustVerdict) -> 
     Some(match (v.trust, v.calibration.as_ref()) {
         (JudgeTrust::Untrusted, Some(c)) => format!(
             "the project requires a trusted judge, and '{}' is not trusted for this rubric: \
-             κ {:.3} < {:.3} over n={} (measured {})",
+             κ {:.3} (bar {:.3}) over n={} (measured {}): {}",
             c.judge,
             c.kappa,
             c.kappa_bar,
             c.n,
-            c.created_at.format("%Y-%m-%d")
+            c.created_at.format("%Y-%m-%d"),
+            v.reasons.join("; ")
         ),
         _ => "the project requires a trusted judge, and this judge has never been calibrated for \
               this rubric — run `lt-runner calibrate` against a labelled set first, or clear \
@@ -140,6 +163,9 @@ mod tests {
             n: 12,
             kappa_bar: 0.6,
             trusted: false,
+            provenance: Default::default(),
+            dimension: None,
+            evidence: None,
             created_at: Utc::now(),
         }))
     }
@@ -173,6 +199,10 @@ mod tests {
         if let Some(c) = v.calibration.as_mut() {
             c.trusted = true;
             c.kappa = 0.9;
+            c.n = 40;
+            c.evidence = Some(lighttrack_core::CalibrationEvidence::from_counts(
+                40, 20, 20,
+            ));
         }
         let v = JudgeTrustVerdict::from_record(v.calibration);
         assert_eq!(v.trust, JudgeTrust::Trusted);

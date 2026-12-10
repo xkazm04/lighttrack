@@ -30,6 +30,18 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **Server-side calibration** `POST /v1/calibrations/compute` (`lt judges calibrate --from-labels`):
+  pairs a judge's stored verdicts with stored labels on the same events (overall, or one rubric
+  `dimension`), computes n, per-class counts, κ, Pearson, MAE, RMSE, bias and agreement itself, and
+  records a `provenance: server_computed` calibration. See `docs/CALIBRATION.md`.
+- `CalibrationRecord` gains `provenance` (`client_claimed` | `server_computed`), `dimension` and
+  `evidence` (`human_pass`, `human_fail`, `judge_pass`, `judge_fail`, `threshold?`, `agreement?`,
+  `bias?`); store columns `calibrations.provenance|dimension|evidence` on SQLite, Postgres and
+  Firestore. `GET /v1/judges/trust` takes `dimension=` and answers `reasons[]`.
+- `POST /v1/traces/{id}/score` keeps `rubric_id` and `detail` (per-dimension breakdown); the server
+  still owns `detail.coverage` / `detail.evidence_redacted_spans`. `lt-runner score-traces` sends both.
+- `GET /v1/scores` takes `dimension=` (verdicts whose breakdown carries that key) and `scored_by=`.
+
 - Rubric dimension kind **`grounding`** (`docs/BENCHMARK_FRAMEWORK.md` §3e): claims cut from the
   output, each verified against the case's evidence passages, scored supported over claims issued;
   zero claims leaves the dimension unscored. Engine entry point `run_rubric_judge_with_evidence`;
@@ -78,6 +90,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   beside `cargo build`'s build scripts and proc macros can no longer publish or rewrite anything.
 
 ### Changed
+
+- **Trust is earned** (`docs/CALIBRATION.md`): `trusted` now needs κ ≥ max(bar, 0.6) **and** n ≥ 30
+  **and** ≥ 10 human labels in each class **and** known class counts. `low_n` is binding. A
+  `POST /v1/calibrations` without `human_pass`/`judge_pass` is stored but can never be trusted, and
+  stored rows are re-read under the evidence rule, so pre-existing small or count-less calibrations
+  read `untrusted` with `reasons`. `lt-runner calibrate` applies the same rule (exit 5 on a small set).
 
 - **`.githooks/pre-commit` now also checks formatting**, on the staged `.rs` files only, so a
   `cargo fmt --check` violation is caught at commit rather than after a push and a runner boot.

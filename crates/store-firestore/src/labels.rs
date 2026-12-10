@@ -168,6 +168,17 @@ pub(crate) fn insert_calibration(rest: &Rest, c: &CalibrationRecord) -> Result<(
     m.insert("kappa_bar".into(), json!(c.kappa_bar));
     m.insert("trusted".into(), json!(c.trusted as i64));
     m.insert("created_at".into(), json!(fmt_ts(c.created_at)));
+    m.insert("provenance".into(), json!(c.provenance.as_str()));
+    m.insert("dimension".into(), json!(c.dimension));
+    m.insert(
+        "evidence".into(),
+        json!(c
+            .evidence
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(lighttrack_store::StoreError::from)?),
+    );
     rest.put_doc(CALIBRATIONS, &c.id, &m)
 }
 
@@ -182,6 +193,7 @@ pub(crate) fn latest_calibration(
     project: &str,
     rubric_id: Option<&str>,
     judge: &str,
+    dimension: Option<&str>,
 ) -> Result<Option<CalibrationRecord>> {
     let docs = rest.query(
         CALIBRATIONS,
@@ -197,7 +209,7 @@ pub(crate) fn latest_calibration(
         .map(calibration_from)
         .collect::<Result<Vec<_>>>()?
         .into_iter()
-        .filter(|c| c.rubric_id.as_deref() == rubric_id)
+        .filter(|c| c.rubric_id.as_deref() == rubric_id && c.dimension.as_deref() == dimension)
         .collect();
     matching.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id)));
     Ok(matching.into_iter().next())
@@ -260,5 +272,9 @@ fn calibration_from(m: &Fields) -> Result<CalibrationRecord> {
         kappa_bar: ff64(m, "kappa_bar").unwrap_or(0.0),
         trusted: fbool(m, "trusted"),
         created_at: parse_ts(&freq(m, "created_at")?)?,
+        provenance: lighttrack_core::CalibrationProvenance::parse(fstr(m, "provenance").as_deref()),
+        dimension: fstr(m, "dimension"),
+        // An unreadable blob degrades to "never reported" — the weaker claim.
+        evidence: fstr(m, "evidence").and_then(|j| serde_json::from_str(&j).ok()),
     })
 }

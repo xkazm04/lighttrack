@@ -41,6 +41,7 @@
 //!   POST /v1/labels  GET /v1/labels?project=&subject=&rubric_id=&cursor=   human verdict ledger
 //!   GET  /v1/datasets/{id}/labels                            a golden set's grades, joined
 //!   POST /v1/calibrations  GET /v1/calibrations?project=     judge-human agreement history
+//!   POST /v1/calibrations/compute     server-side calibration from stored verdicts + labels
 //!   GET  /v1/judges/trust?project=&rubric_id=&judge=         trusted | untrusted | unknown
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
@@ -191,6 +192,7 @@ mod benchmarks;
 mod benchmarks_regression;
 mod benchmarks_target;
 mod billing;
+mod calibrations_compute;
 mod capabilities;
 mod collective;
 mod collective_auto;
@@ -263,6 +265,7 @@ mod state;
 mod storage;
 mod store_select;
 mod traces;
+mod traces_score;
 mod use_case_evidence;
 mod use_cases;
 
@@ -626,7 +629,7 @@ pub(crate) fn build_router(state: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(batch_body_limit)),
         )
         .route("/v1/traces/{id}", get(traces::get_trace))
-        .route("/v1/traces/{id}/score", post(traces::score_trace))
+        .route("/v1/traces/{id}/score", post(traces_score::score_trace))
         .route("/v1/costs", get(events_query::get_costs))
         .route("/v1/costs/prompts", get(events_query::get_prompt_costs))
         .route("/v1/costs/unpriced", get(costs_unpriced::get_unpriced))
@@ -684,6 +687,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/calibrations",
             post(labels::create_calibration).get(labels::list_calibrations),
+        )
+        .route(
+            "/v1/calibrations/compute",
+            post(calibrations_compute::compute_calibration),
         )
         .route("/v1/judges/trust", get(judges::judge_trust))
         .route(

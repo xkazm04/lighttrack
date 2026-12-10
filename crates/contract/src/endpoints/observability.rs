@@ -235,6 +235,8 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
                 mcp_name: Some("event"),
                 ..Param::DEFAULT
             },
+            b("rubric_id", JsonTy::String, "the rubric this verdict was judged under (stored rubric id or freeform digest); kept on the row"),
+            b("detail", JsonTy::Object, "the judge's provenance (ScoreDetail): per-dimension `dimensions[]` {key, value, weight, floor, floor_hit, reasoning[]}, agreement, sample accounting; `coverage` and `evidence_redacted_spans` are stamped by the server"),
         ],
         response: TypeRef::Named("Score"),
         mcp: Some(McpTool {
@@ -243,7 +245,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             read_only: false,
             args: &[
                 "id", "rubric", "value", "max", "pass", "reasoning", "cost_usd", "scored_by",
-                "event_id",
+                "event_id", "rubric_id",
             ],
             ..McpTool::DEFAULT
         }),

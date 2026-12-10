@@ -196,6 +196,21 @@ pub(crate) async fn list_filtered(
             conds.push(format!("kind = ${n}"));
         }
     }
+    if let Some(j) = &filter.scored_by {
+        binds.push(j.clone());
+        conds.push(format!("scored_by = ${}", binds.len()));
+    }
+    if let Some(d) = &filter.dimension {
+        // `detail` is TEXT JSON (possibly ''). CASE fixes evaluation order (AND does not), so only an
+        // object-shaped blob is cast and a legacy or foreign row cannot fail the whole listing; the
+        // lax jsonpath tolerates a non-array `dimensions`.
+        binds.push(d.clone());
+        conds.push(format!(
+            "(CASE WHEN detail ~ '^\\s*\\{{' THEN jsonb_path_exists(detail::jsonb, \
+             '$.dimensions[*] ? (@.key == $k)', jsonb_build_object('k', ${}::text)) ELSE false END)",
+            binds.len()
+        ));
+    }
     let where_clause = if conds.is_empty() {
         String::new()
     } else {

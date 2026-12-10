@@ -305,6 +305,7 @@
   },
   "get_judge_trust": {
     "properties": {
+      "dimension": "string",
       "judge": "string",
       "project": "string",
       "rubric_id": "string"
@@ -574,10 +575,12 @@
   },
   "list_scores": {
     "properties": {
+      "dimension": "string",
       "kind": "string",
       "limit": "integer",
       "project": "string",
-      "rubric_id": "string"
+      "rubric_id": "string",
+      "scored_by": "string"
     },
     "readOnly": true,
     "required": []
@@ -732,6 +735,7 @@
       "pass": "boolean",
       "reasoning": "string",
       "rubric": "string",
+      "rubric_id": "string",
       "scored_by": "string",
       "trace": "string",
       "value": "number"

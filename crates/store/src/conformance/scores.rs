@@ -224,6 +224,7 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
     let rub_a = by(ScoreFilter {
         rubric_id: Some("rub-a".into()),
         kind: None,
+        ..Default::default()
     })?;
     assert_eq!(rub_a.len(), 3, "every verdict citing rub-a, and only those");
     assert!(rub_a
@@ -233,6 +234,7 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
     let bench = by(ScoreFilter {
         rubric_id: None,
         kind: Some(ScoreKind::BenchCase.as_str().into()),
+        ..Default::default()
     })?;
     assert_eq!(
         bench.len(),
@@ -245,6 +247,7 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
     let both = by(ScoreFilter {
         rubric_id: Some("rub-a".into()),
         kind: Some(ScoreKind::Rubric.as_str().into()),
+        ..Default::default()
     })?;
     assert_eq!(both.len(), 2, "rubric_id AND kind");
 
@@ -254,6 +257,7 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
         &ScoreFilter {
             rubric_id: Some("rub-a".into()),
             kind: None,
+            ..Default::default()
         },
         100,
     )?;
@@ -266,7 +270,9 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
     let none = by(ScoreFilter {
         rubric_id: None,
         kind: Some(ScoreKind::Calibration.as_str().into()),
+        ..Default::default()
     })?;
     assert!(none.is_empty());
+    super::calibration_dims::judge_and_dimension_filters(store)?;
     Ok(())
 }

@@ -107,6 +107,11 @@ pub(crate) struct ScoresParams {
     /// Only verdicts of this kind (`freeform` | `rubric` | `bench_case` | `compare_cell` |
     /// `pairwise_game` | `calibration` | `trace`).
     kind: Option<String>,
+    /// Only verdicts whose per-dimension breakdown (`detail.dimensions[].key`) carries this
+    /// dimension, e.g. `containment` (WP7). A verdict with no breakdown never matches.
+    dimension: Option<String>,
+    /// Only verdicts by this judge (`scored_by`, exact).
+    scored_by: Option<String>,
     /// Only verdicts a human should look at: the judge disagreed with itself or with the person who
     /// graded the same subject, flagged an injection, hit a dimension floor, or landed within a
     /// hair of the pass threshold (M11). Accepts `1`/`true`.
@@ -151,6 +156,8 @@ pub(crate) async fn get_scores(
             let filter = ScoreFilter {
                 rubric_id: q.rubric_id.clone(),
                 kind: q.kind.clone(),
+                scored_by: q.scored_by.clone().filter(|v| !v.is_empty()),
+                dimension: q.dimension.clone().filter(|v| !v.is_empty()),
             };
             if let Some(k) = filter.kind.as_deref() {
                 // Reject an unknown kind rather than answering with an empty page: 'no bench

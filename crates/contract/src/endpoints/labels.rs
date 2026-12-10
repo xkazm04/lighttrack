@@ -80,6 +80,35 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         ..Endpoint::DEFAULT
     },
     Endpoint {
+        id: "compute_calibration",
+        method: Method::Post,
+        path: "/v1/calibrations/compute",
+        access: Key(Manage),
+        mutating: true,
+        params: &[
+            br("judge", JsonTy::String, "the judge, exactly as its verdicts' `scored_by` reads"),
+            b("project_id", JsonTy::String, "project id (required with an admin key)"),
+            b("rubric_id", JsonTy::String, "only verdicts judged under this rubric; also the record's rubric. Omit for the freeform calibration"),
+            b("kind", JsonTy::String, "only verdicts of this kind (e.g. `trace`)"),
+            b("dimension", JsonTy::String, "measure one rubric dimension on both sides (e.g. `containment`); omit for the overall verdict"),
+            b("threshold", JsonTy::Number, "pass threshold both sides are binarized at (default 0.7)"),
+            b("kappa_bar", JsonTy::Number, "kappa bar (default 0.6, never below 0.6)"),
+            b("dry_run", JsonTy::Boolean, "compute and answer without recording"),
+        ],
+        response: TypeRef::Untyped(
+            "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, \
+             pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, \
+             threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, \
+             superseded_verdicts, verdict_missing_dimension, label_missing_dimension, \
+             unanchored_verdicts }, scanned: { verdicts, labels }, truncated, \
+             calibration?: CalibrationRecord } — a server-computed calibration.",
+        ),
+        cli: Some(&["judges", "calibrate"]),
+        doc: "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.",
+        surface: "calibrations",
+        ..Endpoint::DEFAULT
+    },
+    Endpoint {
         id: "list_calibrations",
         method: Method::Get,
         path: "/v1/calibrations",
@@ -115,15 +144,18 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             q("project", ""),
             qr("judge", "the judge model, e.g. anthropic/claude-haiku-4-5"),
             q("rubric_id", "omit for the freeform (rubric-less) judge; a rubric never inherits that trust"),
+            q("dimension", "one rubric dimension; omit for the overall verdict. Never inherited either way"),
         ],
         response: TypeRef::Untyped(
-            "{ trust: trusted|untrusted|unknown, calibration: CalibrationRecord? } — `unknown` is \
-             'never measured', never 'failed'.",
+            "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: \
+             CalibrationRecord? } — `unknown` is 'never measured', never 'failed'; `reasons` are \
+             `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, \
+             no_class_counts).",
         ),
         mcp: Some(McpTool {
             name: "get_judge_trust",
             description: "Whether a judge may be believed for a rubric: `trusted` | `untrusted` | `unknown`, with the calibration record that decided it. `unknown` is NOT `untrusted` — a judge nobody has measured has taken no check, not failed one. Ask this before reading a benchmark gate's green badge as evidence.",
-            args: &["project", "judge", "rubric_id"],
+            args: &["project", "judge", "rubric_id", "dimension"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["judges", "trust"]),

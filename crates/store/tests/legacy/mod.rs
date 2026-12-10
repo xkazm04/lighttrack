@@ -129,6 +129,12 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     // The declared overlap of a webhook-secret rotation: when the previous key stops being signed
     // for. Nullable — NULL is "no expiry declared", which is every channel that existed before.
     "ALTER TABLE alert_channels ADD COLUMN prev_secret_expires_at TEXT",
+    // Earned trust (WP7): who computed a calibration's kappa, which dimension it measured, and the
+    // class balance it rests on. All nullable: NULL reads as client-claimed / overall / never
+    // reported, which is exactly what every earlier row is.
+    "ALTER TABLE calibrations ADD COLUMN provenance TEXT",
+    "ALTER TABLE calibrations ADD COLUMN dimension TEXT",
+    "ALTER TABLE calibrations ADD COLUMN evidence TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

@@ -646,3 +646,6 @@ CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(be
 --   ALTER TABLE relay_tasks ADD COLUMN lease_fence TEXT
 --   ALTER TABLE relay_tasks ADD COLUMN progress TEXT
 --   ALTER TABLE alert_channels ADD COLUMN prev_secret_expires_at TEXT
+--   ALTER TABLE calibrations ADD COLUMN provenance TEXT
+--   ALTER TABLE calibrations ADD COLUMN dimension TEXT
+--   ALTER TABLE calibrations ADD COLUMN evidence TEXT

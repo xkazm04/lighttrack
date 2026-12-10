@@ -52,6 +52,9 @@ pub(super) fn sample_calibration(project: &str, judge: &str) -> CalibrationRecor
         n: 12,
         kappa_bar: 0.6,
         trusted: true,
+        provenance: Default::default(),
+        dimension: None,
+        evidence: None,
         created_at: Utc::now(),
     }
 }
@@ -212,7 +215,7 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
 
     assert_eq!(
         store
-            .latest_calibration(pid, Some(&rubric), &judge)?
+            .latest_calibration(pid, Some(&rubric), &judge, None)?
             .map(|_| ()),
         None,
         "a pair nobody has measured has no record — which is what makes trust `unknown` rather \
@@ -226,13 +229,13 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
     // The rule the whole surface turns on: a rubric NEVER inherits the freeform measurement.
     assert!(
         store
-            .latest_calibration(pid, Some(&rubric), &judge)?
+            .latest_calibration(pid, Some(&rubric), &judge, None)?
             .is_none(),
         "a rubric must not inherit the freeform judge's kappa — that is the uncalibrated gate \
          wearing a trusted badge"
     );
     let got = store
-        .latest_calibration(pid, None, &judge)?
+        .latest_calibration(pid, None, &judge, None)?
         .expect("the freeform record must be findable by `rubric_id IS NULL`");
     assert_eq!(got.id, freeform.id);
     assert_eq!(got.n, 12, "the sample size round-trips");
@@ -251,7 +254,7 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
     rubric_rec.dataset_version = Some(3);
     store.insert_calibration(&rubric_rec)?;
     let got = store
-        .latest_calibration(pid, Some(&rubric), &judge)?
+        .latest_calibration(pid, Some(&rubric), &judge, None)?
         .expect("the rubric's own record");
     assert_eq!(got.id, rubric_rec.id);
     assert_eq!(got.trust(), JudgeTrust::Untrusted);
@@ -262,18 +265,19 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
     );
     assert!(
         store
-            .latest_calibration(pid, Some(&new_id()), &judge)?
+            .latest_calibration(pid, Some(&new_id()), &judge, None)?
             .is_none(),
         "a sibling rubric's trust is not this rubric's"
     );
     assert!(
         store
-            .latest_calibration(pid, Some(&rubric), "someone/else")?
+            .latest_calibration(pid, Some(&rubric), "someone/else", None)?
             .is_none(),
         "another judge's trust is not this judge's"
     );
 
     newest_wins(store, pid, &judge, &rubric)?;
+    super::calibration_dims::dimension_is_part_of_the_key(store, pid, &judge, &rubric)?;
     Ok(())
 }
 
@@ -287,7 +291,7 @@ fn newest_wins(store: &dyn Store, pid: &str, judge: &str, rubric: &str) -> Resul
     store.insert_calibration(&fresh)?;
 
     let got = store
-        .latest_calibration(pid, Some(rubric), judge)?
+        .latest_calibration(pid, Some(rubric), judge, None)?
         .expect("latest");
     assert_eq!(got.id, fresh.id, "the newest record decides");
     assert!((got.kappa - 0.77).abs() < 1e-9);

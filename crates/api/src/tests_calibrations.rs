@@ -45,8 +45,18 @@ async fn a_declared_verdict_is_ignored_and_recomputed() {
     );
     assert_eq!(v["low_n"], false);
     let (_, v) = post(&app, "/v1/calibrations", rec(0.9, 5, false)).await;
-    assert_eq!(v["trusted"], true, "{v}");
+    // WP7: low_n is binding, and a claim with no class counts can never be trusted.
+    assert_eq!(v["trusted"], false, "{v}");
     assert_eq!(v["low_n"], true, "n=5 is disclosed as low-n: {v}");
+    assert_eq!(v["provenance"], "client_claimed", "{v}");
+    let reasons = v["trust_reasons"].to_string();
+    assert!(
+        reasons.contains("insufficient_n") && reasons.contains("no_class_counts"),
+        "{v}"
+    );
+    // Even a large, high-kappa claim stays untrusted without its class balance.
+    let (_, v) = post(&app, "/v1/calibrations", rec(0.9, 500, true)).await;
+    assert_eq!(v["trusted"], false, "{v}");
 }
 
 #[tokio::test]

@@ -121,7 +121,7 @@ fn calibrations(store: &dyn Store) -> Vec<&'static str> {
     refused("insert_calibration", store.insert_calibration(&c));
     refused(
         "latest_calibration",
-        store.latest_calibration(&pid, Some("rb"), "probe/judge"),
+        store.latest_calibration(&pid, Some("rb"), "probe/judge", None),
     );
     refused(
         "list_calibrations",
@@ -217,6 +217,7 @@ fn score_filters(store: &dyn Store) -> Vec<&'static str> {
             &crate::ScoreFilter {
                 rubric_id: Some(new_id()),
                 kind: None,
+                ..Default::default()
             },
             10,
         ),

@@ -585,7 +585,16 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.calibrations` (
   -- measured
   kappa_bar FLOAT64 NOT NULL,
   trusted BOOL NOT NULL,
-  created_at STRING NOT NULL
+  created_at STRING NOT NULL,
+  -- client_claimed | server_computed. NULL (every pre-WP7 row) reads as client_claimed: the
+  -- server never saw the pairs behind those kappas.
+  provenance STRING,
+  -- the rubric dimension measured; NULL = the overall verdict. Matched exactly (IS NULL
+  -- included) by the trust lookup, so a dimension never answers for the overall verdict
+  dimension STRING,
+  -- core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, agreement,
+  -- bias. NULL = class balance never reported, which can never be trusted
+  evidence STRING
 );
 
 -- The declared inventory of places this project calls an LLM. Deliberately NOT a foreign key on

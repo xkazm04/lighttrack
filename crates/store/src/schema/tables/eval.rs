@@ -240,6 +240,18 @@ pub static CALIBRATIONS: Table = Table::new(
         ),
         C::new("trusted", Bool).nn(),
         C::new("created_at", Ts).nn(),
+        C::new("provenance", Text).added("earned-trust").doc(
+            "client_claimed | server_computed. NULL (every pre-WP7 row) reads as client_claimed: \
+             the server never saw the pairs behind those kappas.",
+        ),
+        C::new("dimension", Text).added("earned-trust").doc(
+            "the rubric dimension measured; NULL = the overall verdict. Matched exactly (IS NULL \
+             included) by the trust lookup, so a dimension never answers for the overall verdict",
+        ),
+        C::new("evidence", Json).added("earned-trust").doc(
+            "core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, \
+             agreement, bias. NULL = class balance never reported, which can never be trusted",
+        ),
     ],
 )
 .doc("One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.")

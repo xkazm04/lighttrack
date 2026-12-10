@@ -19,7 +19,11 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "get_trace" => bind(args, "trace", |id| c.get(&format!("/v1/traces/{id}"))),
         "list_scores" => {
             let mut p = list_path("/v1/scores", args);
-            push_str_params(&mut p, args, &["rubric_id", "kind"]);
+            push_str_params(
+                &mut p,
+                args,
+                &["rubric_id", "kind", "dimension", "scored_by"],
+            );
             c.get(&p)
         }
         "get_limit_status" => bind(args, "project", |p| {
@@ -81,7 +85,7 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         }
         "get_judge_trust" => bind(args, "judge", |j| {
             let mut p = format!("/v1/judges/trust?judge={j}");
-            push_str_params(&mut p, args, &["project", "rubric_id"]);
+            push_str_params(&mut p, args, &["project", "rubric_id", "dimension"]);
             c.get(&p)
         }),
         "list_calibrations" => {

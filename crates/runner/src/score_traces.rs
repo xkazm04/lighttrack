@@ -218,6 +218,9 @@ fn run_cycle(
             // The trace door stamps `kind: trace` itself (it knows whether the verdict anchors to
             // the root), but the rubric this ran under is only known here.
             "rubric_id": judge.rubric_id(),
+            // The per-dimension breakdown (WP7): the trace door used to drop it, so a dimension
+            // of a trace judge could never be calibrated. The server stamps coverage over it.
+            "detail": v.detail,
         });
         if let Err(err) = post(
             cli,

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::calibration_record::{certifies, effective_bar};
+use crate::calibration_trust::{effective_bar, trust_blockers, CalibrationEvidence};
 
 /// One human-labeled calibration case (read from a JSONL/JSON file). `human_score` is the
 /// ground-truth overall quality in 0..1 that the judge is measured against; `output` is the
@@ -52,8 +52,9 @@ pub struct Agreement {
     pub threshold: f64,
     /// The bar actually applied: the caller's bar, never below [`KAPPA_BAR_FLOOR`].
     pub kappa_bar: f64,
-    /// A defined κ ≥ `kappa_bar` over at least [`MIN_CALIBRATION_N`] pairs ⇒ trustworthy. Never
-    /// true when κ is undefined.
+    /// The full trust rule (`calibration_trust::trust_blockers`): a defined κ ≥ `kappa_bar` over at
+    /// least `MIN_TRUST_N` pairs with at least `MIN_CLASS_N` human labels in each class. Never true
+    /// when κ is undefined.
     pub trusted: bool,
 }
 
@@ -160,7 +161,13 @@ pub fn agreement(pairs: &[(f64, f64)], threshold: f64, kappa_bar: f64) -> Agreem
         judge_pass_rate: jpr,
         threshold,
         kappa_bar,
-        trusted: certifies(n as u32, cohen_kappa, kappa_bar),
+        trusted: trust_blockers(
+            n as u32,
+            cohen_kappa,
+            kappa_bar,
+            Some(&CalibrationEvidence::from_counts(n as u32, hp, jp)),
+        )
+        .is_empty(),
     }
 }
 
@@ -180,7 +187,11 @@ mod tests {
         assert!(approx(a.pearson, 1.0));
         assert!(approx(a.mae, 0.0));
         assert!(approx(a.agreement_rate, 1.0));
-        assert!(a.trusted);
+        // Perfect κ over three pairs is an interval, not a point: trust is not earned at n=3.
+        assert!(!a.trusted);
+        let mut big = vec![(0.9, 0.9); 15];
+        big.extend(vec![(0.2, 0.2); 15]);
+        assert!(agreement(&big, 0.7, 0.6).trusted);
     }
 
     #[test]

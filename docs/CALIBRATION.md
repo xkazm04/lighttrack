@@ -129,17 +129,84 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `kappa` / `pearson` / `mae` / `rmse` | the agreement metrics |
 | `n` | pairs measured — kept, so trust resting on 12 cases *reads* as trust resting on 12 cases |
 | `kappa_bar` | the bar κ was compared against, stored **beside** it: raising the bar later must not silently re-verdict history |
-| `trusted` | `kappa >= max(kappa_bar, 0.6)` at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored, and a `kappa_bar` below the 0.6 floor (`KAPPA_BAR_FLOOR`) can raise the bar but never lower it |
+| `trusted` | the full [trust rule](#trust-is-earned) at the time of measurement - **computed by the API**; a `trusted` sent by the client is ignored, and a `kappa_bar` below the 0.6 floor (`KAPPA_BAR_FLOOR`) can raise the bar but never lower it |
 | `dataset_id` / `dataset_version` | what was measured, when it came from a stored set |
+| `provenance` | `client_claimed` (a client computed κ and posted it — every `POST /v1/calibrations`, and every pre-WP7 row) or `server_computed` (`POST /v1/calibrations/compute`). A client cannot send `server_computed`: the API overwrites it |
+| `dimension` | the rubric dimension measured (`containment`); absent = the overall verdict. Part of the trust key |
+| `evidence` | `{human_pass, human_fail, judge_pass, judge_fail, threshold?, agreement?, bias?}` — the class balance κ rests on. On a posted record it is built from the `human_pass`/`judge_pass` counts the body sent; absent when none were sent |
 
 `POST /v1/calibrations` answers 400 for `n = 0`, non-finite metrics, or a `kappa` outside `-1..=1`: a
 measurement of nothing is not a result. It also answers 400 when the optional `human_pass` / `judge_pass`
-counts the runner sends show one class on either side - Cohen's kappa is **undefined** there (expected
-agreement is 1), neither 1.0 nor 0.0, so the runner reports `UNVERIFIED` (exit `4`), posts nothing and
-never certifies it. The counts are evidence for that check only and are not stored; a client that omits
-them cannot be checked. No hard minimum n above 1 is declared, because none is defended here; n=1 and
-every one-class set are excluded because they cannot yield a kappa, and `low_n` discloses the rest. A record with `n < 30` is accepted and returned with `"low_n": true` - 30 is an advisory
-rule-of-thumb floor, not a defended minimum (D15's own calibration is n=12).
+counts show one class on either side - Cohen's kappa is **undefined** there (expected agreement is 1),
+neither 1.0 nor 0.0, so the runner reports `UNVERIFIED` (exit `4`), posts nothing and never certifies it.
+Since WP7 those counts are **stored** (as `evidence`), because trust now depends on them. The response
+carries `low_n` and `trust_reasons` beside the record.
+
+### Trust is earned
+
+A calibration certifies a judge only when **all** of these hold (constants in
+`crates/core/src/calibration_trust.rs`, the one place runner, server and this page read them from):
+
+| Rule | Constant | Blocker code when it fails |
+|---|---|---|
+| κ is defined and `>= max(kappa_bar, 0.6)` | `KAPPA_BAR_FLOOR = 0.6` | `kappa_below_bar` |
+| `n >= 30` | `MIN_TRUST_N = 30` | `insufficient_n` |
+| the class balance is known | — | `no_class_counts` |
+| `>= 10` human labels in **each** class (pass and fail) | `MIN_CLASS_N = 10` | `insufficient_class` |
+
+Why these numbers (registry: *judge-calibration-and-drift / golden-set-agreement-measurement*):
+
+- **κ ≈ 0.6 is the floor**, not a target: it is the decision-shaped, chance-corrected agreement a gate
+  needs, and an operator may demand more but never less.
+- **A few dozen items pin κ to a usable band** for a roughly balanced criterion; below that every κ
+  is an interval, not a point. Real calibrations at n=2 and n=4 came back `trusted` under the old
+  rule; `low_n` is now binding rather than advisory.
+- **κ is degenerate under extreme class imbalance.** With 3 failures among 33 pairs, one flipped
+  verdict moves κ by more than the whole margin it is read against, so each human class needs at
+  least ten members. Skewed criteria need low hundreds of items to clear this.
+- **Never calibrated is `unknown`, not `trusted`** — and a **client-claimed κ with no class counts
+  can never be `trusted`**: nobody, the server included, can see what it rests on. A client-claimed
+  record *with* counts can earn trust (the runner's `calibrate` sends them and re-judges the set
+  itself, which the server cannot); its `provenance` says whose arithmetic it is.
+
+`GET /v1/judges/trust` and `GET /v1/calibrations` re-apply the **evidence** half of the rule on read
+(`CalibrationRecord::earned`): a pre-WP7 row stored `trusted` without class counts, or over fewer than
+30 pairs, reads back `untrusted` with its reasons. The stored bar is not re-applied — raising the bar
+must not re-verdict history — but a badge the evidence never supported was never earned.
+
+The runner's own verdict (`lt-runner calibrate`, exit `5` when untrusted) uses the same rule, so a
+golden set of a dozen items now reports `NOT TRUSTED` however well the judge agrees.
+
+### Calibrating from stored verdicts (server-side, WP7)
+
+When the judge's verdicts and the human labels are both already rows — an online scorer's verdicts on
+production events, `score-traces` verdicts on whole traces, and labels on the same events — the
+server can pair them and measure the agreement itself:
+
+```bash
+lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
+  --dimension containment --threshold 0.5 --project myproj [--kind trace] [--dry-run]
+# = POST /v1/calibrations/compute
+#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold? (0.7), kappa_bar? (0.6), dry_run? }
+```
+
+- **Subjects.** A pair is one event id carrying both a verdict by `judge` (`scores.scored_by`) and a
+  label (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a label on the
+  root event pairs with it. The newest verdict and newest label per subject win; older verdicts are
+  counted as `superseded_verdicts`.
+- **Rubric.** `rubric_id` narrows the verdicts (`scores.rubric_id`), names the record, and admits only
+  labels formed under that rubric or under none. Omitted: verdicts of any rubric, recorded as the
+  freeform calibration, paired with rubric-less labels only.
+- **Overall or one dimension.** Overall pairs `value/max` with `label.value`; `dimension` pairs
+  `detail.dimensions[key].value` with `label.dimensions[key].value`. Both sides are binarized at
+  `threshold`. A verdict with no breakdown (every trace verdict written before WP7 — the trace door
+  dropped `detail`) is counted as `verdict_missing_dimension`, never scored 0.
+- **Response.** `{ recorded, trust, trust_reasons[], low_n?, metrics: {n, kappa|null, degenerate?,
+  pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold,
+  kappa_bar}, skips: {...}, scanned: {verdicts, labels}, truncated, calibration? }`. A set whose κ is
+  undefined (no pairs, one class on a side) records nothing and answers `recorded: false`.
+- The record is `provenance: server_computed`, keyed by `(project, rubric_id, judge, dimension)`.
+  `GET /v1/judges/trust?...&dimension=containment` reads it; the overall lookup never does.
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift
 check reads.
@@ -170,8 +237,9 @@ lt judges history --project myproj          # the κ series, newest first
 ```
 
 ```
-GET /v1/judges/trust?project=&rubric_id=&judge=
-→ { "trust": "trusted" | "untrusted" | "unknown", "calibration": { … } | absent }
+GET /v1/judges/trust?project=&rubric_id=&judge=[&dimension=]
+→ { "trust": "trusted" | "untrusted" | "unknown", "reasons": ["code: sentence", …] | absent,
+    "calibration": { … } | absent }
 ```
 
 Three-valued, and **`unknown` is not `untrusted`**: a judge nobody has measured has taken no check,

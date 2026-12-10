@@ -7,7 +7,7 @@
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
-use lighttrack_core::CalibrationRecord;
+use lighttrack_core::{CalibrationEvidence, CalibrationProvenance, CalibrationRecord};
 use lighttrack_store::{Result, StoreError};
 
 use lighttrack_store::codec::decode_event_cursor;
@@ -15,12 +15,12 @@ use lighttrack_store::codec::decode_event_cursor;
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
 
 pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     sqlx::query(&format!(
         "INSERT INTO calibrations ({COLS}) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)"
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)"
     ))
     .bind(c.id.clone())
     .bind(c.project_id.clone())
@@ -36,6 +36,15 @@ pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     .bind(c.kappa_bar)
     .bind(c.trusted)
     .bind(fmt_ts(c.created_at))
+    .bind(c.provenance.as_str())
+    .bind(c.dimension.clone())
+    .bind(
+        c.evidence
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(StoreError::Json)?,
+    )
     .execute(pool)
     .await
     .map_err(|e| match &e {
@@ -47,30 +56,29 @@ pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     Ok(())
 }
 
-/// `rubric_id IS NULL` is matched as `IS NULL`, not `= NULL` — the latter is never true in SQL, so
-/// a freeform calibration would be unfindable and every freeform judge would read as `unknown`.
+/// Exact on rubric and dimension, `NULL` included. `IS NOT DISTINCT FROM` is Postgres's NULL-safe
+/// equality: `= NULL` is never true, so a freeform (or overall) calibration would be unfindable.
 pub(crate) async fn latest(
     pool: &PgPool,
     project: &str,
     rubric_id: Option<&str>,
     judge: &str,
+    dimension: Option<&str>,
 ) -> Result<Option<CalibrationRecord>> {
-    let clause = match rubric_id {
-        Some(_) => "rubric_id = $3",
-        None => "rubric_id IS NULL",
-    };
     let sql = format!(
         "SELECT {COLS} FROM calibrations \
-         WHERE project_id = $1 AND judge = $2 AND {clause} \
+         WHERE project_id = $1 AND judge = $2 AND rubric_id IS NOT DISTINCT FROM $3::text \
+         AND dimension IS NOT DISTINCT FROM $4::text \
          ORDER BY created_at DESC, id DESC LIMIT 1"
     );
-    let mut q = sqlx::query(&sql)
+    let row = sqlx::query(&sql)
         .bind(project.to_string())
-        .bind(judge.to_string());
-    if let Some(r) = rubric_id {
-        q = q.bind(r.to_string());
-    }
-    let row = q.fetch_optional(pool).await.map_err(pgerr)?;
+        .bind(judge.to_string())
+        .bind(rubric_id.map(str::to_string))
+        .bind(dimension.map(str::to_string))
+        .fetch_optional(pool)
+        .await
+        .map_err(pgerr)?;
     row.as_ref().map(from_row).transpose()
 }
 
@@ -133,6 +141,17 @@ fn from_row(row: &PgRow) -> Result<CalibrationRecord> {
         kappa_bar: row.try_get(11).map_err(pgerr)?,
         trusted: row.try_get(12).map_err(pgerr)?,
         created_at: parse_ts(&created_at)?,
+        provenance: CalibrationProvenance::parse(
+            row.try_get::<Option<String>, _>(14)
+                .map_err(pgerr)?
+                .as_deref(),
+        ),
+        dimension: row.try_get(15).map_err(pgerr)?,
+        // An unreadable blob degrades to "never reported" — the weaker claim.
+        evidence: row
+            .try_get::<Option<String>, _>(16)
+            .map_err(pgerr)?
+            .and_then(|j| serde_json::from_str::<CalibrationEvidence>(&j).ok()),
     })
 }
 
@@ -144,7 +163,7 @@ mod tests {
     #[test]
     fn the_select_list_matches_the_positional_reads() {
         let names = select_list_names(COLS);
-        assert_eq!(names.len(), 14);
+        assert_eq!(names.len(), 17);
         assert_eq!(names[0], "id");
         assert_eq!(names[10], "n");
         assert_eq!(names[12], "trusted");

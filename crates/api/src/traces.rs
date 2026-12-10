@@ -4,6 +4,7 @@
 //! - `GET  /v1/traces?project=&limit=`  list recent traces (compact rollups, newest first)
 //! - `GET  /v1/traces/:id`              one trace: totals + span tree + any scores within it
 //! - `POST /v1/traces/:id/score`        record a judge verdict for the whole trace
+//!   (handler in `traces_score.rs`)
 //!
 //! Trace scoring reuses the `scores` table: the verdict is anchored to the trace's root span event
 //! (unless the body names a specific `event_id`), so it links back to the trace through the same
@@ -24,9 +25,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use lighttrack_core::{
-    new_id, LlmEvent, Score, ScoreDetail, Trace, TraceCoverage, TraceRef, TraceSpan,
-};
+use lighttrack_core::{Score, Trace, TraceCoverage, TraceRef};
 use lighttrack_store::{TraceFilter, MAX_TRACE_SPANS};
 
 use crate::error::ApiError;
@@ -182,138 +181,6 @@ pub(crate) async fn get_trace(
     Ok(Json(TraceDetail { trace, scores }))
 }
 
-/// Body for scoring a whole trace — a judge verdict without the trace/project plumbing the caller
-/// shouldn't have to repeat. `event_id` is optional: omit it to anchor the score to the trace's root
-/// span (the whole-request judgment), or set it to attach the verdict to a specific call.
-#[derive(Deserialize)]
-pub(crate) struct TraceScoreBody {
-    rubric: String,
-    value: f64,
-    #[serde(default = "one")]
-    max: f64,
-    #[serde(default)]
-    pass: Option<bool>,
-    #[serde(default)]
-    reasoning: Option<String>,
-    scored_by: String,
-    #[serde(default)]
-    cost_usd: Option<f64>,
-    #[serde(default)]
-    event_id: Option<String>,
-}
-
-fn one() -> f64 {
-    1.0
-}
-
-/// Record a score for a whole trace. The verdict anchors to the named `event_id`, or the trace's
-/// root span when none is given.
-pub(crate) async fn score_trace(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<TraceRef>,
-    Json(body): Json<TraceScoreBody>,
-) -> Result<Json<Score>, ApiError> {
-    let p = authenticate(&st, &headers).await?;
-    // Reads the trace, then writes a verdict about it — so both capabilities, and the same
-    // `Ingest` the sibling `POST /v1/scores` door requires (a verdict is a recorded observation,
-    // not a configuration change).
-    crate::auth_scopes::ensure_scope(&p, lighttrack_core::Scope::Ingest)?;
-    let scope = resolve_read_project(&p, None)?;
-    let trace = load_trace(&st, scope, id.as_str()).await?;
-
-    // Every span, not only the roots: `trace.spans` is a forest whose inner calls sit in
-    // `children`. Walking the top level alone meant a per-call verdict on a nested span never
-    // found its event, and a whole-trace verdict's evidence count covered the root spans only.
-    let events = all_events(&trace.spans);
-    if let Some(anchor) = body.event_id.as_deref() {
-        // The anchor must be one of this trace's own spans: an id from elsewhere (another trace,
-        // another project) used to be stored as the verdict's event_id unchecked.
-        if !events.iter().any(|e| e.id == anchor) {
-            return Err(ApiError::bad_request(format!(
-                "event_id {anchor:?} is not a span of trace '{id}'"
-            )));
-        }
-    }
-    // Anchor to the requested call, else the trace's entry-point span.
-    let event_id = body
-        .event_id
-        .or_else(|| trace.root_event_id().map(str::to_string));
-    // A verdict anchored to the root is a judgment of the *whole trace*, so it records what it
-    // judged: the trace has no end marker, and without this receipt a span landing a second later
-    // silently widens the trace while the verdict stays put. A verdict pinned to a specific inner
-    // call is a per-call score — whole-trace coverage would misdescribe it, so it gets none.
-    // How mangled the judged evidence was. The judge reads the *stored* text, so a scrub that
-    // rewrote a payload changed what was judged — a per-call verdict reports its own event's spans,
-    // a whole-trace verdict the sum across the spans it covers. `None` (rather than 0) when no
-    // covered event carried a stamp: "we do not know" is a weaker claim than "nothing was rewritten"
-    // and must not be dressed up as it.
-    let judged: Vec<&LlmEvent> = match event_id.as_deref() {
-        Some(anchor) if Some(anchor) != trace.root_event_id() => {
-            events.iter().copied().filter(|e| e.id == anchor).collect()
-        }
-        _ => events.clone(),
-    };
-    let evidence_redacted_spans = judged
-        .iter()
-        .filter_map(|e| e.redaction())
-        .map(|r| r.spans)
-        .reduce(|a, b| a.saturating_add(b));
-    let whole_trace = event_id.is_some() && event_id.as_deref() == trace.root_event_id();
-    let detail = (whole_trace || evidence_redacted_spans.is_some()).then(|| ScoreDetail {
-        coverage: whole_trace.then(|| trace.coverage()),
-        evidence_redacted_spans,
-        ..Default::default()
-    });
-    let score = Score {
-        id: new_id(),
-        project_id: trace.project_id.clone(),
-        event_id,
-        rubric: body.rubric,
-        // A verdict on a whole trace is a trace verdict; one pinned to an inner call is a
-        // per-call score against whatever rubric the caller names, which is freeform here.
-        rubric_id: None,
-        kind: if whole_trace {
-            lighttrack_core::ScoreKind::Trace
-        } else {
-            lighttrack_core::ScoreKind::Freeform
-        },
-        value: body.value,
-        max: body.max,
-        pass: body.pass,
-        reasoning: body.reasoning,
-        detail,
-        // A trace score is an ad-hoc human/API verdict, not a benchmark case.
-        run_id: None,
-        case_index: None,
-        scored_by: body.scored_by,
-        cost_usd: body.cost_usd,
-        created_at: Utc::now(),
-    };
-
-    // The same numeric contract POST /v1/scores enforces: a NaN or an over-max value must not
-    // reach the alert window and the averages through this door either.
-    crate::scores::validate_verdict(&score)?;
-    let store = st.store.clone();
-    let to_insert = score.clone();
-    spawn_db(move || store.insert_score(&to_insert)).await?;
-    st.alerts.record_score(&score);
-    Ok(Json(score))
-}
-
-/// Every event in a span forest, depth-first — roots and their nested calls alike.
-fn all_events(spans: &[TraceSpan]) -> Vec<&LlmEvent> {
-    fn walk<'a>(spans: &'a [TraceSpan], out: &mut Vec<&'a LlmEvent>) {
-        for s in spans {
-            out.push(&s.event);
-            walk(&s.children, out);
-        }
-    }
-    let mut out = Vec::new();
-    walk(spans, &mut out);
-    out
-}
-
 /// Fetch a trace by id **within `scope`**, mapping an unknown trace to 404.
 ///
 /// A `trace_id` is caller-supplied, so isolation is enforced by the query's project filter rather
@@ -321,7 +188,11 @@ fn all_events(spans: &[TraceSpan]) -> Vec<&LlmEvent> {
 /// (accidentally or otherwise) each see only their own spans. Consequently another project's trace
 /// reads as 404 (not 403) — it is invisible, which also removes the existence oracle. `scope` is
 /// `None` only for admin/dev, whose deliberate cross-project view is preserved.
-async fn load_trace(st: &AppState, scope: Option<String>, id: &str) -> Result<Trace, ApiError> {
+pub(crate) async fn load_trace(
+    st: &AppState,
+    scope: Option<String>,
+    id: &str,
+) -> Result<Trace, ApiError> {
     let store = st.store.clone();
     let tid = id.to_string();
     spawn_db(move || store.get_trace(scope.as_deref().into(), &tid, MAX_TRACE_SPANS))

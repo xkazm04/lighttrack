@@ -10,10 +10,10 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 139 |
-| Distinct `/v1` routes | 108 |
+| Endpoints (method × path) | 140 |
+| Distinct `/v1` routes | 109 |
 | MCP tools | 72 (50 read, 22 write) |
-| CLI verbs | 98 |
+| CLI verbs | 99 |
 | Endpoints with a Markdown renderer | 46 |
 | Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 6 |
@@ -70,6 +70,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/labels` | `manage` | `record_label` | `lt labels add` |  |
 | GET | `/v1/labels` | `read` | `list_labels` | `lt labels list` | `list_labels` |
 | POST | `/v1/calibrations` | `manage` |  | `lt judges calibrate` |  |
+| POST | `/v1/calibrations/compute` | `manage` |  | `lt judges calibrate` |  |
 | GET | `/v1/calibrations` | `read` | `list_calibrations` | `lt judges history` | `list_calibrations` |
 | GET | `/v1/judges/trust` | `read` | `get_judge_trust` | `lt judges trust` | `get_judge_trust` |
 | POST | `/v1/projects/{id}/rubrics` | admin | `create_rubric` | `lt rubrics create` |  |
@@ -170,8 +171,8 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 
 ## Response types
 
-65 of 139 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 73 build their body with
+65 of 140 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 74 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

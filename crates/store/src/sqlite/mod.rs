@@ -1232,9 +1232,10 @@ impl Store for SqliteStore {
         project: &str,
         rubric_id: Option<&str>,
         judge: &str,
+        dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         self.read_op(DbOp::ScoresRead, |c| {
-            calibrations::latest(c, project, rubric_id, judge)
+            calibrations::latest(c, project, rubric_id, judge, dimension)
         })
     }
     fn list_calibrations(

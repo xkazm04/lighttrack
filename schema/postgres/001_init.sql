@@ -570,6 +570,9 @@ ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS stale_reclaims BIGINT NOT NULL 
 ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS lease_fence TEXT;
 ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS progress TEXT;
 ALTER TABLE alert_channels ADD COLUMN IF NOT EXISTS prev_secret_expires_at TEXT;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS provenance TEXT;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS dimension TEXT;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evidence TEXT;
 
 -- 3. Migrations no declarative form expresses.
 

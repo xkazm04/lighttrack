@@ -36,8 +36,8 @@ pub(crate) struct Verdict {
     pub reasoning: String,
     pub scored_by: String,
     pub cost_usd: Option<f64>,
-    /// Per-dimension provenance (D11). Posted by the event/ad-hoc scorers; the trace door stamps its
-    /// own coverage instead, so `score-traces` does not send it.
+    /// Per-dimension provenance (D11). Posted by every scorer, `score-traces` included: the trace
+    /// door keeps the dimensions and stamps its own coverage over them.
     pub detail: ScoreDetail,
 }
 

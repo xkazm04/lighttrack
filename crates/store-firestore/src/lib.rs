@@ -649,8 +649,9 @@ impl Store for FirestoreStore {
         project: &str,
         rubric_id: Option<&str>,
         judge: &str,
+        dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
-        labels::latest_calibration(&self.rest, project, rubric_id, judge)
+        labels::latest_calibration(&self.rest, project, rubric_id, judge, dimension)
     }
     fn list_calibrations(
         &self,

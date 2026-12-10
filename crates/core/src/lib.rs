@@ -14,7 +14,9 @@ pub mod alias_table;
 pub mod bench_target;
 pub mod benchmark_matrix;
 pub mod calibration;
+pub mod calibration_pairs;
 pub mod calibration_record;
+pub mod calibration_trust;
 pub mod case_limits;
 pub mod collective;
 pub mod customer;
@@ -78,8 +80,12 @@ pub use bench_target::{
 };
 pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
 pub use calibration::{agreement, degenerate_reason, Agreement, CalibrationItem};
+pub use calibration_pairs::{pair as pair_for_calibration, PairSkips, PairSpec, Paired};
 pub use calibration_record::{
     certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
+};
+pub use calibration_trust::{
+    trust_blockers, CalibrationEvidence, CalibrationProvenance, MIN_CLASS_N, MIN_TRUST_N,
 };
 pub use case_limits::{CaseLimits, LimitCheck};
 pub use collective::{

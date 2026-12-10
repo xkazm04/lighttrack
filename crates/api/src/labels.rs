@@ -86,7 +86,7 @@ pub(crate) async fn create_label(
 /// `manage` rather than `ingest`: a label is a *configuration* of what "good" means for this
 /// project, not traffic. An ingest key that could quietly move ground truth would let the thing
 /// being measured edit the measurement.
-fn write_project(p: &Principal, body_project: Option<&str>) -> Result<String, ApiError> {
+pub(crate) fn write_project(p: &Principal, body_project: Option<&str>) -> Result<String, ApiError> {
     match p {
         Principal::Project { project_id, .. } => {
             ensure_scope(p, Scope::Manage)?;
@@ -168,6 +168,9 @@ pub(crate) async fn list_calibrations(
         store.list_calibrations(project.as_deref().into(), limit, cursor.as_deref())
     })
     .await?;
+    // The stored badge as today's evidence rule reads it: a pre-WP7 row that never reported its
+    // class balance does not keep a `trusted` it would not earn now.
+    let rows: Vec<CalibrationRecord> = rows.into_iter().map(CalibrationRecord::earned).collect();
     let next = rows.last().map(|c| {
         lighttrack_store::codec::encode_event_cursor(
             &lighttrack_store::codec::fmt_ts(c.created_at),
@@ -222,8 +225,19 @@ pub(crate) async fn create_calibration(
     if let Some(why) = rec.refusal() {
         return Err(ApiError::bad_request(why));
     }
-    // A client-sent `trusted` is ignored and recomputed from the record's own kappa and bar: a
-    // `manage` key can record a measurement, not declare a verdict.
+    // A posted kappa is a claim: the server never saw the pairs. Whatever provenance or evidence
+    // the body carried is replaced — the class counts it sent (if any) become the evidence, marked
+    // client-claimed, and without them the record can never be trusted.
+    rec.provenance = lighttrack_core::CalibrationProvenance::ClientClaimed;
+    rec.evidence = match (human_pass, judge_pass) {
+        (Some(h), Some(j)) => Some(lighttrack_core::CalibrationEvidence::from_counts(
+            rec.n, h, j,
+        )),
+        _ => None,
+    };
+    rec.dimension = rec.dimension.take().filter(|d| !d.trim().is_empty());
+    // A client-sent `trusted` is ignored and recomputed under the full rule (bar, n, class
+    // balance): a `manage` key can record a measurement, not declare a verdict.
     rec.recompute_trusted();
     if rec.id.is_empty() {
         rec.id = new_id();
@@ -231,10 +245,16 @@ pub(crate) async fn create_calibration(
     let store = st.store.clone();
     let rec2 = rec.clone();
     spawn_db(move || store.insert_calibration(&rec2)).await?;
-    let low_n = rec.low_n();
-    let mut out = serde_json::to_value(&rec).map_err(|e| ApiError::bad_request(e.to_string()))?;
-    out["low_n"] = json!(low_n);
-    Ok(Json(out))
+    Ok(Json(calibration_response(&rec)?))
+}
+
+/// A stored record as the write doors answer it: the record, `low_n`, and `trust_reasons` (the
+/// `code: sentence` blockers, empty when trusted).
+pub(crate) fn calibration_response(rec: &CalibrationRecord) -> Result<Value, ApiError> {
+    let mut out = serde_json::to_value(rec).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    out["low_n"] = json!(rec.low_n());
+    out["trust_reasons"] = json!(rec.trust_reasons());
+    Ok(out)
 }
 
 #[cfg(test)]

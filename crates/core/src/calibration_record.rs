@@ -50,44 +50,29 @@ pub struct CalibrationRecord {
     /// The bar `kappa` was compared against, stored beside it: raising the bar later must not
     /// silently re-verdict history.
     pub kappa_bar: f64,
-    /// `kappa >= kappa_bar` at the time of measurement.
+    /// The full trust rule ([`trust_blockers`] empty) at the time of measurement, computed by the
+    /// server. Reads re-apply the evidence half of the rule, so a pre-WP7 row cannot keep a badge
+    /// it would not earn today (see [`CalibrationRecord::earned`]).
     pub trusted: bool,
+    /// Who computed the metrics. A client can never send `server_computed`: the API overwrites it.
+    #[serde(default)]
+    pub provenance: CalibrationProvenance,
+    /// The rubric dimension measured (`containment`), or `None` for the overall verdict. Part of the
+    /// lookup key: a dimension's trust never answers for the overall verdict, nor the reverse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<String>,
+    /// The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7
+    /// row whose client sent no counts) — such a record cannot be trusted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<CalibrationEvidence>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
 
-/// Below this many pairs a record is stored but flagged [`CalibrationRecord::low_n`]. Advisory, not
-/// a refusal: no document in this repo defends a hard minimum (D15's own caveat is "n=12, and
-/// ours"), and 30 is only the usual rule-of-thumb floor for a κ worth reading. The hard floor is
-/// [`MIN_CALIBRATION_N`].
-pub const LOW_N_ADVISORY: u32 = 30;
-
-/// A calibration of zero pairs measured nothing and is refused: it would otherwise be stored as
-/// κ=0 / untrusted and become the next cycle's drift baseline.
-pub const MIN_CALIBRATION_N: u32 = 1;
-
-/// The lowest κ bar the server will certify trust against. `kappa_bar` travels on the record because
-/// an operator may demand MORE agreement than the default; it may not demand less, or a `manage` key
-/// could declare trust by sending `kappa_bar: 0`. This is the runner's documented default
-/// (`--kappa-bar 0.6`, docs/CALIBRATION.md) — the bar every shipped trust verdict was measured against.
-pub const KAPPA_BAR_FLOOR: f64 = 0.6;
-
-/// The bar actually applied for a caller-supplied `kappa_bar`: the caller may raise it, never lower
-/// it below [`KAPPA_BAR_FLOOR`]. Runner and server both go through this, so they cannot disagree.
-pub fn effective_bar(kappa_bar: f64) -> f64 {
-    kappa_bar.max(KAPPA_BAR_FLOOR)
-}
-
-/// The one trust rule: a *defined* κ over at least [`MIN_CALIBRATION_N`] pairs that clears
-/// [`effective_bar`]. An undefined κ (`None`) certifies nothing.
-///
-/// No minimum n above 1 is declared: docs/CALIBRATION.md says outright that no document defends a
-/// hard floor (30 is a rule of thumb, D15's own set is n=12), so inventing one would be a number
-/// with no measurement behind it. What makes a tiny set unable to certify is that it cannot yield
-/// a defined κ (n=1, or any one-class set) plus the `low_n` disclosure on everything under 30.
-pub fn certifies(n: u32, kappa: Option<f64>, kappa_bar: f64) -> bool {
-    n >= MIN_CALIBRATION_N && kappa.is_some_and(|k| k >= effective_bar(kappa_bar))
-}
+pub use crate::calibration_trust::{
+    certifies, effective_bar, trust_blockers, CalibrationEvidence, CalibrationProvenance,
+    KAPPA_BAR_FLOOR, LOW_N_ADVISORY, MIN_CALIBRATION_N, MIN_CLASS_N, MIN_TRUST_N,
+};
 
 impl CalibrationRecord {
     /// Why this record cannot be stored, or `None`. Refuses a measurement of nothing, non-finite
@@ -116,14 +101,33 @@ impl CalibrationRecord {
         None
     }
 
-    /// Overwrite `trusted` with what the record's own numbers say (`kappa >= kappa_bar`, where the bar
-    /// is never below [`KAPPA_BAR_FLOOR`]). The server
-    /// calls this on every inbound record: a caller-declared verdict is never believed.
+    /// Overwrite `trusted` with what the record's own numbers say under the full rule
+    /// ([`trust_blockers`]). The server calls this on every inbound record: a caller-declared
+    /// verdict is never believed.
     pub fn recompute_trusted(&mut self) {
-        self.trusted = certifies(self.n, Some(self.kappa), self.kappa_bar);
+        self.trusted = self.trust_reasons().is_empty();
     }
 
-    /// Whether the verdict rests on fewer than [`LOW_N_ADVISORY`] pairs.
+    /// Why this record does not earn trust under today's rule — empty when it does.
+    pub fn trust_reasons(&self) -> Vec<String> {
+        trust_blockers(
+            self.n,
+            Some(self.kappa),
+            self.kappa_bar,
+            self.evidence.as_ref(),
+        )
+    }
+
+    /// The record as a reader should see it: `trusted` only if it was trusted when measured AND it
+    /// still earns trust under the current evidence rule. The stored bar is not re-applied (raising
+    /// the bar must not re-verdict history), but a record that never showed its class balance or
+    /// rests on too few pairs never wore an earned badge in the first place.
+    pub fn earned(mut self) -> Self {
+        self.trusted = self.trusted && self.trust_reasons().is_empty();
+        self
+    }
+
+    /// Whether the verdict rests on fewer than [`MIN_TRUST_N`] pairs (binding since WP7).
     pub fn low_n(&self) -> bool {
         self.n < LOW_N_ADVISORY
     }
@@ -152,6 +156,14 @@ impl CalibrationRecord {
             n: a.n as u32,
             kappa_bar: a.kappa_bar,
             trusted: a.trusted,
+            provenance: CalibrationProvenance::ClientClaimed,
+            dimension: None,
+            evidence: Some(CalibrationEvidence {
+                threshold: Some(a.threshold),
+                agreement: Some(a.agreement_rate),
+                bias: Some(a.bias),
+                ..CalibrationEvidence::from_counts(a.n as u32, a.human_pass, a.judge_pass)
+            }),
             created_at: Utc::now(),
         })
     }
@@ -204,18 +216,41 @@ impl JudgeTrust {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JudgeTrustVerdict {
     pub trust: JudgeTrust,
+    /// Why the verdict is not `trusted`, as `code: sentence` strings (see [`trust_blockers`]).
+    /// Omitted when trusted or unknown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calibration: Option<CalibrationRecord>,
 }
 
 impl JudgeTrustVerdict {
     /// The verdict a `latest_calibration` lookup implies. `None` ⇒ [`JudgeTrust::Unknown`].
+    /// The record is passed through [`CalibrationRecord::earned`] first, so a stored badge the
+    /// current evidence rule does not support reads as `untrusted` with its reasons.
     pub fn from_record(record: Option<CalibrationRecord>) -> Self {
+        let record = record.map(CalibrationRecord::earned);
+        let reasons = match &record {
+            Some(r) if !r.trusted => {
+                let why = r.trust_reasons();
+                if why.is_empty() {
+                    // Trusted by today's rule but not when measured: the stored verdict stands.
+                    vec![
+                        "kappa_below_bar: the measurement did not clear its bar when it was taken"
+                            .into(),
+                    ]
+                } else {
+                    why
+                }
+            }
+            _ => Vec::new(),
+        };
         Self {
             trust: record
                 .as_ref()
                 .map(CalibrationRecord::trust)
                 .unwrap_or_default(),
+            reasons,
             calibration: record,
         }
     }
@@ -223,106 +258,12 @@ impl JudgeTrustVerdict {
     pub fn unknown() -> Self {
         Self {
             trust: JudgeTrust::Unknown,
+            reasons: Vec::new(),
             calibration: None,
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::calibration::agreement;
-
-    fn record(kappa_bar: f64) -> CalibrationRecord {
-        let a = agreement(&[(0.9, 0.9), (0.2, 0.2), (0.8, 0.8)], 0.7, kappa_bar);
-        CalibrationRecord::from_agreement("p", "anthropic/claude-haiku-4-5", Some("rb1"), &a)
-            .expect("mixed set has a defined kappa")
-    }
-
-    #[test]
-    fn an_undefined_kappa_has_no_record() {
-        let a = agreement(&[(0.9, 0.9), (0.8, 0.8)], 0.7, 0.6);
-        assert!(CalibrationRecord::from_agreement("p", "j", None, &a).is_none());
-    }
-
-    #[test]
-    fn a_kappa_outside_unit_range_is_refused() {
-        let mut r = record(0.6);
-        r.kappa = -1.0;
-        assert!(
-            r.refusal().is_none(),
-            "a worse-than-chance judge is a valid record"
-        );
-        r.kappa = 1.5;
-        assert!(r.refusal().is_some());
-        r.kappa = -1.5;
-        assert!(r.refusal().is_some());
-    }
-
-    #[test]
-    fn a_record_carries_the_bar_it_was_judged_against() {
-        let r = record(0.6);
-        assert!(r.trusted);
-        assert_eq!(r.kappa_bar, 0.6);
-        assert_eq!(r.n, 3);
-        assert_eq!(r.trust(), JudgeTrust::Trusted);
-        // A bar nothing can clear flips the verdict, and the record says which bar it used — so
-        // raising the bar later cannot silently re-verdict a stored measurement.
-        let strict = record(1.5);
-        assert!(!strict.trusted);
-        assert_eq!(strict.trust(), JudgeTrust::Untrusted);
-    }
-
-    /// The distinction the whole type exists for: no measurement is not a failed measurement.
-    #[test]
-    fn absence_is_unknown_and_never_untrusted() {
-        let v = JudgeTrustVerdict::from_record(None);
-        assert_eq!(v.trust, JudgeTrust::Unknown);
-        assert!(v.calibration.is_none());
-        assert_ne!(v.trust, JudgeTrust::Untrusted);
-        // …but a policy that demands trust blocks on both, which is the other half of the rule.
-        assert!(JudgeTrust::Unknown.blocks_under_policy());
-        assert!(JudgeTrust::Untrusted.blocks_under_policy());
-        assert!(!JudgeTrust::Trusted.blocks_under_policy());
-    }
-
-    #[test]
-    fn a_caller_cannot_lower_the_bar_to_declare_trust() {
-        let mut r = record(0.0);
-        r.kappa = 0.2;
-        r.recompute_trusted();
-        assert!(!r.trusted, "kappa_bar 0 must not certify a kappa of 0.2");
-        let mut strict = record(0.8);
-        strict.kappa = 0.7;
-        strict.recompute_trusted();
-        assert!(!strict.trusted, "a stricter caller bar is honoured");
-    }
-
-    #[test]
-    fn trust_is_recomputed_and_nothing_is_refused_wrongly() {
-        let mut r = record(0.6);
-        r.kappa = 0.2;
-        r.trusted = true; // a lying caller
-        r.recompute_trusted();
-        assert!(!r.trusted);
-        r.kappa = 0.6; // inclusive, like Agreement
-        r.recompute_trusted();
-        assert!(r.trusted);
-        assert!(r.refusal().is_none());
-        assert!(r.low_n());
-        r.n = 0;
-        assert!(r.refusal().is_some());
-        r.recompute_trusted();
-        assert!(!r.trusted);
-        r.n = 3;
-        r.kappa = f64::NAN;
-        assert!(r.refusal().is_some());
-    }
-
-    #[test]
-    fn a_verdict_carries_the_record_that_decided_it() {
-        let v = JudgeTrustVerdict::from_record(Some(record(0.6)));
-        assert_eq!(v.trust, JudgeTrust::Trusted);
-        assert_eq!(v.calibration.expect("record travels with verdict").n, 3);
-    }
-}
+#[path = "calibration_record_tests.rs"]
+mod tests;

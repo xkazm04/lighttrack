@@ -1024,9 +1024,11 @@ impl Store for PgStore {
         project: &str,
         rubric_id: Option<&str>,
         judge: &str,
+        dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
-        self.rt
-            .block_on(calibrations::latest(&self.pool, project, rubric_id, judge))
+        self.rt.block_on(calibrations::latest(
+            &self.pool, project, rubric_id, judge, dimension,
+        ))
     }
     fn list_calibrations(
         &self,

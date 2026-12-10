@@ -154,6 +154,19 @@ pub(super) fn list_filtered(
         }
         args.push(Box::new(k.clone()));
     }
+    if let Some(j) = &filter.scored_by {
+        conds.push("scored_by = ?".into());
+        args.push(Box::new(j.clone()));
+    }
+    if let Some(d) = &filter.dimension {
+        // `json_valid` first: an unreadable blob from another writer must not fail the listing.
+        conds.push(
+            "(detail IS NOT NULL AND json_valid(detail) AND EXISTS (SELECT 1 FROM \
+             json_each(detail, '$.dimensions') WHERE json_extract(value, '$.key') = ?))"
+                .into(),
+        );
+        args.push(Box::new(d.clone()));
+    }
     let where_clause = if conds.is_empty() {
         String::new()
     } else {

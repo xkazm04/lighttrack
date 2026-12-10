@@ -172,29 +172,34 @@ fn label() -> Value {
     }))
 }
 
-/// One judge-human calibration. `agreement` is the number a drift check reads; `n` is why it may or
-/// may not be believed.
+/// One judge-human calibration. `kappa` is the number a drift check reads; `n`, `evidence` (the
+/// class balance) and `provenance` are why it may or may not be believed.
 fn calibration() -> Value {
     obj(json!({
         "id": {"type":"string"}, "project_id": {"type":"string"},
         "judge": {"type":"string"}, "rubric_id": {"type":["string","null"]},
-        "agreement": {"type":"number"}, "n": {"type":"integer"},
+        "dimension": {"type":["string","null"],"description":"the rubric dimension measured; absent = the overall verdict"},
+        "kappa": {"type":"number"}, "n": {"type":"integer"}, "kappa_bar": {"type":"number"},
+        "trusted": {"type":"boolean"},
+        "provenance": {"type":"string","enum":["client_claimed","server_computed"]},
+        "evidence": {"type":["object","null"],"description":"human/judge pass and fail counts, threshold, agreement, bias"},
         "created_at": {"type":"string"}
     }))
 }
 
 /// `unknown` is not `untrusted`: a judge nobody has measured has taken no check, not failed one.
-/// The verdict is the field an agent branches on, so it is required.
+/// The verdict is the field an agent branches on, so it is required. (This schema used to describe
+/// a `verdict` field the API never sent; it now matches `JudgeTrustVerdict`.)
 fn judge_trust_resp() -> Value {
     json!({
         "type": "object",
-        "required": ["verdict"],
+        "required": ["trust"],
         "additionalProperties": true,
         "properties": {
-            "verdict": {"type":"string","enum":["trusted","untrusted","unknown"]},
-            "judge": {"type":"string"}, "rubric_id": {"type":["string","null"]},
-            "agreement": {"type":["number","null"]}, "n": {"type":["integer","null"]},
-            "calibrated_at": {"type":["string","null"]}
+            "trust": {"type":"string","enum":["trusted","untrusted","unknown"]},
+            "reasons": {"type":"array","items":{"type":"string"},
+                        "description":"`code: sentence` blockers: kappa_below_bar, insufficient_n, insufficient_class, no_class_counts"},
+            "calibration": calibration()
         }
     })
 }

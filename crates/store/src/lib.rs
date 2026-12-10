@@ -195,13 +195,21 @@ pub struct ScoreFilter {
     /// The rubric a verdict was judged against — the join the free-text label could never be.
     pub rubric_id: Option<String>,
     pub kind: Option<String>,
+    /// Only verdicts by this judge (`scored_by`, exact) — what a server-side calibration pairs.
+    pub scored_by: Option<String>,
+    /// Only verdicts whose `detail.dimensions` carries this key (WP7). A verdict with no breakdown
+    /// (a legacy row) never matches.
+    pub dimension: Option<String>,
 }
 
 impl ScoreFilter {
     /// Whether this filter asks for anything at all. A backend can answer an empty filter with its
     /// plain listing, which is why the unfiltered path stays on `list_scores`.
     pub fn is_empty(&self) -> bool {
-        self.rubric_id.is_none() && self.kind.is_none()
+        self.rubric_id.is_none()
+            && self.kind.is_none()
+            && self.scored_by.is_none()
+            && self.dimension.is_none()
     }
 }
 
@@ -2219,11 +2227,15 @@ pub trait Store: Send + Sync {
     /// and a gate that borrowed one rubric's kappa for another would be exactly the uncalibrated
     /// gate wearing a trusted badge. The same rule makes a *new rubric version* (M9 mints a new id)
     /// start at [`lighttrack_core::JudgeTrust::Unknown`], which is the intended behaviour.
+    ///
+    /// `dimension` is exact the same way (`None` = the overall verdict only): a judge trusted on
+    /// one rubric dimension is not thereby trusted on the overall verdict, nor the reverse.
     fn latest_calibration(
         &self,
         _project: &str,
         _rubric_id: Option<&str>,
         _judge: &str,
+        _dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         Err(StoreError::Unsupported("the calibration ledger"))
     }
