@@ -117,11 +117,78 @@ fn a_published_line_names_the_phase_its_age_and_its_renewal() {
     assert!(delivering.contains("http"), "{delivering}");
 }
 
-/// CASE 2 + CASE 6 — a phase CHANGE is published within one throttle window, not at the next
-/// renewal; and whatever was published last names the phase the run was in, which is exactly what
-/// an operator reads from storage alone when the device died there.
+/// How long a pump test waits for a line before calling it missing. Far longer than any window the
+/// pump tests use and far shorter than the window that proves "at once" — so the pump thread being
+/// descheduled on a loaded machine (a parallel gate run) costs wall time, never a verdict. The
+/// earlier fixed 10-15ms sleeps failed 86 of 160 runs with every core busy.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// Poll until the sink holds a line satisfying `done`, or [`PATIENCE`] runs out; returns what it
+/// holds either way, for the caller's assertion to name.
+fn wait_for(rec: &Recorder, done: impl Fn(&[String]) -> bool) -> Vec<String> {
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let lines = rec.lines();
+        if done(&lines) || Instant::now() >= deadline {
+            return lines;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// CASE 2a — the first phase publishes AT ONCE, not after a window. The window is a minute, so a
+/// line inside [`PATIENCE`] can only have come from the immediate publish — a claim about ordering
+/// that no amount of scheduler delay can fake or break.
 #[test]
-fn a_phase_change_is_published_within_one_window_and_the_last_line_names_the_phase() {
+fn the_first_phase_publishes_at_once_not_after_a_window() {
+    let rec = Recorder::new();
+    let (px, rx) = channel();
+    let renewals = AtomicU32::new(0);
+
+    std::thread::scope(|s| {
+        s.spawn(|| pump(&rec, rx, Duration::from_secs(60), &renewals, "cloud"));
+        px.emit(resolving());
+        let early = wait_for(&rec, |l| !l.is_empty());
+        assert_eq!(
+            early.len(),
+            1,
+            "the first phase publishes at once, not after a window: {early:?}"
+        );
+        assert!(early[0].contains("ns/reprice-summary"), "{early:?}");
+        drop(px);
+    });
+}
+
+/// CASE 2b — a phase change mid-window waits only for the window's REMAINDER: the pump sleeps on
+/// `Throttle::wait`, so this pure arithmetic is the "within one window, not one renewal later"
+/// guarantee, pinned without a clock.
+#[test]
+fn a_phase_change_waits_only_for_the_rest_of_the_window() {
+    let window = Duration::from_secs(15);
+    let mut throttle = Throttle::new(window);
+    assert_eq!(
+        throttle.wait(Duration::ZERO),
+        window,
+        "nothing published yet"
+    );
+    assert!(throttle.due(Duration::from_secs(2)));
+    assert_eq!(
+        throttle.wait(Duration::from_secs(6)),
+        Duration::from_secs(11),
+        "4s into a 15s window, the next publish is 11s away"
+    );
+    assert_eq!(
+        throttle.wait(Duration::from_secs(40)),
+        Duration::ZERO,
+        "an overdue window opens now"
+    );
+}
+
+/// CASE 2c + CASE 6 — through the real pump, a phase change is published, and whatever was
+/// published last names the phase the run was in, which is exactly what an operator reads from
+/// storage alone when the device died there.
+#[test]
+fn a_phase_change_is_published_and_the_last_line_names_the_phase() {
     let rec = Recorder::new();
     let (px, rx) = channel();
     let window = Duration::from_millis(40);
@@ -130,21 +197,14 @@ fn a_phase_change_is_published_within_one_window_and_the_last_line_names_the_pha
     std::thread::scope(|s| {
         s.spawn(|| pump(&rec, rx, window, &renewals, "cloud"));
         px.emit(resolving());
-        std::thread::sleep(Duration::from_millis(15));
-        let early = rec.lines();
-        assert_eq!(
-            early.len(),
-            1,
-            "the first phase publishes at once, not after a window: {early:?}"
-        );
+        let early = wait_for(&rec, |l| !l.is_empty());
         assert!(early[0].contains("ns/reprice-summary"), "{early:?}");
 
         px.emit(spawned());
-        std::thread::sleep(window * 3);
-        let later = rec.lines();
+        let later = wait_for(&rec, |l| l.last().is_some_and(|x| x.contains("sales-repo")));
         assert!(
             later.len() >= 2,
-            "a phase change must publish within one window: {later:?}"
+            "a phase change must be published: {later:?}"
         );
         assert!(
             later.last().expect("a line").contains("sales-repo"),
@@ -194,9 +254,9 @@ fn a_refused_publish_is_swallowed_and_the_pump_keeps_going() {
     std::thread::scope(|s| {
         s.spawn(|| pump(&rec, rx, window, &renewals, "cloud"));
         px.emit(resolving());
-        std::thread::sleep(Duration::from_millis(10));
+        wait_for(&rec, |l| !l.is_empty());
         px.emit(spawned());
-        std::thread::sleep(window * 4);
+        wait_for(&rec, |l| l.len() >= 2);
         drop(px);
     });
 
