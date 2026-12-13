@@ -1,0 +1,13 @@
+# A zero-cost LightTrack eval gate: one HTTP target (examples/eval-gate/service.py), two
+# deterministic checks, no judge model and no API key. Paths are relative to this file.
+name: support-router
+project: ci
+rubric:
+  threshold: 1.0
+  dimensions:
+    - { key: valid_json, kind: json_valid, weight: 1 }
+    - { key: queue, kind: exact, weight: 1, check: { path: /answer } }
+targets:
+  - label: support-router
+    http: http://127.0.0.1:8765/answer
+cases_file: cases.jsonl

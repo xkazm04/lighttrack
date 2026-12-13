@@ -1,0 +1,119 @@
+name: "LightTrack eval gate"
+description: >-
+  Gate a pull request on an LLM quality benchmark: run a LightTrack spec, compare it to a
+  committed baseline with a paired test, and post the verdict as one sticky PR comment.
+author: "xkazm04"
+branding:
+  icon: "check-circle"
+  color: "green"
+
+# Provider credentials are deliberately NOT inputs: pass them as `env:` on the step
+# (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, LIGHTTRACK_HTTP_TARGET_SECRET, ...) and they
+# reach lt-runner unchanged. A spec whose rubric is all deterministic checks needs none.
+inputs:
+  spec:
+    description: "Path to the LightTrack benchmark spec (YAML)."
+    required: true
+  baseline:
+    description: >-
+      Path to the committed baseline file (lighttrack-baseline/1). A missing file is noted and the
+      run continues; without a baseline the verdict cannot be a paired pass.
+    required: false
+    default: ".lighttrack/baseline.json"
+  server:
+    description: >-
+      Base URL of a LightTrack API to run against. Empty (default) boots an ephemeral loopback API
+      for this job only.
+    required: false
+    default: ""
+  key:
+    description: "API key for `server` (ignored for the ephemeral API)."
+    required: false
+    default: ""
+  version:
+    description: >-
+      LightTrack release tag to install. Default: the tag this action is referenced at (`@v0.0.8`),
+      else the latest release.
+    required: false
+    default: ""
+  bin-dir:
+    description: "Use already-built LightTrack binaries from this directory instead of downloading."
+    required: false
+    default: ""
+  judge:
+    description: "Judge model override `[provider/]model` (only used by llm/grounding dimensions)."
+    required: false
+    default: ""
+  on-unverified:
+    description: "`warn` (default): an unverified verdict is a warning. `fail`: it fails the job."
+    required: false
+    default: "warn"
+  comment:
+    description: "Post/update one sticky comment on the pull request (`true`/`false`)."
+    required: false
+    default: "true"
+  github-token:
+    description: "Token used to comment on the pull request."
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  verdict:
+    description: "passed | regressed | unverified | errored (the gate reached no verdict). Only passed is green."
+    value: ${{ steps.gate.outputs.verdict }}
+  code:
+    description: "lt-runner's gate exit code: 0 passed, 3 regressed, 4 unverified, 1 error."
+    value: ${{ steps.gate.outputs.code }}
+  report:
+    description: "Path to the JSON gate report (lighttrack-gate-report/1), when one was written."
+    value: ${{ steps.gate.outputs.report }}
+  comment-url:
+    description: "URL of the PR comment, when one was posted or updated."
+    value: ${{ steps.publish.outputs.comment-url }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install LightTrack
+      shell: bash
+      env:
+        INPUT_BIN_DIR: ${{ inputs.bin-dir }}
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/ci/gate/install.sh"
+
+    - name: Run the eval gate
+      id: gate
+      shell: bash
+      env:
+        INPUT_SPEC: ${{ inputs.spec }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_SERVER: ${{ inputs.server }}
+        INPUT_KEY: ${{ inputs.key }}
+        INPUT_JUDGE: ${{ inputs.judge }}
+      run: bash "$GITHUB_ACTION_PATH/ci/gate/run.sh"
+
+    - name: Publish the verdict
+      id: publish
+      if: always() && steps.gate.outputs.report-md != ''
+      shell: bash
+      env:
+        REPORT_MD: ${{ steps.gate.outputs.report-md }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: bash "$GITHUB_ACTION_PATH/ci/gate/publish.sh"
+
+    - name: Stop the ephemeral API
+      if: always()
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/ci/gate/server.sh" stop
+
+    - name: Decide
+      shell: bash
+      env:
+        GATE_CODE: ${{ steps.gate.outputs.code }}
+        INPUT_ON_UNVERIFIED: ${{ inputs.on-unverified }}
+        REPORT: ${{ steps.gate.outputs.report }}
+      run: bash "$GITHUB_ACTION_PATH/ci/gate/decide.sh"

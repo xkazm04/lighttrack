@@ -1,0 +1,8 @@
+{"input": "I was charged twice for my subscription this month.", "expected": "billing"}
+{"input": "Can I get a refund for last month's invoice?", "expected": "billing"}
+{"input": "I forgot my password and now I can't log in.", "expected": "account"}
+{"input": "How do I turn on two-factor authentication?", "expected": "account"}
+{"input": "My package still hasn't arrived - where is it?", "expected": "shipping"}
+{"input": "The tracking number you emailed me doesn't work.", "expected": "shipping"}
+{"input": "Please cancel my plan at the end of this month.", "expected": "cancellation"}
+{"input": "Do you have a dark mode?", "expected": "general"}
