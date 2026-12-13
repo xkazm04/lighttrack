@@ -12,6 +12,7 @@
 mod aggregate;
 mod api;
 mod bodies;
+mod cache;
 mod derive;
 #[cfg(test)]
 mod fixture;
@@ -117,13 +118,34 @@ fn health(api: &Api) -> Result<()> {
 fn fetch_issues(pack: &Pack, token: Option<&str>) -> Result<github::FetchReport> {
     let http = github::client()?;
     let repo = pack.case.repo.as_str();
+    let cache_root = cache::root();
+    let mut cached = 0usize;
     let rep = github::fetch_all(
         &pack.case.items,
-        |it| github::fetch_one(&http, repo, &it.id, token),
+        |it| {
+            if let Some(hit) = cache_root.as_deref().and_then(|r| cache::get(r, repo, it)) {
+                cached += 1;
+                return Ok(hit);
+            }
+            let got = github::fetch_one(&http, repo, &it.id, token)?;
+            if let (
+                Some(r),
+                github::Fetched::Issue {
+                    title,
+                    body,
+                    updated_at,
+                },
+            ) = (&cache_root, &got)
+            {
+                cache::put(r, repo, &it.id, title, body, updated_at);
+            }
+            Ok(got)
+        },
         github::progress,
     )?;
     println!(
-        "  issues     {} of {} fetched; skipped {} edited since the recording, {} gone",
+        "  issues     {} of {} ready ({cached} from the local cache); skipped {} edited since the \
+         recording, {} gone",
         rep.texts.len(),
         rep.total,
         rep.changed,
