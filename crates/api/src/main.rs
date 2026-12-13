@@ -227,6 +227,7 @@ mod limits_preview;
 mod limits_replay;
 mod limits_usage;
 mod logging;
+mod loopback;
 mod margin_guardrails;
 mod margin_policies;
 mod openapi;
@@ -372,12 +373,13 @@ async fn main() -> anyhow::Result<()> {
     // authenticates nobody does not start unless someone said the sentence (see
     // `credential_boundary`). This is the one decision that cannot be a per-request check — a guard
     // raising inside a handler leaves the process up, the port open and the health check green.
-    credential_boundary::check_boot(
+    let boot = credential_boundary::check_boot(
         auth_mode,
         admin_key.as_deref(),
         std::env::var(credential_boundary::OPT_OUT_ENV)
             .ok()
             .as_deref(),
+        loopback::is_loopback_bind(&bind),
     )?;
 
     let relay_device_key = std::env::var("LIGHTTRACK_RELAY_DEVICE_KEY")
@@ -571,6 +573,12 @@ async fn main() -> anyhow::Result<()> {
     storage::spawn(state.clone(), maintenance_cfg);
 
     let app = build_router(state);
+    let app = if boot == credential_boundary::Boot::LoopbackOnly {
+        tracing::warn!(bind = %bind, "unauthenticated on loopback: serving loopback Host names only");
+        app.layer(axum::middleware::from_fn(loopback::require_loopback_host))
+    } else {
+        app
+    };
 
     // `into_make_service_with_connect_info` is what puts the socket peer address in each request's
     // extensions. Without it there is no source identity and `auth_throttle` silently does nothing —

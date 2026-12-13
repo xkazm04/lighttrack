@@ -92,15 +92,25 @@ fn cap(v: &str) -> String {
 pub(crate) const OPT_OUT_ENV: &str = "LIGHTTRACK_ALLOW_UNAUTHENTICATED";
 pub(crate) const OPT_OUT_PHRASE: &str = "yes, anyone who can reach this port is an admin";
 
+/// How a process that passed [`check_boot`] must serve.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Boot {
+    /// Authenticated, or the operator named the trade: no extra guard.
+    Open,
+    /// Unenforced on a loopback bind: serve only loopback `Host` names (`crate::loopback`).
+    LoopbackOnly,
+}
+
 /// May this process start? Called from `main` before the router is built and long before a port is
 /// open — a guard that raised inside a handler would leave the process up, the port bound and the
 /// health check green, and the misconfiguration discovered by whoever called a route first.
 ///
-/// Three states, one of which is *stop*:
+/// Four states, one of which is *stop*:
 ///
 /// 1. `enforced` — every route needs a real credential. Starts.
 /// 2. Unenforced, and someone wrote the sentence. Starts.
-/// 3. Neither — refuse, naming both remedies in one message. A refusal that does not say how to
+/// 3. Unenforced on a loopback bind. Starts [`Boot::LoopbackOnly`].
+/// 4. None of these — refuse, naming every remedy in one message. A refusal that does not say how to
 ///    satisfy it gets satisfied by deleting the check.
 ///
 /// `admin_key` does not make state 3 into state 1: under `AuthMode::Dev` a request with no token and
@@ -113,12 +123,18 @@ pub(crate) fn check_boot(
     mode: AuthMode,
     admin_key: Option<&str>,
     opt_out: Option<&str>,
-) -> anyhow::Result<()> {
+    loopback_bind: bool,
+) -> anyhow::Result<Boot> {
     if mode == AuthMode::Enforced {
-        return Ok(());
+        return Ok(Boot::Open);
     }
     if opt_out.map(str::trim) == Some(OPT_OUT_PHRASE) {
-        return Ok(());
+        return Ok(Boot::Open);
+    }
+    // The zero-config first run: nothing off this machine can connect, and `crate::loopback`
+    // refuses the browser that could (DNS rebinding) by its Host header.
+    if loopback_bind {
+        return Ok(Boot::LoopbackOnly);
     }
     let key_note = if admin_key.map(str::trim).is_some_and(|s| !s.is_empty()) {
         " LIGHTTRACK_ADMIN_KEY is set, but it gates nothing while the mode is not `enforced`."
@@ -131,7 +147,10 @@ pub(crate) fn check_boot(
          process holds every provider credential it benchmarks with.{key_note} Choose one:\n  \
          (a) set LIGHTTRACK_AUTH_MODE=enforced and LIGHTTRACK_ADMIN_KEY=<secret>, then mint \
          per-project keys (POST /v1/projects, then POST /v1/projects/:id/keys); or\n  \
-         (b) if this instance is genuinely reachable only from this machine, say so:\n      \
+         (b) bind a loopback address (LIGHTTRACK_BIND=127.0.0.1:8787, the default), which needs \
+         no opt-out; or\n  \
+         (c) if this instance is genuinely reachable only from this machine by other means (a \
+         container behind a loopback-published port), say so:\n      \
          {OPT_OUT_ENV}=\"{OPT_OUT_PHRASE}\""
     )
 }
@@ -208,7 +227,7 @@ mod tests {
     fn an_unenforced_instance_with_no_admin_key_refuses_to_boot() {
         // The measurable: with LIGHTTRACK_AUTH_MODE and LIGHTTRACK_ADMIN_KEY both unset —
         // `AuthMode::from_env` maps unset and misspelled alike to `Dev` — the process stops.
-        let err = check_boot(AuthMode::from_env(""), None, None)
+        let err = check_boot(AuthMode::from_env(""), None, None, false)
             .unwrap_err()
             .to_string();
         assert!(err.contains("refusing to start"), "{err}");
@@ -219,28 +238,56 @@ mod tests {
 
         // An admin key does not buy a boot in dev mode — it gates nothing there — but it does change
         // the diagnosis, because "but I set the key" is the belief this message has to correct.
-        let with_key = check_boot(AuthMode::Dev, Some("s3cret"), None)
+        let with_key = check_boot(AuthMode::Dev, Some("s3cret"), None, false)
             .unwrap_err()
             .to_string();
         assert!(with_key.contains("gates nothing"), "{with_key}");
         // Read the value, not the presence: `KEY=` in a compose file is not a credential.
-        let blank = check_boot(AuthMode::Dev, Some("  "), None)
+        let blank = check_boot(AuthMode::Dev, Some("  "), None, false)
             .unwrap_err()
             .to_string();
         assert!(!blank.contains("gates nothing"), "{blank}");
     }
 
     #[test]
-    fn enforced_mode_and_the_named_opt_out_are_the_only_ways_through() {
-        assert!(check_boot(AuthMode::Enforced, Some("s3cret"), None).is_ok());
+    fn enforced_mode_the_named_opt_out_and_a_loopback_bind_are_the_only_ways_through() {
+        assert!(check_boot(AuthMode::Enforced, Some("s3cret"), None, false).is_ok());
         // Enforced with no admin key is a bootstrap dead end, not an open door: every route still
         // 401s without a valid key. Closed is allowed to be inconvenient.
-        assert!(check_boot(AuthMode::Enforced, None, None).is_ok());
-        assert!(check_boot(AuthMode::Dev, None, Some(OPT_OUT_PHRASE)).is_ok());
-        assert!(check_boot(AuthMode::Dev, None, Some(&format!("  {OPT_OUT_PHRASE}  "))).is_ok());
+        assert!(check_boot(AuthMode::Enforced, None, None, false).is_ok());
+        assert!(check_boot(AuthMode::Dev, None, Some(OPT_OUT_PHRASE), false).is_ok());
+        assert!(check_boot(
+            AuthMode::Dev,
+            None,
+            Some(&format!("  {OPT_OUT_PHRASE}  ")),
+            false
+        )
+        .is_ok());
         // Near misses are not the sentence. An opt-out that can be satisfied by `=1` is a flag.
-        assert!(check_boot(AuthMode::Dev, None, Some("1")).is_err());
-        assert!(check_boot(AuthMode::Dev, None, Some("true")).is_err());
-        assert!(check_boot(AuthMode::Dev, None, Some("yes")).is_err());
+        assert!(check_boot(AuthMode::Dev, None, Some("1"), false).is_err());
+        assert!(check_boot(AuthMode::Dev, None, Some("true"), false).is_err());
+        assert!(check_boot(AuthMode::Dev, None, Some("yes"), false).is_err());
+    }
+
+    #[test]
+    fn a_loopback_bind_boots_unenforced_but_only_behind_the_host_guard() {
+        assert_eq!(
+            check_boot(AuthMode::Dev, None, None, true).unwrap(),
+            Boot::LoopbackOnly
+        );
+        // The sentence and enforcement both mean the operator owns exposure: no extra guard.
+        assert_eq!(
+            check_boot(AuthMode::Dev, None, Some(OPT_OUT_PHRASE), true).unwrap(),
+            Boot::Open
+        );
+        assert_eq!(
+            check_boot(AuthMode::Enforced, None, None, true).unwrap(),
+            Boot::Open
+        );
+        // A refusal still names the loopback remedy, so nobody reaches for the sentence first.
+        let err = check_boot(AuthMode::Dev, None, None, false)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("LIGHTTRACK_BIND=127.0.0.1:8787"), "{err}");
     }
 }
