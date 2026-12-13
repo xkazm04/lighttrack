@@ -45,7 +45,10 @@ mod cli;
 mod collective;
 mod contract;
 mod datasets;
+mod demo;
+mod doctor;
 mod http;
+mod init;
 mod judges_calibrate;
 mod labels;
 mod limits;
@@ -70,6 +73,9 @@ use cli::{Cli, Cmd};
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match &cli.cmd {
+        Cmd::Init(args) => init::run(&cli, args),
+        Cmd::Demo(args) => demo::run(&cli, args),
+        Cmd::Doctor(args) => doctor::run(&cli, args),
         Cmd::Health => platform::health(&cli),
         Cmd::Openapi => platform::openapi(&cli),
         Cmd::Capabilities => platform::capabilities(&cli),

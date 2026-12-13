@@ -9,6 +9,7 @@ mod benchmarks;
 mod collective;
 mod evals;
 mod limits;
+mod onboarding;
 mod projects;
 mod prompts;
 mod relay;
@@ -21,6 +22,7 @@ pub(crate) use benchmarks::BenchmarksCmd;
 pub(crate) use collective::CollectiveCmd;
 pub(crate) use evals::{DatasetsCmd, JudgesCmd, LabelsCmd, RubricsCmd};
 pub(crate) use limits::{LimitsCmd, MarginPoliciesCmd};
+pub(crate) use onboarding::{DemoArgs, DoctorArgs, InitArgs};
 pub(crate) use projects::{KeysCmd, ProjectsCmd};
 pub(crate) use prompts::PromptsCmd;
 pub(crate) use relay::{
@@ -50,6 +52,12 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Cmd {
+    /// Wire a project into this directory: create it, mint an ingest key, write `.env.lighttrack`.
+    Init(InitArgs),
+    /// Seed a recorded, judged run of the public kubernetes issue-triage case and show its Judge Card.
+    Demo(DemoArgs),
+    /// Check the API, auth, key, runner and judge credential, and print the fix for each failure.
+    Doctor(DoctorArgs),
     /// Liveness, and the store backend's declared surfaces. Needs no key.
     Health,
     /// This deployment's OpenAPI 3.1 description, generated from the endpoint contract.

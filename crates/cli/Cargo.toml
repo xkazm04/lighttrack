@@ -16,6 +16,7 @@ lighttrack-render.workspace = true
 # `--cursor` has to exist.
 lighttrack-contract.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
-# http-only (no TLS) blocking client — fine for talking to the local API / Cloud Run over a proxy.
-reqwest = { version = "0.13", default-features = false, features = ["json", "blocking"] }
+# Blocking client. `rustls` (already in the workspace graph via runner/engine, so no new crates) lets
+# `lt demo` fetch issue text from api.github.com and lets `lt` reach an https deployment directly.
+reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "rustls"] }
 anyhow = "1"
