@@ -67,7 +67,7 @@ pub(crate) struct ResultReq {
     #[serde(default)]
     action_version: Option<String>,
     /// The rendered prompt and the result text, present only when the action set `report_io`
-    /// (`actions/README.md`). They become the event's `input`/`output`, which is what makes a relay
+    /// (`relay-actions/README.md`). They become the event's `input`/`output`, which is what makes a relay
     /// run judgeable at all — both judges skip an event with no content. Absent by default: an
     /// action's prompt and result are the two things `docs/RELAY.md` promises stay on the device
     /// unless the operator says otherwise, per action.

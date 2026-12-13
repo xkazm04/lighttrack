@@ -52,7 +52,7 @@ envelope's `total_cost_usd` (`exec.rs` ~90-99).
    `Invocation`; `RunReport` gains `cost_usd` and `mode`, forwarded by `cloud.rs::settle` (the
    API's `ResultReq` gains optional `cost_usd`, `mode` — additive; **do not** change how the API
    prices the event — M5/D5 territory, out of scope here).
-6. `actions/README.md` + `actions/_example/`: add a `readonly-scan` example; `docs/RELAY.md`
+6. `relay-actions/README.md` + `relay-actions/_example/`: add a `readonly-scan` example; `docs/RELAY.md`
    posture matrix. New `docs/DECISIONS.md` entry: relay actions carry a mode; edit-capable actions
    require an explicit workspace and permission mode.
 

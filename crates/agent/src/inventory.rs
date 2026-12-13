@@ -17,7 +17,7 @@ use std::path::Path;
 ///
 /// `prompt.md` is the requirement because it is what `actions::load` requires: an action without one
 /// cannot run, so advertising it would be advertising a failure. Two levels deep exactly, matching
-/// the library layout (`actions/<ns>/<action>/`) and the `action_type` contract.
+/// the library layout (`<actions_dir>/<ns>/<action>/`) and the `action_type` contract.
 ///
 /// An unreadable directory yields an empty inventory rather than an error, and the caller treats
 /// that as "advertise nothing" — which the cloud reads as **no filter**. That is the deliberate

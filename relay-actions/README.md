@@ -9,8 +9,8 @@ credentials never leave the machine.
 ## Layout
 
 ```
-actions/
-  <namespace>/<action-name>/     # action_type "xprice/reprice-summary" → actions/xprice/reprice-summary/
+relay-actions/
+  <namespace>/<action-name>/     # action_type "xprice/reprice-summary" → relay-actions/xprice/reprice-summary/
     prompt.md                    # required — template; {{params.<key>}}, {{payload}}, {{task_id}}, {{action_type}}
     action.toml                  # optional — model + options + connector (all-defaults if absent)
     schema.json                  # optional — JSON schema; result becomes conforming JSON, not text

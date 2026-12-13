@@ -34,7 +34,7 @@ silently for months.
    prompt. `GET /v1/relay/actions` (READ): distinct `action_type × prompt_sha256 × first/last seen`
    **derived from events** — no new table. Store: `list_relay_tasks` gains an `action_type` filter
    (SQLite + PG; Firestore `Unsupported`) if needed. Routes in `ROUTE_SCOPES`.
-5. `docs/RELAY.md` "Cost model" gains a "Quality model" section; `actions/README.md` documents
+5. `docs/RELAY.md` "Cost model" gains a "Quality model" section; `relay-actions/README.md` documents
    `version` and `report_io` and the privacy default (off; the cloud holds the fingerprint only
    unless the action opts in).
 

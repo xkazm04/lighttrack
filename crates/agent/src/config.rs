@@ -1,10 +1,13 @@
 //! Agent configuration (`agent.toml`). Device keys are named by env var, never inlined — the
 //! config file is committable; secrets stay in the environment / `.env`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
+
+mod actions_dir;
+pub(crate) use actions_dir::ActionsDir;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct AgentConfig {
@@ -33,9 +36,10 @@ pub(crate) struct AgentConfig {
     /// Tasks leased per call. Runs are serial, so a small batch just saves round trips.
     #[serde(default = "default_max_batch")]
     pub max_batch: usize,
-    /// Root of the local action library (see `actions/README.md`).
-    #[serde(default = "default_actions_dir")]
-    pub actions_dir: String,
+    /// Root of the local action library (see `relay-actions/README.md`). Defaults to
+    /// `relay-actions`, falling back to the pre-rename `actions` on a device that only has that.
+    #[serde(default)]
+    pub actions_dir: ActionsDir,
     /// Root under which an action's `workspace` is resolved. Unset means this device runs no
     /// scan/edit actions at all — the opt-in is the operator's, and it is a directory they name,
     /// so a repository can only be reached if they pointed at its parent.
@@ -86,6 +90,10 @@ impl AgentConfig {
             s.url = s.url.trim_end_matches('/').to_string();
             s.key()?; // fail at startup, not on the first lease
         }
+        // Relative paths resolve against the cwd, so that is where the legacy folder would be.
+        if let Some(warning) = cfg.actions_dir.resolve_legacy(Path::new(".")) {
+            eprintln!("[lt-agent] DEPRECATED: {warning}");
+        }
         Ok(cfg)
     }
 }
@@ -104,10 +112,6 @@ fn default_lease_secs() -> i64 {
 
 fn default_max_batch() -> usize {
     3
-}
-
-fn default_actions_dir() -> String {
-    "actions".to_string()
 }
 
 fn default_claude_bin() -> String {

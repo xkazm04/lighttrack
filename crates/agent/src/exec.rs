@@ -27,7 +27,7 @@ pub(crate) fn execute(
     task: &RelayTask,
     px: &Emitter,
 ) -> Produced {
-    let action = match actions::load(&cfg.actions_dir, &task.action_type) {
+    let action = match actions::load(cfg.actions_dir.as_str(), &task.action_type) {
         Ok(a) => a,
         // A missing/broken action is a real failure: retrying later is right (the user can add
         // the action to the library between attempts), and exhaustion dead-letters it.

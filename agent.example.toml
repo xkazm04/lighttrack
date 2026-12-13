@@ -4,7 +4,7 @@ poll_secs = 15
 # wait_secs = 20        # long-poll leases (server caps at 25s); keep 0 with many sources
 lease_secs = 1800      # cover the longest expected Claude run
 max_batch = 3
-actions_dir = "actions"
+# actions_dir = "relay-actions"  # default (unset also accepts a pre-rename actions/ folder)
 # claude_bin = "claude"  # default auto-resolves the npm claude.exe on Windows
 
 # Root for actions whose mode is readonly-scan or edit: their `workspace` is a name resolved under

@@ -26,7 +26,7 @@ LightTrack ────┘                 relay_tasks: queued → leased → su
   internal                              ▲
                                         │ outbound lease / result (per-device ltd_… key)
                               lt-agent (local device, one of N enrolled)
-                                 │ actions/<type>/  ← gitignored: prompt.md + action.toml + connector
+                                 │ relay-actions/<type>/  ← gitignored: prompt.md + action.toml + connector
                                  │ claude.exe -p … --output-format json  (engine::invocation::run)
                                  │ connector (http | command) → pushes result into the app
                                  └─ POST /v1/relay/tasks/:id/result (+ usage/cost → cloud logs a priced event)
@@ -286,16 +286,22 @@ TTL is detection latency and a Claude Code run takes as long as it takes. A rene
 `409` stops the run and **suppresses the settle entirely**: the task belongs to someone else now, and
 delivering its result through a connector is not something the cloud could undo.
 
-Action library — gitignored except `actions/README.md` + `actions/_example/`
-(see `actions/README.md` for the authoring guide):
+Action library — gitignored except `relay-actions/README.md` + `relay-actions/_example/`
+(see `relay-actions/README.md` for the authoring guide):
 
 ```
-actions/
+relay-actions/
   xprice/reprice-summary/
     prompt.md        # required — template with {{params.*}} / {{payload}} / {{task_id}}
     action.toml      # model, system, schema_file, posture (mode/workspace/tools/…), [connector]
     schema.json      # optional — result becomes schema-conforming JSON instead of text
 ```
+
+The library was called `actions/` until it was renamed so a repo-root GitHub Action is not
+mistaken for it. A device whose `agent.toml` leaves `actions_dir` unset, and which has `actions/`
+but no `relay-actions/` in its working directory, keeps using `actions/` and logs a deprecation
+warning at startup; move the folder (or set `actions_dir = "actions"`) to silence it. An
+`actions_dir` set explicitly is used as written, with no fallback.
 
 ### Posture: what a relay run is allowed to touch
 
@@ -353,9 +359,9 @@ batching work into fewer, larger actions.
 
 Don't duplicate the mechanism — the cloud LightTrack instance is the single broker. Each xprice
 app is just a client: its own project API key, an action folder in the device's library under its
-namespace (`actions/xprice/...`), and the SDK helpers. N devices, N apps: a task reaches whichever
-enrolled device advertises its namespace, so `actions/xprice/*` can live on one machine and
-`actions/ops/*` on another without either knowing about the other. If a project someday needs its
+namespace (`relay-actions/xprice/...`), and the SDK helpers. N devices, N apps: a task reaches whichever
+enrolled device advertises its namespace, so `relay-actions/xprice/*` can live on one machine and
+`relay-actions/ops/*` on another without either knowing about the other. If a project someday needs its
 own broker, the agent's multi-source config already covers it.
 
 ```python
@@ -393,8 +399,8 @@ and **raise/throw** (`RelayError`) on failure. Prefer the connector push for del
   routes, device-key guard, lease/settle semantics, store + router tests.
 - **Phase 2 (shipped):** `lt-agent` — multi-source round-robin lease loop, action library with
   template rendering + schema output, `http`/`command` connectors, deferred-on-rate-limit,
-  cloud-side event logging on settle (then $1 flat; priced from the envelope since D18), `actions/`
-  scaffolding + `agent.example.toml`. Smoke-verified end to end against the real Claude CLI.
+  cloud-side event logging on settle (then $1 flat; priced from the envelope since D18), library
+  scaffolding (`actions/`, now `relay-actions/`) + `agent.example.toml`. Smoke-verified end to end against the real Claude CLI.
 - **Invocation seam (shipped):** every `claude -p` in the workspace runs through
   `lighttrack_engine::invocation` — one spawn site, one bin resolver, prompt over stdin, one
   billing-key decision, and posture enforced per `mode` (see the matrix above). Actions declare

@@ -57,7 +57,7 @@ fn main() -> Result<()> {
             cli.config
         );
     }
-    let actions = inventory::inventory(&cfg.actions_dir);
+    let actions = inventory::inventory(cfg.actions_dir.as_str());
     println!(
         "lt-agent v{}  device={} sources={} actions={} poll={}s
   advertising: {}",
@@ -76,7 +76,7 @@ fn main() -> Result<()> {
     // them apart by design (see inventory.rs). Say which one this is, so the banner's own question
     // — "why is nothing being picked up" — is answerable when the answer is a mistyped path.
     if actions.is_empty() {
-        if let Some(why) = inventory::unreadable_reason(&cfg.actions_dir) {
+        if let Some(why) = inventory::unreadable_reason(cfg.actions_dir.as_str()) {
             println!(
                 "  NOTE: the action library at '{}' could not be read ({why}) — set actions_dir in {}. This device still leases every action type, because an unreadable library must not take it out of the fleet.",
                 cfg.actions_dir, cli.config

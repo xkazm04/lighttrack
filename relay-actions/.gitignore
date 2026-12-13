@@ -1,0 +1,7 @@
+# The action library is private to each device (prompts, connectors, credentials): only this file,
+# the authoring guide and the examples are tracked. Anchored with `/` so `_example/`'s contents stay
+# unignored, as the root .gitignore's `actions/*` rules did for the pre-rename folder.
+/*
+!/.gitignore
+!/README.md
+!/_example/

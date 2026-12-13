@@ -51,7 +51,7 @@ pub(crate) fn run(cfg: &AgentConfig, once: bool) -> Result<()> {
         // Re-enumerated each round rather than once at startup: an operator who adds an action
         // folder should not have to restart the agent for the cloud to start routing that work to
         // it. One directory walk per poll round is nothing beside a Claude Code run.
-        let capabilities = crate::inventory::inventory(&cfg.actions_dir);
+        let capabilities = crate::inventory::inventory(cfg.actions_dir.as_str());
         let mut worked = false;
         for client in &clients {
             match client.lease(&capabilities, cfg.max_batch, cfg.lease_secs, cfg.wait_secs) {
