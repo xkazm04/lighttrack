@@ -37,7 +37,7 @@ pub(crate) use work::{JobsCmd, SchedulesCmd};
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "lt", about = "LightTrack operator CLI")]
+#[command(name = "lt", version, about = "LightTrack operator CLI")]
 pub(crate) struct Cli {
     #[arg(long, env = "LIGHTTRACK_URL", default_value = "http://127.0.0.1:8787")]
     pub(crate) base: String,

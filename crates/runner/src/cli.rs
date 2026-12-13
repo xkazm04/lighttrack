@@ -3,7 +3,11 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "lt-runner", about = "LightTrack scoring/benchmark worker")]
+#[command(
+    name = "lt-runner",
+    version,
+    about = "LightTrack scoring/benchmark worker"
+)]
 pub(crate) struct Cli {
     #[arg(long, env = "LIGHTTRACK_URL", default_value = "http://127.0.0.1:8787")]
     pub(crate) base: String,
