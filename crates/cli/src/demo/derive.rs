@@ -67,11 +67,21 @@ pub(crate) fn label_value(t: Option<&Triage>, item: &Item) -> f64 {
     }
 }
 
-/// Render `case.input_template` for one issue, the body cut to `max_body_chars` characters. The
-/// template is split on `{body}` first, so a title that happens to contain `{body}` (or a body that
-/// contains `{title}`) is inserted verbatim rather than expanded.
-pub(crate) fn render_input(template: &str, text: &IssueText, max_body_chars: usize) -> String {
-    let body = truncate_chars(&text.body, max_body_chars);
+/// Render `case.input_template` for one issue: strip lines matching `strip` (prow commands that
+/// would hand the model its answer), THEN cut the body to `max_body_chars` characters — the order
+/// `scripts/lab/run_lab.py` `render()` uses, so the demo seeds byte-identical inputs. The template is
+/// split on `{body}` first, so a title that happens to contain `{body}` (or a body that contains
+/// `{title}`) is inserted verbatim rather than expanded.
+pub(crate) fn render_input(
+    template: &str,
+    text: &IssueText,
+    max_body_chars: usize,
+    strip: Option<&regex::Regex>,
+) -> String {
+    let stripped = strip.map_or(std::borrow::Cow::Borrowed(text.body.as_str()), |re| {
+        re.replace_all(&text.body, "")
+    });
+    let body = truncate_chars(&stripped, max_body_chars);
     template
         .split("{body}")
         .map(|part| part.replace("{title}", &text.title))
@@ -94,7 +104,12 @@ pub(crate) fn cells<'a>(pack: &'a Pack, texts: &HashMap<String, IssueText>) -> V
         let Some(text) = texts.get(&item.id) else {
             continue;
         };
-        let input = render_input(&pack.case.input_template, text, pack.case.max_body_chars);
+        let input = render_input(
+            &pack.case.input_template,
+            text,
+            pack.case.max_body_chars,
+            pack.case.strip.as_ref(),
+        );
         for row in pack.recording.results.iter().filter(|r| r.item == item.id) {
             let t = parse_output(&row.output);
             out.push(Cell {
@@ -176,11 +191,28 @@ mod tests {
             body: "héllo wörld {title}".into(),
         };
         assert_eq!(
-            render_input("Title: {title}\n\n{body}", &text, 5),
+            render_input("Title: {title}\n\n{body}", &text, 5, None),
             "Title: Crash {body}\n\nhéllo"
         );
-        assert_eq!(render_input("{body}", &text, 1000), "héllo wörld {title}");
+        assert_eq!(
+            render_input("{body}", &text, 1000, None),
+            "héllo wörld {title}"
+        );
         assert_eq!(truncate_chars("ab", 0), "");
+    }
+
+    #[test]
+    fn prow_command_lines_are_stripped_before_truncation() {
+        // The pattern case.json ships; a body line `/kind bug` is the answer key.
+        let re = regex::Regex::new(r"(?m)^[ \t]*/[a-z][a-z-]*(?:[ \t].*)?\r?$").unwrap();
+        let text = IssueText {
+            title: "t".into(),
+            body: "/kind bug\r\nsteps\n  /sig node\nsee /path/to/x\n/kind".into(),
+        };
+        let out = render_input("{body}", &text, 1000, Some(&re));
+        assert_eq!(out, "\nsteps\n\nsee /path/to/x\n");
+        // Stripped first, so the four freed characters go to real text.
+        assert_eq!(render_input("{body}", &text, 6, Some(&re)), "\nsteps");
     }
 
     #[test]

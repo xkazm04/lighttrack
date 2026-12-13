@@ -1304,6 +1304,7 @@ dependencies = [
  "clap",
  "lighttrack-contract",
  "lighttrack-render",
+ "regex",
  "reqwest",
  "serde_json",
 ]

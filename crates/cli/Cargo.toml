@@ -20,3 +20,5 @@ clap = { version = "4", features = ["derive", "env"] }
 # `lt demo` fetch issue text from api.github.com and lets `lt` reach an https deployment directly.
 reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "rustls"] }
 anyhow = "1"
+# `lt demo` applies the case pack's `strip_line_pattern` (already in the graph via anon/engine).
+regex = "1"

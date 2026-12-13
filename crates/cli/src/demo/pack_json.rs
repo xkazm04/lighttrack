@@ -47,6 +47,12 @@ pub(super) fn parse_case(v: &Value) -> Result<Case> {
             .get("max_body_chars")
             .and_then(Value::as_u64)
             .ok_or_else(|| anyhow!("missing `max_body_chars`"))? as usize,
+        strip: v
+            .get("strip_line_pattern")
+            .and_then(Value::as_str)
+            .map(regex::Regex::new)
+            .transpose()
+            .context("`strip_line_pattern` is not a valid regex")?,
         system_prompt: text(v, "system_prompt")?,
         items,
     })

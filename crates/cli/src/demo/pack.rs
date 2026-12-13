@@ -38,6 +38,9 @@ pub(crate) struct Case {
     pub(crate) repo: String,
     pub(crate) input_template: String,
     pub(crate) max_body_chars: usize,
+    /// `case.strip_line_pattern`: prow command lines (`/kind bug`) removed from the body before
+    /// truncation, so the input never carries the answer. Absent in older packs.
+    pub(crate) strip: Option<regex::Regex>,
     pub(crate) system_prompt: String,
     pub(crate) items: Vec<Item>,
 }
