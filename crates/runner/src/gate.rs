@@ -8,6 +8,9 @@ pub(crate) const EXIT_REGRESSED: i32 = 3;
 /// differently from a real regression (e.g. warn instead of hard-fail).
 pub(crate) const EXIT_NO_BASELINE: i32 = 4;
 
+/// The trust value for a benchmark whose rubric has no model-judged dimension.
+pub(crate) const TRUST_NOT_APPLICABLE: &str = "not_applicable";
+
 /// Map a run's final status to a `--gate` exit code. Only `passed` → 0.
 ///
 /// `partial` (a run halted by `--max-cost`, or with cases that got no verdict), `cancelled` (a run
@@ -31,33 +34,92 @@ pub(crate) struct GateDecision {
     pub(crate) reason: Option<String>,
 }
 
-/// The `judge_trust.trust` the API reported for the benchmark's `(rubric, judge)` pair, or `None`
-/// when it could not be read or the server does not report it (an older API, or the calibration
-/// store unavailable). Best-effort: a trust lookup that fails must not turn a verdict into an error.
+/// What the API's gate said about the judge behind a benchmark's latest verdict, plus the floor
+/// caveat it attached. `trust` is `None` when it could not be read or the server does not report it
+/// (an older API, or the calibration store unavailable).
+#[derive(Debug, Default, Clone)]
+pub(crate) struct JudgeTrust {
+    pub(crate) trust: Option<String>,
+    pub(crate) reasons: Vec<String>,
+    /// `GET /gate`'s `caveat`: why the stored baseline could not be compared, when it could not.
+    pub(crate) gate_caveat: Option<String>,
+}
+
+/// Whether anything model-judged decides this benchmark's score: a freeform benchmark (no stored
+/// rubric) always is; a structured rubric is only when it carries an `llm` or `grounding`
+/// dimension. Every other kind is a local or sandboxed check that no judge model ever sees.
+pub(crate) fn rubric_is_model_judged(rubric: Option<&lighttrack_core::Rubric>) -> bool {
+    rubric.is_none_or(|r| {
+        r.dimensions
+            .iter()
+            .any(|d| d.kind.is_llm() || d.kind.is_grounding())
+    })
+}
+
+/// Read the judge's trust for the benchmark's `(rubric, judge)` pair. Best-effort: a lookup that
+/// fails must not turn a verdict into an error.
+///
+/// A deterministic rubric short-circuits to [`TRUST_NOT_APPLICABLE`] whatever the API says: the
+/// API keys trust on the benchmark's `judge_model`, which is a defaulted string on a benchmark no
+/// judge ever scored, and "that judge was never calibrated" is not a fact about a verdict it did
+/// not produce. When the rubric cannot be read the judge is assumed to apply — the conservative
+/// side, which can only downgrade a verdict, never certify one.
 pub(crate) fn fetch_judge_trust(
     cli: &crate::cli::Cli,
     http: &reqwest::blocking::Client,
     benchmark_id: &str,
-) -> Option<String> {
+) -> JudgeTrust {
     let path = format!("/v1/benchmarks/{benchmark_id}/gate");
-    match crate::http::get::<serde_json::Value>(cli, http, &path) {
-        Ok(v) => v["judge_trust"]["trust"].as_str().map(str::to_string),
+    let mut out = match crate::http::get::<serde_json::Value>(cli, http, &path) {
+        Ok(v) => JudgeTrust {
+            trust: v["judge_trust"]["trust"].as_str().map(str::to_string),
+            reasons: v["judge_trust"]["reasons"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|r| r.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            gate_caveat: v["caveat"].as_str().map(str::to_string),
+        },
         Err(e) => {
             eprintln!("gate: could not read judge trust ({e:#})");
-            None
+            JudgeTrust::default()
         }
+    };
+    if !judge_applies(cli, http, benchmark_id) {
+        out.trust = Some(TRUST_NOT_APPLICABLE.to_string());
+        out.reasons.clear();
     }
+    out
+}
+
+/// Whether the benchmark's verdict rests on a judge model at all. `true` when it cannot be told.
+fn judge_applies(cli: &crate::cli::Cli, http: &reqwest::blocking::Client, id: &str) -> bool {
+    let read = || -> anyhow::Result<bool> {
+        let b: lighttrack_core::Benchmark =
+            crate::http::get(cli, http, &format!("/v1/benchmarks/{id}"))?;
+        let rubric: Option<lighttrack_core::Rubric> = match &b.rubric_id {
+            Some(r) => Some(crate::http::get(cli, http, &format!("/v1/rubrics/{r}"))?),
+            None => None,
+        };
+        Ok(rubric_is_model_judged(rubric.as_ref()))
+    };
+    read().unwrap_or(true)
 }
 
 /// Fold the judge's trust into the exit code. A `regressed` verdict is only as believable as the
 /// judge that produced it: from a judge nobody has checked against a human (`unknown`, or a server
 /// that does not say) or one that failed its bar (`untrusted`), it is **unverified** (exit 4) with
 /// the reason, not a hard failure. A `passed` verdict stays a pass but carries the same caveat — a
-/// green build must not be silently green. `trusted` changes nothing.
+/// green build must not be silently green. `trusted` changes nothing, and neither does
+/// [`TRUST_NOT_APPLICABLE`] — a mechanically scored verdict has no judge to distrust.
 pub(crate) fn decide(status: &str, trust: Option<&str>) -> GateDecision {
     let code = gate_exit_code(status);
     let why = match trust {
-        Some("trusted") => return GateDecision { code, reason: None },
+        // Trusted, or no judge to trust: the verdict stands as the runner stated it.
+        Some("trusted") | Some(TRUST_NOT_APPLICABLE) => return GateDecision { code, reason: None },
         Some("untrusted") => "the judge failed its calibration bar for this rubric",
         Some("unknown") => "the judge has never been calibrated against a human for this rubric",
         _ => {
@@ -79,6 +141,26 @@ pub(crate) fn decide(status: &str, trust: Option<&str>) -> GateDecision {
     }
 }
 
+/// Fold an explicitly passed `--baseline` that was not used into the decision. `why` names what
+/// kept it out (a digest mismatch, an unreadable file, a refused seed); `None` leaves `d` as it is.
+///
+/// A pass becomes **unverified**: the operator asked for a comparison against that baseline, and a
+/// green build resting on whatever else happened to run (the scalar floor) would claim a test that
+/// did not happen. A regression stays a regression — composition only adds detection, and a floor
+/// that fired is evidence whether or not the baseline arrived.
+pub(crate) fn unused_baseline(d: GateDecision, why: Option<&str>) -> GateDecision {
+    match (why, d.code) {
+        (None, _) | (Some(_), EXIT_REGRESSED) => d,
+        (Some(why), _) => GateDecision {
+            code: EXIT_NO_BASELINE,
+            reason: Some(format!(
+                "{why}, so the comparison the run was asked to make did not happen; unverified, \
+                 whatever else passed"
+            )),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +173,56 @@ mod tests {
             assert_eq!(d.code, EXIT_NO_BASELINE, "{t:?}");
             assert!(d.reason.unwrap().contains("regressed"));
         }
+    }
+
+    /// A rubric with no `llm`/`grounding` dimension is scored mechanically: no judge produced the
+    /// verdict, so "is the judge calibrated?" has no subject. Its `regressed` must fail the build
+    /// (exit 3) and its `passed` must carry no judge caveat — downgrading a deterministic regression
+    /// to "unverified" for want of a judge calibration is a gate that cannot fire.
+    #[test]
+    fn a_deterministic_verdict_is_not_downgraded_for_want_of_a_judge() {
+        assert_eq!(
+            decide("regressed", Some(TRUST_NOT_APPLICABLE)),
+            GateDecision {
+                code: EXIT_REGRESSED,
+                reason: None
+            }
+        );
+        assert_eq!(
+            decide("passed", Some(TRUST_NOT_APPLICABLE)),
+            GateDecision {
+                code: 0,
+                reason: None
+            }
+        );
+        assert_eq!(
+            decide("no_baseline", Some(TRUST_NOT_APPLICABLE)).code,
+            EXIT_NO_BASELINE
+        );
+    }
+
+    /// An explicitly passed `--baseline` that was not used means the run was not the comparison the
+    /// operator asked for: a pass on whatever else was left (the scalar floor) is unverified, with
+    /// the reason. A regression stays one — a missing baseline never weakens a test that fired.
+    #[test]
+    fn an_unused_baseline_turns_a_pass_into_unverified_but_never_softens_a_regression() {
+        let why = "baseline b.json was recorded for a different spec; not used";
+        let d = unused_baseline(decide("passed", Some("trusted")), Some(why));
+        assert_eq!(d.code, EXIT_NO_BASELINE);
+        assert!(
+            d.reason.as_deref().is_some_and(|r| r.contains(why)),
+            "{d:?}"
+        );
+        let r = unused_baseline(decide("regressed", Some("trusted")), Some(why));
+        assert_eq!(r.code, EXIT_REGRESSED);
+        let n = unused_baseline(decide("no_baseline", Some("trusted")), Some(why));
+        assert_eq!(n.code, EXIT_NO_BASELINE);
+        assert!(n.reason.as_deref().is_some_and(|r| r.contains(why)));
+        let used = decide("passed", Some("trusted"));
+        assert_eq!(
+            unused_baseline(decide("passed", Some("trusted")), None),
+            used
+        );
     }
 
     #[test]

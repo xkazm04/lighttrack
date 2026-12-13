@@ -73,6 +73,7 @@ pub(crate) fn setup(redact: Redactor) -> (AppState, Arc<SqliteStore>) {
         activity: Arc::new(crate::storage::ActivityGauge::default()),
         maintenance: Arc::new(crate::storage::Maintenance::default()),
         policy_cooldowns: Default::default(),
+        boot: crate::credential_boundary::Boot::Open,
         maintenance_desc: "test fixture (no sweep task is spawned)".to_string(),
     };
     (state, store)

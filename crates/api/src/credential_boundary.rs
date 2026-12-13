@@ -93,7 +93,7 @@ pub(crate) const OPT_OUT_ENV: &str = "LIGHTTRACK_ALLOW_UNAUTHENTICATED";
 pub(crate) const OPT_OUT_PHRASE: &str = "yes, anyone who can reach this port is an admin";
 
 /// How a process that passed [`check_boot`] must serve.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Boot {
     /// Authenticated, or the operator named the trade: no extra guard.
     Open,

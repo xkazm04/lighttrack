@@ -492,6 +492,7 @@ async fn main() -> anyhow::Result<()> {
         maintenance: Arc::new(storage::Maintenance::default()),
         maintenance_desc: maintenance_desc.clone(),
         policy_cooldowns: Default::default(),
+        boot,
     };
 
     let sweep = forecast_sweep::SweepConfig::from_env();

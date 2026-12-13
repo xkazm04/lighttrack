@@ -76,6 +76,9 @@ pub(crate) struct AppState {
     /// the same spirit as the alert cooldowns: it exists so a policy with a long cooldown does not
     /// rewrite its rule on every sweep tick.
     pub(crate) policy_cooldowns: Arc<crate::margin_guardrails::PolicyCooldowns>,
+    /// The posture this process booted in. Read where a decision depends on who can reach the API
+    /// at all — today, whether a benchmark may target an endpoint on this machine.
+    pub(crate) boot: crate::credential_boundary::Boot,
 }
 
 /// A numeric setting from env, or `default` — and a *warning* when the variable is set to something

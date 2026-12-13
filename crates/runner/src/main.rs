@@ -15,6 +15,7 @@
 
 mod batch;
 mod bench;
+mod bench_cmd;
 mod billing;
 mod budget;
 mod calibrate;
@@ -38,6 +39,7 @@ mod labels;
 mod pairwise;
 mod provenance;
 mod regression;
+mod report;
 mod rubric;
 mod runctl;
 mod sandbox;
@@ -49,6 +51,7 @@ mod serve_api;
 mod serve_job;
 #[cfg(test)]
 mod simple_tests;
+mod spec;
 mod stats;
 mod targets;
 mod util;
@@ -190,41 +193,37 @@ fn main() -> Result<()> {
         }
         Cmd::Bench {
             benchmark,
+            spec,
             samples,
             gen_samples,
             batch,
             heal,
             gate,
             pairwise,
+            baseline,
+            write_baseline,
+            report,
+            report_md,
+            project,
         } => {
-            let status = bench::run_benchmark(
-                &cli,
-                &http,
-                &engine,
-                benchmark,
-                *samples,
-                *gen_samples,
-                *batch,
-                *heal,
-                *pairwise,
-                cli.jobs,
-                None,
-                &runctl::RunControl::inert(),
-            )?;
-            if *gate {
-                let trust = gate::fetch_judge_trust(&cli, &http, benchmark);
-                let d = gate::decide(&status, trust.as_deref());
-                if let Some(r) = &d.reason {
-                    eprintln!("gate: {r}");
-                }
-                if d.code != 0 {
-                    eprintln!(
-                        "gate: benchmark verdict '{status}' — failing build (exit {})",
-                        d.code
-                    );
-                    std::process::exit(d.code);
-                }
-                println!("gate: benchmark verdict '{status}' — ok");
+            let args = bench_cmd::BenchArgs {
+                benchmark: benchmark.as_deref(),
+                spec: spec.as_deref(),
+                samples: *samples,
+                gen_samples: *gen_samples,
+                batch: *batch,
+                heal: *heal,
+                gate: *gate,
+                pairwise: *pairwise,
+                baseline: baseline.as_deref(),
+                write_baseline: write_baseline.as_deref(),
+                report: report.as_deref(),
+                report_md: report_md.as_deref(),
+                project: project.as_deref(),
+            };
+            let code = bench_cmd::run(&cli, &http, &engine, &args)?;
+            if code != 0 {
+                std::process::exit(code);
             }
             Ok(())
         }

@@ -12,7 +12,7 @@ use lighttrack_core::{new_id, BenchTarget, Benchmark, BenchmarkRun, JudgeTrustVe
 
 use crate::alerts::BenchRunAlert;
 use crate::auth::Principal;
-use crate::benchmarks_target::{ensure_prompt_refs_exist, validate_target_matrix};
+use crate::benchmarks_target::{ensure_prompt_refs_exist, validate_target_matrix_for};
 use crate::difficulty_input::StatedCase;
 use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin, resolve_read_project};
@@ -183,7 +183,7 @@ pub(crate) async fn create_benchmark(
     } else {
         serde_json::to_value(&req.targets).unwrap_or(serde_json::Value::Null)
     };
-    let parsed = validate_target_matrix(&target).map_err(ApiError::bad_request)?;
+    let parsed = validate_target_matrix_for(&target, &st.boot).map_err(ApiError::bad_request)?;
     ensure_prompt_refs_exist(&st, &pid, &parsed).await?;
     // The keys this product has taken out of `target` are refused here, before anything reads them
     // as policy: a reserved name a caller may write is a released name, and the product's next
@@ -517,9 +517,8 @@ pub(crate) async fn benchmark_gate(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        embed_recurrence, embed_reserved, reject_reserved_target_keys, validate_target_matrix,
-    };
+    use super::{embed_recurrence, embed_reserved, reject_reserved_target_keys};
+    use crate::benchmarks_target::validate_target_matrix;
 
     /// The judge-trust annotation is exercised through the handler and `judges::policy_block`;
     /// these cases are about the *evidence* verdict, so they pass none.

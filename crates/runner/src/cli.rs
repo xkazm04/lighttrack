@@ -168,9 +168,32 @@ pub(crate) enum Cmd {
         via_queue: bool,
     },
     /// Run a stored benchmark: judge each case, aggregate a scorecard, record a run.
+    ///
+    /// `--spec <file.yml>` instead defines the benchmark in a file (project, rubric, targets, cases)
+    /// and upserts it through the API before running it — the shape a CI gate checks in.
+    #[command(group(clap::ArgGroup::new("source").required(true).args(["benchmark", "spec"])))]
     Bench {
         #[arg(long)]
-        benchmark: String,
+        benchmark: Option<String>,
+        /// A YAML benchmark spec; paths inside it resolve relative to the spec file's directory.
+        #[arg(long)]
+        spec: Option<String>,
+        /// Seed a fresh benchmark's history from this baseline file before running, so the verdict
+        /// is a paired test against it. Used only when the file was recorded for this exact spec.
+        #[arg(long, requires = "spec")]
+        baseline: Option<String>,
+        /// After a finished, non-partial run, write its per-target runs as a baseline file.
+        #[arg(long, requires = "spec")]
+        write_baseline: Option<String>,
+        /// Write the gate report (JSON, `lighttrack-gate-report/1`) here, on every gate outcome.
+        #[arg(long)]
+        report: Option<String>,
+        /// Write the gate report as Markdown (a PR comment body) here, on every gate outcome.
+        #[arg(long)]
+        report_md: Option<String>,
+        /// Project to upsert the spec's benchmark into (overrides the spec's `project`).
+        #[arg(long, requires = "spec")]
+        project: Option<String>,
         /// Judge self-consistency: judge each candidate this many times and average (rubric mode).
         #[arg(long, default_value_t = 1)]
         samples: u32,

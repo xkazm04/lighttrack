@@ -107,9 +107,10 @@ pub(crate) fn paired_z(deltas: &[f64]) -> Option<(f64, f64, f64)> {
 /// 1. **Absolute floor** — the existing CI-excludes-baseline test, now at the corrected critical z.
 /// 2. **Paired drop** — a significant negative mean delta vs the previous run.
 ///
-/// `regressed` if either fires. The paired test only *gates* when a `baseline_score` is set: without
-/// one the benchmark has opted out of gating, so the paired statistics are reported for information
-/// and the status stays `no_baseline`.
+/// `regressed` if either fires. The paired test gates on its own: when a comparable previous run
+/// exists, a significant drop is `regressed` and anything else is `passed` — with or without a
+/// `baseline_score`, because the previous run IS a baseline. A set `baseline_score` adds the floor
+/// test, and either firing is `regressed`. Only with neither is the status `no_baseline`.
 pub(crate) fn verdict(
     baseline: Option<f64>,
     s: &Summary,
@@ -172,8 +173,11 @@ pub(crate) fn verdict(
             v.p_value = Some(p);
             v.paired_cases = Some(e.pairing.retained);
             v.paired_dropped = Some(e.pairing.dropped);
-            if baseline.is_some() && mean_delta < 0.0 && p < alpha {
+            if mean_delta < 0.0 && p < alpha {
                 v.status = "regressed";
+            } else if v.status != "regressed" {
+                // No significant drop; a floor that already fired keeps its regression.
+                v.status = "passed";
             }
             // An intersection is a valid paired test over fewer cases, so it is reported — with the
             // count it actually ran over, because `n` elsewhere in the report is this run's case
@@ -192,7 +196,8 @@ pub(crate) fn verdict(
             }
             if baseline.is_none() {
                 v.caveats.push(
-                    "no baseline_score: the paired comparison is reported but does not gate"
+                    "no baseline_score: gated on the paired comparison with the previous run \
+                     alone, with no absolute floor"
                         .to_string(),
                 );
             }
@@ -458,21 +463,44 @@ mod tests {
         assert!(none.caveats.is_empty());
     }
 
+    /// Was `paired_stats_report_but_do_not_gate_without_a_baseline`: a missing `baseline_score` used
+    /// to opt out of gating, which left a paired test against real history unable to fail a build.
+    /// The standard is "regressed if EITHER test fires" — the paired test gates on its own.
     #[test]
-    fn paired_stats_report_but_do_not_gate_without_a_baseline() {
+    fn a_paired_drop_regresses_without_a_baseline_score() {
         let base = [0.9, 0.9, 0.9, 0.9];
         let run = [0.1, 0.1, 0.1, 0.1];
         let p = pair(&run, &base);
         let v = verdict(None, &Summary::of(&run), Some(&ev(&p)), 1);
-        assert_eq!(
-            v.status, "no_baseline",
-            "a benchmark with no baseline opted out of gating"
-        );
+        assert_eq!(v.status, "regressed", "the previous run is the baseline");
+        assert_eq!(v.method, "paired-z");
+        assert!(near(v.mean_delta.unwrap(), -0.8, 1e-9));
+        assert!(v.caveats.iter().any(|c| c.contains("no baseline_score")));
+    }
+
+    #[test]
+    fn no_paired_drop_passes_without_a_baseline_score() {
+        let base = [0.5, 0.7, 0.6, 0.8];
+        let run = [0.5, 0.7, 0.6, 0.8];
+        let p = pair(&run, &base);
+        let v = verdict(None, &Summary::of(&run), Some(&ev(&p)), 1);
+        assert_eq!(v.status, "passed");
+        assert_eq!(v.method, "paired-z");
+    }
+
+    /// Composition only adds detection: the floor firing is a regression even when the paired test
+    /// against the previous run sees no change (the previous run was already below the floor).
+    #[test]
+    fn the_floor_firing_regresses_even_when_the_paired_test_does_not() {
+        let base = [0.30, 0.32, 0.28, 0.30];
+        let run = [0.30, 0.32, 0.28, 0.30];
+        let p = pair(&run, &base);
+        let v = verdict(Some(0.9), &Summary::of(&run), Some(&ev(&p)), 1);
         assert!(
-            near(v.mean_delta.unwrap(), -0.8, 1e-9),
-            "…but the drop is still reported"
+            near(v.p_value.unwrap(), 1.0, 1e-6),
+            "the paired test saw no change"
         );
-        assert!(v.caveats.iter().any(|c| c.contains("does not gate")));
+        assert_eq!(v.status, "regressed", "but the floor fired");
     }
 
     #[test]

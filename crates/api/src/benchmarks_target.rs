@@ -8,6 +8,7 @@
 
 use lighttrack_core::{url_host, BenchTarget, TargetKind};
 
+use crate::credential_boundary::Boot;
 use crate::error::ApiError;
 use crate::state::{spawn_db, AppState};
 
@@ -23,7 +24,26 @@ use crate::state::{spawn_db, AppState};
 /// pin here, and a check that pretended otherwise would be security theatre. This refuses the
 /// straightforward mistakes and the straightforward abuses; the endpoint's own signature check
 /// ([`lighttrack_engine::http_target`]) is what makes the traffic attributable.
-pub(crate) fn vet_target_url(url: &str) -> Result<(), String> {
+///
+/// [`Boot::LoopbackOnly`] — unauthenticated, bound to loopback, serving loopback `Host` names only
+/// — additionally accepts an `http://` or `https://` endpoint **on this machine** (`127.0.0.0/8`,
+/// `::1`, `localhost`). The SSRF argument above is about a remote caller aiming the worker at
+/// something inside the deployment; in this posture no remote caller can reach the API at all, and
+/// the endpoint on loopback is the operator's own process — the service a CI gate just started.
+/// Every other host is vetted exactly as before, so a private or metadata address stays refused.
+pub(crate) fn vet_target_url(url: &str, boot: &Boot) -> Result<(), String> {
+    if *boot == Boot::LoopbackOnly {
+        let scheme = url.split_once("://").map(|(s, _)| s.to_ascii_lowercase());
+        // `url_host` has already stripped port and brackets, so this is a bare name or address.
+        let local = url_host(url).is_some_and(|h| {
+            h == "localhost"
+                || h.parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_loopback())
+        });
+        if local && matches!(scheme.as_deref(), Some("http" | "https")) {
+            return Ok(());
+        }
+    }
     let scheme = url.split_once("://").map(|(s, _)| s.to_ascii_lowercase());
     match scheme.as_deref() {
         Some("https") => {}
@@ -120,6 +140,14 @@ fn ipv4_reason(ip: std::net::Ipv4Addr) -> Option<&'static str> {
 pub(crate) fn validate_target_matrix(
     target: &serde_json::Value,
 ) -> Result<Vec<BenchTarget>, String> {
+    validate_target_matrix_for(target, &Boot::Open)
+}
+
+/// [`validate_target_matrix`] with an `Http` target's URL vetted under the API's boot posture.
+pub(crate) fn validate_target_matrix_for(
+    target: &serde_json::Value,
+    boot: &Boot,
+) -> Result<Vec<BenchTarget>, String> {
     if !target.is_array() {
         return Ok(Vec::new());
     }
@@ -134,7 +162,7 @@ pub(crate) fn validate_target_matrix(
             r.validate()?;
         }
         if let TargetKind::Http { url } = &t.kind {
-            vet_target_url(url)?;
+            vet_target_url(url, boot)?;
         }
         // A ceiling no run could pass is a typo, and this benchmark may be what gates a deploy.
         if let Some(l) = &t.limits {
@@ -275,7 +303,7 @@ mod tests {
             "https://payments.internal/x",     // internal suffix
             "https://printer.local/x",         //
         ] {
-            let e = vet_target_url(url).expect_err(url);
+            let e = vet_target_url(url, &Boot::Open).expect_err(url);
             assert!(
                 e.contains("refused") || e.contains("https") || e.contains("absolute"),
                 "{url}: {e}"
@@ -287,7 +315,66 @@ mod tests {
             "https://8.8.8.8/answer",
             "https://eval.example.co.uk:8443/v1/answer",
         ] {
-            assert!(vet_target_url(url).is_ok(), "must allow {url}");
+            assert!(vet_target_url(url, &Boot::Open).is_ok(), "must allow {url}");
         }
+    }
+
+    /// The unauthenticated loopback first run (and the ephemeral API a CI gate starts) is the one
+    /// posture where "a service on this machine" is the operator's own process, not an SSRF aim:
+    /// nothing off the machine can reach the API to plant such a target. It — and only it — may
+    /// name a loopback endpoint, over plain http.
+    #[test]
+    fn a_loopback_first_run_may_target_a_service_on_this_machine() {
+        let lo = Boot::LoopbackOnly;
+        for url in [
+            "http://127.0.0.1:3000/x",
+            "https://127.0.0.1/x",
+            "http://127.9.9.9:8080/answer",
+            "http://localhost:3000/x",
+            "http://[::1]:3000/x",
+        ] {
+            assert!(
+                vet_target_url(url, &lo).is_ok(),
+                "loopback-only must allow {url}"
+            );
+        }
+        // Every other posture keeps today's refusal.
+        for url in [
+            "http://127.0.0.1:3000/x",
+            "https://127.0.0.1/x",
+            "http://localhost/x",
+        ] {
+            assert!(
+                vet_target_url(url, &Boot::Open).is_err(),
+                "open must refuse {url}"
+            );
+        }
+        // Loopback-only widens exactly one thing: this machine. Private networks, metadata and
+        // plaintext to a public host stay refused.
+        for url in [
+            "http://10.1.2.3/x",
+            "https://10.1.2.3/x",
+            "https://169.254.169.254/latest/",
+            "http://rag.acme.com/answer",
+            "http://localhost.evil.example/x",
+            "https://db/x",
+        ] {
+            assert!(
+                vet_target_url(url, &lo).is_err(),
+                "loopback-only must refuse {url}"
+            );
+        }
+        assert!(vet_target_url("https://rag.acme.com/answer", &lo).is_ok());
+    }
+
+    #[test]
+    fn the_matrix_validator_threads_the_posture_to_the_url_check() {
+        let target = json!([{
+            "provider": "http", "model": "svc",
+            "kind": { "type": "http", "url": "http://127.0.0.1:3000/answer" }
+        }]);
+        assert!(validate_target_matrix_for(&target, &Boot::LoopbackOnly).is_ok());
+        assert!(validate_target_matrix_for(&target, &Boot::Open).is_err());
+        assert!(validate_target_matrix(&target).is_err());
     }
 }

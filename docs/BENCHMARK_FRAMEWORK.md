@@ -295,9 +295,10 @@ statistics, it only refuses to print a stronger sentence than the claim it was h
 
 **4. Composition can only add detection.** A target is `regressed` if **either** the absolute-floor test
 (the whole corrected CI below `baseline_score`) **or** the paired test (a significantly negative mean
-delta) fires. The correction can trade a false alarm for a real detection; it cannot disarm the gate. A
-benchmark with no `baseline_score` has opted out of gating: its paired statistics are still reported, and
-its status stays `no_baseline`.
+delta) fires. The correction can trade a false alarm for a real detection; it cannot disarm the gate. The
+paired test gates on its own: with a comparable previous run, a significant drop is `regressed` and
+anything else `passed`, whether or not a `baseline_score` is set (the previous run *is* a baseline). Only
+a benchmark with neither a comparable previous run nor a `baseline_score` stays `no_baseline`.
 
 **Baseline uncertainty.** `baseline_score` is a bare scalar with no recorded stderr, so the absolute-floor
 test treats it as a known constant — which it is not; it came from a run with its own sampling error.

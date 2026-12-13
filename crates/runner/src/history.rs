@@ -55,7 +55,7 @@ pub(crate) fn case_scores(report: &Value) -> Option<Vec<CaseScore>> {
 }
 
 /// The dataset version a run was scored over, when it recorded one.
-fn dataset_version(report: &Value) -> Option<u64> {
+pub(crate) fn dataset_version(report: &Value) -> Option<u64> {
     report.get("dataset_version").and_then(Value::as_u64)
 }
 
@@ -81,6 +81,21 @@ pub(crate) fn previous_case_scores(
     current: &[CaseScore],
     dsv: Option<u64>,
 ) -> Option<PreviousRun> {
+    previous_run(runs, target, current, dsv).map(|(r, scores)| PreviousRun {
+        scores,
+        preview_limited: preview_limited(&r.report),
+    })
+}
+
+/// The run [`previous_case_scores`] pairs against, with its per-case scores — the one selection
+/// rule, exposed so a reader of the verdict (the gate report's per-dimension baseline means) names
+/// the same run the paired test used rather than re-deciding which one that was.
+pub(crate) fn previous_run<'a>(
+    runs: &'a [BenchmarkRun],
+    target: &str,
+    current: &[CaseScore],
+    dsv: Option<u64>,
+) -> Option<(&'a BenchmarkRun, Vec<CaseScore>)> {
     let mine: std::collections::BTreeSet<u32> = current.iter().map(|c| c.case).collect();
     let mut candidates: Vec<&BenchmarkRun> = runs
         .iter()
@@ -97,15 +112,12 @@ pub(crate) fn previous_case_scores(
         })
         .collect();
     candidates.sort_by_key(|r| r.finished_at);
-    candidates.iter().rev().find_map(|r| {
+    candidates.into_iter().rev().find_map(|r| {
         let scores = case_scores(&r.report)?;
         scores
             .iter()
             .any(|c| mine.contains(&c.case))
-            .then(|| PreviousRun {
-                scores,
-                preview_limited: preview_limited(&r.report),
-            })
+            .then_some((r, scores))
     })
 }
 

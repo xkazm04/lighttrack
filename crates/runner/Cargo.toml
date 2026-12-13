@@ -23,6 +23,15 @@ clap = { version = "4", features = ["derive", "env"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "blocking", "rustls", "query"] }
 anyhow = "1"
 dotenvy = "0.15"
+# `bench --spec` reads a YAML benchmark spec. serde_norway is the maintained fork of serde_yaml (which
+# is archived), keeps its serde API, and adds one small dependency; see the spec module for the choice.
+serde_norway = "0.9"
+# The spec digest: sha256 over the canonical JSON of what the benchmark measures. Same major the
+# rest of the workspace already builds.
+sha2 = "0.11"
+# Read the property names `RubricDimension` / `DimensionCheck` declare, so a typo'd rubric key in a
+# spec is refused by name without restating core's field list here.
+schemars = { version = "1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # The one process-wide lock for tests that write the environment (lighttrack_core::test_env).

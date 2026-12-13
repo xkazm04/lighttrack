@@ -1,0 +1,128 @@
+//! Refusing unknown keys in a spec, by name and by where they sit.
+//!
+//! A spec is operator-typed YAML, and serde's default is to ignore a key it does not know. Here
+//! that default is the failure mode: `targts:` would leave a benchmark with no targets, and
+//! `wieght: 3` would quietly run at weight 1. Every map in the spec is checked against the keys its
+//! position allows before anything is deserialized.
+//!
+//! The spec's own vocabulary (top level, a target, a case) is the contract and is written here. The
+//! rubric's is not: it is core's `RubricDimension` / `DimensionCheck`, read from their JSON schema,
+//! so a field added to the rubric in core is accepted here without a second edit.
+
+use anyhow::{bail, Result};
+use serde_json::Value;
+
+pub(crate) const TOP: &[&str] = &[
+    "name",
+    "project",
+    "judge",
+    "rubric",
+    "rubric_file",
+    "targets",
+    "cases",
+    "cases_file",
+    "baseline_score",
+];
+pub(crate) const TARGET: &[&str] = &[
+    "label",
+    "provider",
+    "model",
+    "effort",
+    "system_prompt",
+    "system_prompt_file",
+    "schema_file",
+    "http",
+];
+pub(crate) const CASE: &[&str] = &["input", "expected"];
+const RUBRIC: &[&str] = &["name", "threshold", "dimensions"];
+
+/// Refuse any key of `map` (at `at`, e.g. `targets[1]`) that is not in `allowed`.
+pub(crate) fn check(map: &Value, allowed: &[&str], at: &str) -> Result<()> {
+    let Some(obj) = map.as_object() else {
+        bail!("{at} must be a mapping, got {}", kind(map));
+    };
+    for k in obj.keys() {
+        if !allowed.contains(&k.as_str()) {
+            bail!(
+                "unknown key `{k}` in {at} (expected one of: {})",
+                allowed.join(", ")
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Check a rubric object: its own keys, each dimension's, and each dimension's `check` block.
+pub(crate) fn check_rubric(rubric: &Value, at: &str) -> Result<()> {
+    check(rubric, RUBRIC, at)?;
+    let dims = schema_properties::<lighttrack_core::rubric::RubricDimension>();
+    let checks = schema_properties::<lighttrack_core::rubric::DimensionCheck>();
+    let dim_keys: Vec<&str> = dims.iter().map(String::as_str).collect();
+    let check_keys: Vec<&str> = checks.iter().map(String::as_str).collect();
+    for (i, d) in rubric
+        .get("dimensions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let here = format!("{at}.dimensions[{i}]");
+        check(d, &dim_keys, &here)?;
+        if let Some(c) = d.get("check") {
+            check(c, &check_keys, &format!("{here}.check"))?;
+        }
+    }
+    Ok(())
+}
+
+/// The property names a type's JSON schema declares.
+fn schema_properties<T: schemars::JsonSchema>() -> Vec<String> {
+    let schema = serde_json::to_value(schemars::schema_for!(T)).unwrap_or(Value::Null);
+    schema
+        .get("properties")
+        .and_then(Value::as_object)
+        .map(|p| p.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+fn kind(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "nothing",
+        Value::Bool(_) => "a boolean",
+        Value::Number(_) => "a number",
+        Value::String(_) => "a string",
+        Value::Array(_) => "a list",
+        Value::Object(_) => "a mapping",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn an_unknown_key_is_named_with_where_it_sits() {
+        let e = check(&json!({ "name": "x", "targts": [] }), TOP, "the spec")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("`targts`") && e.contains("the spec"), "{e}");
+    }
+
+    #[test]
+    fn rubric_keys_come_from_core_not_a_copy() {
+        let ok = json!({ "threshold": 0.8, "dimensions": [
+            { "key": "ok", "kind": "exact", "weight": 1, "check": { "path": "/answer" } }
+        ]});
+        check_rubric(&ok, "rubric").expect("every key here is core's");
+        let typo = json!({ "dimensions": [{ "key": "ok", "wieght": 2 }] });
+        let e = check_rubric(&typo, "rubric").unwrap_err().to_string();
+        assert!(
+            e.contains("`wieght`") && e.contains("rubric.dimensions[0]"),
+            "{e}"
+        );
+        let bad_check = json!({ "dimensions": [{ "key": "ok", "check": { "pth": "/a" } }] });
+        let e = check_rubric(&bad_check, "rubric").unwrap_err().to_string();
+        assert!(e.contains("rubric.dimensions[0].check"), "{e}");
+    }
+}
