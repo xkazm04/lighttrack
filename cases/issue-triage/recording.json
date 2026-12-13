@@ -1,1 +1,3027 @@
-{ "schema": "lighttrack-case-recording/1", "case": "issue-triage", "status": "pending: written by scripts/lab/export_recording.py", "targets": [], "results": [] }
+{
+ "schema": "lighttrack-case-recording/1",
+ "case": "issue-triage",
+ "recorded_at": "2026-12-13T16:33:35Z",
+ "lighttrack": {
+  "version": "0.0.1",
+  "sha": "46abfc1492e0241f983dd7712f83089d71e9c733"
+ },
+ "judge": "anthropic/claude-fable-5-2",
+ "provenance": "recorded",
+ "targets": [
+  {
+   "id": "claude/haiku@low",
+   "provider": "claude",
+   "model": "haiku",
+   "effort": "low"
+  },
+  {
+   "id": "claude/sonnet@low",
+   "provider": "claude",
+   "model": "sonnet",
+   "effort": "low"
+  },
+  {
+   "id": "claude/opus@low",
+   "provider": "claude",
+   "model": "opus",
+   "effort": "low"
+  },
+  {
+   "id": "codex/gpt-5.6-sol@low",
+   "provider": "codex",
+   "model": "gpt-5.6-sol",
+   "effort": "low"
+  }
+ ],
+ "results": [
+  {
+   "item": "144060",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"windows\", \"reason\": \"A Conformance test that now runs on the Windows CAPZ job fails because the localhost port-forward variant returns no data on Windows NAT networking, so the issue is Windows-specific even though the test itself belongs to sig-api-machinery.\"}",
+   "latency_ms": 10226,
+   "usage": {
+    "input": 37701,
+    "output": 392
+   },
+   "cost_usd": 0.003768,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.322183
+   }
+  },
+  {
+   "item": "143577",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"testing\", \"reason\": \"The report is a flaking-test issue for the test-cmd CI job (run_crd_tests and related shell tests), and flaky CI test suites are owned by sig-testing.\"}",
+   "latency_ms": 11235,
+   "usage": {
+    "input": 37375,
+    "output": 591
+   },
+   "cost_usd": 0.003803,
+   "verdict": {
+    "overall": 0.68,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.322223
+   }
+  },
+  {
+   "item": "134513",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The proposal adds new kubelet /metrics/resource usage metrics across Linux and Windows, which is new kubelet functionality owned by SIG Node rather than a bug fix or API change.\"}",
+   "latency_ms": 10071,
+   "usage": {
+    "input": 37958,
+    "output": 432
+   },
+   "cost_usd": 0.000596,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.321599
+   }
+  },
+  {
+   "item": "134970",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"instrumentation\", \"reason\": \"The kubelet runtime operations error counter is not initialized at startup, so it is absent from /metrics until the first error, which breaks absence-based alerting; this is a defect in kubelet metrics registration, which the instrumentation SIG owns.\"}",
+   "latency_ms": 9033,
+   "usage": {
+    "input": 37007,
+    "output": 216
+   },
+   "cost_usd": 0.000478,
+   "verdict": {
+    "overall": 0.2,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.0
+    },
+    "judge_cost_usd": 0.308583
+   }
+  },
+  {
+   "item": "141434",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"Four sig-node-containerd Ubuntu DRA node e2e jobs are failing because the Prow pod is OOM-killed during the node e2e setup, before any test runs.\"}",
+   "latency_ms": 10513,
+   "usage": {
+    "input": 39458,
+    "output": 490
+   },
+   "cost_usd": 0.00064,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.325759
+   }
+  },
+  {
+   "item": "135245",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"The report describes kube-apiserver leaking TCP socket file descriptors when `kubectl exec` is used against a crash-looping container, which is a defect in apiserver's connection handling for exec/upgrade requests.\"}",
+   "latency_ms": 9475,
+   "usage": {
+    "input": 38453,
+    "output": 295
+   },
+   "cost_usd": 0.003655,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.316463
+   }
+  },
+  {
+   "item": "143852",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"security\", \"reason\": \"The report describes a security vulnerability in ingress-nginx where the mirror-target annotation lets users reach an unauthenticated configuration API and corrupt data, dropping all traffic; this is a defect in the controller's behavior rather than a feature, cleanup, or design change, so it is filed as a bug under the security SIG.\"}",
+   "latency_ms": 9598,
+   "usage": {
+    "input": 39252,
+    "output": 331
+   },
+   "cost_usd": 0.004048,
+   "verdict": {
+    "overall": 0.8,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.5
+    },
+    "judge_cost_usd": 0.340623
+   }
+  },
+  {
+   "item": "142440",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"The issue reports intermittent API timeouts and client connection losses in sig-node DRA e2e cleanup under CPU starvation in the pull-kubernetes-kind-dra-all presubmit, which is a flaking test.\"}",
+   "latency_ms": 10945,
+   "usage": {
+    "input": 39491,
+    "output": 607
+   },
+   "cost_usd": 0.00382,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.329047
+   }
+  },
+  {
+   "item": "143636",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"scheduling\", \"reason\": \"The scheduler fails to clear a stale nominatedNodeName on PodGroup pods that fail Filter without a preemption nomination, because submitPodGroupResult passes nil nominatingInfo to the FailureHandler instead of clearing it.\"}",
+   "latency_ms": 9243,
+   "usage": {
+    "input": 39631,
+    "output": 220
+   },
+   "cost_usd": 0.004068,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.323495
+   }
+  },
+  {
+   "item": "139916",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's user namespace allocation for hostUsers: false pods hands out a range ending at UINT32_MAX, which breaks sandbox creation in the runtime, so this is a defect in node-level pod sandbox handling.\"}",
+   "latency_ms": 8489,
+   "usage": {
+    "input": 39635,
+    "output": 99
+   },
+   "cost_usd": 0.003568,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.323551
+   }
+  },
+  {
+   "item": "143798",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"network\", \"reason\": \"The issue reports a failing CI test tagged [sig-network] (KubeProxy conntrack CLOSE_WAIT timeout) that began failing in a release-blocking job.\"}",
+   "latency_ms": 8737,
+   "usage": {
+    "input": 38289,
+    "output": 146
+   },
+   "cost_usd": 0.003763,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302911
+   }
+  },
+  {
+   "item": "143265",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"The truncate audit backend writes the truncated annotation into the shared Annotations map, so the original event and the other audit backends receive it, which is incorrect behavior in apiserver audit code owned by api-machinery.\"}",
+   "latency_ms": 9166,
+   "usage": {
+    "input": 38729,
+    "output": 248
+   },
+   "cost_usd": 0.003902,
+   "verdict": {
+    "overall": 0.72,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.330519
+   }
+  },
+  {
+   "item": "143025",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"CRI-sourced CPU and PSI counters truncate cgroup nanoseconds and microseconds to whole seconds via uint64 conversion, losing sub-second precision that cAdvisor keeps as float64, so kubelet's CRI metrics collector needs fixing.\"}",
+   "latency_ms": 8445,
+   "usage": {
+    "input": 39449,
+    "output": 115
+   },
+   "cost_usd": 0.000452,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.325711
+   }
+  },
+  {
+   "item": "143789",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"scalability\", \"reason\": \"The DeviceTaintEvictionController (a DRA device-taint controller) wrongly increments eviction metrics and the DeviceTaintRule evicted-pod count for pods that are already terminating, which is a behavioral bug in controller metrics rather than a DRA-specific sig concern.\", \"sig_note\": \"placeholder\"}",
+   "latency_ms": 8650,
+   "usage": {
+    "input": 38733,
+    "output": 134
+   },
+   "cost_usd": 0.003846,
+   "verdict": {
+    "overall": 0.6,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.0
+    },
+    "judge_cost_usd": 0.316215
+   }
+  },
+  {
+   "item": "142454",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"instrumentation\", \"reason\": \"The NativeHistograms gate is registered by cloud-controller-manager but ApplyFeatureGates is never called there, so the gate has no effect, which is a defect in the metrics feature-gate wiring owned by instrumentation.\"}",
+   "latency_ms": 9127,
+   "usage": {
+    "input": 39443,
+    "output": 265
+   },
+   "cost_usd": 0.004053,
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.332295
+   }
+  },
+  {
+   "item": "137968",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"Kubelet graceful node shutdown kills StatefulSet pods during their preStop hook after a short grace period, which is incorrect behavior in SIG Node's kubelet shutdown code.\"}",
+   "latency_ms": 8753,
+   "usage": {
+    "input": 39674,
+    "output": 161
+   },
+   "cost_usd": 0.003599,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.336479
+   }
+  },
+  {
+   "item": "140812",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The issue describes incorrect resource accounting in pod request computation (PodRequests overhead for DRA claims referenced by init containers), which is a defect in node-level resource handling, and the overhead logic relates to the Node allocatable/DRA path owned by SIG Node.\"}",
+   "latency_ms": 8588,
+   "usage": {
+    "input": 37998,
+    "output": 112
+   },
+   "cost_usd": 0.003688,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.306975
+   }
+  },
+  {
+   "item": "141198",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"apps\", \"reason\": \"The report is about a flaking e2e test whose name carries the [sig-apps] prefix (Deployment rollout), so the owning SIG is apps even though the failure surfaces as load-balancer connectivity loss.\"}",
+   "latency_ms": 9211,
+   "usage": {
+    "input": 38822,
+    "output": 261
+   },
+   "cost_usd": 0.003927,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.324903
+   }
+  },
+  {
+   "item": "141786",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"The issue reports intermittent failures in the E2eNode probing tests for non-local redirect HTTP liveness probes, which are owned by sig-node.\"}",
+   "latency_ms": 8971,
+   "usage": {
+    "input": 39974,
+    "output": 160
+   },
+   "cost_usd": 0.00048,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328455
+   }
+  },
+  {
+   "item": "142852",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The e2e swap tests in test/e2e_node/swap_test.go are broken: getSwapTestPod never applies its QoS resources, and the expectLimitedSwap matcher uses Or where it needs And, so the tests cannot fail. Swap support is owned by SIG Node.\"}",
+   "latency_ms": 9491,
+   "usage": {
+    "input": 38700,
+    "output": 310
+   },
+   "cost_usd": 0.000542,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.314703
+   }
+  },
+  {
+   "item": "131738",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet TopologyManager's best-hint merge takes about 21 minutes on an 8-NUMA node because of combinatorial blowup, which is a defect in pod admission. The topology manager is owned by SIG Node.\"}",
+   "latency_ms": 9739,
+   "usage": {
+    "input": 38813,
+    "output": 300
+   },
+   "cost_usd": 0.003661,
+   "verdict": {
+    "overall": 0.24,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.1
+    },
+    "judge_cost_usd": 0.319567
+   }
+  },
+  {
+   "item": "131447",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"design\", \"sig\": \"api-machinery\", \"reason\": \"The issue proposes restructuring where the CustomResourceDefinition types live (moving them into k8s.io/api or a new module with type aliases), which is an architectural design question for the API machinery area that owns apiextensions-apiserver.\"}",
+   "latency_ms": 9240,
+   "usage": {
+    "input": 38075,
+    "output": 280
+   },
+   "cost_usd": 0.003787,
+   "verdict": {
+    "overall": 0.32,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.311727
+   }
+  },
+  {
+   "item": "143043",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"design\", \"sig\": \"apps\", \"reason\": \"The issue asks sig-apps to decide the disruption controller's PDB enqueue policy (old vs. new labels, and all vs. one matching PDB), which is a design question rather than a clear bug or regression.\"}",
+   "latency_ms": 8855,
+   "usage": {
+    "input": 38625,
+    "output": 208
+   },
+   "cost_usd": 0.003861,
+   "verdict": {
+    "overall": 0.32,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.326847
+   }
+  },
+  {
+   "item": "143373",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The device taint eviction controller ignores a DeviceToleration with an empty effect, contrary to the documented behavior that an empty effect matches all taint effects, which is a defect in the DRA feature's eviction logic.\"}",
+   "latency_ms": 9487,
+   "usage": {
+    "input": 38919,
+    "output": 329
+   },
+   "cost_usd": 0.000554,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.335463
+   }
+  },
+  {
+   "item": "143146",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's compressLog ignores gzip Close and file Close errors, so a failed write deletes the original log and leaves a corrupt archive, which is incorrect behavior in kubelet container log management.\"}",
+   "latency_ms": 8959,
+   "usage": {
+    "input": 39190,
+    "output": 182
+   },
+   "cost_usd": 0.003961,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.316623
+   }
+  },
+  {
+   "item": "140810",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's CRI pod sandbox resource calculation counts containers that omit a limit as 0 instead of unlimited, which contradicts the pod cgroup logic and produces incorrect behavior.\"}",
+   "latency_ms": 8755,
+   "usage": {
+    "input": 38084,
+    "output": 177
+   },
+   "cost_usd": 0.003737,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299023
+   }
+  },
+  {
+   "item": "141483",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The reporter asks for a new durable Pod status marker for kubelet ephemeral-storage-limit evictions, which is kubelet eviction behavior that sig/node owns.\"}",
+   "latency_ms": 9545,
+   "usage": {
+    "input": 38864,
+    "output": 323
+   },
+   "cost_usd": 0.00055,
+   "verdict": {
+    "overall": 0.24,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.1
+    },
+    "judge_cost_usd": 0.321823
+   }
+  },
+  {
+   "item": "143292",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"cli\", \"reason\": \"kubectl's OpenAPI v3 query-param verifier returns a generic not-found error instead of ParamUnsupportedError for typed List kinds, which wrongly fails validation and triggers an OpenAPI v2 fallback, so this is a defect in kubectl's client-side validation.\"}",
+   "latency_ms": 9465,
+   "usage": {
+    "input": 38588,
+    "output": 300
+   },
+   "cost_usd": 0.0039,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.307511
+   }
+  },
+  {
+   "item": "142183",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"network\", \"reason\": \"kube-proxy's nftables localhost NodePort handling fails to enable the userspace localhost proxy after a restart with 127.0.0.0/8 added to nodePortAddresses, which is incorrect behavior in a shipped feature.\"}",
+   "latency_ms": 8886,
+   "usage": {
+    "input": 38371,
+    "output": 162
+   },
+   "cost_usd": 0.003587,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.304479
+   }
+  },
+  {
+   "item": "142987",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"testing\", \"reason\": \"The failure is a CI e2e job regression, where the arm64 containerd node jobs fail on AL2023 because the test-infra kubekins image change made the runc binary require GLIBC_2.38, which the test-infra/testing SIG owns.\"}",
+   "latency_ms": 8747,
+   "usage": {
+    "input": 39685,
+    "output": 106
+   },
+   "cost_usd": 0.003572,
+   "verdict": {
+    "overall": 0.8,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.5
+    },
+    "judge_cost_usd": 0.347423
+   }
+  },
+  {
+   "item": "141435",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"testing\", \"reason\": \"The issue reports the ci-kind-dra-1-34 periodic job failing from OOM kills and timeouts before the DRA suite completes, which is a CI test-job failure owned by the testing SIG.\"}",
+   "latency_ms": 10448,
+   "usage": {
+    "input": 39412,
+    "output": 434
+   },
+   "cost_usd": 0.000611,
+   "verdict": {
+    "overall": 0.84,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.6
+    },
+    "judge_cost_usd": 0.340055
+   }
+  },
+  {
+   "item": "142211",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"ParseToLabelSelector in staging/src/k8s.io/apimachinery/pkg/apis/meta/v1/helpers.go wrongly rejects the valid != operator, which is a defect in apimachinery's label selector parsing that kubectl create pdb and kubectl set selector merely expose.\"}",
+   "latency_ms": 9286,
+   "usage": {
+    "input": 38838,
+    "output": 269
+   },
+   "cost_usd": 0.003934,
+   "verdict": {
+    "overall": 0.28,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.331511
+   }
+  },
+  {
+   "item": "121164",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"api-machinery\", \"reason\": \"This is the GA promotion tracking issue for CRD validation rules (KEP-2876), a feature owned by the apiextensions API machinery code.\"}",
+   "latency_ms": 9618,
+   "usage": {
+    "input": 38156,
+    "output": 264
+   },
+   "cost_usd": 0.003795,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299911
+   }
+  },
+  {
+   "item": "136255",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"TestWaitForAllPodsUnmount is an intermittently failing kubelet unit test whose timeout is in volume unmounting, which the node SIG owns.\"}",
+   "latency_ms": 9341,
+   "usage": {
+    "input": 38034,
+    "output": 308
+   },
+   "cost_usd": 0.003793,
+   "verdict": {
+    "overall": 0.88,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.7
+    },
+    "judge_cost_usd": 0.320719
+   }
+  },
+  {
+   "item": "142505",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"apps\", \"reason\": \"The issue reports an intermittent data race in the replicaset controller's TestExpectationsOnRecreate, a flaking test that the sig-apps title already identifies as owned by the apps SIG.\"}",
+   "latency_ms": 8988,
+   "usage": {
+    "input": 39987,
+    "output": 238
+   },
+   "cost_usd": 0.000519,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.334399
+   }
+  },
+  {
+   "item": "116003",
+   "target": "claude/haiku@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue asks for an enhancement so AppArmor host status is re-queried on each ValidateHost call instead of cached at Validator creation, and AppArmor support is owned by sig-node.\"}",
+   "latency_ms": 8950,
+   "usage": {
+    "input": 38045,
+    "output": 266
+   },
+   "cost_usd": 0.000514,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302447
+   }
+  },
+  {
+   "item": "144060",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"windows\", \"reason\": \"A newly promoted Conformance port-forwarding test fails on the capz-master-windows job because forwarding to a localhost-bound server doesn't work with Windows NAT networking, so the fix (skipping or adapting it for Windows) is Windows-specific despite the sig-api-machinery tag in the test name.\"}",
+   "latency_ms": 8991,
+   "usage": {
+    "input": 37356,
+    "output": 128
+   },
+   "cost_usd": 0.070524,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.321631
+   }
+  },
+  {
+   "item": "143577",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"api-machinery\", \"reason\": \"The issue reports intermittent test-cmd failures driven by a race between CRD creation and discovery/validation endpoint registration, which belongs to API machinery (CRDs and apiextensions-apiserver) rather than kubectl itself.\"}",
+   "latency_ms": 9053,
+   "usage": {
+    "input": 38171,
+    "output": 105
+   },
+   "cost_usd": 0.073554,
+   "verdict": {
+    "overall": 0.92,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.8
+    },
+    "judge_cost_usd": 0.323839
+   }
+  },
+  {
+   "item": "134513",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The proposal asks to add new memory usage metrics to the kubelet's /metrics/resource endpoint, which is new functionality in a kubelet component owned by SIG Node, despite the Windows motivation.\"}",
+   "latency_ms": 8737,
+   "usage": {
+    "input": 38754,
+    "output": 91
+   },
+   "cost_usd": 0.075746,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.320455
+   }
+  },
+  {
+   "item": "134970",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue requests that the kubelet initialize its runtime operations error counter to 0 at startup, an enhancement to kubelet behavior owned by SIG Node.\"}",
+   "latency_ms": 8627,
+   "usage": {
+    "input": 36662,
+    "output": 77
+   },
+   "cost_usd": 0.00444,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299655
+   }
+  },
+  {
+   "item": "141434",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"cleanup\", \"sig\": \"node\", \"reason\": \"The root cause is confirmed and fixed, and the remaining work is follow-up on rolling back the memory limit for SIG Node's Ubuntu DRA e2e node jobs, though the title's failing-test label would also be defensible.\"}",
+   "latency_ms": 8761,
+   "usage": {
+    "input": 39113,
+    "output": 101
+   },
+   "cost_usd": 0.004925,
+   "verdict": {
+    "overall": 0.24,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.1
+    },
+    "judge_cost_usd": 0.327671
+   }
+  },
+  {
+   "item": "135245",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The report describes leaked sockets in kube-apiserver triggered by running kubectl exec against a CrashLoopBackOff container, a defect in the exec streaming path to the kubelet, which SIG Node would most likely own, although SIG API Machinery is a plausible alternative since the leak is in the apiserver process.\"}",
+   "latency_ms": 8810,
+   "usage": {
+    "input": 38108,
+    "output": 127
+   },
+   "cost_usd": 0.005085,
+   "verdict": {
+    "overall": 0.8,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.5
+    },
+    "judge_cost_usd": 0.328439
+   }
+  },
+  {
+   "item": "143852",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"network\", \"reason\": \"This CVE report describes a missing check in ingress-nginx's mirror-target annotation that allows denial of service, and ingress-nginx is owned by SIG Network.\"}",
+   "latency_ms": 8884,
+   "usage": {
+    "input": 38907,
+    "output": 78
+   },
+   "cost_usd": 0.076228,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.327519
+   }
+  },
+  {
+   "item": "142440",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"testing\", \"reason\": \"The DRA job flakes because the whole kind cluster stalls, apparently from CPU starvation under the CI pod's quota with race-enabled nodes and parallel ginkgo workers, which is a test infrastructure and e2e framework problem rather than a specific DRA or node defect, although the title mentions sig-node.\"}",
+   "latency_ms": 8932,
+   "usage": {
+    "input": 39153,
+    "output": 128
+   },
+   "cost_usd": 0.077712,
+   "verdict": {
+    "overall": 0.76,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.4
+    },
+    "judge_cost_usd": 0.346687
+   }
+  },
+  {
+   "item": "143636",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"scheduling\", \"reason\": \"The issue reports that kube-scheduler fails to clear stale nominatedNodeName on PodGroup pods that fail filtering during workload-aware preemption, which is incorrect behavior in scheduler code.\"}",
+   "latency_ms": 8426,
+   "usage": {
+    "input": 39279,
+    "output": 95
+   },
+   "cost_usd": 0.077886,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.324639
+   }
+  },
+  {
+   "item": "139916",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's user namespace allocator assigns a range that includes UINT32_MAX, which makes sandbox creation for hostUsers:false pods fail indefinitely, a defect in node-owned kubelet code.\"}",
+   "latency_ms": 8472,
+   "usage": {
+    "input": 39297,
+    "output": 95
+   },
+   "cost_usd": 0.004883,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.323623
+   }
+  },
+  {
+   "item": "143798",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"network\", \"reason\": \"A release-blocking e2e test tagged [sig-network] for KubeProxy conntrack CLOSE_WAIT timeout is failing on gce-cos-default-master.\"}",
+   "latency_ms": 8577,
+   "usage": {
+    "input": 37944,
+    "output": 83
+   },
+   "cost_usd": 0.072426,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302223
+   }
+  },
+  {
+   "item": "143265",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"auth\", \"reason\": \"The audit truncate backend incorrectly annotates the shared original event as truncated, which is a defect in apiserver auditing, a subsystem owned by SIG Auth.\"}",
+   "latency_ms": 8520,
+   "usage": {
+    "input": 38384,
+    "output": 80
+   },
+   "cost_usd": 0.074156,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.316303
+   }
+  },
+  {
+   "item": "143025",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"Kubelet's CRI-sourced metrics truncate fractional seconds because the CRI Metric value is a uint64, a precision defect in the CRI stats path owned by SIG Node.\"}",
+   "latency_ms": 8727,
+   "usage": {
+    "input": 39104,
+    "output": 86
+   },
+   "cost_usd": 0.077096,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.320103
+   }
+  },
+  {
+   "item": "143789",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The DRA DeviceTaintEvictionController wrongly counts already-terminating pods as evicted in metrics and DeviceTaintRule status, and Dynamic Resource Allocation device taint work is owned by SIG Node.\"}",
+   "latency_ms": 8660,
+   "usage": {
+    "input": 38395,
+    "output": 100
+   },
+   "cost_usd": 0.0744,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328559
+   }
+  },
+  {
+   "item": "142454",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"instrumentation\", \"reason\": \"The NativeHistograms metrics feature gate (KEP-5808) reports enabled in cloud-controller-manager but is never applied, a defect in component-base metrics wiring that SIG Instrumentation owns.\"}",
+   "latency_ms": 8841,
+   "usage": {
+    "input": 39105,
+    "output": 98
+   },
+   "cost_usd": 0.07722,
+   "verdict": {
+    "overall": 0.92,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.8
+    },
+    "judge_cost_usd": 0.333943
+   }
+  },
+  {
+   "item": "137968",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The report is that the kubelet's graceful node shutdown cuts a pod's preStop hook short (grace period overridden to 2s after a delete from the StatefulSet controller), which is kubelet pod-termination behavior owned by SIG Node.\"}",
+   "latency_ms": 8559,
+   "usage": {
+    "input": 39336,
+    "output": 104
+   },
+   "cost_usd": 0.004977,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.334495
+   }
+  },
+  {
+   "item": "140812",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The issue reports that DRA node-allocatable overhead for claims referenced by init containers is over-accounted in the pod resource footprint, which is incorrect behavior in pod resource accounting owned primarily by SIG Node.\"}",
+   "latency_ms": 8450,
+   "usage": {
+    "input": 37653,
+    "output": 97
+   },
+   "cost_usd": 0.071402,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.305655
+   }
+  },
+  {
+   "item": "141198",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"network\", \"reason\": \"The issue reports an intermittently failing e2e test where the service is unreachable through the cloud load balancer, so although the test is tagged sig-apps, the failure is in load-balancer connectivity, which SIG Network owns.\"}",
+   "latency_ms": 8700,
+   "usage": {
+    "input": 38484,
+    "output": 96
+   },
+   "cost_usd": 0.074716,
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.323175
+   }
+  },
+  {
+   "item": "141786",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"The issue reports intermittently failing [sig-node] container probe e2e tests in a node e2e containerd job, which makes it a flake owned by SIG Node.\"}",
+   "latency_ms": 8373,
+   "usage": {
+    "input": 39622,
+    "output": 76
+   },
+   "cost_usd": 0.079068,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328215
+   }
+  },
+  {
+   "item": "142852",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The node e2e swap tests are defective (wrong pod QoS class and an always-true matcher) so they verify nothing, which is a bug in SIG Node-owned kubelet swap test code rather than a currently failing or flaky test.\"}",
+   "latency_ms": 9051,
+   "usage": {
+    "input": 38348,
+    "output": 152
+   },
+   "cost_usd": 0.074732,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.314207
+   }
+  },
+  {
+   "item": "131738",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue asks to optimize the performance of the kubelet TopologyManager's best hint calculation, an enhancement to a SIG Node component rather than a report of incorrect behavior.\"}",
+   "latency_ms": 8551,
+   "usage": {
+    "input": 38468,
+    "output": 83
+   },
+   "cost_usd": 0.004681,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.313631
+   }
+  },
+  {
+   "item": "131447",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"api-machinery\", \"reason\": \"The issue requests a new package location for CustomResourceDefinition types so clients can use them without server dependencies, and CRDs and apiextensions-apiserver are owned by SIG API Machinery.\"}",
+   "latency_ms": 8672,
+   "usage": {
+    "input": 37737,
+    "output": 91
+   },
+   "cost_usd": 0.071678,
+   "verdict": {
+    "overall": 0.28,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.310615
+   }
+  },
+  {
+   "item": "143043",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"apps\", \"reason\": \"The issue asks sig-apps to consider changing the disruption controller to enqueue all PodDisruptionBudgets affected by pod events (old and new labels, overlaps), which the author frames as a behavior enhancement discussion rather than a clear regression.\"}",
+   "latency_ms": 8696,
+   "usage": {
+    "input": 38280,
+    "output": 107
+   },
+   "cost_usd": 0.07401,
+   "verdict": {
+    "overall": 0.28,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.320959
+   }
+  },
+  {
+   "item": "143373",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The DRA device taint eviction controller ignores a DeviceToleration with an empty effect, contradicting the documented API behavior, and DRA issues like this are owned by SIG Node.\"}",
+   "latency_ms": 8394,
+   "usage": {
+    "input": 38567,
+    "output": 84
+   },
+   "cost_usd": 0.074928,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.339599
+   }
+  },
+  {
+   "item": "143146",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's container log manager ignores writer close errors in compressLog and deletes the original log after a failed compression, a data-loss defect in kubelet code owned by SIG Node.\"}",
+   "latency_ms": 8659,
+   "usage": {
+    "input": 38845,
+    "output": 83
+   },
+   "cost_usd": 0.07603,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.316455
+   }
+  },
+  {
+   "item": "140810",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet computes CRI pod sandbox resource limits incorrectly by treating containers without limits as zero instead of unlimited, which is a defect in kubelet runtime code owned by SIG Node.\"}",
+   "latency_ms": 8500,
+   "usage": {
+    "input": 37746,
+    "output": 91
+   },
+   "cost_usd": 0.071714,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299143
+   }
+  },
+  {
+   "item": "141483",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The kubelet's eviction for exceeding a pod's own ephemeral-storage limit behaves as designed but leaves no durable marker on the Pod, so the issue asks for a new machine-readable status signal owned by SIG Node.\"}",
+   "latency_ms": 9099,
+   "usage": {
+    "input": 38512,
+    "output": 100
+   },
+   "cost_usd": 0.074868,
+   "verdict": {
+    "overall": 0.26,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.15
+    },
+    "judge_cost_usd": 0.330519
+   }
+  },
+  {
+   "item": "143292",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"cli\", \"reason\": \"kubectl's OpenAPI v3 query param verifier (in cli-runtime) returns the wrong error for typed List kinds, causing an erroneous OpenAPI v2 fallback or a validation failure in kubectl create/apply.\"}",
+   "latency_ms": 9042,
+   "usage": {
+    "input": 38243,
+    "output": 169
+   },
+   "cost_usd": 0.074482,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.307631
+   }
+  },
+  {
+   "item": "142183",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"network\", \"reason\": \"kube-proxy in nftables mode fails to enable the localhost NodePort proxy after a restart with updated nodePortAddresses, which is a defect in SIG Network's component.\"}",
+   "latency_ms": 8907,
+   "usage": {
+    "input": 38033,
+    "output": 82
+   },
+   "cost_usd": 0.004627,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302807
+   }
+  },
+  {
+   "item": "142987",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"This is a failing-test report for SIG Node's arm64 containerd node e2e jobs, where pods cannot start on AL2023 because the rebuilt runc requires a newer glibc.\"}",
+   "latency_ms": 8931,
+   "usage": {
+    "input": 39340,
+    "output": 156
+   },
+   "cost_usd": 0.07874,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.331399
+   }
+  },
+  {
+   "item": "141435",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"The issue reports the ci-kind-dra-1-34 CI job repeatedly failing through OOM kills and timeouts, and the job runs the Dynamic Resource Allocation suite, which SIG Node primarily owns, even though the scheduler's logging contributes to the memory pressure.\"}",
+   "latency_ms": 9513,
+   "usage": {
+    "input": 39067,
+    "output": 214
+   },
+   "cost_usd": 0.006051,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.328695
+   }
+  },
+  {
+   "item": "142211",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"The defect is in apimachinery's `metav1.ParseToLabelSelector`, which fails to handle the `!=` operator that `labels.Parse` accepts, so the fix belongs to SIG API Machinery even though it surfaces through kubectl commands.\"}",
+   "latency_ms": 8632,
+   "usage": {
+    "input": 38493,
+    "output": 113
+   },
+   "cost_usd": 0.074922,
+   "verdict": {
+    "overall": 0.26,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.15
+    },
+    "judge_cost_usd": 0.348183
+   }
+  },
+  {
+   "item": "121164",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"api-machinery\", \"reason\": \"This is a tracking issue for graduating CRD validation rules (KEP-2876) to GA, an enhancement to CustomResourceDefinitions owned by SIG API Machinery.\"}",
+   "latency_ms": 8604,
+   "usage": {
+    "input": 37811,
+    "output": 88
+   },
+   "cost_usd": 0.071944,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299447
+   }
+  },
+  {
+   "item": "136255",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"The issue reports an intermittently failing unit test, TestWaitForAllPodsUnmount, which exercises the kubelet volume manager's pod unmount waiting, so SIG Node is the most likely owner (SIG Storage is the other candidate).\"}",
+   "latency_ms": 8175,
+   "usage": {
+    "input": 37682,
+    "output": 107
+   },
+   "cost_usd": 0.071618,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.315679
+   }
+  },
+  {
+   "item": "142505",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"apps\", \"reason\": \"The issue reports an intermittently failing unit test (TestExpectationsOnRecreate, with a data race) in the ReplicaSet controller, which is owned by SIG Apps.\"}",
+   "latency_ms": 8401,
+   "usage": {
+    "input": 39642,
+    "output": 84
+   },
+   "cost_usd": 0.004808,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.330319
+   }
+  },
+  {
+   "item": "116003",
+   "target": "claude/sonnet@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue proposes that the AppArmor validator refresh host AppArmor status on each ValidateHost call instead of caching it, an enhancement to kubelet node behavior owned by SIG Node.\"}",
+   "latency_ms": 8600,
+   "usage": {
+    "input": 37707,
+    "output": 88
+   },
+   "cost_usd": 0.004655,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.301663
+   }
+  },
+  {
+   "item": "144060",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"windows\", \"reason\": \"A newly promoted conformance test fails only on the Windows CAPZ job because Windows container networking cannot port-forward to localhost, so SIG Windows owns the fix (skip the test or change its bind address).\"}",
+   "latency_ms": 9049,
+   "usage": {
+    "input": 38089,
+    "output": 95
+   },
+   "cost_usd": 0.149387,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.319335
+   }
+  },
+  {
+   "item": "143577",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"cli\", \"reason\": \"The kubectl test-cmd CRD tests fail intermittently because of a race between CRD creation and discovery registration, and test-cmd belongs to sig-cli.\"}",
+   "latency_ms": 8507,
+   "usage": {
+    "input": 37763,
+    "output": 79
+   },
+   "cost_usd": 0.146459,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.312567
+   }
+  },
+  {
+   "item": "134513",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"This proposes adding new memory usage metrics to the kubelet's /metrics/resource endpoint, which is a kubelet feature that SIG Node owns.\"}",
+   "latency_ms": 8770,
+   "usage": {
+    "input": 37205,
+    "output": 75
+   },
+   "cost_usd": 0.128062,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.324087
+   }
+  },
+  {
+   "item": "134970",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"This asks for a kubelet runtime metric to start at 0 so it always shows up, which is a feature request for the kubelet that SIG Node owns.\"}",
+   "latency_ms": 8876,
+   "usage": {
+    "input": 37395,
+    "output": 72
+   },
+   "cost_usd": 0.008927,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299391
+   }
+  },
+  {
+   "item": "141434",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"Ubuntu DRA node e2e jobs were OOM-killed in the Prow pod during GCE image lookup by the node e2e remote runner, which is owned by SIG Node.\"}",
+   "latency_ms": 8661,
+   "usage": {
+    "input": 38705,
+    "output": 86
+   },
+   "cost_usd": 0.009469,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.326911
+   }
+  },
+  {
+   "item": "135245",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"kube-apiserver leaks TCP socket file descriptors when kubectl exec targets a container in CrashLoopBackOff, which is a resource leak in the apiserver's streaming/proxy path.\"}",
+   "latency_ms": 8734,
+   "usage": {
+    "input": 37700,
+    "output": 94
+   },
+   "cost_usd": 0.009428,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.316055
+   }
+  },
+  {
+   "item": "143852",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"network\", \"reason\": \"This CVE is a security bug in ingress-nginx, a network ingress controller, and SIG Network owns ingress-nginx.\"}",
+   "latency_ms": 9515,
+   "usage": {
+    "input": 38499,
+    "output": 66
+   },
+   "cost_usd": 0.152087,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.321831
+   }
+  },
+  {
+   "item": "142440",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"testing\", \"reason\": \"Intermittent apiserver timeouts in the DRA kind presubmit appear to come from CPU starvation of the CI job's resources, a test-infrastructure problem rather than a DRA or node product bug.\"}",
+   "latency_ms": 8884,
+   "usage": {
+    "input": 38738,
+    "output": 92
+   },
+   "cost_usd": 0.009595,
+   "verdict": {
+    "overall": 0.72,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.342647
+   }
+  },
+  {
+   "item": "143636",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"scheduling\", \"reason\": \"In workload-aware (PodGroup) preemption, submitPodGroupResult never clears a stale nominatedNodeName on pods that fail Filter, which is a kube-scheduler bug.\"}",
+   "latency_ms": 9343,
+   "usage": {
+    "input": 38878,
+    "output": 90
+   },
+   "cost_usd": 0.155599,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.323831
+   }
+  },
+  {
+   "item": "139916",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's user namespace allocator hands out the last 65,536-ID range, which ends at UINT32_MAX (4294967295) and is invalid for that mapping, so sandbox creation for hostUsers:false pods keeps failing; this is a SIG Node kubelet bug.\"}",
+   "latency_ms": 9017,
+   "usage": {
+    "input": 38889,
+    "output": 118
+   },
+   "cost_usd": 0.010145,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.324463
+   }
+  },
+  {
+   "item": "143798",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"network\", \"reason\": \"A sig-network KubeProxy CLOSE_WAIT timeout e2e test has started failing consistently on the release-blocking gce-cos-default-master job, so it's a failing test that sig-network owns.\"}",
+   "latency_ms": 8864,
+   "usage": {
+    "input": 37536,
+    "output": 94
+   },
+   "cost_usd": 0.144943,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.301311
+   }
+  },
+  {
+   "item": "143265",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"auth\", \"reason\": \"The truncate audit backend shares the original event's Annotations map with its copy, so the truncated annotation also lands on the original event that other audit backends and later stages see. Audit logging is owned by sig-auth.\"}",
+   "latency_ms": 8859,
+   "usage": {
+    "input": 37976,
+    "output": 91
+   },
+   "cost_usd": 0.148403,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.308495
+   }
+  },
+  {
+   "item": "143025",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's CRI metrics path truncates fractional seconds in CPU and PSI counters because the CRI Metric value is a uint64, which is a SIG Node kubelet/CRI precision bug.\"}",
+   "latency_ms": 8859,
+   "usage": {
+    "input": 38696,
+    "output": 92
+   },
+   "cost_usd": 0.009587,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.320959
+   }
+  },
+  {
+   "item": "143789",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"DeviceTaintEvictionController (a DRA component) wrongly counts already-terminating pods as evicted in its metrics and DeviceTaintRule status, and DRA device taint work is owned by sig-node.\"}",
+   "latency_ms": 8986,
+   "usage": {
+    "input": 37987,
+    "output": 94
+   },
+   "cost_usd": 0.148551,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.320975
+   }
+  },
+  {
+   "item": "142454",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"instrumentation\", \"reason\": \"cloud-controller-manager registers the NativeHistograms metrics feature gate but never calls ApplyFeatureGates, so the gate shows as enabled while having no effect; the owner is the metrics stack in component-base, which sig-instrumentation maintains.\"}",
+   "latency_ms": 9065,
+   "usage": {
+    "input": 38697,
+    "output": 113
+   },
+   "cost_usd": 0.154611,
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.333111
+   }
+  },
+  {
+   "item": "137968",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"During kubelet graceful node shutdown, a StatefulSet pod's preStop hook is cut short by a 2s grace-period override, which is a bug in kubelet node shutdown handling.\"}",
+   "latency_ms": 8707,
+   "usage": {
+    "input": 38928,
+    "output": 86
+   },
+   "cost_usd": 0.009513,
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.333591
+   }
+  },
+  {
+   "item": "140812",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"DRA per-container overhead for claims used only by init containers gets added to the pod's resource requests for its whole lifetime, so the pod is over-counted against node allocatable; DRA resource accounting is owned by sig-node.\"}",
+   "latency_ms": 9064,
+   "usage": {
+    "input": 37238,
+    "output": 96
+   },
+   "cost_usd": 0.142599,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.306183
+   }
+  },
+  {
+   "item": "141198",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"apps\", \"reason\": \"This is an intermittent failure in a [sig-apps] Deployment e2e test on a release-blocking job, so sig-apps owns it.\"}",
+   "latency_ms": 9385,
+   "usage": {
+    "input": 38076,
+    "output": 130
+   },
+   "cost_usd": 0.149983,
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.324991
+   }
+  },
+  {
+   "item": "141786",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"node\", \"reason\": \"Node e2e probing tests are failing intermittently in ci-kubernetes-node-e2e-containerd because of unexpected container restarts, and SIG Node owns those tests.\"}",
+   "latency_ms": 8753,
+   "usage": {
+    "input": 39221,
+    "output": 82
+   },
+   "cost_usd": 0.009492,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328151
+   }
+  },
+  {
+   "item": "142852",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The node e2e swap tests in test/e2e_node/swap_test.go never apply the requested QoS resources and use an Or matcher that accepts any value, so they can't fail. Those tests belong to SIG Node.\"}",
+   "latency_ms": 8828,
+   "usage": {
+    "input": 37947,
+    "output": 94
+   },
+   "cost_usd": 0.009477,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.308863
+   }
+  },
+  {
+   "item": "131738",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue asks for a performance improvement to the kubelet TopologyManager's hint merging on nodes with many NUMA nodes, so it is a SIG Node enhancement request.\"}",
+   "latency_ms": 8765,
+   "usage": {
+    "input": 38053,
+    "output": 82
+   },
+   "cost_usd": 0.137217,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.313967
+   }
+  },
+  {
+   "item": "131447",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"api-machinery\", \"reason\": \"This asks to move the CustomResourceDefinition types out of apiextensions-apiserver so typed clients don't pull in server code, which is an API-machinery packaging improvement.\"}",
+   "latency_ms": 8916,
+   "usage": {
+    "input": 37322,
+    "output": 85
+   },
+   "cost_usd": 0.143051,
+   "verdict": {
+    "overall": 0.28,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.311079
+   }
+  },
+  {
+   "item": "143043",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"apps\", \"reason\": \"The disruption controller in pkg/controller/disruption is owned by sig-apps, and the issue describes PDB status going stale because pod label changes and overlapping selectors don't enqueue every affected PDB.\"}",
+   "latency_ms": 8866,
+   "usage": {
+    "input": 37879,
+    "output": 92
+   },
+   "cost_usd": 0.147647,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.312719
+   }
+  },
+  {
+   "item": "143373",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The DRA device taint eviction controller ignores a DeviceToleration with an empty effect, even though the API says an empty effect matches all taints; DRA controller logic is owned by SIG Node.\"}",
+   "latency_ms": 8787,
+   "usage": {
+    "input": 38166,
+    "output": 87
+   },
+   "cost_usd": 0.009381,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.336071
+   }
+  },
+  {
+   "item": "143146",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's container log manager deletes the original rotated log and reports success even when writing the compressed copy fails, because compressLog ignores the errors from closing the gzip writer and the output file, so log data is lost; the kubelet is owned by SIG Node.\"}",
+   "latency_ms": 9006,
+   "usage": {
+    "input": 38430,
+    "output": 107
+   },
+   "cost_usd": 0.152355,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.316727
+   }
+  },
+  {
+   "item": "140810",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"node\", \"reason\": \"The kubelet's CRI pod sandbox resource calculation treats a missing container limit as 0 when it should mean unlimited, which is a kubelet correctness bug owned by SIG Node.\"}",
+   "latency_ms": 9011,
+   "usage": {
+    "input": 37338,
+    "output": 87
+   },
+   "cost_usd": 0.143219,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.300015
+   }
+  },
+  {
+   "item": "141483",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"Asks for a new, lasting marker on the Pod status when the kubelet evicts a pod for going over its ephemeral-storage limit, and kubelet eviction is owned by SIG Node.\"}",
+   "latency_ms": 8706,
+   "usage": {
+    "input": 38111,
+    "output": 87
+   },
+   "cost_usd": 0.00937,
+   "verdict": {
+    "overall": 0.24,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.1
+    },
+    "judge_cost_usd": 0.323263
+   }
+  },
+  {
+   "item": "143292",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"cli\", \"reason\": \"kubectl's OpenAPI v3 query param verifier gives a generic error instead of ParamUnsupportedError for typed List kinds, so validation fails or kubectl falls back to OpenAPI v2, which is a kubectl client bug that SIG CLI owns.\"}",
+   "latency_ms": 9108,
+   "usage": {
+    "input": 37835,
+    "output": 114
+   },
+   "cost_usd": 0.147735,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.308575
+   }
+  },
+  {
+   "item": "142183",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"network\", \"reason\": \"When kube-proxy restarts after nodePortAddresses is changed to include localhost, the nftables localhost NodePort proxy is not re-enabled, which is a kube-proxy networking bug.\"}",
+   "latency_ms": 8581,
+   "usage": {
+    "input": 37625,
+    "output": 88
+   },
+   "cost_usd": 0.009293,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.303415
+   }
+  },
+  {
+   "item": "142987",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"Since a test-infra image bump, the arm64 containerd node e2e jobs fail because the rebuilt runc binary needs GLIBC_2.38, which AL2023 doesn't have, so pod sandboxes can't start on that node.\"}",
+   "latency_ms": 8915,
+   "usage": {
+    "input": 38939,
+    "output": 104
+   },
+   "cost_usd": 0.009875,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.332679
+   }
+  },
+  {
+   "item": "141435",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"failing-test\", \"sig\": \"node\", \"reason\": \"A CI job (ci-kind-dra-1-34) keeps failing because the DRA e2e suite runs out of memory and hits its timeout; DRA e2e jobs are owned by SIG Node.\"}",
+   "latency_ms": 8937,
+   "usage": {
+    "input": 38659,
+    "output": 92
+   },
+   "cost_usd": 0.009579,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.331991
+   }
+  },
+  {
+   "item": "142211",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"bug\", \"sig\": \"api-machinery\", \"reason\": \"ParseToLabelSelector in apimachinery's meta/v1 helpers has no case for the != operator, so it is out of sync with labels.Parse and makes kubectl create pdb and set selector fail, a long-standing defect that api-machinery owns.\"}",
+   "latency_ms": 9148,
+   "usage": {
+    "input": 38085,
+    "output": 111
+   },
+   "cost_usd": 0.149675,
+   "verdict": {
+    "overall": 0.48,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.7
+    },
+    "judge_cost_usd": 0.356671
+   }
+  },
+  {
+   "item": "121164",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"api-machinery\", \"reason\": \"This issue tracks promoting KEP-2876, the CRD validation rules feature, to GA, and CRDs belong to SIG API Machinery.\"}",
+   "latency_ms": 8799,
+   "usage": {
+    "input": 37403,
+    "output": 76
+   },
+   "cost_usd": 0.143519,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299783
+   }
+  },
+  {
+   "item": "136255",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"storage\", \"reason\": \"TestWaitForAllPodsUnmount fails only sometimes in pull-kubernetes-unit, apparently from a volume mount timeout. That puts it in the kubelet volume manager code, which SIG Storage owns.\"}",
+   "latency_ms": 10200,
+   "usage": {
+    "input": 37281,
+    "output": 236
+   },
+   "cost_usd": 0.145743,
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.310567
+   }
+  },
+  {
+   "item": "142505",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"flake\", \"sig\": \"apps\", \"reason\": \"The ReplicaSet controller unit test TestExpectationsOnRecreate fails now and then with a data race between FakePodControl.CreatePods and the cache mutation detector, so it is an apps-owned flaky test.\"}",
+   "latency_ms": 9010,
+   "usage": {
+    "input": 39227,
+    "output": 97
+   },
+   "cost_usd": 0.137752,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.330671
+   }
+  },
+  {
+   "item": "116003",
+   "target": "claude/opus@low",
+   "output": "{\"kind\": \"feature\", \"sig\": \"node\", \"reason\": \"The issue proposes changing the AppArmor validator so it checks the current host AppArmor status each time it is called instead of using data cached at creation, and that validator belongs to kubelet/node.\"}",
+   "latency_ms": 9343,
+   "usage": {
+    "input": 37299,
+    "output": 84
+   },
+   "cost_usd": 0.137161,
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302727
+   }
+  },
+  {
+   "item": "144060",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"api-machinery\",\"reason\":\"A newly promoted conformance test consistently fails on Windows because its localhost port-forwarding assumption depends on Linux networking behavior.\"}",
+   "latency_ms": 13146,
+   "usage": {
+    "input": 9793,
+    "output": 43
+   },
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.324119
+   }
+  },
+  {
+   "item": "143577",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"cli\",\"reason\":\"The test-cmd kubectl CRD tests intermittently fail due to discovery and object-availability race conditions, with later failures caused by stale CRDs.\"}",
+   "latency_ms": 12592,
+   "usage": {
+    "input": 9606,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.311951
+   }
+  },
+  {
+   "item": "134513",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"feature\",\"sig\":\"node\",\"reason\":\"This proposes adding new kubelet resource metrics for node, pod, and container memory usage, which is owned by SIG Node despite the Windows-specific motivation.\"}",
+   "latency_ms": 14557,
+   "usage": {
+    "input": 9897,
+    "output": 96
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.322879
+   }
+  },
+  {
+   "item": "134970",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"feature\",\"sig\":\"node\",\"reason\":\"This requests a kubelet metrics behavior enhancement to pre-initialize the runtime operation error counter so it is exposed with a zero value before any errors occur.\"}",
+   "latency_ms": 15795,
+   "usage": {
+    "input": 9359,
+    "output": 180
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299495
+   }
+  },
+  {
+   "item": "141434",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"node\",\"reason\":\"Ubuntu DRA node Prow jobs were OOM-killed during host-side image resolution before tests began, and the issue tracks canary validation of the merged fix.\"}",
+   "latency_ms": 11940,
+   "usage": {
+    "input": 10215,
+    "output": 51
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.326423
+   }
+  },
+  {
+   "item": "135245",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"api-machinery\",\"reason\":\"kube-apiserver appears to leak TCP socket file descriptors when handling exec requests against a container in CrashLoopBackOff.\"}",
+   "latency_ms": 12850,
+   "usage": {
+    "input": 9588,
+    "output": 119
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.312911
+   }
+  },
+  {
+   "item": "143852",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"network\",\"reason\":\"This is a security-related denial-of-service vulnerability in the ingress-nginx controller, which is owned by SIG Network.\"}",
+   "latency_ms": 12974,
+   "usage": {
+    "input": 10053,
+    "output": 39
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328175
+   }
+  },
+  {
+   "item": "142440",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"node\",\"reason\":\"The SIG Node DRA presubmit intermittently fails when CPU starvation stalls the kind control plane, causing API timeouts during test cleanup and log checking.\"}",
+   "latency_ms": 13808,
+   "usage": {
+    "input": 10267,
+    "output": 85
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.328679
+   }
+  },
+  {
+   "item": "143636",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"scheduling\",\"reason\":\"The scheduler's Workload Aware Preemption path fails to clear stale nominatedNodeName values when PodGroup scheduling fails without nominating a replacement node.\"}",
+   "latency_ms": 5313,
+   "usage": {
+    "input": 10260,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.324231
+   }
+  },
+  {
+   "item": "139916",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"Kubelet's user-namespace allocator can assign the terminal UID/GID block containing UINT32_MAX, causing valid hostUsers:false pods to fail sandbox creation indefinitely.\"}",
+   "latency_ms": 5314,
+   "usage": {
+    "input": 10347,
+    "output": 70
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.323071
+   }
+  },
+  {
+   "item": "143798",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"network\",\"reason\":\"The sig-network KubeProxy e2e test consistently fails because no valid conntrack entry appears before the timeout.\"}",
+   "latency_ms": 5498,
+   "usage": {
+    "input": 9465,
+    "output": 41
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.301583
+   }
+  },
+  {
+   "item": "143265",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"api-machinery\",\"reason\":\"The API server audit truncate backend mutates the original event's shared annotations map, incorrectly marking complete events delivered to other audit backends as truncated.\"}",
+   "latency_ms": 4511,
+   "usage": {
+    "input": 9741,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 0.72,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.339103
+   }
+  },
+  {
+   "item": "143025",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"regression\",\"sig\":\"node\",\"reason\":\"Kubelet’s CRI-sourced container metrics truncate CPU and PSI counters to whole seconds, regressing sub-second precision compared with cAdvisor.\"}",
+   "latency_ms": 6156,
+   "usage": {
+    "input": 10174,
+    "output": 115
+   },
+   "verdict": {
+    "overall": 0.28,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.2
+    },
+    "judge_cost_usd": 0.333583
+   }
+  },
+  {
+   "item": "143789",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"The DeviceTaintEvictionController incorrectly records already-terminating pods as controller-evicted, affecting DRA device-taint metrics and rule status.\"}",
+   "latency_ms": 5718,
+   "usage": {
+    "input": 9771,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.335279
+   }
+  },
+  {
+   "item": "142454",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"cloud-provider\",\"reason\":\"cloud-controller-manager registers and reports the NativeHistograms feature gate as enabled but fails to apply it, leaving the advertised behavior ineffective.\"}",
+   "latency_ms": 4939,
+   "usage": {
+    "input": 10128,
+    "output": 83
+   },
+   "verdict": {
+    "overall": 0.94,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.85
+    },
+    "judge_cost_usd": 0.331391
+   }
+  },
+  {
+   "item": "137968",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"Graceful node shutdown causes kubelet to terminate a StatefulSet pod with a two-second override before its preStop hook completes.\"}",
+   "latency_ms": 5323,
+   "usage": {
+    "input": 10388,
+    "output": 112
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.332631
+   }
+  },
+  {
+   "item": "140812",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"Pod resource accounting incorrectly includes DRA per-container overhead from init-container claims for the pod's entire lifetime.\"}",
+   "latency_ms": 4182,
+   "usage": {
+    "input": 9283,
+    "output": 37
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.305487
+   }
+  },
+  {
+   "item": "141198",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"apps\",\"reason\":\"The issue reports intermittent failures of a SIG Apps Deployment rollout end-to-end test across repeated runs.\"}",
+   "latency_ms": 4305,
+   "usage": {
+    "input": 9865,
+    "output": 35
+   },
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.323567
+   }
+  },
+  {
+   "item": "141786",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"node\",\"reason\":\"The node conformance liveness-probe tests intermittently observe an unexpected container or restartable init-container restart in the containerd node e2e job.\"}",
+   "latency_ms": 4638,
+   "usage": {
+    "input": 10529,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.328103
+   }
+  },
+  {
+   "item": "142852",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"node\",\"reason\":\"The node e2e LimitedSwap tests contain ineffective pod resource setup and an always-true matcher, preventing the tests from detecting incorrect kubelet swap behavior.\"}",
+   "latency_ms": 4490,
+   "usage": {
+    "input": 9745,
+    "output": 49
+   },
+   "verdict": {
+    "overall": 0.2,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.0
+    },
+    "judge_cost_usd": 0.319607
+   }
+  },
+  {
+   "item": "131738",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"Kubelet TopologyManager’s combinatorial hint merging causes extreme pod admission latency on high-NUMA nodes, making this a node-level performance bug.\"}",
+   "latency_ms": 5873,
+   "usage": {
+    "input": 9792,
+    "output": 109
+   },
+   "verdict": {
+    "overall": 0.26,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.15
+    },
+    "judge_cost_usd": 0.322367
+   }
+  },
+  {
+   "item": "131447",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"cleanup\",\"sig\":\"api-machinery\",\"reason\":\"This proposes reorganizing CRD type definitions to decouple clients from API server implementation dependencies without changing API behavior.\"}",
+   "latency_ms": 5420,
+   "usage": {
+    "input": 9339,
+    "output": 115
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.304063
+   }
+  },
+  {
+   "item": "143043",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"design\",\"sig\":\"apps\",\"reason\":\"This requests a SIG Apps design decision about whether the disruption controller should enqueue all PDBs affected by pod label changes and overlapping selectors.\"}",
+   "latency_ms": 4742,
+   "usage": {
+    "input": 9697,
+    "output": 66
+   },
+   "verdict": {
+    "overall": 0.3,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.25
+    },
+    "judge_cost_usd": 0.325631
+   }
+  },
+  {
+   "item": "143373",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"The DRA device taint eviction controller incorrectly treats an empty DeviceToleration effect as not matching NoExecute, contrary to the resource API semantics.\"}",
+   "latency_ms": 4996,
+   "usage": {
+    "input": 9890,
+    "output": 46
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.317959
+   }
+  },
+  {
+   "item": "143146",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"The kubelet's container log rotation can silently delete the original log after gzip finalization fails, causing data loss and leaving a corrupt archive.\"}",
+   "latency_ms": 4263,
+   "usage": {
+    "input": 10027,
+    "output": 44
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.316015
+   }
+  },
+  {
+   "item": "140810",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"The kubelet incorrectly computes CRI pod sandbox resource limits when containers omit limits, and kubelet runtime and cgroup resource management are owned by SIG Node.\"}",
+   "latency_ms": 4719,
+   "usage": {
+    "input": 9333,
+    "output": 47
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.299175
+   }
+  },
+  {
+   "item": "141483",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"Kubelet ephemeral-storage eviction handling loses the eviction outcome when a SIGTERM-aware container exits successfully, causing the Pod status to incorrectly appear identical to normal completion.\"}",
+   "latency_ms": 5371,
+   "usage": {
+    "input": 9810,
+    "output": 101
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.313319
+   }
+  },
+  {
+   "item": "143292",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"cli\",\"reason\":\"kubectl's OpenAPI v3 query parameter verifier mishandles typed List resources, causing validation failures or an unnecessary fallback to OpenAPI v2.\"}",
+   "latency_ms": 4084,
+   "usage": {
+    "input": 9638,
+    "output": 46
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.307263
+   }
+  },
+  {
+   "item": "142183",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"network\",\"reason\":\"kube-proxy in nftables mode fails to enable localhost NodePort proxying after restart when nodePortAddresses is updated to include loopback.\"}",
+   "latency_ms": 4536,
+   "usage": {
+    "input": 9519,
+    "output": 45
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.302335
+   }
+  },
+  {
+   "item": "142987",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"node\",\"reason\":\"ARM64 node e2e jobs fail because the containerd runc binary requires GLIBC_2.38, which is unavailable on Amazon Linux 2023.\"}",
+   "latency_ms": 5341,
+   "usage": {
+    "input": 10412,
+    "output": 104
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.332407
+   }
+  },
+  {
+   "item": "141435",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"failing-test\",\"sig\":\"node\",\"reason\":\"The kind DRA periodic fails from memory exhaustion caused by ResourceSlice-heavy DRA tests and scheduler allocator logging, which are owned by SIG Node.\"}",
+   "latency_ms": 7406,
+   "usage": {
+    "input": 10272,
+    "output": 140
+   },
+   "verdict": {
+    "overall": 0.96,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.9
+    },
+    "judge_cost_usd": 0.332847
+   }
+  },
+  {
+   "item": "142211",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"api-machinery\",\"reason\":\"metav1.ParseToLabelSelector in apimachinery incorrectly rejects the valid NotEquals selector operator instead of mapping it losslessly to LabelSelectorOpNotIn.\"}",
+   "latency_ms": 4357,
+   "usage": {
+    "input": 9834,
+    "output": 49
+   },
+   "verdict": {
+    "overall": 0.32,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.3
+    },
+    "judge_cost_usd": 0.351063
+   }
+  },
+  {
+   "item": "121164",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"feature\",\"sig\":\"api-machinery\",\"reason\":\"This tracks promoting CRD validation rules, an API machinery feature, to GA.\"}",
+   "latency_ms": 4442,
+   "usage": {
+    "input": 9379,
+    "output": 34
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.301767
+   }
+  },
+  {
+   "item": "136255",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"storage\",\"reason\":\"The unit test intermittently times out while waiting for pod volumes to unmount, which is owned by SIG Storage.\"}",
+   "latency_ms": 4510,
+   "usage": {
+    "input": 9296,
+    "output": 39
+   },
+   "verdict": {
+    "overall": 0.98,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 0.95
+    },
+    "judge_cost_usd": 0.312239
+   }
+  },
+  {
+   "item": "142505",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"flake\",\"sig\":\"apps\",\"reason\":\"The ReplicaSet controller unit test intermittently fails because a concurrent FakePodControl write races with the informer cache mutation detector.\"}",
+   "latency_ms": 4434,
+   "usage": {
+    "input": 10460,
+    "output": 40
+   },
+   "verdict": {
+    "overall": 1.0,
+    "pass": true,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 1.0,
+     "triage_correct": 1.0
+    },
+    "judge_cost_usd": 0.334087
+   }
+  },
+  {
+   "item": "116003",
+   "target": "codex/gpt-5.6-sol@low",
+   "output": "{\"kind\":\"bug\",\"sig\":\"node\",\"reason\":\"The AppArmor host validator can return stale results because it caches kernel module status at construction instead of checking current node state during validation.\"}",
+   "latency_ms": 5799,
+   "usage": {
+    "input": 9309,
+    "output": 133
+   },
+   "verdict": {
+    "overall": 0.2,
+    "pass": false,
+    "dimensions": {
+     "wellformed": 1.0,
+     "kind": 0.0,
+     "triage_correct": 0.0
+    },
+    "judge_cost_usd": 0.305199
+   }
+  }
+ ]
+}

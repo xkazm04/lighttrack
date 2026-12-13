@@ -30,6 +30,32 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **`lt demo`** replays the bundled Lab #1 recording (kubernetes issue triage, 4 models x 36 issues)
+  into a running LightTrack: fetches issue text from GitHub by id (cached locally; `GITHUB_TOKEN`
+  honoured), seeds events, verdicts and the maintainers' labels, records one benchmark run per
+  target, and prints the matrix and a Judge Card whose κ the server computes. No API key needed.
+  See `docs/LAB.md`.
+- **`lt init`** wires a project into the current directory: creates or reuses it, mints an ingest key
+  under enforced auth, writes `.env.lighttrack` and `rubric.example.json`, never overwrites without
+  `--force`.
+- **`lt doctor`** checks API reachability and version, auth mode, key scope, project, unpriced models,
+  `lt-runner` version skew and the judge credential; prints the fix for each warn/fail; exits 1 on any
+  fail (`--json` for an array).
+- `lt --version` and `lt-runner --version`. `lt` can reach an `https://` deployment directly.
+- **Public evidence cases** under `cases/` (schemas `lighttrack-case/1`, `lighttrack-case-recording/1`)
+  and the Lab scripts under `scripts/lab/`; **`docs/LAB.md`** publishes Lab #1, including the judge's
+  κ = 0.572 against the kubernetes maintainers (untrusted, below the 0.6 bar).
+
+### Fixed
+
+- **The API could not start for a first run.** An unauthenticated instance refused to boot unless
+  `LIGHTTRACK_ALLOW_UNAUTHENTICATED` held its sentence, so the README's container one-liner and both
+  `deploy/compose` files never started. A **loopback** bind (`LIGHTTRACK_BIND=127.0.0.1:…`, the
+  default) now boots in dev mode and serves only requests whose `Host` is `localhost` / `127.0.0.1` /
+  `[::1]` (403 otherwise, closing DNS rebinding). Wildcard binds still refuse.
+- `deploy/compose` now defaults to `LIGHTTRACK_AUTH_MODE=enforced` and requires
+  `LIGHTTRACK_ADMIN_KEY`; the container docs run enforced.
+
 - **Server-side calibration** `POST /v1/calibrations/compute` (`lt judges calibrate --from-labels`):
   pairs a judge's stored verdicts with stored labels on the same events (overall, or one rubric
   `dimension`), computes n, per-class counts, κ, Pearson, MAE, RMSE, bias and agreement itself, and

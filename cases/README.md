@@ -23,11 +23,17 @@ authors, so `lt demo` and the Lab fetch it by id at run time and skip (and count
   "selection": { "rule": "<human-readable rule>", "selected_at": "<RFC3339>" },
   "taxonomy": { "kinds": ["bug", "..."], "sigs": ["node", "..."] },
   "input_template": "Title: {title}\n\n{body}",
+  "strip_line_pattern": "(?m)^[ \\t]*/[a-z][a-z-]*(?:[ \\t].*)?\\r?$",
   "max_body_chars": 4000,
   "system_prompt": "<identical for every target>",
   "items": [ { "id": "12345", "updated_at": "<RFC3339>", "expected": { "kind": "bug", "sigs": ["node"] } } ]
 }
 ```
+
+**Rendering an input** is one rule, applied identically by `scripts/lab/run_lab.py` and `lt demo`:
+remove every match of `strip_line_pattern` from the raw body (prow command lines such as `/kind bug`
+or `/sig node`, which would hand the model its answer; a path like `/home/prow/...` inside a stack
+trace is kept), THEN cut the body to `max_body_chars` characters, THEN fill `input_template`.
 
 The case's benchmark `expected` string is `expected.kind`. The human label on the `triage_correct`
 dimension is `1.0` when the predicted `kind` equals `expected.kind` **and** the predicted `sig` is one of

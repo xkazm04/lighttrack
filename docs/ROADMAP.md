@@ -209,6 +209,19 @@ Reframed from "GCP cloud move" to portable, multi-DB/multicloud: one image + one
       Queue/Blob/Secrets/Notifier adapters (5c); Pub/Sub queue + Cloud Scheduler; optional BigQuery
       analytical sink (Looker Studio); enforce auth + TLS termination in the cloud deploy.
 
+## Path to #1 for small teams (2026-12-13, strategy: private doc; evidence: docs/LAB.md)
+Wedge: the independent eval tool that proves its judge. Launch gate: all four DX packages plus a
+public Lab run on released bytes.
+- [x] `lt init` / `lt demo` / `lt doctor`; loopback zero-config boot; README 3-command quickstart
+- [x] Public evidence case `cases/issue-triage` + Lab #1 (κ 0.572, judge untrusted, published)
+- [ ] Publish everywhere: PyPI / npm / crates.io SDKs, Homebrew / Scoop binaries
+- [ ] GitHub Action eval gate with PR scorecard (rename `actions/`, the relay library, first)
+- [ ] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card
+- [ ] Comparison pages (`docs/compare/`) + README GIF
+- [ ] Runner: store candidate text with each score; latch a seat refusal; cost guard that knows seat
+      calls from paid ones (all three found by Lab #1)
+- [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
+
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);
   batched writes to the Store. Comfortably inside every GCP free-tier ceiling.
