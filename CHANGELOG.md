@@ -28,6 +28,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.8] — 2026-12-13
+
+The first-run and CI release: `lt demo` / `lt init` / `lt doctor`, a zero-config loopback boot, the
+public Lab, and the eval-gate GitHub Action. Everything recorded since this changelog started
+(2026-09-05, after v0.0.7) is in this release.
+
 ### Added
 
 - **GitHub Action eval gate** (`uses: xkazm04/lighttrack@<tag>`, root `action.yml`): gates a pull
