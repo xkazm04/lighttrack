@@ -28,7 +28,7 @@ use api::Api;
 use pack::{Loaded, Pack};
 
 const START_SERVER: &str =
-    "docker run -p 8787:8787 -v lt-data:/data ghcr.io/xkazm04/lighttrack:latest";
+    "lighttrack-api   (installed beside lt; binds 127.0.0.1:8787, dev mode, SQLite in ./data)";
 
 pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
     let pack = match pack::load()? {

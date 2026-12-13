@@ -30,8 +30,8 @@ services:
     environment:
       LIGHTTRACK_BIND: 0.0.0.0:8787
       LIGHTTRACK_DATABASE_URL: postgres://lighttrack:lighttrack@postgres:5432/lighttrack
-      LIGHTTRACK_AUTH_MODE: ${LIGHTTRACK_AUTH_MODE:-dev}
-      LIGHTTRACK_ADMIN_KEY: ${LIGHTTRACK_ADMIN_KEY:-}
+      LIGHTTRACK_AUTH_MODE: ${LIGHTTRACK_AUTH_MODE:-enforced}
+      LIGHTTRACK_ADMIN_KEY: ${LIGHTTRACK_ADMIN_KEY:?set LIGHTTRACK_ADMIN_KEY (e.g. export LIGHTTRACK_ADMIN_KEY=$(openssl rand -hex 24)) - a container binds 0.0.0.0, so the API runs enforced}
     ports:
       - "8787:8787"
     restart: unless-stopped

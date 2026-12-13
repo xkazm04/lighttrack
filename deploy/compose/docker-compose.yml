@@ -14,8 +14,8 @@ services:
       LIGHTTRACK_BIND: 0.0.0.0:8787
       LIGHTTRACK_DB: /data/lighttrack.db
       # Set these in a .env file (git-ignored) for an enforced deployment:
-      LIGHTTRACK_AUTH_MODE: ${LIGHTTRACK_AUTH_MODE:-dev}
-      LIGHTTRACK_ADMIN_KEY: ${LIGHTTRACK_ADMIN_KEY:-}
+      LIGHTTRACK_AUTH_MODE: ${LIGHTTRACK_AUTH_MODE:-enforced}
+      LIGHTTRACK_ADMIN_KEY: ${LIGHTTRACK_ADMIN_KEY:?set LIGHTTRACK_ADMIN_KEY (e.g. export LIGHTTRACK_ADMIN_KEY=$(openssl rand -hex 24)) - a container binds 0.0.0.0, so the API runs enforced}
     volumes:
       - lt-data:/data
     restart: unless-stopped

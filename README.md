@@ -4,12 +4,26 @@
 
 <h1 align="center">LightTrack</h1>
 
-A lightweight, self-hosted **LLM observability + scoring** tool. Think Langfuse, but headless-first,
-data-open (raw SQL over everything), and using **Claude Code headless (`claude -p`) as a pluggable
-scoring/benchmark engine**.
+**The independent LLM eval tool that proves its judge.** One binary, your disk, no telemetry. Score
+your app's LLM calls with an LLM-as-judge, gate releases in CI on a real confidence interval, and see
+— as a number the server computes, not a claim — how often the judge agrees with humans.
 
-One container image, one `LIGHTTRACK_DATABASE_URL` — runs on **SQLite, Postgres, or Firestore**, on
-your laptop or any cloud.
+```bash
+curl -fsSL https://raw.githubusercontent.com/xkazm04/lighttrack/main/deploy/install.sh | sh   # or install.ps1 on Windows
+lighttrack-api &          # SQLite in ./data, dev mode, http://127.0.0.1:8787
+lt demo                   # a real judged model matrix + Judge Card, in seconds, no API key
+```
+
+`lt demo` replays [Lab #1](docs/LAB.md): six models triaging real
+[kubernetes](https://github.com/kubernetes/kubernetes) issues, judged by an LLM, with the kubernetes
+maintainers' own labels as the human ground truth. It prints the model matrix and a **Judge Card**:
+the judge's Cohen's κ against those maintainers, computed by your server from the stored verdicts and
+labels. Then `lt init` wires a project into your app's directory and `lt doctor` checks every link.
+
+Why it exists: in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
+dual MIT/Apache, runs as one container on **SQLite, Postgres or Firestore**, gives you raw SQL over
+every row, and keeps its judge honest — a regression verdict from a judge that has not earned trust
+exits `4 unverified`, not `3 regressed` ([CI gate](docs/CI_GATE.md), [calibration](docs/CALIBRATION.md)).
 
 ## What it does
 - **Track** LLM calls from your apps via drop-in **Python / TypeScript / Rust** SDKs — across
@@ -35,7 +49,7 @@ your laptop or any cloud.
 Two commands, no signup, no config. This is the whole loop — send a call, get it back priced.
 
 ```bash
-docker run -p 8787:8787 -v lt-data:/data ghcr.io/xkazm04/lighttrack:v0.0.7
+lighttrack-api            # from the install line above; binds 127.0.0.1:8787, SQLite in ./data
 
 curl -X POST localhost:8787/v1/events -H 'content-type: application/json' \
   -d '{"provider":"openai","model":"gpt-4o-mini","operation":"chat","status":"success",
@@ -46,8 +60,10 @@ curl 'localhost:8787/v1/events?limit=1'
 ```
 
 That `cost_usd` came from the DB-backed price book, not from you — which is the point. A fresh
-instance starts in **dev mode**: no API key, and an event with no project lands in a `default`
-project so you can see something work before configuring anything.
+instance on a **loopback** address starts in **dev mode**: no API key, and an event with no project
+lands in a `default` project so you can see something work before configuring anything. Dev mode
+serves only requests addressed to `localhost` / `127.0.0.1` (a page in your browser cannot reach it
+by DNS rebinding), and a non-loopback bind refuses to start unauthenticated.
 
 **Before you point a real app at it**, set `LIGHTTRACK_AUTH_MODE=enforced` and a
 `LIGHTTRACK_ADMIN_KEY`, then mint a per-project key (`POST /v1/projects`, then
@@ -110,9 +126,14 @@ controls — is [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md) §3
 
 ### Container (published & public)
 ```bash
-docker run -p 8787:8787 -v lt-data:/data ghcr.io/xkazm04/lighttrack:v0.0.7
+docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
+  -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY="$(openssl rand -hex 24)" \
+  ghcr.io/xkazm04/lighttrack:v0.0.7
 curl localhost:8787/health        # -> ok
 ```
+Inside a container the API binds `0.0.0.0`, so it runs **enforced**: pass the same admin key to `lt`
+(`LIGHTTRACK_KEY`) and let `lt init` mint your app a project key. Dev mode is for a loopback bind
+(the binaries below) only.
 The image bundles **all backends** (SQLite by default; set `LIGHTTRACK_DATABASE_URL` for
 Postgres/Firestore) and **all binaries** (`lighttrack-api`, `lt-runner`, `lt-mcp`, `lt`); it is built
 for linux/amd64 + linux/arm64. A `:latest` tag is published and currently tracks the newest release —

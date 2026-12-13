@@ -20,14 +20,18 @@ run `/onboard` in Claude Code.
 ## Quick start (local, Docker)
 ```bash
 # pull the published public image (bundles SQLite/Postgres/Firestore):
-docker run -p 8787:8787 -v lt-data:/data ghcr.io/xkazm04/lighttrack:v0.0.4
+# A container binds 0.0.0.0, so the API refuses to start unauthenticated: run it enforced.
+export LIGHTTRACK_ADMIN_KEY=$(openssl rand -hex 24)
+docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
+  -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY ghcr.io/xkazm04/lighttrack:v0.0.7
 curl localhost:8787/health        # -> ok
 
 # or build from source:
 docker build -f deploy/docker/Dockerfile -t lighttrack .
-docker run -p 8787:8787 -v lt-data:/data lighttrack
+docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
+  -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY lighttrack
 
-# or the whole local stack (api + SQLite):
+# or the whole local stack (api + SQLite); compose defaults to enforced and requires the key:
 cd deploy/compose && docker compose up -d
 # with Postgres + Grafana instead:
 docker compose -f docker-compose.postgres.yml up -d
