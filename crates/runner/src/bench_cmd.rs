@@ -98,9 +98,16 @@ pub(crate) fn run(
 
     let (mine, others) = split_runs(run_values(cli, http, &bench.id)?, &before);
     let trust = gate::fetch_judge_trust(cli, http, &bench.id);
-    let decision = gate::unused_baseline(
-        gate::decide(&status, trust.trust.as_deref()),
-        unused.as_deref(),
+    let judged: Vec<u64> = mine
+        .iter()
+        .filter_map(|r| r["report"]["n"].as_u64())
+        .collect();
+    let decision = gate::nothing_judged(
+        gate::unused_baseline(
+            gate::decide(&status, trust.trust.as_deref()),
+            unused.as_deref(),
+        ),
+        &judged,
     );
     if a.report.is_some() || a.report_md.is_some() {
         let runs = typed(&mine)?;

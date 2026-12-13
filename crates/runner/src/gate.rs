@@ -28,7 +28,7 @@ pub(crate) fn gate_exit_code(status: &str) -> i32 {
 
 /// What `--gate` decides once the judge's trust is known: the exit code and, when trust changed or
 /// qualified the outcome, the reason to print.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GateDecision {
     pub(crate) code: i32,
     pub(crate) reason: Option<String>,
@@ -148,6 +148,26 @@ pub(crate) fn decide(status: &str, trust: Option<&str>) -> GateDecision {
 /// green build resting on whatever else happened to run (the scalar floor) would claim a test that
 /// did not happen. A regression stays a regression — composition only adds detection, and a floor
 /// that fired is evidence whether or not the baseline arrived.
+/// The exit code of a run that produced no measurement at all — an error, not a verdict.
+pub(crate) const EXIT_ERROR: i32 = 1;
+
+/// A run in which no target judged a single case measured nothing: every target errored or was
+/// unreachable. Reporting that as `unverified` would let a CI that only warns on 4 stay green while
+/// the service under test is down, so it is an error (exit 1) whatever the history says.
+pub(crate) fn nothing_judged(d: GateDecision, judged_per_target: &[u64]) -> GateDecision {
+    if judged_per_target.is_empty() || judged_per_target.iter().any(|&n| n > 0) {
+        return d;
+    }
+    GateDecision {
+        code: EXIT_ERROR,
+        reason: Some(
+            "no target judged a single case (every call errored or the target was unreachable), \
+             so this run measured nothing; an error, not a verdict"
+                .into(),
+        ),
+    }
+}
+
 pub(crate) fn unused_baseline(d: GateDecision, why: Option<&str>) -> GateDecision {
     match (why, d.code) {
         (None, _) | (Some(_), EXIT_REGRESSED) => d,
@@ -164,6 +184,16 @@ pub(crate) fn unused_baseline(d: GateDecision, why: Option<&str>) -> GateDecisio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_that_judged_nothing_is_an_error_not_a_verdict() {
+        let ok = decide("no_baseline", None);
+        assert_eq!(nothing_judged(ok.clone(), &[0, 0]).code, EXIT_ERROR);
+        // One target measured something: the decision stands.
+        assert_eq!(nothing_judged(ok.clone(), &[0, 3]).code, ok.code);
+        // No runs at all is not this case (the caller reports what it has).
+        assert_eq!(nothing_judged(ok.clone(), &[]).code, ok.code);
+    }
 
     #[test]
     fn an_unproven_judge_cannot_fail_the_build_but_a_trusted_one_can() {

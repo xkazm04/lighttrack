@@ -42,6 +42,7 @@ pub(crate) fn verdict_of_code(code: i32) -> &'static str {
     match code {
         0 => "passed",
         EXIT_REGRESSED => "regressed",
+        crate::gate::EXIT_ERROR => "errored",
         _ => "unverified",
     }
 }

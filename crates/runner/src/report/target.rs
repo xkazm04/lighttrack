@@ -50,10 +50,15 @@ pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded:
     let mut e = Map::new();
     put(&mut e, "target", &r["target"]);
     e.insert("run_id".into(), json!(run.id));
-    match r["n"].as_u64() {
-        Some(n) => e.insert("n".into(), json!(n)),
-        None => e.insert("n".into(), json!(run.n_cases)),
-    };
+    let n = r["n"].as_u64().unwrap_or(run.n_cases as u64);
+    e.insert("n".into(), json!(n));
+    if n == 0 {
+        // Nothing was judged: a mean, an interval, a pass rate or a cost of 0 would be numbers
+        // this run never measured. Absent, not zero.
+        e.insert("verdict".into(), json!(verdict_of(&run.status, downgraded)));
+        e.insert("baseline".into(), json!({ "kind": "none" }));
+        return Value::Object(e);
+    }
     match &r["mean"] {
         Value::Null => {
             if let Some(m) = run.mean_score {

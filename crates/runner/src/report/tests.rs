@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use lighttrack_core::{Benchmark, BenchmarkRun};
 
-use super::md::{badge, MARKER};
+use super::md::{badge, marker_for, MARKER_PREFIX};
 use super::{build, render_md, ReportInput};
 use crate::gate::{decide, unused_baseline, GateDecision, JudgeTrust, TRUST_NOT_APPLICABLE};
 
@@ -176,9 +176,13 @@ fn the_badge_is_never_green_for_unverified_or_partial() {
     let r = report(&b, "partial", &d, TRUST_NOT_APPLICABLE, &[partial], &[]);
     let md = render_md(&r);
     assert!(
-        md.starts_with(&format!("{MARKER}\n")),
-        "the marker is the first line"
+        md.starts_with(&format!(
+            "{}\n",
+            marker_for(r["benchmark"]["name"].as_str().unwrap())
+        )),
+        "the per-benchmark marker is the first line"
     );
+    assert!(md.starts_with(MARKER_PREFIX));
     assert!(md.contains("⚠️ UNVERIFIED") && !md.contains('✅'), "{md}");
 }
 
@@ -222,4 +226,11 @@ fn a_pass_forced_unverified_by_an_unused_baseline_is_unverified_on_every_line() 
         "never stronger than the decision"
     );
     assert!(!render_md(&r).contains('✅'));
+}
+
+#[test]
+fn two_gates_get_two_markers_and_an_html_comment_cannot_be_closed_early() {
+    assert_ne!(marker_for("support"), marker_for("billing"));
+    assert_eq!(marker_for("a--b"), "<!-- lighttrack-eval-gate:a-b -->");
+    assert_eq!(badge("errored", false), "⛔ ERRORED");
 }

@@ -4,27 +4,36 @@
 use serde_json::Value;
 
 /// The sticky-comment marker a workflow finds its previous comment by. Must be the first line.
-pub(crate) const MARKER: &str = "<!-- lighttrack-eval-gate -->";
+pub(crate) const MARKER_PREFIX: &str = "<!-- lighttrack-eval-gate:";
 
 /// The badge for a decision. A green check is earned only by `passed` on a run that is not partial.
 pub(crate) fn badge(verdict: &str, partial: bool) -> &'static str {
     match verdict {
         "passed" if !partial => "✅ PASSED",
         "regressed" => "❌ REGRESSED",
+        "errored" => "⛔ ERRORED",
         _ => "⚠️ UNVERIFIED",
     }
+}
+
+/// The sticky-comment marker for one gate: per benchmark name, so a PR that runs two specs keeps
+/// two comments instead of each run overwriting the other. `--` would end the HTML comment early,
+/// so it is folded away.
+pub(crate) fn marker_for(name: &str) -> String {
+    format!("{MARKER_PREFIX}{} -->", name.replace("--", "-"))
 }
 
 /// Render a `lighttrack-gate-report/1` value as Markdown.
 pub(crate) fn render(r: &Value) -> String {
     let d = &r["decision"];
     let partial = r["partial"].as_bool().unwrap_or(false);
+    let name = r["benchmark"]["name"].as_str().unwrap_or("benchmark");
     let mut out = vec![
-        MARKER.to_string(),
+        marker_for(name),
         format!(
             "## {} — {}",
             badge(d["verdict"].as_str().unwrap_or(""), partial),
-            r["benchmark"]["name"].as_str().unwrap_or("benchmark")
+            name
         ),
         String::new(),
         d["reason"].as_str().unwrap_or("").to_string(),
@@ -49,9 +58,11 @@ pub(crate) fn render(r: &Value) -> String {
             t["pass_rate"]
                 .as_f64()
                 .map_or("–".into(), |p| format!("{:.0}%", p * 100.0)),
-            t["cost_usd"]
-                .as_f64()
-                .map_or("unpriced".into(), |c| format!("${c:.4}")),
+            match (t["cost_usd"].as_f64(), t["n"].as_u64()) {
+                (Some(c), _) => format!("${c:.4}"),
+                (None, Some(0)) => "–".into(),
+                (None, _) => "unpriced".into(),
+            },
         ));
     }
     let dims = r["dimensions"].as_array().cloned().unwrap_or_default();
