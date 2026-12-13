@@ -20,6 +20,11 @@ maintainers' own labels as the human ground truth. It prints the model matrix an
 the judge's Cohen's κ against those maintainers, computed by your server from the stored verdicts and
 labels. Then `lt init` wires a project into your app's directory and `lt doctor` checks every link.
 
+**Gate your pull requests** with the GitHub Action: commit a YAML spec and a per-case baseline,
+add `uses: xkazm04/lighttrack@<tag>`, and a PR that makes your LLM feature worse fails its check
+with a paired per-case test and a sticky comment ([CI gate](docs/CI_GATE.md),
+[example](examples/eval-gate/)). No LightTrack server needed: the Action boots a throwaway one.
+
 Why it exists: in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
 dual MIT/Apache, runs as one container on **SQLite, Postgres or Firestore**, gives you raw SQL over
 every row, and keeps its judge honest — a regression verdict from a judge that has not earned trust

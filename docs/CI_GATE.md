@@ -5,6 +5,53 @@ regresses against its recorded `baseline_score`. Two surfaces make this machine-
 exit-code contract on the runner, and a JSON gate endpoint on the API — plus an optional
 completion webhook.
 
+## The GitHub Action (recommended)
+
+```yaml
+# .github/workflows/eval-gate.yml
+on: pull_request
+permissions: { contents: read, pull-requests: write }   # write: the sticky PR comment
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # start the service under test here if your spec has an `http:` target
+      - uses: xkazm04/lighttrack@v0.0.8
+        with:
+          spec: lighttrack.yml                  # the benchmark, committed in the repo
+          baseline: .lighttrack/baseline.json   # the committed per-case baseline (default)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only if the rubric has an LLM dimension
+```
+
+With no `server` input the Action installs a checksum-verified release, boots a throwaway loopback
+LightTrack on the runner, upserts the spec's benchmark, seeds the committed baseline so the **paired
+per-case test** runs, and gates. Point `server`/`key` at your own deployment to keep history instead.
+It always writes the job summary and keeps one comment per spec on the PR.
+
+| Runner exit | Action result | PR comment |
+| --- | --- | --- |
+| 0 passed | success | ✅ PASSED |
+| 3 regressed | fails | ❌ REGRESSED |
+| 4 unverified (no comparable baseline, partial run, unused baseline, untrusted judge on a regression) | warning, success under `on-unverified: warn` (default); fails under `fail` | ⚠️ UNVERIFIED |
+| 1 errored (spec error, no target judged a case) | fails | ⛔ ERRORED |
+
+Unverified is never shown green. A spec is YAML (`name`, `rubric` or `rubric_file`, `targets` with
+`provider`/`model`/`system_prompt[_file]` or `http`, `cases` or `cases_file`, optional `judge`,
+`project`, `baseline_score`; unknown keys are errors). Record or refresh the baseline locally with
+`lt-runner bench --spec lighttrack.yml --write-baseline .lighttrack/baseline.json` and commit it: a
+pull request that changes quality on purpose shows the new baseline in its diff. A working, zero-cost
+example is in [`examples/eval-gate/`](../examples/eval-gate/).
+
+**Paired evidence gates on its own.** When a comparable previous run exists (the committed baseline,
+or the server's history), a significant per-case drop is `regressed` and no significant drop is
+`passed`, with or without a `baseline_score`. A `baseline_score` adds the absolute floor; either test
+firing is `regressed`.
+
+**Deterministic rubrics do not consult judge trust.** A rubric with no `llm`/`grounding` dimension
+makes no model call, so its regression exits 3 whatever any judge's calibration says.
+
 ## Verdict vocabulary
 
 Every finished run carries one honest status (see `BENCHMARK_FRAMEWORK.md`):
@@ -113,7 +160,7 @@ alert cooldown:
   "mean": 0.5, "baseline": 0.8, "text": "LightTrack benchmark … finished: regressed (mean 0.500 vs baseline 0.800)" }
 ```
 
-## GitHub Actions example
+## GitHub Actions example without the Action (raw runner)
 
 ```yaml
 name: quality-gate

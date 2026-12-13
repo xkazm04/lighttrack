@@ -30,6 +30,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **GitHub Action eval gate** (`uses: xkazm04/lighttrack@<tag>`, root `action.yml`): gates a pull
+  request on a benchmark spec committed in the repo, against a committed per-case baseline, on a
+  throwaway loopback LightTrack or your own server; sticky PR comment per spec plus the job summary;
+  `on-unverified: warn|fail`. See `docs/CI_GATE.md` and `examples/eval-gate/`.
+- `lt-runner bench --spec <file.yml>` (YAML benchmark definitions; unknown keys are errors),
+  `--baseline` / `--write-baseline` (`lighttrack-baseline/1`), `--report` (`lighttrack-gate-report/1`
+  JSON) and `--report-md` (the PR comment), `--project`.
+- Releases publish a signed `SHA256SUMS`.
 - **`lt demo`** replays the bundled Lab #1 recording (kubernetes issue triage, 4 models x 36 issues)
   into a running LightTrack: fetches issue text from GitHub by id (cached locally; `GITHUB_TOKEN`
   honoured), seeds events, verdicts and the maintainers' labels, records one benchmark run per
@@ -47,6 +55,9 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   κ = 0.572 against the kubernetes maintainers (untrusted, below the 0.6 bar).
 
 ### Fixed
+
+- A regression on an all-deterministic rubric exited 4 (the default judge's trust was `unknown`)
+  instead of 3; deterministic verdicts no longer consult judge trust.
 
 - **The API could not start for a first run.** An unauthenticated instance refused to boot unless
   `LIGHTTRACK_ALLOW_UNAUTHENTICATED` held its sentence, so the README's container one-liner and both
@@ -124,6 +135,18 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   beside `cargo build`'s build scripts and proc macros can no longer publish or rewrite anything.
 
 ### Changed
+
+- **Paired evidence gates on its own.** A compare benchmark with a comparable previous run now
+  answers `passed` / `regressed` from the paired per-case test even without a `baseline_score`
+  (before: `no_baseline`, exit 4). A set `baseline_score` still adds the floor; either firing is
+  `regressed`.
+- A gate run in which no target judged a single case exits **1** (errored), not 4.
+- **`actions/` (the lt-agent relay prompt library) is now `relay-actions/`.** An unset `actions_dir`
+  on a device that only has `actions/` keeps working with one deprecation warning; an explicit
+  `actions_dir` is used as written.
+- The API accepts `http://` loopback benchmark targets when it booted in the unauthenticated
+  loopback mode (so a CI job can benchmark the service it just started); every other posture keeps
+  refusing them.
 
 - **Trust is earned** (`docs/CALIBRATION.md`): `trusted` now needs κ ≥ max(bar, 0.6) **and** n ≥ 30
   **and** ≥ 10 human labels in each class **and** known class counts. `low_n` is binding. A

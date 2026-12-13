@@ -216,7 +216,7 @@ public Lab run on released bytes.
 - [x] Public evidence case `cases/issue-triage` + Lab #1 (κ 0.572, judge untrusted, published)
 - [ ] Publish everywhere: PyPI / npm / crates.io SDKs, Homebrew / Scoop binaries
 - [x] Rename `actions/` (the relay prompt library) to `relay-actions/`, with a fallback for existing devices
-- [ ] GitHub Action eval gate with PR scorecard
+- [x] GitHub Action eval gate with PR scorecard (`action.yml`, `bench --spec`, committed baselines) - usable from the next release tag
 - [ ] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card
 - [ ] Comparison pages (`docs/compare/`) + README GIF
 - [ ] Runner: store candidate text with each score; latch a seat refusal; cost guard that knows seat
