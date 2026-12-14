@@ -3,10 +3,11 @@
 //! I/O — every function is a deterministic transform, unit-tested beside it, so the runner's
 //! quality gate rests on math that can't silently drift.
 //!
-//! - [`normal`] — the standard-normal CDF/quantile and the Bonferroni critical value.
-//! - [`cases`] — case identity, and pairing two score vectors by it rather than by position.
-//! - [`paired`] — the paired per-case test, the composed run verdict, and the superiority test
-//!   behind any "B beats A" claim.
+//! - [`normal`], [`cases`], [`Summary`] and the paired z — re-exported from
+//!   `lighttrack_core::stats`, which the web viewer shares, so the gate and the diff page cannot
+//!   give two answers to one question.
+//! - [`paired`] — the composed run verdict and the superiority test behind any "B beats A" claim,
+//!   built on the shared paired z.
 //! - [`frontier`] — the cost–quality non-dominated set and the cheapest-sufficient recommendation,
 //!   which reads [`paired`]'s superiority test in reverse rather than inventing a softer one.
 //! - [`tiers`] — the per-difficulty scorecard and the cross-target discrimination verdict. The one
@@ -19,80 +20,26 @@
 //!   are chosen after seeing the matrix, and correcting them would need a family this module has no
 //!   honest way to define.
 
-pub(crate) mod cases;
 mod effort_curve;
 mod frontier;
-mod normal;
 pub(crate) mod paired;
 pub(crate) mod thinking;
 mod tiers;
 
 use serde_json::{json, Value};
 
-pub(crate) use cases::{paired_deltas_by_case, values, CaseScore};
+// The pure math lives in `lighttrack_core::stats` so the web viewer's diff page and this gate give
+// the same answer; re-exported under the old paths so call sites read as before.
 pub(crate) use effort_curve::{annotate_effort_curve, LadderRow};
 pub(crate) use frontier::{annotate_frontier, FrontierInput, FrontierRow};
+pub(crate) use lighttrack_core::stats::{cases, normal};
+pub(crate) use lighttrack_core::stats::{paired_deltas_by_case, values, CaseScore, Summary, EPS};
 pub(crate) use paired::{annotate_verdict, superiority, verdict, PairedEvidence};
 pub(crate) use thinking::{annotate_thinking_tiers, CaseSpend};
 pub(crate) use tiers::{annotate_discrimination, annotate_tiers};
 
-/// z for a ~95% two-sided normal confidence interval.
-pub(crate) const Z_95: f64 = 1.959_963_984_540_054;
-
-/// The float slack that keeps pure float noise from tripping a comparison.
-const EPS: f64 = 1e-9;
-
 /// Below this many samples the nearest-rank p95 collapses toward the max — annotated as a caveat.
 const SMALL_N: usize = 20;
-
-/// Sample summary of a set of per-case scores.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Summary {
-    pub(crate) n: usize,
-    pub(crate) mean: f64,
-    /// Sample standard deviation (Bessel's correction); 0 when `n < 2`.
-    pub(crate) stdev: f64,
-    /// Standard error of the mean = stdev / √n; 0 when `n < 2`.
-    pub(crate) stderr: f64,
-}
-
-impl Summary {
-    /// Summarize a slice of scores. Empty → all-zero; `n == 1` → mean only (no spread).
-    pub(crate) fn of(xs: &[f64]) -> Summary {
-        let n = xs.len();
-        if n == 0 {
-            return Summary {
-                n: 0,
-                mean: 0.0,
-                stdev: 0.0,
-                stderr: 0.0,
-            };
-        }
-        let mean = xs.iter().sum::<f64>() / n as f64;
-        if n < 2 {
-            return Summary {
-                n,
-                mean,
-                stdev: 0.0,
-                stderr: 0.0,
-            };
-        }
-        let var = xs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0);
-        let stdev = var.sqrt();
-        Summary {
-            n,
-            mean,
-            stdev,
-            stderr: stdev / (n as f64).sqrt(),
-        }
-    }
-
-    /// Lower/upper bound of the ~95% CI on the mean (mean ± 1.96·stderr).
-    pub(crate) fn ci95(&self) -> (f64, f64) {
-        let h = Z_95 * self.stderr;
-        (self.mean - h, self.mean + h)
-    }
-}
 
 /// A significance-aware run verdict against a baseline, returning `(status, scalar_fallback)`.
 ///
@@ -157,30 +104,6 @@ mod tests {
 
     fn approx(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-6
-    }
-
-    #[test]
-    fn summary_edge_cases() {
-        let s0 = Summary::of(&[]);
-        assert_eq!(s0.n, 0);
-        assert!(approx(s0.mean, 0.0) && approx(s0.stderr, 0.0));
-        let s1 = Summary::of(&[0.7]);
-        assert_eq!(s1.n, 1);
-        assert!(approx(s1.mean, 0.7) && approx(s1.stderr, 0.0) && approx(s1.stdev, 0.0));
-        // n=2 known vector: mean 0.5, sample stdev sqrt(0.5·... )
-        let s2 = Summary::of(&[0.0, 1.0]);
-        assert_eq!(s2.n, 2);
-        assert!(approx(s2.mean, 0.5));
-        assert!(approx(s2.stdev, (0.5f64).sqrt())); // var = (0.25+0.25)/1 = 0.5
-        assert!(approx(s2.stderr, (0.5f64).sqrt() / 2.0_f64.sqrt()));
-    }
-
-    #[test]
-    fn summary_known_vector() {
-        // 2,4,4,4,5,5,7,9 → mean 5, sample stdev 2.138... (classic example, n-1 denominator).
-        let s = Summary::of(&[2., 4., 4., 4., 5., 5., 7., 9.]);
-        assert!(approx(s.mean, 5.0));
-        assert!(approx(s.stdev, (32.0f64 / 7.0).sqrt()));
     }
 
     #[test]

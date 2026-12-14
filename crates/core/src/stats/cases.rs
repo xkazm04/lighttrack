@@ -4,7 +4,7 @@
 //! they were the same length. That is not the same check. A compare run's per-case vector is
 //! *compacted* — an errored cell is skipped before its score is pushed — so a vector index is a
 //! position among *judged* cases, not a case index, and two targets that each errored on a different
-//! case finish with equal lengths and misaligned positions. The circuit breaker
+//! case finish with equal lengths and misaligned positions. The runner's circuit breaker
 //! (`compare::TargetHealth`) makes differing case sets ordinary rather than exotic.
 //!
 //! Pairing the wrong cases does not merely weaken the test, it inverts it: differencing two
@@ -24,19 +24,19 @@ use std::collections::{BTreeMap, BTreeSet};
 /// run report already writes on every logged case (`{"case": i + 1, "score": …}`) — the identity was
 /// persisted all along and thrown away on the way back in.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct CaseScore {
-    pub(crate) case: u32,
-    pub(crate) score: f64,
+pub struct CaseScore {
+    pub case: u32,
+    pub score: f64,
 }
 
 impl CaseScore {
-    pub(crate) fn new(case: u32, score: f64) -> CaseScore {
+    pub fn new(case: u32, score: f64) -> CaseScore {
         CaseScore { case, score }
     }
 }
 
 /// The bare scores, for the summary statistics that are about one vector rather than a pairing.
-pub(crate) fn values(xs: &[CaseScore]) -> Vec<f64> {
+pub fn values(xs: &[CaseScore]) -> Vec<f64> {
     xs.iter().map(|c| c.score).collect()
 }
 
@@ -44,7 +44,7 @@ pub(crate) fn values(xs: &[CaseScore]) -> Vec<f64> {
 /// sets do not overlap", "a report names one case twice" and "they share a single case" are three
 /// different facts about a run, and a caller that prints them identically has hidden two of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Unpairable {
+pub enum Unpairable {
     /// One or both sides scored no cases at all.
     Empty,
     /// The two case sets are disjoint — nothing was judged in both.
@@ -59,7 +59,7 @@ pub(crate) enum Unpairable {
 
 impl Unpairable {
     /// The refusal in the reporting vocabulary the summary already uses.
-    pub(crate) fn reason(self) -> String {
+    pub fn reason(self) -> String {
         match self {
             Unpairable::Empty => "one of the two produced no scored cases at all".to_string(),
             Unpairable::Disjoint => {
@@ -83,26 +83,26 @@ impl Unpairable {
 /// Per-case differences over the cases both sides scored, with the arithmetic that says how much of
 /// each side was left out.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct PairedByCase {
+pub struct PairedByCase {
     /// `run − baseline` for each shared case, in case-id order.
-    pub(crate) deltas: Vec<f64>,
+    pub deltas: Vec<f64>,
     /// Cases judged by both. Equals `deltas.len()`, and is the **real** n of the paired test — the
     /// figure that must reach the power disclosure, not either side's own case count.
-    pub(crate) retained: usize,
+    pub retained: usize,
     /// Cases judged by exactly one of the two, and therefore dropped from the test.
-    pub(crate) dropped: usize,
+    pub dropped: usize,
 }
 
 impl PairedByCase {
     /// True when the pairing covered less than either side measured. The delta is valid *for the
     /// retained cases*; a target that errors on the hard ones leaves an easier intersection, so this
     /// generalises less — a caveat to state, never a reason to hide the result.
-    pub(crate) fn is_subset(&self) -> bool {
+    pub fn is_subset(&self) -> bool {
         self.dropped > 0
     }
 
     /// The subset caveat in words, for the `caveats` arrays the reports already carry.
-    pub(crate) fn subset_caveat(&self) -> String {
+    pub fn subset_caveat(&self) -> String {
         format!(
             "paired on the {} case(s) judged by both; {} case(s) were judged by only one and are \
              not in this test. The delta holds for the cases that remain — a target that errors on \
@@ -122,7 +122,7 @@ impl PairedByCase {
 ///
 /// See [`super::paired::paired_deltas`] for the position-pairing form, which is correct only for
 /// callers whose two vectors are built from one collection.
-pub(crate) fn paired_deltas_by_case(
+pub fn paired_deltas_by_case(
     run: &[CaseScore],
     baseline: &[CaseScore],
 ) -> Result<PairedByCase, Unpairable> {

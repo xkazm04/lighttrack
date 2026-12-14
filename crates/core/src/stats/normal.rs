@@ -22,19 +22,19 @@ fn erf(x: f64) -> f64 {
 }
 
 /// Φ(z) — the standard-normal CDF.
-pub(crate) fn norm_cdf(z: f64) -> f64 {
+pub fn norm_cdf(z: f64) -> f64 {
     0.5 * (1.0 + erf(z / std::f64::consts::SQRT_2))
 }
 
 /// Two-sided p-value for a z statistic: `P(|Z| ≥ |z|)`.
-pub(crate) fn two_sided_p(z: f64) -> f64 {
+pub fn two_sided_p(z: f64) -> f64 {
     (2.0 * (1.0 - norm_cdf(z.abs()))).clamp(0.0, 1.0)
 }
 
 /// Φ⁻¹(p) — the standard-normal quantile, via Acklam's rational approximation (relative error
 /// < 1.15e-9). Outside `(0, 1)` it saturates rather than returning NaN, so a degenerate α can only
 /// make the test *more* conservative, never undefined.
-pub(crate) fn z_quantile(p: f64) -> f64 {
+pub fn z_quantile(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
         2.209_460_984_245_205e2,
@@ -95,13 +95,13 @@ pub(crate) fn z_quantile(p: f64) -> f64 {
 /// the chance of at least one spurious `regressed` is `1 − 0.95⁶ ≈ 26%` — a quarter of clean runs
 /// would show a red target. Bonferroni is deliberately the conservative choice (it costs power, and
 /// the report says so) because a false `regressed` blocks a deploy, which is the expensive error.
-pub(crate) fn bonferroni_z(alpha: f64, m: usize) -> f64 {
+pub fn bonferroni_z(alpha: f64, m: usize) -> f64 {
     let per = alpha / m.max(1) as f64;
     z_quantile(1.0 - per / 2.0)
 }
 
 /// The per-comparison α Bonferroni leaves after correcting for `m` comparisons.
-pub(crate) fn bonferroni_alpha(alpha: f64, m: usize) -> f64 {
+pub fn bonferroni_alpha(alpha: f64, m: usize) -> f64 {
     alpha / m.max(1) as f64
 }
 
