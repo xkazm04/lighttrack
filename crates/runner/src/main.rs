@@ -24,6 +24,9 @@ mod calibrate_batch;
 mod calibrate_watch;
 mod calibration_post;
 mod case_spend;
+mod case_subset;
+#[cfg(test)]
+mod case_subset_tests;
 mod cli;
 mod compare;
 mod cycle;
@@ -227,6 +230,7 @@ fn run() -> Result<()> {
             report_md,
             project,
             no_store_answers,
+            cases,
         } => {
             let args = bench_cmd::BenchArgs {
                 benchmark: benchmark.as_deref(),
@@ -243,6 +247,7 @@ fn run() -> Result<()> {
                 report_md: report_md.as_deref(),
                 project: project.as_deref(),
                 store_answers: !*no_store_answers,
+                cases: cases.as_deref(),
             };
             let code = bench_cmd::run(&cli, &http, &engine, &args)?;
             if code != 0 {

@@ -118,5 +118,10 @@ pub(crate) fn holds_partial(extra: Option<&Value>, status: &str) -> bool {
         .and_then(|e| e.get(UNRESOLVED_KEY))
         .and_then(Value::as_u64)
         .unwrap_or(0);
-    n > 0 && !matches!(status, "cancelled" | "aborted")
+    // A targeted re-run (`--cases`) is the other run that never ran whole (`crate::case_subset`).
+    // Asked for counts as much as resolved: the caller holds the request, the modes the stamp.
+    let targeted = extra.is_some_and(|e| {
+        lighttrack_core::is_targeted_run(e) || e.get(crate::case_subset::REQUESTED_KEY).is_some()
+    });
+    (n > 0 || targeted) && !matches!(status, "cancelled" | "aborted")
 }

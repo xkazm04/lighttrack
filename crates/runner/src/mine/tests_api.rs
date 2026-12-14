@@ -241,6 +241,7 @@ pub(crate) fn gate(
             report_md: None,
             project: None,
             store_answers: false,
+            cases: None,
         },
     )
     .expect("bench runs");

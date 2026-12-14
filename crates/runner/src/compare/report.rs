@@ -69,7 +69,8 @@ impl TargetAcc {
             // answerable from the run alone.
             "partial": self.skipped > 0,
             "cancelled": cancelled,
-            "budget_halted": self.skipped > self.filtered + self.latched_skips && !cancelled,
+            "budget_halted": self.skipped > self.filtered + self.latched_skips + self.unselected
+                && !cancelled,
             "skipped_cases": self.skipped,
             // Rendered as distinctly as `partial` and `budget_halted`: a missing row because the
             // provider was down must not read like a missing row because the money ran out.
@@ -77,6 +78,8 @@ impl TargetAcc {
             // A refused configuration or a spent seat is reported as itself, never folded into the
             // health filter: the first is a fact about the target, the second about its allowance.
             "latched_cases": self.latched_skips,
+            // A targeted re-run's own count: cases nobody asked this run for (track residue).
+            "unselected_cases": self.unselected,
             "breaker_overrides": self.overrides,
             "cases_planned": n_c,
             "budget_limit_usd": budget.limit_usd(),

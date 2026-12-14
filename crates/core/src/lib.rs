@@ -80,6 +80,7 @@ pub mod outcome_trust;
 pub mod replay;
 pub mod replay_also;
 pub mod replay_fold;
+pub mod targeted_run;
 
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
@@ -227,6 +228,10 @@ pub use replay::{
 pub use replay_fold::{
     fold as fold_replay, manifest as replay_manifest, manifest_sha256, ArmVerdict, FlipGroup,
     ReplayCase, ReplayFold,
+};
+pub use targeted_run::{
+    check_in_range, is_targeted_run, normalize_cases, targeted_stamp, CASES_RUN_KEY,
+    MAX_TARGETED_CASES, PARTIAL_REASON_CASES, PARTIAL_REASON_KEY,
 };
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).

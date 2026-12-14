@@ -149,6 +149,7 @@
   "enqueue_benchmark": {
     "properties": {
       "benchmark": "string",
+      "cases": "array",
       "heal": "boolean",
       "max_cost_usd": "number",
       "samples": "integer"

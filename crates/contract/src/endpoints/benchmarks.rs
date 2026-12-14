@@ -193,13 +193,15 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             b("samples", JsonTy::Integer, "runs per case (default 1)"),
             b("heal", JsonTy::Boolean, "attempt prompt healing on low scores (default false)"),
             b("max_cost_usd", JsonTy::Number, "spend ceiling for this run in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost"),
+            // Track residue (M32).
+            b("cases", JsonTy::Array, "targeted re-run: only these 1-based case indexes. The run is recorded `partial` (`partial_reason: \"cases\"`) and is never a gate verdict or a baseline; an empty list, a zero or a non-integer is a 400"),
         ],
         response: TypeRef::Named("Job"),
         mcp: Some(McpTool {
             name: "enqueue_benchmark",
-            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job. With an operate key, `max_cost_usd` is required.",
+            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job. With an operate key, `max_cost_usd` is required. `cases` (1-based indexes) makes it a targeted re-run of just those cases: cheap, recorded `partial`, and never a gate verdict or a baseline — the gate keeps reading the last whole run.",
             read_only: false,
-            args: &["id", "samples", "heal", "max_cost_usd"],
+            args: &["id", "samples", "heal", "max_cost_usd", "cases"],
             ..McpTool::DEFAULT
         }),
         doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`.",

@@ -295,7 +295,24 @@ powers the `lt` CLI (tables on a TTY; `--json` to opt out) and the `lt-runner be
 **Slash commands.** The server ships MCP prompts that Claude Code surfaces as slash commands:
 `/lighttrack:cost-report`, `/lighttrack:limit-check`, `/lighttrack:benchmark-leaderboard`,
 `/lighttrack:score-triage`, `/lighttrack:recent-activity`, `/lighttrack:price-book`,
-`/lighttrack:margin-report`.
+`/lighttrack:margin-report`. Those seven name read tools only.
+
+Three more are operator journeys (track residue), and they are not all read-only:
+
+- `/lighttrack:why-red <benchmark> [run]` reads the gate, the regression diff, the case statistics
+  and, for a replay benchmark, the replay, then names the targeted re-run to request
+  (`enqueue_benchmark` with `cases`, or `lt-runner bench --benchmark <id> --cases … --gate`). It
+  does not start it, and it says that a targeted re-run is never a verdict.
+- `/lighttrack:replay-my-change <project> <name> <candidate> <since>` **starts a paid job**: it
+  asks the agent to call `start_replay` with a spend ceiling and then poll `get_replay`. The tool
+  is listed only under `LIGHTTRACK_MCP_ALLOW_WRITES=operate` (or `=1`); in a read-only session the
+  prompt tells the agent to hand you the `lt-runner replay` line instead.
+- `/lighttrack:propose-cases <benchmark>` reads the case statistics and asks for `lt-runner spec
+  propose`. The agent cannot apply the result: a proposal is a file you review in git, and an
+  operate key is refused on every ground-truth route.
+
+A prompt is text. Whether a write can happen is decided by the tool list and the key, not by the
+prompt.
 
 - Windows path is `target/debug/lt-mcp.exe`; on Linux/macOS change it to `target/debug/lt-mcp`.
 - In `enforced` auth mode, add `"LIGHTTRACK_KEY": "<admin-or-project-key>"` to the server's `env`.

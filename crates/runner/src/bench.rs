@@ -210,6 +210,13 @@ pub(crate) fn run_benchmark(
         }));
     }
     let report_extra = extra_owned.as_ref().or(report_extra);
+    // `--cases`: only now is the case list known, so only now can a request become the stamp every
+    // mode reads (track residue). The pairwise round-robin is a tournament over the whole list.
+    let targeted = crate::case_subset::resolve(report_extra, &cases)?;
+    if targeted.is_some() && pairwise {
+        anyhow::bail!("a targeted re-run (cases) cannot be combined with pairwise judging");
+    }
+    let report_extra = targeted.as_ref().or(report_extra);
 
     let targets = parse_targets(&bench.target)?;
     if !targets.is_empty() {
@@ -305,12 +312,17 @@ pub(crate) fn run_simple(
     // A cancelled run stops at a case boundary: cases not yet started are skipped (`None`, counted
     // below), never abandoned mid-call, and whatever was judged is kept and marked partial.
     let n_cases = cases.len();
+    let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
+    if let Some(b) = subset.banner(n_cases) {
+        println!("{b}");
+    }
+    let planned = subset.count(n_cases);
     let contract = freeform_contract(bench);
     // A judge failure is a per-case value, not a run-ending `Err`: it carries the spend of the calls
     // it made, and the fold below counts it by kind exactly as rubric mode does.
     let judged: Vec<std::result::Result<Option<FreeformOutcome>, Failed>> =
         parallel_map(n_cases, jobs, |i| {
-            if ctl.cancelled() {
+            if ctl.cancelled() || !subset.runs(i + 1) {
                 return Ok(None);
             }
             let out = match &cases[i].output {
@@ -326,7 +338,7 @@ pub(crate) fn run_simple(
                         .map(Some)
                 }
             };
-            ctl.tick(n_cases);
+            ctl.tick(planned);
             out
         });
     let cancelled = ctl.cancelled();
@@ -361,6 +373,8 @@ pub(crate) fn run_simple(
                 continue;
             }
             Ok(Some(o)) => o,
+            // Not asked for is not skipped: a targeted re-run says which cases it ran, once.
+            Ok(None) if !subset.runs(i + 1) => continue,
             Ok(None) => {
                 // A case with an output that produced no verdict was skipped by the cancellation,
                 // not by missing data — the log must not blame the dataset for an operator's stop.

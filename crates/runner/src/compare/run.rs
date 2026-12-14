@@ -78,10 +78,15 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     let model_judged = rubric
         .as_ref()
         .is_none_or(|r| r.dimensions.iter().any(|d| d.kind.is_llm()));
+    // A targeted re-run (`--cases`) pays for, and is estimated over, only the cases it names.
+    let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
+    if let Some(b) = subset.banner(cases.len()) {
+        println!("  {b}");
+    }
     let estimate = estimate_compare(
         &prices,
         &bench_targets,
-        cases.len(),
+        subset.count(cases.len()),
         ng,
         samples,
         (&jp, &jm),
@@ -145,10 +150,13 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     // `cell_matrix_is_order_independent`.
     let cells: Vec<Cell> = parallel_map(total_cells, jobs, |idx| {
         let (ti, ci) = (idx / n_c.max(1), idx % n_c.max(1));
+        if !subset.runs(ci + 1) {
+            return Cell::unselected();
+        }
         let cell = compute_cell(&cell_cx, &targets[ti], &cases[ci], ti);
         // Live progress: the job's status line used to be written once at claim time and never
         // again, so a 500-case run looked identical at second 1 and minute 40.
-        ctl.tick(total_cells);
+        ctl.tick(targets.len() * subset.count(n_c));
         cell
     });
     let cancelled = ctl.cancelled();

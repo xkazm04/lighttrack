@@ -105,7 +105,10 @@ pub(crate) fn seed(
     };
     let history: Vec<BenchmarkRun> =
         get(cli, http, &format!("/v1/benchmarks/{benchmark_id}/runs"))?;
-    if history.iter().any(|r| r.finished_at.is_some()) {
+    // Targeted re-runs are not history to pair against (`history::previous_run` skips them too).
+    let whole =
+        |r: &BenchmarkRun| r.finished_at.is_some() && !lighttrack_core::is_targeted_run(&r.report);
+    if history.iter().any(whole) {
         println!("baseline: benchmark {benchmark_id} already has run history; pairing against it instead of {file}");
         return Ok(SeedOutcome::HistoryExists);
     }

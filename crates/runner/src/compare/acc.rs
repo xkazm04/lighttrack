@@ -62,6 +62,8 @@ pub(super) struct TargetAcc {
     /// health, and how many cells that cost it. Reported apart from the health filter.
     pub(super) latch: Option<Latch>,
     pub(super) latched_skips: u32,
+    /// Cells a targeted re-run (`--cases`) did not ask for. Counted in `skipped`, reported apart.
+    pub(super) unselected: u32,
 }
 
 impl TargetAcc {
@@ -78,6 +80,11 @@ impl TargetAcc {
         let (cli, http, bench) = (cx.p.cli, cx.p.http, cx.p.bench);
         let (jp, jm, ng) = (&cx.jp, &cx.jm, cx.ng);
         let t: &BenchTarget = &rt.target;
+        if cell.unselected {
+            self.unselected += 1;
+            self.skipped += 1;
+            return;
+        }
         if cell.breaker_override {
             self.overrides += 1;
         }

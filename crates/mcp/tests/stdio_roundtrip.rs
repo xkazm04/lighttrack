@@ -156,3 +156,49 @@ fn the_full_write_switch_and_a_typo_behave_as_before() {
     assert!(!has(Some("operat"), "enqueue_benchmark"));
     assert!(!has(None, "enqueue_benchmark"));
 }
+
+/// The operator journeys (track residue) over the real protocol: listed beside the reporting
+/// prompts, each resolvable, and resolvable in a read-only session too — a prompt is text, and the
+/// write gate is the tool list, so `replay-my-change` must still answer and say what to do.
+#[test]
+fn the_operator_prompts_are_listed_and_resolve_in_a_read_only_session() {
+    let replies = session(&[
+        r#"{"jsonrpc":"2.0","id":1,"method":"prompts/list"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"why-red","arguments":{"benchmark":"b-1"}}}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"replay-my-change","arguments":{"project":"p","name":"triage","candidate":"claude/sonnet","since":"7d"}}}"#,
+        r#"{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"propose-cases","arguments":{"benchmark":"b-1"}}}"#,
+        r#"{"jsonrpc":"2.0","id":5,"method":"tools/list"}"#,
+    ]);
+    assert_eq!(replies.len(), 5);
+    let names: Vec<&str> = replies[0]["result"]["prompts"]
+        .as_array()
+        .expect("prompts")
+        .iter()
+        .filter_map(|p| p["name"].as_str())
+        .collect();
+    for want in [
+        "why-red",
+        "replay-my-change",
+        "propose-cases",
+        "cost-report",
+    ] {
+        assert!(names.contains(&want), "{want} not in {names:?}");
+    }
+    let text = |i: usize| {
+        replies[i]["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(text(1).contains("check_benchmark_gate") && text(1).contains("--cases"));
+    assert!(text(2).contains("start_replay") && text(2).contains("not in your tool list"));
+    assert!(text(3).contains("lt-runner spec propose --benchmark b-1"));
+    // And the session it resolved in really is the one the prompt describes: no write tool listed.
+    let tools: Vec<&str> = replies[4]["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(tools.contains(&"get_replay") && !tools.contains(&"start_replay"));
+}

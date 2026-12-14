@@ -109,7 +109,13 @@ pub(crate) fn run_rubric_benchmark(
     // A cancellation stops the run at a case boundary: not-yet-started cases are skipped (never
     // interrupted mid-call), and what was judged is kept and marked partial.
     let n_cases = cases.len();
-    let results: Vec<CaseResult> = if batch > 1 {
+    let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
+    if let Some(b) = subset.banner(n_cases) {
+        println!("{b}");
+    }
+    let planned = subset.count(n_cases);
+    // A targeted re-run judges case by case: a batch is cut from the whole list.
+    let results: Vec<CaseResult> = if batch > 1 && !subset.is_targeted() {
         let (results, orphan) = crate::batch::judge_batched(
             engine, &jp, &jm, &rubric, cases, samples, jobs, batch, ctl,
         );
@@ -117,7 +123,7 @@ pub(crate) fn run_rubric_benchmark(
         results
     } else {
         parallel_map(n_cases, jobs, |i| {
-            if ctl.cancelled() {
+            if ctl.cancelled() || !subset.runs(i + 1) {
                 return CaseResult::NoOutput;
             }
             let r = match &cases[i].output {
@@ -137,7 +143,7 @@ pub(crate) fn run_rubric_benchmark(
                     Err(f) => CaseResult::Errored(Box::new(f)),
                 },
             };
-            ctl.tick(n_cases);
+            ctl.tick(planned);
             r
         })
     };
@@ -145,6 +151,8 @@ pub(crate) fn run_rubric_benchmark(
 
     for (i, result) in results.into_iter().enumerate() {
         let o = match result {
+            // Not asked for is not skipped: a targeted re-run says which cases it ran, once.
+            CaseResult::NoOutput if !subset.runs(i + 1) => continue,
             CaseResult::NoOutput => {
                 // A case that HAS an output but produced no verdict was skipped by the
                 // cancellation, not by missing data — don't blame the dataset for an operator stop.

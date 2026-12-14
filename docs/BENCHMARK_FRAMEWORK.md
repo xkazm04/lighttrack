@@ -2203,3 +2203,31 @@ runs, each target's passes, whether a label contradicts the judge on it, and —
 file, since a benchmark stores what a case is and not the argument for adding it — the signal that
 mined it and its proof. Without `--proposal` it reads `evals/<benchmark name>.proposal.json` when
 that file exists.
+
+### Targeted re-run: `bench --cases` (track residue, M32)
+
+```
+lt-runner bench --benchmark <id> --cases 3,7[,<case id>] [--gate] [--report <file>]
+```
+
+Runs the named cases and nothing else, in simple, rubric and compare mode. A selector is a 1-based
+index into the benchmark's case list (inline cases first, then the referenced dataset's items) or a
+case `id`; duplicates collapse, order does not matter, and an index past the end or an id no case
+carries fails before any paid call. The cost pre-flight and the live `--max-cost` ceiling cover
+only the named cases.
+
+What the run records: status `partial`; on the report `cases_run` (ascending indexes), `partial:
+true`, `partial_reason: "cases"`; in compare mode `unselected_cases` beside the existing
+`skipped_cases`, and `budget_halted: false` unless the money did run out. `cases_planned` stays the
+size of the whole list and every logged case keeps its own index, so a per-case reader
+(`case-stats`, the regression diff) lines a targeted run up with whole runs case by case.
+
+What it can never be: a gate verdict (`--gate` exits 4), a baseline (`--write-baseline` is refused;
+the paired test, the baseline seed, the gate endpoint and the regression diff's default all skip
+it), or a pairwise tournament. The paired figures a compare-mode targeted run prints are computed
+over the cases it shares with the previous whole run, which is at most the cases named, and the
+output says "subset". See [CI_GATE.md](CI_GATE.md), "Targeted re-runs".
+
+A queued run takes the same list as `cases: [3, 7]` on `POST /v1/benchmarks/:id/enqueue` (indexes
+only, because the door validates them before a worker sees the case list). Rubric mode judges a
+targeted run case by case even when a batch size was asked for.

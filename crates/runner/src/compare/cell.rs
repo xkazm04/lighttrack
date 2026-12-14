@@ -65,6 +65,50 @@ pub(super) struct Cell {
     pub(super) latch: Option<Latch>,
     /// True when the cell was skipped because of [`Cell::latch`] (implies `skipped`).
     pub(super) latched_skip: bool,
+    /// True when a targeted re-run (`--cases`) did not ask for this case (implies `skipped`). Kept
+    /// apart from the budget's skips for the reason the health filter is: a case nobody asked for is
+    /// not a case the money failed to reach.
+    pub(super) unselected: bool,
+}
+
+impl Cell {
+    /// A cell nothing has happened to yet.
+    fn blank() -> Self {
+        Cell {
+            cand_scores: Vec::new(),
+            judge_agrees: Vec::new(),
+            cand_passes: 0,
+            case_dim_sums: HashMap::new(),
+            cand_details: Vec::new(),
+            answer: None,
+            case_judge_cost: 0.0,
+            gen_cost: 0.0,
+            gen_tokens: 0,
+            judge_cost: 0.0,
+            judge_tokens: 0,
+            latencies: Vec::new(),
+            spend: GenSpend::default(),
+            gen_determinism: None,
+            price_warnings: BTreeSet::new(),
+            gen_unpriced: false,
+            error_msg: None,
+            skipped: false,
+            filtered: false,
+            breaker_override: false,
+            latch: None,
+            latched_skip: false,
+            unselected: false,
+        }
+    }
+
+    /// The cell of a case a targeted re-run did not ask for: never run, never charged.
+    pub(super) fn unselected() -> Self {
+        Cell {
+            skipped: true,
+            unselected: true,
+            ..Self::blank()
+        }
+    }
 }
 
 /// What one cell needs from the run, borrowed: the fixed inputs of every `(target, case)` call.
@@ -106,30 +150,7 @@ pub(super) fn compute_cell(
         health,
     } = *cx;
     let t = &rt.target;
-    let mut cell = Cell {
-        cand_scores: Vec::new(),
-        judge_agrees: Vec::new(),
-        cand_passes: 0,
-        case_dim_sums: HashMap::new(),
-        cand_details: Vec::new(),
-        answer: None,
-        case_judge_cost: 0.0,
-        gen_cost: 0.0,
-        gen_tokens: 0,
-        judge_cost: 0.0,
-        judge_tokens: 0,
-        latencies: Vec::new(),
-        spend: GenSpend::default(),
-        gen_determinism: None,
-        price_warnings: BTreeSet::new(),
-        gen_unpriced: false,
-        error_msg: None,
-        skipped: false,
-        filtered: false,
-        breaker_override: false,
-        latch: None,
-        latched_skip: false,
-    };
+    let mut cell = Cell::blank();
     // Both stop conditions are checked HERE — at a case boundary, before the first paid call of this
     // cell: the operator's dollar ceiling, and an operator-requested cancellation. Neither ever
     // interrupts a call in flight; which cells get skipped depends on scheduling, that the run is

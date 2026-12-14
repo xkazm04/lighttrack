@@ -153,7 +153,7 @@ impl TargetAcc {
         }
         // Budget/cancel skips are what the two lines below are about; a health-filtered cell has
         // already reported it
-        let halted = self.skipped - self.filtered - self.latched_skips;
+        let halted = self.skipped - self.filtered - self.latched_skips - self.unselected;
         if halted > 0 && cancelled {
             println!(
                 "  CANCELLED: {halted} of {n_c} case(s) were never run — an operator stopped this \

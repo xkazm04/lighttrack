@@ -71,7 +71,8 @@ pub(crate) async fn benchmark_regression(
             .iter()
             .skip_while(|r| r.id != after.id)
             .skip(1)
-            .find(|r| r.finished_at.is_some())
+            // A targeted re-run is never the default baseline; `against=` may still name one.
+            .find(|r| r.finished_at.is_some() && !lighttrack_core::is_targeted_run(&r.report))
             .ok_or_else(|| {
                 ApiError::not_found(format!(
                     "run '{}' has no earlier finished run to compare against; pass `against=<run \

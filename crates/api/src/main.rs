@@ -368,6 +368,8 @@ mod tests_outcomes_lab;
 #[cfg(test)]
 mod tests_outcomes_policy;
 #[cfg(test)]
+mod tests_targeted_run;
+#[cfg(test)]
 mod tests_traffic_replays;
 #[cfg(test)]
 mod tests_traffic_replays_queue;

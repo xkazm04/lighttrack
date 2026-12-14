@@ -16,7 +16,7 @@ use lighttrack_engine::EngineConfig;
 
 use crate::cli::Cli;
 use crate::http::get;
-use crate::{bench, gate, gate_outcome, report, runctl, spec};
+use crate::{bench, case_subset, gate, gate_outcome, report, runctl, spec};
 
 /// The `bench` subcommand's arguments, borrowed from the parsed CLI.
 pub(crate) struct BenchArgs<'a> {
@@ -35,6 +35,8 @@ pub(crate) struct BenchArgs<'a> {
     pub(crate) project: Option<&'a str>,
     /// Keep each generated answer on its score (`detail.candidate`); `--no-store-answers` clears it.
     pub(crate) store_answers: bool,
+    /// `--cases`: a targeted re-run over these selectors (`crate::case_subset`).
+    pub(crate) cases: Option<&'a str>,
 }
 
 /// Run the command and return the process exit code.
@@ -45,6 +47,8 @@ pub(crate) fn run(
     a: &BenchArgs,
 ) -> Result<i32> {
     let mut notes: Vec<String> = Vec::new();
+    // Parsed before anything is upserted or fetched: a mistyped flag must cost nothing.
+    let selectors = a.cases.map(case_subset::parse_selectors).transpose()?;
     // An explicitly named baseline that was not used forces the decision (see `gate::unused_baseline`).
     let mut unused: Option<String> = None;
     // Cases the spec names by event that this server could not supply (track residue).
@@ -107,7 +111,20 @@ pub(crate) fn run(
         .filter_map(|r| r["id"].as_str().map(str::to_string))
         .collect();
 
-    let extra = spec::unresolved_extra(unresolved.len());
+    let mut extra = spec::unresolved_extra(unresolved.len());
+    if let Some(sel) = selectors {
+        // An unresolved case is absent from the list the indexes count into, so every index after
+        // it would name a different case than the one the spec shows.
+        if !unresolved.is_empty() {
+            anyhow::bail!(
+                "--cases cannot be used while {} event-sourced case(s) are unresolved: the case \
+                 indexes would not match the spec",
+                unresolved.len()
+            );
+        }
+        extra = Some(case_subset::with_request(extra, sel));
+        notes.push(TARGETED_NOTE.to_string());
+    }
     let status = bench::run_benchmark(
         cli,
         http,
@@ -196,6 +213,11 @@ pub(crate) fn run(
     }
     Ok(decision.code)
 }
+
+/// The caveat a targeted re-run's report carries.
+const TARGETED_NOTE: &str = "targeted re-run (--cases): only the named cases ran. The run is \
+     partial by construction and is never a gate verdict or a baseline; run the whole benchmark \
+     for a verdict";
 
 /// The caveat a report carries for cases that did not run, naming each one.
 fn unresolved_note(unresolved: &[spec::Unresolved]) -> String {

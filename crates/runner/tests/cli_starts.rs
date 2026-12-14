@@ -34,3 +34,41 @@ fn the_binary_parses_its_arguments_and_exits_cleanly() {
         );
     }
 }
+
+/// `--cases` is a real flag of the real binary, and the combinations a targeted re-run cannot mean
+/// are refused by the parser — before a key is read or a request is made.
+#[test]
+fn bench_takes_cases_and_refuses_what_a_targeted_rerun_cannot_be() {
+    let (ok, stdout, stderr) = run(&["bench", "--help"]);
+    assert!(ok, "lt-runner bench --help failed: {stderr}");
+    assert!(stdout.contains("--cases"), "{stdout}");
+
+    for args in [
+        &["bench", "--benchmark", "b", "--cases", "3,7", "--pairwise"][..],
+        &[
+            "bench",
+            "--benchmark",
+            "b",
+            "--cases",
+            "3,7",
+            "--batch",
+            "4",
+        ],
+        &[
+            "bench",
+            "--spec",
+            "x.yml",
+            "--cases",
+            "3,7",
+            "--write-baseline",
+            "b.json",
+        ],
+    ] {
+        let (ok, _, stderr) = run(args);
+        assert!(!ok, "{args:?} was accepted");
+        assert!(
+            stderr.contains("--cases") && stderr.contains("cannot be used with"),
+            "{args:?}: {stderr}"
+        );
+    }
+}

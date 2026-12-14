@@ -222,6 +222,12 @@ pub(crate) enum Cmd {
         /// targets and print a win/loss/tie matrix + win-rate ranking (alongside the per-target table).
         #[arg(long)]
         pairwise: bool,
+        /// Targeted re-run: run only these cases — 1-based indexes, or case ids, comma-separated
+        /// (`--cases 3,7`). The cheap second look at a red gate, and never a verdict: the run is
+        /// recorded `partial` (`partial_reason: "cases"`), `--gate` answers exit 4, and it is never
+        /// used as a baseline. Run the whole benchmark to get a verdict.
+        #[arg(long, conflicts_with_all = ["pairwise", "batch", "write_baseline"])]
+        cases: Option<String>,
         /// Do not keep the answer each case was judged on. By default compare mode stores every
         /// generated answer on its score (`detail.candidate`, capped at 8192 chars) so a reader can
         /// see what the target said; use this when answers must not leave the machine that made them.

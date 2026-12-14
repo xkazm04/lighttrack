@@ -163,6 +163,25 @@ One section per track so three parallel branches merge without interleaving. Dec
   exits 4.
 - Run reports name a case by `cases[].id` when the case has one, and
   `GET /v1/benchmarks/:id/case-stats` fills `cases[].id` from the benchmark's own case list.
+- **Targeted re-run** (`docs/CI_GATE.md`, "Targeted re-runs"): `lt-runner bench --cases 3,7`
+  (1-based indexes or case ids) runs only those cases, in every bench mode. `POST
+  /v1/benchmarks/:id/enqueue` accepts `cases: [int]` and the MCP tool `enqueue_benchmark` gains the
+  argument; an empty list, a zero, a non-integer, or an index past an inline case list is a 400,
+  and `cases` with `pairwise` is refused. The run is recorded `partial`: its report carries
+  `cases_run`, `partial: true` and `partial_reason: "cases"` (compare mode also
+  `unselected_cases`), `--gate` exits 4, and `--write-baseline`, `--batch` and `--pairwise` are
+  refused beside `--cases`. The gate report (`lighttrack-gate-report/1`) gains `cases_run` and
+  `partial_reason` on such a run. `cases_planned` and the case indexes in the report stay those of
+  the whole case list.
+- A targeted re-run is never read as a whole run: the runner's paired baseline, the baseline-file
+  seed, `GET /v1/benchmarks/:id/gate`, the default `against` of `GET
+  /v1/benchmarks/:id/regression` and the dashboard's previous-run pick all skip it. `against=<id>`
+  may still name one. `get_benchmark_runs` and `lt benchmarks runs` mark its row and leave its mean
+  out of the trend line.
+- MCP prompts `why-red` (args `benchmark`, `run`), `replay-my-change` (`project`, `name`,
+  `candidate`, `since`, `system_prompt`) and `propose-cases` (`benchmark`). `why-red` and
+  `propose-cases` name read tools only, apart from the `enqueue_benchmark` call `why-red` proposes
+  and does not make. `replay-my-change` asks the agent to call `start_replay`.
 
 **Changed**
 
@@ -196,6 +215,11 @@ One section per track so three parallel branches merge without interleaving. Dec
   exits 4 until a new baseline is written, as after any edit to a spec's cases.
 - Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of
   storing it without the field.
+- MCP `prompts/list` returns ten prompts, not seven, and "prompts never trigger writes" no longer
+  describes all of them: `replay-my-change` steers to the write tool `start_replay`, which is listed
+  only under `LIGHTTRACK_MCP_ALLOW_WRITES=operate` (or the full switch). In a read-only session the
+  prompt still resolves and tells the agent to hand the operator a command instead.
+- Compare-mode run reports gain `unselected_cases` (0 on a whole run).
 
 ## [0.0.9] — 2026-12-14
 

@@ -32,6 +32,10 @@ pub(crate) struct EnqueueReq {
     /// Spend ceiling for this one run. Optional for an operator, required of a project key.
     #[serde(default)]
     max_cost_usd: Option<f64>,
+    /// A targeted re-run: only these 1-based cases. Untyped here on purpose — the job payload's
+    /// own validation is the one place a bad list is refused, as a 400 naming what is wrong.
+    #[serde(default)]
+    cases: Option<serde_json::Value>,
 }
 
 /// The ceiling an enqueue carries, checked for the caller.
@@ -78,6 +82,15 @@ pub(crate) async fn enqueue_benchmark(
     let mut extra = serde_json::json!({ "samples": req.samples, "heal": req.heal });
     if let Some(c) = ceiling {
         extra["max_cost_usd"] = serde_json::json!(c);
+    }
+    if let Some(cases) = req.cases.filter(|c| !c.is_null()) {
+        // Inline cases are countable here; a referenced dataset's are checked by the worker.
+        let listed: Option<Vec<u32>> = serde_json::from_value(cases.clone()).ok();
+        if let (Some(l), None) = (&listed, &bench.dataset_ref) {
+            lighttrack_core::check_in_range(l, bench.dataset.len())
+                .map_err(ApiError::bad_request)?;
+        }
+        extra["cases"] = cases;
     }
     let job = enqueue_bench_run(&st, Some(&bench.project_id), &bench.id, extra).await?;
     Ok(Json(job))

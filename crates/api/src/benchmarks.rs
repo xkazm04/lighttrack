@@ -437,7 +437,11 @@ pub(crate) fn decide_gate(
     judge_trust: Option<JudgeTrustVerdict>,
 ) -> GateResponse {
     let baseline = bench.baseline_score;
-    let Some(run) = runs.iter().find(|r| r.finished_at.is_some()) else {
+    // A targeted re-run (`cases`) measured a chosen subset. It is skipped rather than read: it must
+    // neither become the verdict nor stand in front of the whole run that is one (track residue).
+    let whole =
+        |r: &&BenchmarkRun| r.finished_at.is_some() && !lighttrack_core::is_targeted_run(&r.report);
+    let Some(run) = runs.iter().find(whole) else {
         return GateResponse {
             status: "no_runs".into(),
             run_id: None,

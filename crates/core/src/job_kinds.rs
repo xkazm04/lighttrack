@@ -52,9 +52,26 @@ pub struct BenchRunPayload {
     /// Required of an operate key at the enqueue door.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_cost_usd: Option<f64>,
+    /// A targeted re-run: only these 1-based cases. Such a run is recorded `partial` and is never
+    /// a gate verdict or a baseline (`crate::targeted_run`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cases: Option<Vec<u32>>,
 }
 
 impl BenchRunPayload {
+    /// What a typed parse cannot say: a targeted case list must name real cases, and it does not
+    /// combine with the pairwise round-robin, which is a tournament over the whole case list.
+    pub fn validate(&self) -> Result<(), String> {
+        let Some(cases) = &self.cases else {
+            return Ok(());
+        };
+        crate::targeted_run::normalize_cases(cases)?;
+        if self.pairwise {
+            return Err("'cases' cannot be combined with 'pairwise'".into());
+        }
+        Ok(())
+    }
+
     /// The ceiling this run executes under, given the worker's own. `0` on the worker means "no
     /// ceiling", so a job's positive ceiling then stands alone.
     pub fn effective_max_cost(&self, worker_max_cost: f64) -> f64 {
@@ -223,7 +240,7 @@ pub fn validate_payload(kind: JobKind, payload: &Value) -> Result<(), String> {
         serde_json::from_value(p.clone()).map_err(|e| e.to_string())
     }
     match kind {
-        JobKind::BenchRun => parse::<BenchRunPayload>(payload).map(|_| ()),
+        JobKind::BenchRun => parse::<BenchRunPayload>(payload).and_then(|p| p.validate()),
         JobKind::ScoreEvents => {
             parse::<ScoreEventsPayload>(payload).and_then(|p| p.judge.validate())
         }
@@ -298,6 +315,26 @@ mod tests {
         // The worker runs unbounded (`--max-cost 0`); the job's own ceiling is then the only one.
         assert_eq!(with(Some(2.0)).effective_max_cost(0.0), 2.0);
         assert_eq!(with(None).effective_max_cost(0.0), 0.0);
+    }
+
+    /// A targeted case list is checked at the door: empty, zero and a non-integer are all typos.
+    #[test]
+    fn a_targeted_case_list_is_validated_at_the_door() {
+        let ok = json!({ "benchmark_id": "b1", "cases": [3, 7] });
+        assert!(validate_payload(JobKind::BenchRun, &ok).is_ok());
+        for bad in [
+            json!([]),
+            json!([0, 2]),
+            json!(["three"]),
+            json!([1.5]),
+            json!("3,7"),
+        ] {
+            let p = json!({ "benchmark_id": "b1", "cases": bad });
+            let e = validate_payload(JobKind::BenchRun, &p).expect_err("must refuse");
+            assert!(e.contains("bench_run"), "{e}");
+        }
+        let both = json!({ "benchmark_id": "b1", "cases": [1], "pairwise": true });
+        assert!(validate_payload(JobKind::BenchRun, &both).is_err());
     }
 
     #[test]

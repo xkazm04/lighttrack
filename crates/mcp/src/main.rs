@@ -17,6 +17,9 @@
 mod client;
 mod errors;
 mod prompts;
+#[cfg(test)]
+mod prompts_catalog_tests;
+mod prompts_operator;
 mod prompts_tools;
 mod read;
 mod relay_tools;

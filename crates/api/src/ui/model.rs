@@ -93,7 +93,8 @@ pub(crate) fn previous_of<'a>(
     let target = target_of(run);
     runs.iter()
         .filter(|x| x.id != run.id && x.finished_at.is_some() && x.started_at < run.started_at)
-        .filter(|x| target_of(x) == target)
+        // A targeted re-run measured a chosen subset: never what a later run is read against.
+        .filter(|x| target_of(x) == target && !lighttrack_core::is_targeted_run(&x.report))
         .max_by_key(|x| x.started_at)
 }
 

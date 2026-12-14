@@ -12,7 +12,9 @@ mod tests;
 
 use serde_json::{json, Map, Value};
 
-use lighttrack_core::{Benchmark, BenchmarkRun};
+use lighttrack_core::{
+    Benchmark, BenchmarkRun, CASES_RUN_KEY, PARTIAL_REASON_CASES, PARTIAL_REASON_KEY,
+};
 
 use crate::gate::{GateDecision, JudgeTrust, EXIT_REGRESSED, TRUST_NOT_APPLICABLE};
 
@@ -82,6 +84,11 @@ pub(crate) fn build(i: &ReportInput) -> Value {
     if unresolved > 0 {
         r.insert("unresolved".into(), json!(unresolved));
     }
+    // Track residue (M32): a targeted re-run says why it is partial and which cases it ran.
+    if let Some(ran) = cases_run(i) {
+        r.insert(PARTIAL_REASON_KEY.into(), json!(PARTIAL_REASON_CASES));
+        r.insert(CASES_RUN_KEY.into(), ran.clone());
+    }
     r.insert("targets".into(), json!(targets));
     r.insert("dimensions".into(), json!(dimensions(i)));
     r.insert("caveats".into(), json!(caveats(i)));
@@ -103,6 +110,13 @@ fn unresolved(i: &ReportInput) -> u64 {
         .unwrap_or(0)
 }
 
+/// The cases a targeted re-run (`--cases`) ran, when this invocation was one.
+fn cases_run<'a>(i: &'a ReportInput) -> Option<&'a Value> {
+    i.runs
+        .iter()
+        .find_map(|r| r.report.get(CASES_RUN_KEY).filter(|v| !v.is_null()))
+}
+
 /// One sentence: the gate's own reason when it qualified the outcome, else what the status means.
 fn reason(i: &ReportInput, verdict: &str, targets: &[Value]) -> String {
     if let Some(r) = &i.decision.reason {
@@ -113,6 +127,13 @@ fn reason(i: &ReportInput, verdict: &str, targets: &[Value]) -> String {
         return format!(
             "{unresolved} case(s) the spec names by event could not be resolved from this server \
              and did not run; unverified, not passed"
+        );
+    }
+    if let (Some(ran), "unverified", "partial") = (cases_run(i), verdict, i.status) {
+        let n = ran.as_array().map_or(0, Vec::len);
+        return format!(
+            "targeted re-run over {n} chosen case(s): a subset is never a verdict; unverified — \
+             run the whole benchmark to gate"
         );
     }
     let named = |v: &str| {

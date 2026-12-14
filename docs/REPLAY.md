@@ -339,6 +339,12 @@ The answer adds `job` (the enqueued Job) to the registration. The MCP write tool
 is this call with the mode fixed to `queue`; it is listed under
 `LIGHTTRACK_MCP_ALLOW_WRITES=operate`.
 
+The MCP prompt `replay-my-change` (`/lighttrack:replay-my-change`) is this journey as instructions
+to an agent: agree a spend ceiling, call `start_replay`, poll `get_replay` rather than the job
+queue, and read `aa_floor` before calling any flip a change. It is the one shipped prompt that asks
+for a write, so it also says what to do when `start_replay` is not in the tool list: stop, and hand
+the operator the `lt-runner replay` line.
+
 `GET /v1/replays/{id}` answers for that id from the moment it is promised. Until a worker has
 recorded the run it returns `{ id, project_id, name, status, pending: true, job: { id, status,
 progress, error }, replay: null }` — `status` is then the **job's** (`queued`, `running`, `failed`,

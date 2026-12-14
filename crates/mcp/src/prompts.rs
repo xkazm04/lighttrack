@@ -1,16 +1,24 @@
-//! MCP Prompts — pre-built, read-only journeys that Claude Code surfaces as slash commands
+//! MCP Prompts — pre-built journeys that Claude Code surfaces as slash commands
 //! (`/lighttrack:cost-report`, `/lighttrack:benchmark-leaderboard`, …).
 //!
-//! Each `prompts/get` returns a single user-role instruction that tells the agent *which* read tools
-//! to call and *how* to present the result — the render layer already formats the tables, so the
-//! prompts just steer tool choice + framing. They never trigger writes. Missing-argument cases
-//! degrade gracefully (call `list_projects` first, or ask) rather than erroring.
+//! Each `prompts/get` returns a single user-role instruction that tells the agent *which* tools to
+//! call and *how* to present the result — the render layer already formats the tables, so the
+//! prompts just steer tool choice + framing. Missing-argument cases degrade gracefully (call
+//! `list_projects` first, or ask) rather than erroring.
+//!
+//! The seven reporting prompts in this file name read tools only. That used to be true of every
+//! prompt and this comment said "they never trigger writes"; it stopped being true with the
+//! operator journeys in [`crate::prompts_operator`], one of which (`replay-my-change`) asks for
+//! `start_replay` and another (`why-red`) proposes an `enqueue_benchmark`. A prompt is still only
+//! text: a write happens only if the tool is listed (`LIGHTTRACK_MCP_ALLOW_WRITES`) and the key
+//! allows it. `prompts_catalog_tests` holds every tool a prompt names to the catalog, and the two
+//! write tools to the operate surface.
 
 use serde_json::{json, Value};
 
 /// `prompts/list` payload.
 pub(crate) fn list() -> Value {
-    json!({
+    let mut prompts = json!({
         "prompts": [
             def("cost-report", "Cost rollup for a project (or all projects), with limit warnings.",
                 &[arg("project", "project id (omit for all projects)", false)]),
@@ -26,7 +34,11 @@ pub(crate) fn list() -> Value {
             def("margin-report", "Profit per customer/product — net revenue against LLM cost, money-losers first.",
                 &[arg("by", "customer|product (default customer)", false), arg("project", "project id (optional)", false)]),
         ]
-    })
+    });
+    if let Some(all) = prompts["prompts"].as_array_mut() {
+        all.extend(crate::prompts_operator::defs());
+    }
+    prompts
 }
 
 /// Handle `prompts/get`: resolve the named prompt + its arguments into a user message.
@@ -51,7 +63,8 @@ pub(crate) fn get(params: &Value) -> Result<Value, String> {
         "recent-activity" => recent_activity(a("project"), a("limit")),
         "price-book" => price_book(),
         "margin-report" => margin_report(a("by"), a("project")),
-        _ => return Err(format!("unknown prompt: {name}")),
+        _ => crate::prompts_operator::get(name, &a)
+            .ok_or_else(|| format!("unknown prompt: {name}"))?,
     };
     Ok(json!({
         "description": desc,
@@ -59,11 +72,11 @@ pub(crate) fn get(params: &Value) -> Result<Value, String> {
     }))
 }
 
-fn def(name: &str, desc: &str, args: &[Value]) -> Value {
+pub(crate) fn def(name: &str, desc: &str, args: &[Value]) -> Value {
     json!({ "name": name, "description": desc, "arguments": args })
 }
 
-fn arg(name: &str, desc: &str, required: bool) -> Value {
+pub(crate) fn arg(name: &str, desc: &str, required: bool) -> Value {
     json!({ "name": name, "description": desc, "required": required })
 }
 
@@ -200,7 +213,10 @@ mod tests {
         assert!(names.contains(&"cost-report"));
         assert!(names.contains(&"benchmark-leaderboard"));
         assert!(names.contains(&"margin-report"));
-        assert_eq!(names.len(), 7);
+        for operator in ["why-red", "replay-my-change", "propose-cases"] {
+            assert!(names.contains(&operator), "{operator}");
+        }
+        assert_eq!(names.len(), 10);
     }
 
     #[test]
