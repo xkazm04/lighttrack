@@ -47,13 +47,41 @@ pub(crate) fn run(
     let mut notes: Vec<String> = Vec::new();
     // An explicitly named baseline that was not used forces the decision (see `gate::unused_baseline`).
     let mut unused: Option<String> = None;
+    // Cases the spec names by event that this server could not supply (track residue).
+    let mut unresolved: Vec<spec::Unresolved> = Vec::new();
     let (bench, project, digest) = match (a.spec, a.benchmark) {
         (Some(path), _) => {
-            let s = spec::load(path)?;
+            let mut s = spec::load(path)?;
             let judge = s.judge_or(&cli.model).to_string();
+            // Before the inputs are fetched: the digest is of the file, not of what was reachable.
             let digest = spec::spec_digest(&s, &cli.model);
+            unresolved = spec::resolve_sources(cli, http, &mut s);
+            for u in &unresolved {
+                eprintln!("spec: {} not run - event {}: {}", u.name(), u.event, u.why);
+            }
+            if !unresolved.is_empty() {
+                notes.push(unresolved_note(&unresolved));
+            }
+            if s.cases.is_empty() {
+                eprintln!(
+                    "spec: none of the spec's cases could be resolved from this server; nothing \
+                     ran and nothing was recorded (unverified)"
+                );
+                return Ok(if a.gate {
+                    gate::EXIT_NO_BASELINE
+                } else {
+                    gate::EXIT_ERROR
+                });
+            }
             let up = spec::upsert(cli, http, &s, a.project, &judge)?;
-            if let Some(f) = a.baseline {
+            if let (Some(f), false) = (a.baseline, unresolved.is_empty()) {
+                // The baseline measured the whole case list; this run has fewer cases at shifted
+                // positions, and pairing the two would compare different cases under one number.
+                unused = Some(format!(
+                    "baseline {f} was not seeded because {} case(s) of the spec did not run",
+                    unresolved.len()
+                ));
+            } else if let Some(f) = a.baseline {
                 let out = spec::seed(
                     cli,
                     http,
@@ -79,6 +107,7 @@ pub(crate) fn run(
         .filter_map(|r| r["id"].as_str().map(str::to_string))
         .collect();
 
+    let extra = spec::unresolved_extra(unresolved.len());
     let status = bench::run_benchmark(
         cli,
         http,
@@ -90,10 +119,16 @@ pub(crate) fn run(
         a.heal,
         a.pairwise,
         cli.jobs,
-        None,
+        extra.as_ref(),
         &runctl::RunControl::inert(),
         a.store_answers,
     )?;
+    // Every mode already ends such a run `partial`; this holds it for one that names no status.
+    let status = if spec::holds_partial(extra.as_ref(), &status) {
+        "partial".to_string()
+    } else {
+        status
+    };
     let wants_outputs = a.gate || a.report.is_some() || a.report_md.is_some();
     if !wants_outputs && a.write_baseline.is_none() {
         return Ok(0);
@@ -160,6 +195,21 @@ pub(crate) fn run(
         println!("gate: benchmark verdict '{status}' — ok");
     }
     Ok(decision.code)
+}
+
+/// The caveat a report carries for cases that did not run, naming each one.
+fn unresolved_note(unresolved: &[spec::Unresolved]) -> String {
+    let named: Vec<String> = unresolved
+        .iter()
+        .map(|u| format!("{} (event {}: {})", u.name(), u.event, u.why))
+        .collect();
+    format!(
+        "{} event-sourced case(s) could not be resolved from this server and did not run: {}. \
+         The run is partial; a mined spec is verified only against a server that holds the events \
+         it names",
+        unresolved.len(),
+        named.join("; ")
+    )
 }
 
 /// Why this run may not become a baseline, or `None` when it may: it must have finished whole.

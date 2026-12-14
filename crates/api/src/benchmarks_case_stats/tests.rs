@@ -91,3 +91,27 @@ fn a_single_target_run_folds_under_one_named_target() {
         SINGLE_TARGET
     );
 }
+
+/// A case's `id` reaches the fold from the benchmark's own case list, so a proposal and a run
+/// report name it the same way once positions have moved.
+#[test]
+fn a_cell_is_named_by_its_cases_id_when_the_benchmark_gives_it_one() {
+    let bench: Benchmark = serde_json::from_value(json!({
+        "id": "b1", "project_id": "p", "name": "b", "rubric": "r", "judge_model": "haiku",
+        "dataset": [{ "input": "a" }, { "input": "b", "id": "mined-0a1b" }],
+    }))
+    .expect("benchmark");
+    let cell = |case: u32| CaseObservation {
+        case,
+        case_id: None,
+        target: "t".into(),
+        pass: true,
+        judge_check: None,
+    };
+    // Case 3 came from a referenced dataset: it has a position and nothing else.
+    let mut cells = vec![cell(1), cell(2), cell(3)];
+    name_cases(&mut cells, &bench);
+    let ids: Vec<Option<&str>> = cells.iter().map(|c| c.case_id.as_deref()).collect();
+    assert_eq!(ids, [None, Some("mined-0a1b"), None]);
+    assert_eq!(fold(&cells).cases[1].id.as_deref(), Some("mined-0a1b"));
+}

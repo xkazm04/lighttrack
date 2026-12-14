@@ -10,10 +10,10 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use lighttrack_core::{BenchmarkCaseStats, CaseClass, CaseStatsRun, ClassCounts, TargetCell};
 
+use super::add::{AddEntry, Evidence};
 use super::discriminate;
 
 pub(crate) const SCHEMA: &str = "lighttrack-spec-proposal/1";
@@ -30,11 +30,14 @@ pub(crate) struct Proposal {
     /// The runs the statistics were folded from, newest first per target.
     pub(crate) runs: Vec<CaseStatsRun>,
     pub(crate) stats: StatsSummary,
-    /// Cases to add. Empty until proposals are mined from traffic and outcomes; kept in the file
-    /// so its shape does not change when they are.
-    pub(crate) add: Vec<Value>,
+    /// Cases to add, one per distinct input: ids and hashes, never text. Empty when the proposal
+    /// was mined from case statistics only.
+    pub(crate) add: Vec<AddEntry>,
     pub(crate) retire: Vec<RetireEntry>,
     pub(crate) keep: Vec<KeepEntry>,
+    /// What `add` was mined from and what was left out. Absent on a statistics-only proposal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) evidence: Option<Evidence>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,6 +131,7 @@ pub(crate) fn build(name: &str, stats: &BenchmarkCaseStats, generated_at: &str) 
         add: Vec::new(),
         retire,
         keep,
+        evidence: None,
     }
 }
 
@@ -227,7 +231,7 @@ pub(crate) mod tests {
         write(&path, &built).expect("write");
 
         let text = std::fs::read_to_string(&path).expect("read back");
-        let raw: Value = serde_json::from_str(&text).expect("json");
+        let raw: serde_json::Value = serde_json::from_str(&text).expect("json");
         assert_eq!(raw["schema"], "lighttrack-spec-proposal/1");
         for key in [
             "benchmark",

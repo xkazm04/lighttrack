@@ -10,13 +10,20 @@ use super::ResolvedSpec;
 
 /// The digest of `spec`, with `default_judge` standing in for an unnamed judge.
 pub(crate) fn spec_digest(spec: &ResolvedSpec, default_judge: &str) -> String {
-    let doc = json!({
+    let mut doc = json!({
         // The rubric's name is a label, not a measurement: renaming it must not orphan a baseline.
         "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
         "targets": spec.targets,
         "cases": spec.cases,
         "judge": spec.identity_judge(default_judge),
     });
+    // An event-sourced case is in the digest as the file states it — the event and the sha256 its
+    // input must hash to — so the digest is a function of the file alone, whichever server the
+    // run reaches. The key is absent when no case names an event: a spec without one digests
+    // exactly as it did before the key existed.
+    if !spec.sources.is_empty() {
+        doc["sources"] = json!(spec.sources);
+    }
     let mut hasher = Sha256::new();
     hasher.update(canonical(&doc).as_bytes());
     hasher

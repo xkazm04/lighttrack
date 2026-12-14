@@ -392,7 +392,7 @@ impl Score {
 
 /// One case in a benchmark dataset. `output` is the candidate to judge; `expected` is an optional
 /// reference answer the judge can compare against.
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BenchmarkCase {
     pub input: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -413,6 +413,27 @@ pub struct BenchmarkCase {
         skip_serializing_if = "Option::is_none"
     )]
     pub difficulty: Option<crate::dataset::Difficulty>,
+    // Track residue (M32): appended as one block. Every key is absent from the wire when unset,
+    // so a case that names none of them serialises, and therefore digests, as it did before.
+    /// A stable name for the case, unique within its benchmark: what a proposal, a run report's
+    /// `cases[].id` and the case statistics call it once the list has been edited and positions
+    /// have moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The recorded event this case's `input` was taken from (a spec's `source.event`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_event_id: Option<String>,
+    /// What the case measured when it was mined. Exactly [`crate::CaseClass`]'s three values;
+    /// whether an agent may see a case is a different axis under a different key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<crate::case_stats::CaseClass>,
+    /// The revision a task-shaped case is checked out at. Carried, not yet acted on: the agent
+    /// target is what reads it.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub git_ref: Option<String>,
+    /// Literal environment for a task-shaped case's `exec` check. Carried, not yet acted on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<std::collections::BTreeMap<String, String>>,
 }
 
 /// Reserved key under a benchmark's free-form `target` object carrying its opt-in recurrence

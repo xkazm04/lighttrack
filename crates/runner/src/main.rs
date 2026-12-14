@@ -68,7 +68,24 @@ use lighttrack_core::JobKind;
 use lighttrack_engine::EngineConfig;
 use serde_json::{json, Map, Value};
 
+/// Stack for the thread the command runs on. The dispatch below is one function over every
+/// subcommand's arguments, and an unoptimised build gives each arm its own slots: its frame is
+/// larger than the 1 MiB a Windows main thread gets, so a debug `lt-runner` overflowed its stack
+/// before parsing `--version`. A thread's stack is the one size the process chooses for itself.
+const COMMAND_STACK_BYTES: usize = 32 * 1024 * 1024;
+
 fn main() -> Result<()> {
+    let command = std::thread::Builder::new()
+        .name("lt-runner".into())
+        .stack_size(COMMAND_STACK_BYTES)
+        .spawn(run)?;
+    match command.join() {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+fn run() -> Result<()> {
     let _ = dotenvy::dotenv(); // load .env (GEMINI_API_KEY, OPENAI_API_KEY, LIGHTTRACK_*) if present
     let cli = Cli::parse();
     let engine = EngineConfig {
@@ -444,19 +461,51 @@ fn main() -> Result<()> {
         Cmd::Spec { action } => match action {
             cli::SpecCmd::Propose {
                 benchmark,
+                spec,
                 runs,
                 from,
+                threshold,
                 out,
                 md,
             } => mine::propose(
                 &cli,
                 &http,
                 &mine::ProposeArgs {
-                    benchmark,
+                    benchmark: benchmark.as_deref(),
+                    spec: spec.as_deref(),
                     runs: *runs,
                     from,
+                    threshold: *threshold,
                     out: out.as_deref(),
                     md: md.as_deref(),
+                },
+            ),
+            cli::SpecCmd::Apply {
+                proposal,
+                spec,
+                inline,
+            } => mine::apply(
+                &cli,
+                &http,
+                &mine::ApplyArgs {
+                    proposal,
+                    spec,
+                    inline: *inline,
+                },
+            ),
+            cli::SpecCmd::Explain {
+                case,
+                benchmark,
+                runs,
+                proposal,
+            } => mine::explain(
+                &cli,
+                &http,
+                &mine::ExplainArgs {
+                    case,
+                    benchmark,
+                    runs: *runs,
+                    proposal: proposal.as_deref(),
                 },
             ),
         },

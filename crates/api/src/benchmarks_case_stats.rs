@@ -175,6 +175,17 @@ pub(crate) fn observe(
     out
 }
 
+/// Give each cell its case's `id`, where the benchmark's own case list names one. Only the
+/// inline list can: a case that came from a referenced dataset has a position and nothing else.
+pub(crate) fn name_cases(observations: &mut [CaseObservation], bench: &Benchmark) {
+    for o in observations {
+        o.case_id = (o.case as usize)
+            .checked_sub(1)
+            .and_then(|i| bench.dataset.get(i))
+            .and_then(|c| c.id.clone());
+    }
+}
+
 pub(crate) async fn benchmark_case_stats(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -215,6 +226,7 @@ pub(crate) async fn benchmark_case_stats(
             spawn_db(move || store.list_run_scores(&rid, sc.as_deref().into(), CASE_LIMIT)).await?;
         observations.extend(observe(&target_of(r), &scores, &by_subject, threshold));
     }
+    name_cases(&mut observations, &bench);
 
     Ok(Json(BenchmarkCaseStats {
         benchmark_id: bench.id,

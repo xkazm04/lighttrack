@@ -49,6 +49,7 @@ use lighttrack_core::{ReplayRegistration, ReplayWindow};
 use lighttrack_engine::EngineConfig;
 
 pub(crate) use command::{command, job};
+pub(crate) use select::user_text;
 
 use crate::budget::Budget;
 use crate::cli::Cli;

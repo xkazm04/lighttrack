@@ -33,7 +33,14 @@ pub(crate) const TARGET: &[&str] = &[
     "schema_file",
     "http",
 ];
-pub(crate) const CASE: &[&str] = &["input", "expected"];
+// Track residue (M32) appended `id` … `env`, in this order; other tracks append after them.
+pub(crate) const CASE: &[&str] = &[
+    "input", "expected", "id", "source", "tier", "mined", "ref", "env",
+];
+/// A case's `source`: the recorded event its input is, and the sha256 that input must hash to.
+pub(crate) const CASE_SOURCE: &[&str] = &["event", "sha256"];
+/// A case's `mined`: provenance a proposal wrote. Read and checked, never run on.
+pub(crate) const CASE_MINED: &[&str] = &["signal", "at"];
 const RUBRIC: &[&str] = &["name", "threshold", "dimensions"];
 
 /// Refuse any key of `map` (at `at`, e.g. `targets[1]`) that is not in `allowed`.

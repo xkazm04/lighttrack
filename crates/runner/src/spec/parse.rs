@@ -7,7 +7,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 
 use lighttrack_core::rubric::{RubricDimension, DEFAULT_RUBRIC_THRESHOLD};
-use lighttrack_core::{BenchTarget, BenchmarkCase, Effort, TargetKind};
+use lighttrack_core::{BenchTarget, Effort, TargetKind};
 
 use super::keys;
 use super::{ResolvedSpec, SpecRubric};
@@ -65,11 +65,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
     if raw_cases.is_empty() {
         bail!("the spec has no cases");
     }
-    let cases = raw_cases
-        .iter()
-        .enumerate()
-        .map(|(i, c)| case(c, &format!("cases[{i}]")))
-        .collect::<Result<Vec<_>>>()?;
+    let (cases, sources) = super::case::all(&raw_cases)?;
     let opt_str = |k: &str| -> Result<Option<String>> {
         match doc.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -91,6 +87,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
         rubric,
         targets,
         cases,
+        sources,
         baseline_score,
     })
 }
@@ -188,25 +185,6 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         kind,
         limits: None,
         schema,
-    })
-}
-
-fn case(c: &Value, at: &str) -> Result<BenchmarkCase> {
-    keys::check(c, keys::CASE, at)?;
-    let text = |k: &str| -> Result<Option<String>> {
-        Ok(match c.get(k) {
-            None | Some(Value::Null) => None,
-            Some(Value::String(s)) => Some(s.clone()),
-            // YAML reads `expected: 4` as a number; the case means the text "4".
-            Some(v @ (Value::Number(_) | Value::Bool(_))) => Some(v.to_string()),
-            Some(_) => bail!("{at}: `{k}` must be text"),
-        })
-    };
-    Ok(BenchmarkCase {
-        input: text("input")?.ok_or_else(|| anyhow!("{at}: `input` is required"))?,
-        expected: text("expected")?,
-        output: None,
-        difficulty: None,
     })
 }
 

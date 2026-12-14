@@ -135,6 +135,12 @@ fn prompt_of(input: &Value) -> Result<(Option<String>, String), Refusal> {
     }
 }
 
+/// The single user turn of a stored input, when it has exactly that shape. What a mined case is
+/// built from, so a case and a replay of the same event ask the same question.
+pub(crate) fn user_text(input: &Value) -> Option<String> {
+    prompt_of(input).ok().map(|(_, user)| user)
+}
+
 pub(crate) fn classify(ev: &LlmEvent) -> Result<Replayable, Refusal> {
     if ev.status != Status::Success {
         return Err(Refusal::StatusNotSuccess);

@@ -77,6 +77,11 @@ pub(crate) fn build(i: &ReportInput) -> Value {
         json!({ "code": i.decision.code, "verdict": verdict, "reason": reason(i, verdict, &targets) }),
     );
     r.insert("partial".into(), json!(partial));
+    // Track residue (M32): cases the spec named and this server could not supply. Absent at zero.
+    let unresolved = unresolved(i);
+    if unresolved > 0 {
+        r.insert("unresolved".into(), json!(unresolved));
+    }
     r.insert("targets".into(), json!(targets));
     r.insert("dimensions".into(), json!(dimensions(i)));
     r.insert("caveats".into(), json!(caveats(i)));
@@ -88,10 +93,27 @@ pub(crate) fn build(i: &ReportInput) -> Value {
     Value::Object(r)
 }
 
+/// How many of the spec's cases did not run because their event could not be fetched: every
+/// target's run of one invocation carries the same count.
+fn unresolved(i: &ReportInput) -> u64 {
+    i.runs
+        .iter()
+        .filter_map(|r| r.report["unresolved"].as_u64())
+        .max()
+        .unwrap_or(0)
+}
+
 /// One sentence: the gate's own reason when it qualified the outcome, else what the status means.
 fn reason(i: &ReportInput, verdict: &str, targets: &[Value]) -> String {
     if let Some(r) = &i.decision.reason {
         return r.clone();
+    }
+    let unresolved = unresolved(i);
+    if unresolved > 0 && verdict == "unverified" {
+        return format!(
+            "{unresolved} case(s) the spec names by event could not be resolved from this server \
+             and did not run; unverified, not passed"
+        );
     }
     let named = |v: &str| {
         targets

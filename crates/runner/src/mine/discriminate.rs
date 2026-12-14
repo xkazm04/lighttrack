@@ -8,7 +8,6 @@
 use std::collections::BTreeMap;
 
 use anyhow::Result;
-use serde_json::Value;
 
 use lighttrack_core::{BenchmarkCaseStats, CaseStat, Disposition};
 
@@ -26,16 +25,6 @@ pub(crate) fn fetch(
         http,
         &format!("/v1/benchmarks/{benchmark}/case-stats?runs={runs}"),
     )
-}
-
-/// The benchmark's name: what the default proposal path is called after.
-pub(crate) fn benchmark_name(
-    cli: &Cli,
-    http: &reqwest::blocking::Client,
-    benchmark: &str,
-) -> Result<String> {
-    let b: Value = http::get(cli, http, &format!("/v1/benchmarks/{benchmark}"))?;
-    Ok(b["name"].as_str().unwrap_or(benchmark).to_string())
 }
 
 /// The cases a proposal names, in case order. Everything else is kept without comment.

@@ -66,6 +66,13 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
                 expected: Some("4".into()),
                 output: Some("4".into()),
                 difficulty: Some(Difficulty::Easy),
+                // Track residue (M32): the mined-case keys ride in the same blob; a backend that
+                // drops one loses the name a proposal and a run report call the case by.
+                id: Some("sum".into()),
+                source_event_id: Some("ev-source".into()),
+                tier: Some(lighttrack_core::CaseClass::Hard),
+                git_ref: Some("v1.2.0".into()),
+                env: Some([("FIXTURE".to_string(), "small".to_string())].into()),
             },
             // Ungraded, beside a graded one: `benchmarks.dataset` is stored as one JSON blob, so
             // the way this regresses is a serializer that fills the absent tier in.
@@ -74,6 +81,7 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
                 expected: None,
                 output: Some("no".into()),
                 difficulty: None,
+                ..Default::default()
             },
         ],
         baseline_score: Some(0.8),
@@ -95,6 +103,11 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
     assert_eq!(
         got.dataset[1].difficulty, None,
         "an ungraded case must read back UNGRADED, never as a middle tier"
+    );
+    assert_eq!(
+        json!(got.dataset),
+        json!(b.dataset),
+        "every case key (id, source_event_id, tier, ref, env) must survive the round trip"
     );
     assert!(store.list_benchmarks(pid)?.iter().any(|x| x.id == b.id));
 

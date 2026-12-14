@@ -356,6 +356,8 @@ mod tests_case_stats;
 #[cfg(test)]
 mod tests_lab_fixture;
 #[cfg(test)]
+mod tests_mined_cases;
+#[cfg(test)]
 mod tests_operate;
 #[cfg(test)]
 mod tests_outcomes;

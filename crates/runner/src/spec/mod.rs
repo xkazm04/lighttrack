@@ -1,9 +1,9 @@
 //! `bench --spec`: a benchmark defined in a checked-in YAML file and upserted through the API, so a
 //! CI gate is a file in the repository rather than an id somebody once created by hand.
 //!
-//! Split by phase: [`parse`] (+[`keys`]) reads the file, [`digest`] names what it measures,
-//! [`upsert`] lands it in a project, [`baseline`] seeds and exports the history a paired verdict
-//! needs.
+//! Split by phase: [`parse`] (+[`keys`], [`case`]) reads the file, [`digest`] names what it
+//! measures, [`sources`] fetches the input of a case that names a recorded event, [`upsert`] lands
+//! it in a project, [`baseline`] seeds and exports the history a paired verdict needs.
 //!
 //! YAML crate: `serde_norway`, the maintained fork of the archived `serde_yaml` (same serde API,
 //! one extra dependency). `serde_yml` was rejected for its advisory (RUSTSEC-2025-0068) and
@@ -11,19 +11,28 @@
 //! graph for a file this small.
 
 mod baseline;
+mod case;
 mod digest;
 mod keys;
 mod parse;
+mod sources;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_cases;
 mod upsert;
 
 use lighttrack_core::rubric::RubricDimension;
 use lighttrack_core::{BenchTarget, BenchmarkCase};
 
 pub(crate) use baseline::{seed, write_file as write_baseline};
+pub(crate) use case::CaseSource;
 pub(crate) use digest::spec_digest;
 pub(crate) use parse::load;
+pub(crate) use sources::{
+    case_input, holds_partial, resolve as resolve_sources, sha256_text, unresolved_extra,
+    Unresolved,
+};
 pub(crate) use upsert::upsert;
 
 /// A rubric as the spec gives it: the `POST /v1/projects/:id/rubrics` body.
@@ -43,7 +52,16 @@ pub(crate) struct ResolvedSpec {
     pub(crate) rubric: SpecRubric,
     pub(crate) targets: Vec<BenchTarget>,
     pub(crate) cases: Vec<BenchmarkCase>,
+    /// Cases that name a recorded event instead of carrying their input (track residue). Empty
+    /// for a spec that names none, and empty again once [`resolve_sources`] has run.
+    pub(crate) sources: Vec<CaseSource>,
     pub(crate) baseline_score: Option<f64>,
+}
+
+/// Check a raw case list the way a spec's is checked: keys, ids, sources. For an edit that is
+/// about to be written.
+pub(crate) fn check_cases(raw: &[serde_json::Value]) -> anyhow::Result<()> {
+    case::all(raw).map(|_| ())
 }
 
 impl ResolvedSpec {

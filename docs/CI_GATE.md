@@ -85,6 +85,15 @@ mean over the rest says nothing about those; `aborted` is a run the cost pre-fli
 start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
 regression (e.g. warn instead of hard-fail).
 
+A run is also `partial` when the spec names a case by recorded event (`source: { event, sha256 }`,
+written by `lt-runner spec apply`) and the server the run talks to cannot supply it. The case does
+not run, the report carries `unresolved: <n>` and names it under `caveats`, and the exit code is
+`4`. The Action starts an empty server, so **a spec with mined, event-sourced cases is unverified
+in the default Action**: gate it against the server that recorded the traffic, or apply the
+proposal with `--inline`. Applying a proposal also changes the spec digest, so the first gated run
+afterwards has no baseline and exits `4` (see "Mined cases" in
+[BENCHMARK_FRAMEWORK.md](BENCHMARK_FRAMEWORK.md)).
+
 `--gate` also reads `judge_trust` from the benchmark's `/gate` endpoint (section 2). A `regressed`
 verdict from a judge that is `untrusted` (failed its κ bar), `unknown` (never calibrated against a
 human for this rubric), or not reported by the server exits `4`, not `3`, and prints why: the

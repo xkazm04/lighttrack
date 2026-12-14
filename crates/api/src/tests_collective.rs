@@ -430,6 +430,7 @@ async fn digest_includes_only_consenting_projects() {
                 expected: None,
                 output: None,
                 difficulty: None,
+                ..Default::default()
             }],
             baseline_score: None,
             use_case: None,

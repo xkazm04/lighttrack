@@ -554,28 +554,71 @@ pub(crate) enum BillingCmd {
 // Track residue (M32): appended as one block.
 #[derive(Subcommand)]
 pub(crate) enum SpecCmd {
-    /// Write a proposal file: which cases to retire, and which to keep because a label contradicts
-    /// the judge on them. Never edits the benchmark or a spec — the file is for a person to review.
+    /// Write a proposal file: which cases to add, which to retire, and which to keep because a
+    /// label contradicts the judge on them. Never edits the benchmark or a spec — the file is for
+    /// a person to review, and holds event ids and hashes, never traffic text.
     ///
     /// A case every target passed in every folded run is `saturated`: it costs a call per target
     /// per run and separates nothing, so it is proposed for retirement — unless a human or outcome
-    /// label disagrees with the judge's verdict on it, in which case it is kept and says why.
+    /// label disagrees with the judge's verdict on it, in which case it is kept and says why. A
+    /// served answer the judge passed and an outcome failed becomes a case to add, with a proof
+    /// that the answer fails it.
     Propose {
-        /// The benchmark ID whose finished runs are mined.
+        /// The benchmark ID whose history is mined.
         #[arg(long)]
-        benchmark: String,
+        benchmark: Option<String>,
+        /// A spec file instead: the newest benchmark it was upserted as is the one mined.
+        #[arg(long)]
+        spec: Option<String>,
         /// Fold the newest N comparable runs per target (1-50).
         #[arg(long, default_value_t = 5)]
         runs: u32,
-        /// Evidence to mine. Only `stats` (per-case statistics over past runs) exists in this
-        /// build, so a proposal only retires and keeps; it adds nothing yet.
-        #[arg(long, default_value = "stats")]
+        /// Evidence to mine, comma-separated: `stats` (retire/keep from per-case statistics),
+        /// `outcomes` (judge passed, outcome failed), `replays` (events a replay lost),
+        /// `regression` (the benchmark's regression dataset).
+        #[arg(long, default_value = "stats,outcomes,replays,regression")]
         from: String,
+        /// The bar a judge's value is cut at when it is compared with an outcome. Defaults to the
+        /// threshold of the rubric those verdicts were given under.
+        #[arg(long)]
+        threshold: Option<f64>,
         /// Where to write the proposal. Defaults to `evals/<benchmark name>.proposal.json`.
         #[arg(long)]
         out: Option<String>,
         /// Also write a Markdown review copy here.
         #[arg(long)]
         md: Option<String>,
+    },
+    /// Edit a spec's case list from a reviewed proposal: append its `add` entries, remove its
+    /// `retire` entries. Writes the spec (or its `cases_file`) and nothing on the server.
+    ///
+    /// An added case names its event and hash and carries no text, so it only runs against a
+    /// server that holds the event. Applying changes the spec's digest: the next gated run has no
+    /// baseline and exits 4 until a new one is written.
+    Apply {
+        /// The proposal file (`lighttrack-spec-proposal/1`).
+        proposal: String,
+        /// The spec whose case list is edited.
+        #[arg(long)]
+        spec: String,
+        /// Fetch each added case's input, scrub it, and write the text into the spec — for a
+        /// repository that may hold it. Without it the spec gets ids and hashes only.
+        #[arg(long)]
+        inline: bool,
+    },
+    /// One case's story: its class over past runs, each target's record, what mined it, its proof.
+    Explain {
+        /// The case: its `id`, or its 1-based position in the benchmark's case list.
+        case: String,
+        /// The benchmark the case belongs to.
+        #[arg(long)]
+        benchmark: String,
+        /// Fold the newest N comparable runs per target (1-50).
+        #[arg(long, default_value_t = 5)]
+        runs: u32,
+        /// The proposal that mined the case. Defaults to `evals/<benchmark name>.proposal.json`
+        /// when that file exists.
+        #[arg(long)]
+        proposal: Option<String>,
     },
 }

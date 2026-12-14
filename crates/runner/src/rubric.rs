@@ -410,6 +410,11 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     // rest says nothing about it (the gate reads `partial` as unverified).
     let unverified_run = tally.cases() > 0;
     let status = tally.run_status(cancelled, verdict_status);
+    let status = if crate::spec::holds_partial(report_extra, status) {
+        "partial"
+    } else {
+        status
+    };
 
     let mut report = json!({
         "rubric": rubric.name, "threshold": rubric.threshold, "samples": samples,
@@ -426,6 +431,7 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     stamp_determinism(&mut report, None, (judged > 0).then_some(determinism));
     // Bounded, with the truncation signal beside it — an unbounded array here is a report blob that
     // grows with the dataset. The complete per-case record is the run's scores.
+    crate::bench::stamp_case_ids(&mut failing, cases);
     crate::bench::attach_cases(&mut report, "failing_cases", failing);
     if let Some(h) = &healing {
         report["healing"] = json!(h);

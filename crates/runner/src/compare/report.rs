@@ -125,7 +125,9 @@ impl TargetAcc {
         // `cases` was unbounded — a big dataset wrote a report blob that grew with it. It is now a
         // bounded preview carrying its own truncation signal; the complete per-case record is the
         // run's scores (`GET /v1/scores?run=<id>`).
-        crate::bench::attach_cases(&mut report, "cases", std::mem::take(&mut self.case_reports));
+        let mut case_reports = std::mem::take(&mut self.case_reports);
+        crate::bench::stamp_case_ids(&mut case_reports, cx.p.cases);
+        crate::bench::attach_cases(&mut report, "cases", case_reports);
         annotate_significance(&mut report, &summary, scalar_fallback);
         annotate_verdict(&mut report, &sig);
         // Per-tier means and counts go on the PERSISTED run report, so a CI gate, `get_benchmark_runs`

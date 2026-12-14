@@ -936,3 +936,25 @@ key starts — the same open item D-residue-2 left for runs, with the same contr
 requests (a partial-coverage verdict is a different cohort; `--score-by outcome` opts into it), the
 second scorer's reading never decides status or the gate, an A/A floor is matched on name, served
 targets **and** scorer, and a served verdict derived from an outcome is never written as a score.
+
+## D-residue-7 — A proposal file is `lighttrack-spec-proposal/1` and holds ids and hashes only (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*The name.* The file a case proposal is written to is `lighttrack-spec-proposal/1`, and the verbs
+are `lt-runner spec propose | apply | explain`. The eval-as-code file is a **spec** everywhere else
+(`bench --spec`, `spec_digest`, `crates/runner/src/spec/`), so the thing that proposes edits to it
+takes the same noun; a second noun ("suite") for the same file would be a second thing to learn and
+no second thing to mean. *The rule.* An `add` entry is `{ id, source: { event, sha256 }, expected,
+tier, mined, proof }`: an event id, the sha256 its input must hash to, and never the input or the
+answer. A proposal is reviewed in a pull request, and a pull request is published; the traffic a
+case was mined from belongs to whoever sent it. So the text stays on the server, a spec case written
+by `spec apply` names its event and is resolved when the spec runs, and `--inline` (scrubbed) is the
+explicit opt-in for a repository that may hold it. `expected` is the one field that could carry
+text, so the reference is copied only when it is label-shaped (strings of at most 64 characters,
+512 bytes in all) and is otherwise replaced by its hash. *What that costs, and it is stated in the
+docs:* a mined spec is unverified wherever the events are not — the Action's throwaway server
+counts every mined case `unresolved`, the run is `partial`, and the gate exits 4. *Also decided
+here:* the judge-failed, outcome-passed direction is reported (`evidence.withheld`) and not
+proposed, because the served answer passes the case and a proof must say it fails; a spec's digest
+covers an event-sourced case as the file states it (event and hash), so it does not depend on which
+server a run reached; `mined` is provenance and is not in the digest; and applying a proposal
+changes the digest, so the next gated run has no baseline — by design, not by omission.

@@ -97,8 +97,7 @@ One section per track so three parallel branches merge without interleaving. Dec
   `get_benchmark_case_stats`.
 - `lt-runner spec propose --benchmark <id> [--runs 5] [--out evals/<name>.proposal.json] [--md
   <file>]` writes a `lighttrack-spec-proposal/1` file: `retire` lists saturated cases, `keep` lists
-  saturated cases a label holds against the judge. `add` is empty and `--from` accepts only
-  `stats`. The command edits nothing.
+  saturated cases a label holds against the judge. The command edits nothing.
 - **Traffic replay, judge-scored** (`docs/REPLAY.md`, D-residue-5): `lt-runner replay --project <p>
   --since 7d --candidate <provider/model[@effort]> --rubric <id> [--until] [--name] [--served]
   [--system-prompt-file] [--n 100] [--strategy recent|random|stratified] [--score-by auto|judge]
@@ -139,6 +138,31 @@ One section per track so three parallel branches merge without interleaving. Dec
 - Job kind `replay_run` (`POST /v1/jobs`, schedules, `lt-runner serve`).
 - MCP write tool **`start_replay`** (listed under `LIGHTTRACK_MCP_ALLOW_WRITES=operate`).
 - `GET /v1/replays` rows gain `aa` and `aa_floor`.
+- **Mined case proposals** (`docs/BENCHMARK_FRAMEWORK.md`, "Mined cases"; D-residue-7): `lt-runner
+  spec propose --benchmark <id> | --spec <file> [--from stats,outcomes,replays,regression]
+  [--threshold]` now fills `add`: one entry per distinct input for served answers the judge passed
+  and an outcome label failed (`judge_vs_outcome`, with a `proof` that the served answer fails the
+  case and the reference passes it), events a replay lost (`replay_lost`) and events in the
+  benchmark's regression dataset (`regression`; both `proof: null`). Entries hold event ids and
+  sha256 hashes, never input or answer text. The file gains an `evidence` block: rows and distinct
+  inputs, per signal, and what was withheld or skipped.
+- `lt-runner spec apply <proposal.json> --spec <file> [--inline]` appends a proposal's `add` cases
+  to a spec's case list and removes its `retire` cases, in the spec or its `cases_file`. It never
+  removes a case carrying `holdout` and writes nothing to the server. `--inline` writes the scrubbed
+  input text instead of leaving the case event-sourced.
+- `lt-runner spec explain <case> --benchmark <id> [--proposal <file>]` prints one case's class,
+  per-target record, mining signal and proof.
+- Spec case keys `id`, `source { event, sha256 }`, `tier`, `mined { signal, at }`, `ref`, `env`.
+  `BenchmarkCase` (the `dataset` of `POST /v1/projects/:id/benchmarks` and of a stored benchmark)
+  gains the optional fields `id`, `source_event_id`, `tier`, `ref`, `env`, absent when unset. A
+  case with only `input` and `expected` serialises and digests as before.
+- **Event-sourced cases**: a spec case with `source.event` and no `input` is fetched from the
+  server when `bench --spec` runs and checked against `source.sha256`. A case that cannot be
+  fetched does not run: the run report carries `unresolved` and `partial: true`, the run's status
+  is `partial`, the gate report (`lighttrack-gate-report/1`) carries `unresolved`, and `--gate`
+  exits 4.
+- Run reports name a case by `cases[].id` when the case has one, and
+  `GET /v1/benchmarks/:id/case-stats` fills `cases[].id` from the benchmark's own case list.
 
 **Changed**
 
@@ -161,6 +185,15 @@ One section per track so three parallel branches merge without interleaving. Dec
   key is reserved for replay benchmarks, which `POST /v1/replays` registers. A caller keeping its
   own note under that name must rename it. A `served` target in a comparison matrix is also a 400.
 - `POST /v1/calibrations` ignores a client-sent `label_source`.
+- `lt-runner spec propose`: `--from` now defaults to `stats,outcomes,replays,regression` (was
+  `stats`), so a default run reads the project's labels, outcome policies and replays and fails if
+  the store cannot serve them (Firestore has no outcome ledger: pass `--from stats`). `--benchmark`
+  is no longer required when `--spec` is given. With no finished run the command no longer fails
+  when a source other than `stats` was asked for.
+- `POST /v1/projects/:id/benchmarks` refuses a `dataset` case whose `tier` is not `separating`,
+  `hard` or `saturated` (422). The key did not exist before.
+- Applying a proposal changes the spec digest: the next `bench --spec --gate` has no baseline and
+  exits 4 until a new baseline is written, as after any edit to a spec's cases.
 - Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of
   storing it without the field.
 

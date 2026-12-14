@@ -114,6 +114,7 @@ fn add_run(store: &SqliteStore, project: &str, model: &str, score: f64) {
             expected: None,
             output: None,
             difficulty: None,
+            ..Default::default()
         }],
         baseline_score: None,
         use_case: None,

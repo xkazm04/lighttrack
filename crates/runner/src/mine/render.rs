@@ -88,14 +88,80 @@ pub(crate) fn markdown(p: &Proposal) -> String {
         out.push('\n');
     }
 
+    add(&mut out, p);
+    out
+}
+
+/// The `add` list. Ids, hashes and counts only, like the file: nothing here is traffic.
+fn add(out: &mut String, p: &Proposal) {
     let _ = writeln!(out, "## Add ({})\n", p.add.len());
-    if p.add.is_empty() {
+    let Some(ev) = &p.evidence else {
         let _ = writeln!(
             out,
             "Nothing: this proposal was mined from case statistics only."
         );
+        return;
+    };
+    if p.add.is_empty() {
+        let _ = writeln!(out, "Nothing was mined from {}.\n", ev.sources.join(", "));
+    } else {
+        let _ = writeln!(
+            out,
+            "{} mined row(s) are {} distinct input(s). Each entry names a recorded event and the \
+             sha256 of its input; the text stays on the server.\n\n\
+             | id | signal | tier | event | same input | proof |\n|---|---|---|---|--:|---|",
+            ev.add.rows, ev.add.inputs
+        );
+        for e in &p.add {
+            let proof = match &e.proof {
+                Some(pr) => format!(
+                    "served **{}** ({}), reference {} under `{}`",
+                    pr.served, pr.served_answers, pr.reference, pr.policy
+                ),
+                None => "none: a judge-only signal".to_string(),
+            };
+            let _ = writeln!(
+                out,
+                "| `{}` | {} | {} | `{}` | {} | {} |",
+                e.id,
+                e.mined.signal,
+                e.tier.map_or("-", |t| t.as_str()),
+                e.source.event,
+                e.also.len(),
+                proof
+            );
+        }
+        out.push('\n');
     }
-    out
+    if !ev.withheld.is_empty() {
+        let _ = writeln!(
+            out,
+            "**Not proposed ({}).** On these the judge failed an answer the outcome accepted. \
+             The served answer passes the case its input would make, so the case would prove \
+             nothing about a model; they are evidence about the judge.\n",
+            ev.withheld.len()
+        );
+        for w in &ev.withheld {
+            let _ = writeln!(
+                out,
+                "- `{}` (+{} with the same input)",
+                w.event,
+                w.also.len()
+            );
+        }
+        out.push('\n');
+    }
+    if !ev.skipped.is_empty() {
+        let parts: Vec<String> = ev
+            .skipped
+            .iter()
+            .map(|(k, n)| format!("{n} `{k}`"))
+            .collect();
+        let _ = writeln!(out, "Left out: {}.\n", parts.join(", "));
+    }
+    for n in &ev.notes {
+        let _ = writeln!(out, "Note: {n}\n");
+    }
 }
 
 fn id(id: Option<&str>) -> String {

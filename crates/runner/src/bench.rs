@@ -67,6 +67,22 @@ pub(crate) fn attach_cases(report: &mut Value, key: &str, mut all: Vec<Value>) {
     }
 }
 
+/// Name each logged case by its `id` when the case carries one (track residue): position is only
+/// an identity while the case list does not move, and a mined spec's list moves.
+pub(crate) fn stamp_case_ids(reports: &mut [Value], cases: &[BenchmarkCase]) {
+    for r in reports {
+        // Simple and compare mode log `case`; rubric mode's `failing_cases` log `index`.
+        let id = r["case"]
+            .as_u64()
+            .or_else(|| r["index"].as_u64())
+            .and_then(|k| cases.get((k as usize).checked_sub(1)?))
+            .and_then(|c| c.id.clone());
+        if let (Some(id), Value::Object(m)) = (id, r) {
+            m.insert("id".into(), json!(id));
+        }
+    }
+}
+
 /// Merge the dataset's **content pin** into a run's `report_extra`: `dataset_frozen` and
 /// `dataset_version` as of run time. `dataset_ref` alone pins an *id*, and a dataset is mutable
 /// until someone freezes it (freezing is opt-in — see `api::datasets::freeze_dataset`), so two runs
@@ -190,6 +206,7 @@ pub(crate) fn run_benchmark(
             // The grade travels with the case into the run's stored dataset (M27). Dropping it here
             // is how a corpus that knows which cases were hard produces a report that does not.
             difficulty: it.difficulty,
+            ..Default::default()
         }));
     }
     let report_extra = extra_owned.as_ref().or(report_extra);
@@ -446,6 +463,11 @@ pub(crate) fn run_simple(
     // A cancelled run judged only part of its dataset — it must never be published under a verdict
     // that reads as a finished one.
     let status = tally.run_status(cancelled, verdict_status);
+    let status = if crate::spec::holds_partial(report_extra, status) {
+        "partial"
+    } else {
+        status
+    };
     println!(
         "\nscorecard: mean={mean:.3}±{:.3} (n={})  pass_rate={:.0}%  cost=${cost:.5}  p50={}ms p95={}ms  tokens={total_tokens}  no_verdict={}  status={status}",
         summary.stderr,
@@ -485,6 +507,7 @@ pub(crate) fn run_simple(
         "cancelled": cancelled, "partial": cancelled || tally.cases() > 0, "cases_planned": n_cases,
     });
     tally.stamp(&mut report, unscored_cost);
+    stamp_case_ids(&mut case_reports, cases);
     attach_cases(&mut report, "cases", case_reports);
     annotate_significance(&mut report, &summary, scalar_fallback);
     // Simple mode judges pre-existing outputs, so only the judging half is ours to claim; the
