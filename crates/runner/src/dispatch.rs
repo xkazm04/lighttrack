@@ -99,6 +99,8 @@ fn bench_run(
         p.jobs.unwrap_or(cli.jobs),
         extra.as_ref(),
         ctl,
+        // A queued run keeps answers, the CLI's default; the job payload has no opt-out knob.
+        true,
     )?;
     let mut result = json!({
         "benchmark_id": p.benchmark_id,

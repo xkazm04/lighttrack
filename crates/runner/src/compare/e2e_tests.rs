@@ -17,12 +17,8 @@ use crate::cli::Cli;
 use crate::runctl::{MatrixOutcome, RunControl};
 use crate::targets::ResolvedTarget;
 
-#[test]
-fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {
-    let posts: Posts = Arc::default();
-    let base = serve(posts.clone());
-    let cli = Cli::parse_from(["lt-runner", "--base", &base, "serve"]);
-    let http = crate::http::client().expect("client");
+/// The offline benchmark: six graded cases over two HTTP targets served by the stub at `base`.
+fn fixture(base: &str) -> (Benchmark, Vec<BenchmarkCase>, Vec<ResolvedTarget>) {
     let bench: Benchmark = serde_json::from_value(json!({
         "id": "bid", "project_id": "p", "name": "offline", "rubric": "r",
         "judge_model": "haiku", "rubric_id": "rub",
@@ -49,7 +45,16 @@ fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {
             )
         })
         .collect();
-    let ctl = RunControl::inert();
+    (bench, cases, targets)
+}
+
+/// Run the fixture end to end against a fresh stub; returns what was POSTed, and the outcome.
+fn run_offline(store_answers: bool, ctl: &RunControl) -> (Posts, Outcome) {
+    let posts: Posts = Arc::default();
+    let base = serve(posts.clone());
+    let cli = Cli::parse_from(["lt-runner", "--base", &base, "serve"]);
+    let http = crate::http::client().expect("client");
+    let (bench, cases, targets) = fixture(&base);
     let engine = EngineConfig::default();
     let outcome = compare_matrix(&CompareParams {
         cli: &cli,
@@ -63,9 +68,55 @@ fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {
         pairwise: false,
         jobs: 2,
         report_extra: None,
-        ctl: &ctl,
+        ctl,
+        store_answers,
     })
     .expect("compare run");
+    (posts, outcome)
+}
+
+fn posted_scores(posts: &Posts) -> Vec<Value> {
+    let posted = posts.lock().unwrap();
+    posted
+        .iter()
+        .filter(|(p, _)| p == "/v1/scores")
+        .map(|(_, b)| b.clone())
+        .collect()
+}
+
+#[test]
+fn each_compare_cell_score_keeps_the_answer_it_judged() {
+    let (posts, _) = run_offline(true, &RunControl::inert());
+    let scores = posted_scores(&posts);
+    assert_eq!(scores.len(), 12);
+    for s in &scores {
+        let text = s["detail"]["candidate"]["text"].as_str();
+        // The stub's targets answer the reference ("ok") or miss it ("nope"), and a low score must
+        // sit beside the miss that earned it.
+        let want = if s["value"] == json!(1.0) {
+            "ok"
+        } else {
+            "nope"
+        };
+        assert_eq!(text, Some(want), "{s}");
+        assert!(s["detail"]["candidate"].get("truncated").is_none(), "{s}");
+    }
+}
+
+#[test]
+fn no_store_answers_omits_the_candidate_from_every_score() {
+    let (posts, _) = run_offline(false, &RunControl::inert());
+    let scores = posted_scores(&posts);
+    assert_eq!(scores.len(), 12);
+    for s in &scores {
+        assert!(s["detail"].get("candidate").is_none(), "{s}");
+    }
+}
+
+#[test]
+fn run_compare_reaches_the_tier_frontier_and_discrimination_annotators() {
+    let ctl = RunControl::inert();
+    let (posts, outcome) = run_offline(true, &ctl);
     let Outcome::Done(done) = outcome else {
         panic!("the run was refused before spending");
     };
@@ -171,6 +222,7 @@ fn a_matrix_verdict_that_could_not_be_stored_is_reported_not_swallowed() {
         jobs: 1,
         report_extra: None,
         ctl: &ctl,
+        store_answers: true,
     };
     let mx = super::matrix::MatrixAcc {
         rows: vec![],

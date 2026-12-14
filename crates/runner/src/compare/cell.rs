@@ -22,6 +22,9 @@ pub(super) struct Cell {
     /// One entry per judged candidate: the judge's full provenance for that candidate. Merged (not
     /// discarded) when the cell's mean score is posted.
     pub(super) cand_details: Vec<ScoreDetail>,
+    /// The first judged candidate's text, kept for the posted score (`detail.candidate`). With
+    /// `--gen-samples > 1` the score is the mean over every draw and this is draw one of them.
+    pub(super) answer: Option<String>,
     pub(super) case_judge_cost: f64,
     pub(super) gen_cost: f64,
     pub(super) gen_tokens: u64,
@@ -109,6 +112,7 @@ pub(super) fn compute_cell(
         cand_passes: 0,
         case_dim_sums: HashMap::new(),
         cand_details: Vec::new(),
+        answer: None,
         case_judge_cost: 0.0,
         gen_cost: 0.0,
         gen_tokens: 0,
@@ -232,6 +236,9 @@ pub(super) fn compute_cell(
         cell.cand_scores.push(jr.overall);
         cell.judge_agrees.push(jr.agreement);
         cell.cand_details.push(jr.detail);
+        if cell.answer.is_none() {
+            cell.answer = Some(gen.output);
+        }
         if jr.pass {
             cell.cand_passes += 1;
         }

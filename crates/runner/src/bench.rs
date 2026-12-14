@@ -135,6 +135,8 @@ fn freeform_contract(bench: &Benchmark) -> FreeformContract {
 /// `--gate` maps to an exit code. Compare mode returns the aggregate across targets. `jobs` bounds
 /// concurrency across cases (or compare cells). `report_extra` is merged into the run report by
 /// [`stamp_pins`] (provenance, e.g. the prompt version a version-triggered run scores).
+/// `store_answers` keeps each generated answer on its score (compare mode, the one mode that
+/// generates); the modes that judge a stored output have nothing of their own to keep.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_benchmark(
     cli: &Cli,
@@ -149,6 +151,7 @@ pub(crate) fn run_benchmark(
     jobs: usize,
     report_extra: Option<&Value>,
     ctl: &RunControl,
+    store_answers: bool,
 ) -> Result<String> {
     let bench: Benchmark = get(cli, http, &format!("/v1/benchmarks/{benchmark_id}"))?;
 
@@ -227,6 +230,7 @@ pub(crate) fn run_benchmark(
             jobs,
             report_extra,
             ctl,
+            store_answers,
         });
     }
     if let Some(rid) = bench.rubric_id.clone() {

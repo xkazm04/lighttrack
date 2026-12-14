@@ -222,6 +222,11 @@ pub(crate) enum Cmd {
         /// targets and print a win/loss/tie matrix + win-rate ranking (alongside the per-target table).
         #[arg(long)]
         pairwise: bool,
+        /// Do not keep the answer each case was judged on. By default compare mode stores every
+        /// generated answer on its score (`detail.candidate`, capped at 8192 chars) so a reader can
+        /// see what the target said; use this when answers must not leave the machine that made them.
+        #[arg(long)]
+        no_store_answers: bool,
     },
     /// Build a dataset by sampling real events and anonymizing them.
     Dataset {

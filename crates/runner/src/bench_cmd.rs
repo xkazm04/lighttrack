@@ -33,6 +33,8 @@ pub(crate) struct BenchArgs<'a> {
     pub(crate) report: Option<&'a str>,
     pub(crate) report_md: Option<&'a str>,
     pub(crate) project: Option<&'a str>,
+    /// Keep each generated answer on its score (`detail.candidate`); `--no-store-answers` clears it.
+    pub(crate) store_answers: bool,
 }
 
 /// Run the command and return the process exit code.
@@ -90,6 +92,7 @@ pub(crate) fn run(
         cli.jobs,
         None,
         &runctl::RunControl::inert(),
+        a.store_answers,
     )?;
     let wants_outputs = a.gate || a.report.is_some() || a.report_md.is_some();
     if !wants_outputs && a.write_baseline.is_none() {

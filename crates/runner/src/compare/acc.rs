@@ -218,6 +218,7 @@ impl TargetAcc {
         // free-text "k=0.82 …" restatement of numbers already in `value`.
         let mut detail = merge_details(&cell.cand_details);
         detail.generation = facts;
+        crate::answers::attach(&mut detail, cell.answer.as_deref(), cx.p.store_answers);
         if let Some(d) = detail.determinism.as_deref() {
             let stamp = if d == "exact" {
                 Determinism::Exact

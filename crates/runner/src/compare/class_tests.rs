@@ -114,6 +114,7 @@ fn run(targets: &[Value]) -> Posts {
         jobs: 1,
         report_extra: None,
         ctl: &ctl,
+        store_answers: true,
     })
     .expect("compare run");
     assert!(matches!(out, Outcome::Done(_)));
