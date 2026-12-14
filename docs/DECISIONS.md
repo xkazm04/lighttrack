@@ -811,3 +811,38 @@ own. It is **read-only**: no page writes, so no CSRF surface and no write path t
 enforced mode is **typed into the page and kept in `sessionStorage`** for that tab, sent as
 `Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
 and the security headers: [VIEWER.md](VIEWER.md).
+
+## D-calibration-1 — An interval qualifies a trust verdict and never decides it (2026-12-14)
+Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
+trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
+raises is whether an `undecided` interval should block a gate. *Decision (track default, owner may
+revisit):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
+interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
+the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
+on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
+about [0.36, 0.79]. An interval that wide stays undecided for thousands of labels, so a blocking
+rule would turn every project that calibrated honestly into a red gate, and teach people to stop
+calibrating. The point rule with sample and class minimums stays the gate; the interval says how far
+to believe it.
+
+## D-calibration-2 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
+`POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
+own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
+the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision:* an overall
+compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
+whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
+**breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
+`bad_request` with a stable message prefix, not a new error code, because the error-code table is a
+frozen wire contract. A dimension has no stored pass line and keeps the caller's.
+
+## D-calibration-3 — A label session's sample and stopping rule are the server's (2026-12-14)
+A calibration goes wrong before any statistic: a person labels the cells they find interesting,
+reads the judge first, and stops when κ looks good. *Decision:* a label session's queue is sampled
+and pinned by the server; it is blind by default and a non-blind session never certifies; a
+calibration is written only when the whole queue is answered, or when no agreement on the rest could
+clear the bar (an `untrusted` record); and while a blind session is open the server does not say
+where κ stands. *Two consequences.* The queue takes half its cells from each side of the judge, so
+κ is reweighted to the population and the record's κ is not the κ of the raw sample. And a futile
+stop whose partial table has one class on a side records the best κ still reachable, a bound, since
+an undefined κ cannot be stored and "unknown" would be the wrong verdict for a judge that just
+failed a check.

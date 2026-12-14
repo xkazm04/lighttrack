@@ -160,6 +160,14 @@ pub enum Surface {
     /// The declared inventory of a project's LLM call sites, and the observed-name read that makes
     /// the declared-vs-actual difference reportable.
     UseCases,
+    /// Label sessions: a server-owned queue of a comparison's cells that one person answers in one
+    /// sitting, and the compare-and-set that ends it.
+    ///
+    /// Separate from [`Surface::Labels`] because the ledger does not need it: a backend can store
+    /// every label and have no session table. What must never be accidental is the *end* of a
+    /// session, since that is when its calibration is written: a backend that could not hold the
+    /// compare-and-set would let two finishes each record one.
+    LabelSessions,
 }
 
 impl Surface {
@@ -195,6 +203,7 @@ impl Surface {
         Surface::Calibrations,
         Surface::DatasetLineage,
         Surface::UseCases,
+        Surface::LabelSessions,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -230,6 +239,7 @@ impl Surface {
             Surface::Labels => "labels",
             Surface::Calibrations => "calibrations",
             Surface::DatasetLineage => "dataset_lineage",
+            Surface::LabelSessions => "label_sessions",
         }
     }
 
@@ -536,6 +546,15 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "observed_use_case_names",
             "list_benchmarks_for_use_case",
             "use_case_evidence",
+        ],
+    ),
+    (
+        Surface::LabelSessions,
+        &[
+            "insert_label_session",
+            "get_label_session",
+            "list_label_sessions",
+            "finish_label_session",
         ],
     ),
 ];

@@ -524,6 +524,8 @@ CREATE TABLE IF NOT EXISTS labels (
 CREATE INDEX IF NOT EXISTS idx_labels_subject ON labels(subject_kind, subject_id);
 CREATE INDEX IF NOT EXISTS idx_labels_project ON labels(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_labels_rubric ON labels(rubric_id, created_at);
+-- A session's own answers, read on every step.
+CREATE INDEX IF NOT EXISTS idx_labels_session ON labels(session_id);
 
 -- One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.
 CREATE TABLE IF NOT EXISTS calibrations (
@@ -599,6 +601,45 @@ CREATE TABLE IF NOT EXISTS benchmark_matrices (
 );
 CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);
 
+-- One sitting in which a person labels a fixed queue of a comparison's cells. The server owns
+-- the queue, so which cells are labelled and when to stop are not the labeler's to choose.
+CREATE TABLE IF NOT EXISTS label_sessions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  benchmark_id TEXT NOT NULL,
+  -- the comparison whose cells are labelled
+  matrix_id TEXT NOT NULL,
+  rubric_id TEXT,
+  rubric_version INTEGER,
+  -- canonical provider/model
+  judge TEXT NOT NULL,
+  -- NULL = the overall verdict, the one a gate reads
+  dimension TEXT,
+  -- the pass line both sides are read at
+  threshold REAL NOT NULL,
+  labeler TEXT NOT NULL,
+  -- false = the judge's verdict was shown; such a session never certifies
+  blind INTEGER NOT NULL,
+  budget INTEGER NOT NULL,
+  -- {judge_fail, judge_pass}: the eligible cells the queue was sampled from, which the sample
+  -- is reweighted to
+  strata TEXT NOT NULL,
+  -- {no_candidate, already_labelled}: cells that could not be asked about
+  excluded TEXT NOT NULL,
+  -- JSON array of {score_id, case_key} in the order asked, pinned at creation. Carries no
+  -- stratum: a stored queue read back says nothing about the judge
+  queue TEXT NOT NULL,
+  -- open | finished | stopped
+  status TEXT NOT NULL,
+  -- why a stopped session stopped (futile)
+  stop_reason TEXT,
+  -- the calibration this session wrote, if it wrote one
+  calibration_id TEXT,
+  created_at TEXT NOT NULL,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_label_sessions_project ON label_sessions(project_id, created_at);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT
@@ -646,6 +687,7 @@ CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(be
 --   ALTER TABLE relay_tasks ADD COLUMN lease_fence TEXT
 --   ALTER TABLE relay_tasks ADD COLUMN progress TEXT
 --   ALTER TABLE alert_channels ADD COLUMN prev_secret_expires_at TEXT
+--   ALTER TABLE labels ADD COLUMN session_id TEXT
 --   ALTER TABLE calibrations ADD COLUMN provenance TEXT
 --   ALTER TABLE calibrations ADD COLUMN dimension TEXT
 --   ALTER TABLE calibrations ADD COLUMN evidence TEXT

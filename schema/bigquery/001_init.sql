@@ -562,7 +562,9 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.labels` (
   -- who said so: what makes a result auditable
   labeler STRING NOT NULL,
   note STRING,
-  created_at STRING NOT NULL
+  created_at STRING NOT NULL,
+  -- the label session this answer belongs to; NULL = written outside any session
+  session_id STRING
 );
 
 -- One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.
@@ -646,4 +648,42 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.benchmark_matrices` (
   -- caveats, tier_discrimination, effort curve, spend and partial flags
   summary STRING NOT NULL,
   created_at STRING NOT NULL
+);
+
+-- One sitting in which a person labels a fixed queue of a comparison's cells. The server owns
+-- the queue, so which cells are labelled and when to stop are not the labeler's to choose.
+CREATE TABLE IF NOT EXISTS `${DATASET}.label_sessions` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  benchmark_id STRING NOT NULL,
+  -- the comparison whose cells are labelled
+  matrix_id STRING NOT NULL,
+  rubric_id STRING,
+  rubric_version INT64,
+  -- canonical provider/model
+  judge STRING NOT NULL,
+  -- NULL = the overall verdict, the one a gate reads
+  dimension STRING,
+  -- the pass line both sides are read at
+  threshold FLOAT64 NOT NULL,
+  labeler STRING NOT NULL,
+  -- false = the judge's verdict was shown; such a session never certifies
+  blind BOOL NOT NULL,
+  budget INT64 NOT NULL,
+  -- {judge_fail, judge_pass}: the eligible cells the queue was sampled from, which the sample
+  -- is reweighted to
+  strata STRING NOT NULL,
+  -- {no_candidate, already_labelled}: cells that could not be asked about
+  excluded STRING NOT NULL,
+  -- JSON array of {score_id, case_key} in the order asked, pinned at creation. Carries no
+  -- stratum: a stored queue read back says nothing about the judge
+  queue STRING NOT NULL,
+  -- open | finished | stopped
+  status STRING NOT NULL,
+  -- why a stopped session stopped (futile)
+  stop_reason STRING,
+  -- the calibration this session wrote, if it wrote one
+  calibration_id STRING,
+  created_at STRING NOT NULL,
+  finished_at STRING
 );

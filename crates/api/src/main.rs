@@ -43,6 +43,7 @@
 //!   POST /v1/calibrations  GET /v1/calibrations?project=     judge-human agreement history
 //!   POST /v1/calibrations/compute     server-side calibration from stored verdicts + labels
 //!   GET  /v1/judges/trust?project=&rubric_id=&judge=         trusted | untrusted | unknown
+//!   POST|GET /v1/label-sessions  GET .../{id}  GET .../{id}/next  POST .../{id}/finish   a label sprint's queue
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
 //!   GET  /v1/benchmarks/{id}/gate         CI-gate verdict from the latest finished run
@@ -221,6 +222,9 @@ mod jobs;
 mod jobs_enqueue;
 mod json_envelope;
 mod judges;
+mod label_sessions;
+mod label_sessions_queue;
+mod label_sessions_result;
 mod labels;
 mod labels_promote;
 mod limits;
@@ -701,6 +705,20 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/labels",
             post(labels::create_label).get(labels::list_labels),
+        )
+        // Label sessions: a server-owned queue of a comparison's cells, answered by one person.
+        .route(
+            "/v1/label-sessions",
+            post(label_sessions::create_session).get(label_sessions::list_sessions),
+        )
+        .route("/v1/label-sessions/{id}", get(label_sessions::get_session))
+        .route(
+            "/v1/label-sessions/{id}/next",
+            get(label_sessions::next_item),
+        )
+        .route(
+            "/v1/label-sessions/{id}/finish",
+            post(label_sessions::finish_session),
         )
         .route(
             "/v1/calibrations",

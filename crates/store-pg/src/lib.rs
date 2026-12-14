@@ -40,6 +40,7 @@ mod datasets;
 mod devices;
 mod events;
 mod jobs;
+mod label_sessions;
 mod labels;
 mod margin_policies;
 mod price_fill;
@@ -178,6 +179,10 @@ impl PgStore {
         // production traffic: a 501 on the registry would mean the declared-vs-observed report
         // exists only on the laptop backend.
         Surface::UseCases,
+        // Label sessions. Served here because this is the multi-replica backend: ending a session
+        // is the moment its calibration is written, and only a database-side compare-and-set
+        // keeps two replicas from each writing one.
+        Surface::LabelSessions,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1043,6 +1048,36 @@ impl Store for PgStore {
         let project = project.project();
         self.rt
             .block_on(calibrations::list(&self.pool, project, limit, cursor))
+    }
+
+    // --- label sessions ---
+    fn insert_label_session(&self, s: &lighttrack_core::LabelSession) -> Result<()> {
+        self.rt.block_on(label_sessions::insert(&self.pool, s))
+    }
+    fn get_label_session(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSession>> {
+        self.rt
+            .block_on(label_sessions::get(&self.pool, scope.project(), id))
+    }
+    fn list_label_sessions(
+        &self,
+        scope: Scope<'_>,
+        limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSession>> {
+        self.rt
+            .block_on(label_sessions::list(&self.pool, scope.project(), limit))
+    }
+    fn finish_label_session(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        end: &lighttrack_core::SessionEnd,
+    ) -> Result<bool> {
+        self.rt
+            .block_on(label_sessions::finish(&self.pool, scope.project(), id, end))
     }
 
     // --- use-case registry ---

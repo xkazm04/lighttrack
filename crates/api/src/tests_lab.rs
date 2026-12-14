@@ -39,6 +39,16 @@ impl Lab {
         &self.score_ids[i]
     }
 
+    /// Whether the recorded judge passed a verdict id.
+    pub(crate) fn judge_pass(&self, score_id: &str) -> bool {
+        let i = self
+            .score_ids
+            .iter()
+            .position(|s| s == score_id)
+            .expect("a seeded verdict");
+        self.fixture.cells[i].judge_pass
+    }
+
     /// The fixture's human class for a verdict id.
     pub(crate) fn human_pass(&self, score_id: &str) -> bool {
         let i = self
@@ -143,6 +153,7 @@ pub(crate) fn label(store: &SqliteStore, lab: &Lab, score_ids: &[&str]) {
                 dimensions: Vec::new(),
                 labeler: "maintainers".into(),
                 note: None,
+                session_id: None,
                 created_at: Utc::now(),
             })
             .expect("label row");

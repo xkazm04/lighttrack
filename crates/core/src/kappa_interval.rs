@@ -152,9 +152,23 @@ pub fn kappa(pairs: &[IntervalPair], strata: Option<&Strata>) -> Option<f64> {
 }
 
 /// SplitMix64: small, fast, and identical everywhere.
-struct SplitMix64(u64);
+pub(crate) struct SplitMix64(pub(crate) u64);
 
 impl SplitMix64 {
+    /// A generator seeded from the SHA-256 of `parts`, each terminated so `["ab","c"]` and
+    /// `["a","bc"]` differ.
+    pub(crate) fn seeded<'a>(parts: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut h = Sha256::new();
+        for part in parts {
+            h.update(part.as_bytes());
+            h.update([0u8]);
+        }
+        let d = h.finalize();
+        SplitMix64(u64::from_be_bytes([
+            d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
+        ]))
+    }
+
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -164,7 +178,7 @@ impl SplitMix64 {
     }
 
     /// Uniform in `0..n` (`n > 0`), by multiply-shift.
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         ((self.next() as u128 * n as u128) >> 64) as usize
     }
 }
@@ -172,13 +186,7 @@ impl SplitMix64 {
 fn seed_of(pairs: &[IntervalPair]) -> u64 {
     let mut ids: Vec<&str> = pairs.iter().map(|p| p.subject.as_str()).collect();
     ids.sort_unstable();
-    let mut h = Sha256::new();
-    for id in ids {
-        h.update(id.as_bytes());
-        h.update([0u8]);
-    }
-    let d = h.finalize();
-    u64::from_be_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]])
+    SplitMix64::seeded(ids).0
 }
 
 /// How many resamples a set of this size gets.

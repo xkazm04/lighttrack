@@ -258,8 +258,8 @@ which one it is. Every server-computed record therefore carries a **95% interval
   where it is and the width shrinks with √n.
 - **It qualifies the verdict and never changes it.** `trust` is still the point rule above, and
   `gate::decide` does not read the interval. A `trusted` beside `undecided` says the next
-  measurement could reverse it. Whether an undecided interval should block a gate is an open owner
-  decision (`D-calibration-1`).
+  measurement could reverse it. An undecided interval does not block a gate
+  ([DECISIONS.md](DECISIONS.md), `D-calibration-1`).
 
 `lt judges trust`, the viewer's Judge Card and the gate report's judge line all print it. A record
 too thin or too one-sided to resample (fewer than two cases, or most resamples with one class on a
@@ -358,6 +358,57 @@ The sentinel reads the previous cycle's κ through the same `(rubric, judge)` lo
 read, replacing a client-side scan of the newest 500 scores that silently returned "no baseline" the
 moment a busy project pushed the last calibration off that page, quietly disabling drift detection
 exactly where it was needed most.
+
+## Label sprint: a queue the server owns
+
+`lt labels add score:<id>` records one opinion and leaves three choices to whoever is typing: which
+cells to label, whether to read the judge's verdict first, and when to stop. Each one bends κ before
+any statistic is computed. A **label session** takes all three away.
+
+```
+POST /v1/label-sessions            { benchmark_id, labeler, matrix?, budget?, dimension?, blind? }
+GET  /v1/label-sessions/{id}/next  the first unanswered item
+POST /v1/labels                    { subject, value, pass, labeler, session_id }
+POST /v1/label-sessions/{id}/finish
+```
+
+- **The queue is sampled once.** Up to `budget` cells (default 40) of the benchmark's latest
+  comparison: half from the cells the judge failed and half from those it passed (all of a side that
+  is smaller), one cell per case before any case gives a second, in an order pinned at creation. A
+  uniform 40 from a run that passed 82% of its cells would hold seven judge-fail cells, and the trust
+  rule needs ten human labels of each class. Cells with no stored answer (`no_candidate`) or with a
+  label already (`already_labelled`) are left out and counted on the session.
+- **κ is reweighted to the population.** Twenty answers stand for the 26 cells the judge failed and
+  twenty for the 118 it passed; each counts for its side's population over its side's answers, and
+  the interval resamples whole cases under the same weights. The record's `n` and class counts are
+  the labels actually given, which is what the sample minimums are about.
+- **Blind unless asked.** `next` carries the case input, the candidate's answer and the rubric. It
+  carries no verdict, score, reasoning or judge name, and the two sides of the queue are shuffled
+  together so position says nothing. `blind: false` adds a `judge` block to each item, and such a
+  session **never writes a calibration** (`not_recorded: not_blind`): a person who read the verdict
+  first is measuring their agreement with what they just read.
+- **A session's sample is fixed.** `POST /v1/labels` with a `session_id` is a 409 for a subject
+  outside the queue, for a cell already answered in the session, and for a session that has ended.
+- **Partial evidence never certifies.** `finish` writes the session's calibration when the whole
+  queue is answered. Called earlier it writes nothing, says how many items remain, and withholds κ
+  from a blind labeler, so there is no stopping when it looks good. A second `finish` returns the
+  same record.
+- **A hopeless session stops early.** After each answer the server asks whether κ could still reach
+  the bar if every unanswered cell were answered as the judge decided. When it could not, `next`
+  answers `stop: futile` with the labels saved, and `finish` records an `untrusted` calibration. If
+  the answers so far have one class on a side, κ is undefined and the record carries the bound
+  instead: the most the session could still have reached.
+
+The record is `provenance: server_computed` for the **overall** verdict at the rubric's own pass
+line, with `kappa_lo`, `kappa_hi` and the `session_id` that produced it, and the trust rule above
+reads it like any other. The judge's side of a cell is its verdict's own pass flag, which is what a
+run's pass rate counts. `dimension` measures one rubric dimension instead; no gate reads a dimension
+record. On Firestore the session routes answer 501 (`label_sessions` is refused there); labels and
+`--from-labels` still work.
+
+`finish` ends with one of three next steps: `decided` (the interval clears the bar), `undecided`
+with about how many more labels would settle it, or `stop` (the interval is under the bar, or the
+session was futile): more labels will not fix this judge.
 
 ## Alerting: riding the existing `score_drop` channel
 

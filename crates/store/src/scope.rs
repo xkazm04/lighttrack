@@ -167,6 +167,7 @@ mod trait_signature {
         Surface::Calibrations,
         // M24's lineage reads are project-bearing like the flat dataset CRUD they extend.
         Surface::DatasetLineage,
+        Surface::LabelSessions,
     ];
 
     /// Methods on a tenant surface that legitimately take no scope, each for a stated reason.
@@ -221,6 +222,10 @@ mod trait_signature {
         ("create_alert_channel", "the channel carries its project"),
         ("insert_label", "the label carries its project"),
         ("insert_calibration", "the record carries its project"),
+        (
+            "insert_label_session",
+            "the session carries its project, stamped by the API from the authorized benchmark",
+        ),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),
         ("list_alerts", "AlertFilter::project"),

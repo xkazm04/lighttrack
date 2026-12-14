@@ -2253,6 +2253,44 @@ pub trait Store: Send + Sync {
         Err(StoreError::Unsupported("the calibration ledger"))
     }
 
+    // --- label sessions: a fixed queue one person answers in one sitting ---
+    //
+    // Refused by default, like the ledgers above: a backend that answered `None` for a session it
+    // cannot store would let the API stamp answers into a session nobody can ever finish.
+
+    /// Open a session. Append-only; a duplicate id is [`StoreError::Conflict`]. The session
+    /// carries its project (stamped by the API from the authorized benchmark).
+    fn insert_label_session(&self, _s: &lighttrack_core::LabelSession) -> Result<()> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// One session, or `Ok(None)` when there is none in this scope.
+    fn get_label_session(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSession>> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// A scope's sessions, newest first, at most `limit` (clamped to 1..=200).
+    fn list_label_sessions(
+        &self,
+        _scope: Scope<'_>,
+        _limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSession>> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// End an **open** session: one compare-and-set on `status`. `Ok(true)` when this call ended
+    /// it, `Ok(false)` when it was already ended (or is not in scope), so two concurrent finishes
+    /// cannot both believe they wrote the session's calibration.
+    fn finish_label_session(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+        _end: &lighttrack_core::SessionEnd,
+    ) -> Result<bool> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+
     // --- eval corpus lineage (M24) ---
     //
     // `Dataset::version` was written once as `1` and never updated by anything, which made every

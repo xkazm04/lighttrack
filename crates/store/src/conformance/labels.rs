@@ -33,6 +33,7 @@ pub(super) fn sample_label(project: &str, subject: LabelSubject, value: f64) -> 
         dimensions: Vec::new(),
         labeler: "conformance".to_string(),
         note: None,
+        session_id: None,
         created_at: Utc::now(),
     }
 }
@@ -91,7 +92,7 @@ pub(super) fn labels(store: &dyn Store, pid: &str) -> Result<()> {
 
     subject_filter(store, pid, &l)?;
     dataset_join(store, pid)?;
-    Ok(())
+    super::label_sessions::session_labels(store, pid, &new_id())
 }
 
 /// A subject filter must narrow to **one** subject — kind and id together. A backend that matched

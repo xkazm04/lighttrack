@@ -140,6 +140,8 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     "ALTER TABLE calibrations ADD COLUMN kappa_lo REAL",
     "ALTER TABLE calibrations ADD COLUMN kappa_hi REAL",
     "ALTER TABLE calibrations ADD COLUMN session_id TEXT",
+    // (K5) the label session an answer belongs to; NULL = written outside any session.
+    "ALTER TABLE labels ADD COLUMN session_id TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

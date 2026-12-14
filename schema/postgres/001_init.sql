@@ -521,6 +521,44 @@ CREATE TABLE IF NOT EXISTS benchmark_matrices (
   created_at TEXT NOT NULL
 );
 
+-- One sitting in which a person labels a fixed queue of a comparison's cells. The server owns
+-- the queue, so which cells are labelled and when to stop are not the labeler's to choose.
+CREATE TABLE IF NOT EXISTS label_sessions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  benchmark_id TEXT NOT NULL,
+  -- the comparison whose cells are labelled
+  matrix_id TEXT NOT NULL,
+  rubric_id TEXT,
+  rubric_version INTEGER,
+  -- canonical provider/model
+  judge TEXT NOT NULL,
+  -- NULL = the overall verdict, the one a gate reads
+  dimension TEXT,
+  -- the pass line both sides are read at
+  threshold DOUBLE PRECISION NOT NULL,
+  labeler TEXT NOT NULL,
+  -- false = the judge's verdict was shown; such a session never certifies
+  blind BOOLEAN NOT NULL,
+  budget INTEGER NOT NULL,
+  -- {judge_fail, judge_pass}: the eligible cells the queue was sampled from, which the sample
+  -- is reweighted to
+  strata TEXT NOT NULL,
+  -- {no_candidate, already_labelled}: cells that could not be asked about
+  excluded TEXT NOT NULL,
+  -- JSON array of {score_id, case_key} in the order asked, pinned at creation. Carries no
+  -- stratum: a stored queue read back says nothing about the judge
+  queue TEXT NOT NULL,
+  -- open | finished | stopped
+  status TEXT NOT NULL,
+  -- why a stopped session stopped (futile)
+  stop_reason TEXT,
+  -- the calibration this session wrote, if it wrote one
+  calibration_id TEXT,
+  created_at TEXT NOT NULL,
+  finished_at TEXT
+);
+
 -- 2. Post-ship columns. Every widening precedes every index below, so an index over a
 -- column an older deployment does not have yet can never be attempted first.
 
@@ -570,6 +608,7 @@ ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS stale_reclaims BIGINT NOT NULL 
 ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS lease_fence TEXT;
 ALTER TABLE relay_tasks ADD COLUMN IF NOT EXISTS progress TEXT;
 ALTER TABLE alert_channels ADD COLUMN IF NOT EXISTS prev_secret_expires_at TEXT;
+ALTER TABLE labels ADD COLUMN IF NOT EXISTS session_id TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS provenance TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS dimension TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evidence TEXT;
@@ -702,7 +741,10 @@ CREATE INDEX IF NOT EXISTS idx_contributions_hub ON collective_contributions(hub
 CREATE INDEX IF NOT EXISTS idx_labels_subject ON labels(subject_kind, subject_id);
 CREATE INDEX IF NOT EXISTS idx_labels_project ON labels(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_labels_rubric ON labels(rubric_id, created_at);
+-- A session's own answers, read on every step.
+CREATE INDEX IF NOT EXISTS idx_labels_session ON labels(session_id);
 -- The lookup every gate makes: exactly one (project, judge, rubric) pair, newest first.
 CREATE INDEX IF NOT EXISTS idx_calibrations_key ON calibrations(project_id, judge, rubric_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_use_cases_project ON use_cases(project_id, key);
 CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_label_sessions_project ON label_sessions(project_id, created_at);

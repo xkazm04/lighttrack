@@ -39,6 +39,8 @@ pub mod job_status;
 pub mod judge_key;
 pub mod kappa_interval;
 pub mod label;
+pub mod label_queue;
+pub mod label_session;
 pub mod lease;
 pub mod limits;
 pub mod margin;
@@ -137,6 +139,10 @@ pub use job_status::{finish_refusal, progress_refusal, JobProgress, JobStatus};
 pub use judge_key::{canonical_judge_key, split_judge_spec, DEFAULT_JUDGE_PROVIDER};
 pub use kappa_interval::{Decided, IntervalPair, Strata, TrustInterval};
 pub use label::{Label, LabelFilter, LabelSubject, MAX_LABEL_DIMENSIONS, MAX_LABEL_TEXT};
+pub use label_session::{
+    LabelSession, LabelSessionResult, NextStep, QueueItem, SessionEnd, SessionExcluded,
+    SessionStatus,
+};
 pub use lease::{LeaseFence, LeaseHeld};
 pub use limits::{
     scope_matches, shed_ticket, CostEvidence, Escalation, LimitAction, LimitMetric, LimitRule,

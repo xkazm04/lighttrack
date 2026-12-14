@@ -8,6 +8,7 @@
 //! anything that references it), and a table's columns appear in *wire* order — the order every
 //! generated select list uses — with post-ship columns carrying `.added(..)` wherever they sit.
 
+mod calibration;
 mod eval;
 mod ingest;
 mod ops;
@@ -15,6 +16,7 @@ mod registry;
 
 use super::model::Table;
 
+pub use calibration::LABEL_SESSIONS;
 pub use eval::{
     BENCHMARKS, BENCHMARK_MATRICES, BENCHMARK_RUNS, CALIBRATIONS, DATASETS, DATASET_ITEMS, LABELS,
     RUBRICS, SCORES,
@@ -61,6 +63,7 @@ pub static ALL: &[&Table] = &[
     &CALIBRATIONS,
     &USE_CASES,
     &BENCHMARK_MATRICES,
+    &LABEL_SESSIONS,
 ];
 
 /// The table with this name, if the model declares one.

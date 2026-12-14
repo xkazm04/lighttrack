@@ -23,6 +23,7 @@ mod devices;
 mod events;
 mod forecast;
 mod jobs;
+mod label_sessions;
 mod labels;
 mod limits;
 mod maintenance;
@@ -1250,6 +1251,39 @@ impl Store for SqliteStore {
         let project = project.project();
         self.read_op(DbOp::ScoresRead, |c| {
             calibrations::list(c, project, limit, cursor)
+        })
+    }
+
+    // --- label sessions ---
+    fn insert_label_session(&self, s: &lighttrack_core::LabelSession) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| label_sessions::insert(c, s))
+    }
+    fn get_label_session(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSession>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            label_sessions::get(c, scope.project(), id)
+        })
+    }
+    fn list_label_sessions(
+        &self,
+        scope: Scope<'_>,
+        limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSession>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            label_sessions::list(c, scope.project(), limit)
+        })
+    }
+    fn finish_label_session(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        end: &lighttrack_core::SessionEnd,
+    ) -> Result<bool> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            label_sessions::finish(c, scope.project(), id, end)
         })
     }
 

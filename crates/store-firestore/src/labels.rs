@@ -42,6 +42,7 @@ pub(crate) fn insert_label(rest: &Rest, l: &Label) -> Result<()> {
     m.insert("dimensions".into(), json!(dims));
     m.insert("labeler".into(), json!(l.labeler));
     m.insert("note".into(), json!(l.note));
+    m.insert("session_id".into(), json!(l.session_id));
     m.insert("created_at".into(), json!(fmt_ts(l.created_at)));
     rest.put_doc(LABELS, &l.id, &m)
 }
@@ -57,6 +58,9 @@ pub(crate) fn list_labels(rest: &Rest, f: &LabelFilter) -> Result<Vec<Label>> {
     }
     if let Some(r) = &f.rubric_id {
         filters.push(("rubric_id", "EQUAL", json!(r)));
+    }
+    if let Some(sid) = &f.session_id {
+        filters.push(("session_id", "EQUAL", json!(sid)));
     }
     let cursor = f.cursor.as_deref().and_then(decode_event_cursor);
     if let Some((ts, _)) = &cursor {
@@ -145,6 +149,7 @@ fn label_from(m: &Fields) -> Result<Option<Label>> {
             .unwrap_or_default(),
         labeler: freq(m, "labeler")?,
         note: fstr(m, "note"),
+        session_id: fstr(m, "session_id"),
         created_at: parse_ts(&freq(m, "created_at")?)?,
     }))
 }

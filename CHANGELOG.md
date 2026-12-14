@@ -48,6 +48,17 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   gate report (`judge.interval`, and the PR comment's judge line) print it. The trust verdict and
   every exit code are unchanged: the interval qualifies, it does not decide. Three nullable columns
   on `calibrations`, added by the schema batch; no migration step.
+- **Label sessions.** `POST /v1/label-sessions` samples a fixed queue from a benchmark's latest
+  comparison (half from the cells the judge failed, half from those it passed, spread across cases),
+  `GET /v1/label-sessions/{id}/next` hands out one blind item at a time, and
+  `POST /v1/label-sessions/{id}/finish` writes the session's calibration when the whole queue is
+  answered, or an `untrusted` one as soon as the judge can no longer clear the bar. Also
+  `GET /v1/label-sessions` and `GET /v1/label-sessions/{id}`. `POST /v1/labels` takes an optional
+  `session_id` (409 for a subject outside that session's queue); `Label` gains `session_id`, and
+  `GET /v1/labels` a `session_id` filter. New table `label_sessions`, new nullable column
+  `labels.session_id` with index `idx_labels_session`; both arrive with the schema batch, no
+  migration step. New store surface `label_sessions`: full on SQLite and Postgres, refused (501) on
+  Firestore. See [docs/CALIBRATION.md](docs/CALIBRATION.md), "Label sprint".
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,

@@ -12,6 +12,7 @@ mod collective;
 mod costs;
 mod datasets;
 mod jobs;
+mod label_sessions;
 mod labels;
 mod limits;
 mod matrices;
@@ -35,6 +36,7 @@ pub(crate) const GROUPS: &[&[Endpoint]] = &[
     scores::ENDPOINTS,
     datasets::ENDPOINTS,
     labels::ENDPOINTS,
+    label_sessions::ENDPOINTS,
     rubrics::ENDPOINTS,
     use_cases::ENDPOINTS,
     benchmarks::ENDPOINTS,

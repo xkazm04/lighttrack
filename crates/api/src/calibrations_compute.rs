@@ -257,7 +257,10 @@ async fn bound_threshold(
 
 /// Every label in the project, newest first, up to [`MAX_LABEL_PAGES`] pages. The bool says the
 /// cap was hit.
-async fn all_labels(st: &AppState, project: &str) -> Result<(Vec<Label>, bool), ApiError> {
+pub(crate) async fn all_labels(
+    st: &AppState,
+    project: &str,
+) -> Result<(Vec<Label>, bool), ApiError> {
     let mut out: Vec<Label> = Vec::new();
     let mut cursor: Option<String> = None;
     for _ in 0..MAX_LABEL_PAGES {

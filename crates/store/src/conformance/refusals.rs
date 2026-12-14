@@ -76,6 +76,7 @@ pub(super) fn assert_all_refuse(store: &dyn Store, surface: Surface) -> Result<(
         Surface::Labels => labels(store),
         Surface::Calibrations => calibrations(store),
         Surface::DatasetLineage => dataset_lineage(store),
+        Surface::LabelSessions => label_sessions(store),
     };
 
     let uncovered: Vec<&str> = surface
@@ -110,6 +111,42 @@ fn labels(store: &dyn Store) -> Vec<&'static str> {
         store.labels_for_dataset(Scope::Operator, &new_id()),
     );
     vec!["insert_label", "list_labels", "labels_for_dataset"]
+}
+
+/// A backend with no session table must refuse the whole surface. A `None` for a session it cannot
+/// hold reads as "no such session", and a `false` from `finish` reads as "somebody else already
+/// ended it": both send a labeler away from work that was never stored.
+fn label_sessions(store: &dyn Store) -> Vec<&'static str> {
+    let pid = new_id();
+    let s = super::label_sessions::sample_session(&pid);
+    refused("insert_label_session", store.insert_label_session(&s));
+    refused(
+        "get_label_session",
+        store.get_label_session(Scope::Project(&pid), &s.id),
+    );
+    refused(
+        "list_label_sessions",
+        store.list_label_sessions(Scope::Project(&pid), 10),
+    );
+    refused(
+        "finish_label_session",
+        store.finish_label_session(
+            Scope::Project(&pid),
+            &s.id,
+            &lighttrack_core::SessionEnd {
+                status: lighttrack_core::SessionStatus::Finished,
+                stop_reason: None,
+                calibration_id: None,
+                finished_at: Utc::now(),
+            },
+        ),
+    );
+    vec![
+        "insert_label_session",
+        "get_label_session",
+        "list_label_sessions",
+        "finish_label_session",
+    ]
 }
 
 /// A backend that cannot store calibrations must refuse rather than answer `None`: `None` is the

@@ -38,6 +38,7 @@ pub(crate) fn schema_for_name(name: &str) -> Option<Value> {
         "Device" => core::Device,
         "Job" => core::Job,
         "Label" => core::Label,
+        "LabelSession" => core::LabelSession,
         "LeaseHeld" => core::LeaseHeld,
         "LimitRule" => core::LimitRule,
         "LlmEvent" => core::LlmEvent,

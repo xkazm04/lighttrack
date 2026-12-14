@@ -198,6 +198,11 @@ fn consequence(s: Surface) -> &'static str {
              deployment cannot say whether the judge behind a green badge has ever been checked \
              against a human."
         }
+        Surface::LabelSessions => {
+            "The /v1/label-sessions routes are unavailable — `lt labels sprint` cannot run here. \
+             Labels can still be written one at a time and calibrated with `lt judges calibrate \
+             --from-labels`, but nothing owns the queue or the stopping rule."
+        }
         Surface::DatasetLineage => {
             "POST /v1/datasets/{id}/fork, POST /v1/datasets/{id}/items/import and the version walk \
              are unavailable — a frozen dataset is terminal here, `version` stays 1 forever, and \
