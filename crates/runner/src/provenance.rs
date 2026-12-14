@@ -57,6 +57,8 @@ pub(crate) fn rubric_detail(o: &RubricOutcome) -> ScoreDetail {
         evidence_redacted_spans: None,
         // Stamped by compare mode, which is the only caller that generated the candidate it judges.
         generation: None,
+        // The caller attaches the judged answer (`--no-store-answers` leaves it out).
+        candidate: None,
     }
     .capped()
 }

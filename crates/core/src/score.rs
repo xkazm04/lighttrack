@@ -141,6 +141,9 @@ pub struct ScoreDetail {
     /// case past the report's bounded preview. `None` on every verdict that generated nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub generation: Option<crate::gen_spend::GenerationFacts>,
+    /// The answer that was judged, capped (see [`crate::candidate`]). Omitted when not stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub candidate: Option<crate::candidate::Candidate>,
 }
 
 /// Truncate on a char boundary, marking that it happened.

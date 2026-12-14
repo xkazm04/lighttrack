@@ -2567,6 +2567,9 @@ fn score_detail_round_trips_multi_dimension_multi_sample() {
             limit_breaches: vec!["cost".into()],
             limits_unchecked: Vec::new(),
         }),
+        candidate: Some(lighttrack_core::candidate::Candidate::capped(
+            "{\"kind\":\"bug\"}",
+        )),
     };
     let score = Score {
         id: new_id(),
