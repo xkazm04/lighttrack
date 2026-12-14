@@ -131,7 +131,10 @@ pub(crate) fn calibrate(
     // that then reports `unknown` would otherwise be inexplicable.
     let judge = format!("{jp}/{jm}");
     let measured = crate::calibration_post::Measured {
-        project: None,
+        // A structured rubric names its project, and its calibration belongs there. Without one
+        // (freeform criteria) the API derives the project from the key, which an admin key -
+        // dev mode included - cannot answer, so the record would be refused.
+        project: record_project(rubric.as_ref()),
         rubric_id: rubric_id.or(rubric.as_ref().map(|r| r.id.as_str())),
         judge: &judge,
         dataset_id: set.dataset_id.as_deref(),
@@ -179,6 +182,13 @@ pub(crate) fn calibrate(
         std::process::exit(crate::calibrate_watch::UNVERIFIED_EXIT);
     }
     Ok(())
+}
+
+/// The project a calibration of `rubric` is recorded under: the rubric's own, when it has one.
+fn record_project(rubric: Option<&Rubric>) -> Option<&str> {
+    rubric
+        .map(|r| r.project_id.as_str())
+        .filter(|p| !p.is_empty())
 }
 
 /// Fetch the structured rubric (if an id was given). A structured rubric takes precedence over
@@ -301,5 +311,26 @@ pub(crate) fn judge_set(
         skipped,
         runs,
         repeat: repeated,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::record_project;
+    use lighttrack_core::Rubric;
+
+    #[test]
+    fn a_calibration_is_recorded_under_its_rubrics_project() {
+        let mut r: Rubric =
+            serde_json::from_value(serde_json::json!({"name": "r", "dimensions": []}))
+                .expect("rubric");
+        assert_eq!(
+            record_project(Some(&r)),
+            None,
+            "no project: let the key decide"
+        );
+        r.project_id = "lab".into();
+        assert_eq!(record_project(Some(&r)), Some("lab"));
+        assert_eq!(record_project(None), None, "freeform criteria");
     }
 }
