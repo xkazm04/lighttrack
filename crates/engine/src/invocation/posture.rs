@@ -71,7 +71,12 @@ pub(crate) fn plan(inv: &Invocation<'_>) -> Result<Plan> {
     if inv.bare {
         args.push("--bare".to_string());
     }
-    // `--allowedTools` is variadic, so it must come LAST or it swallows every later flag.
+    // Both tool flags are variadic: each takes every following word up to the next flag. So they
+    // go last, deny before allow, and nothing positional ever follows them (the prompt is stdin).
+    if !inv.disallowed_tools.is_empty() {
+        args.push("--disallowedTools".to_string());
+        args.extend(inv.disallowed_tools.iter().cloned());
+    }
     if !tools.is_empty() {
         args.push("--allowedTools".to_string());
         args.extend(tools);
@@ -99,8 +104,34 @@ fn check(inv: &Invocation<'_>) -> Result<PathBuf> {
             "budget_usd must be positive when set".to_string(),
         ));
     }
+    // A tool on both lists is a caller that has not decided. The CLI would deny it; saying so
+    // here keeps "what may this run do" readable from the invocation alone.
+    if let Some(both) = inv.disallowed_tools.iter().find(|d| {
+        inv.allowed_tools
+            .iter()
+            .any(|a| base_tool(a) == base_tool(d))
+    }) {
+        return Err(EngineError::Posture(format!(
+            "'{both}' is both allowed and disallowed"
+        )));
+    }
+    if let Some(bad) = inv
+        .disallowed_tools
+        .iter()
+        .find(|d| d.trim().is_empty() || d.starts_with('-'))
+    {
+        return Err(EngineError::Posture(format!(
+            "'{bad}' is not a tool name to disallow"
+        )));
+    }
     match inv.mode {
         Mode::Generate => {
+            if !inv.disallowed_tools.is_empty() {
+                return Err(EngineError::Posture(format!(
+                    "generate runs take no tools, so there is nothing to disallow: {:?}",
+                    inv.disallowed_tools
+                )));
+            }
             if !inv.allowed_tools.is_empty() {
                 return Err(EngineError::Posture(format!(
                     "generate runs take no tools, got {:?}",
@@ -166,6 +197,11 @@ fn check(inv: &Invocation<'_>) -> Result<PathBuf> {
             Ok(cwd)
         }
     }
+}
+
+/// `Bash(git status:*)` → `Bash`: the tool a spec is about, whatever it narrows it to.
+fn base_tool(spec: &str) -> &str {
+    spec.split('(').next().unwrap_or(spec).trim()
 }
 
 /// A directory with no ambient project context. A `Generate` run is a pure completion, so it must

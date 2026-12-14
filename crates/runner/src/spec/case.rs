@@ -122,7 +122,7 @@ fn one(c: &Value, at: &str) -> Result<(BenchmarkCase, Pending)> {
             id: non_empty(c, "id", at)?,
             source_event_id: source.map(|(event, _)| event),
             tier,
-            git_ref: non_empty(c, "ref", at)?,
+            git_ref: git_ref(c, at)?,
             env: env(c, at)?,
             ..Default::default()
         },
@@ -130,8 +130,18 @@ fn one(c: &Value, at: &str) -> Result<(BenchmarkCase, Pending)> {
     ))
 }
 
-/// `env`: literal `NAME: value` pairs. Names are checked as names here; what a name may carry is
-/// the sandbox's rule, applied where the environment is used.
+/// `ref`: where a task's workspace starts. A name or a sha — never an option or a range.
+fn git_ref(c: &Value, at: &str) -> Result<Option<String>> {
+    let Some(r) = non_empty(c, "ref", at)? else {
+        return Ok(None);
+    };
+    lighttrack_core::agent_target::validate_git_ref("ref", &r).map_err(|e| anyhow!("{at}: {e}"))?;
+    Ok(Some(r))
+}
+
+/// `env`: literal `NAME: value` pairs for the case's `exec` check. A name must be a variable name
+/// and must not look like a credential — the rule a rubric's `check.env` answers to, applied here
+/// too because a case's values end up in the same sandbox.
 fn env(c: &Value, at: &str) -> Result<Option<BTreeMap<String, String>>> {
     let Some(v) = c.get("env").filter(|v| !v.is_null()) else {
         return Ok(None);
@@ -153,5 +163,6 @@ fn env(c: &Value, at: &str) -> Result<Option<BTreeMap<String, String>>> {
             text(v, name, &here)?.ok_or_else(|| anyhow!("{here}: `{name}` has no value"))?;
         out.insert(name.clone(), value);
     }
+    lighttrack_core::case_env::validate_case_env(&out).map_err(|e| anyhow!("{here}: {e}"))?;
     Ok((!out.is_empty()).then_some(out))
 }

@@ -232,6 +232,17 @@ DatasetItem × target, the framework **generates** an output, then **judges** it
   ([REPLAY.md](REPLAY.md)). It appears on a replay run's report as `target_kind` and nowhere else —
   a `served` target in a stored comparison matrix is a 400, because no run could fill that row.
 
+  A fourth kind, `{"type":"agent","harness":"claude-code","config":[…],"config_ref"?:…}`, is a
+  **coding harness run on a task** (track residue, M32 — [HARNESS_BENCH.md](HARNESS_BENCH.md)). Its
+  candidate is not a completion but the **patch** the harness left in a throwaway git worktree cut
+  at the case's `ref`, with the target's `config` files laid over it; the patch is then scored like
+  any other output, normally by an `exec` dimension (§3d) that applies it in the sandbox and runs
+  the task's check. In a spec it is written `agent: { harness, config, config_ref? }` beside
+  `model`. A stored matrix accepts one only if a runner could run it — a harness this build drives,
+  config paths that stay inside the checkout, and no `system_prompt`, `prompt_ref` or `schema`
+  (its instructions are the config files) — and refuses anything else with a 400. It runs from
+  `lt-runner bench` in a checkout, never from the job queue, and never under `--pairwise`.
+
 ### 2a. Earning the words "B beats A" — the statistical contract
 A benchmark tool's entire value is a verdict you can act on, so every claim it prints is now backed by a
 test, and every test that could not be run is disclosed. Four rules:
@@ -2153,7 +2164,8 @@ derive route.
 | `source: { event, sha256 }` | The recorded event the input is. With no `input`, the input is fetched when the spec runs (below) and `sha256` is required. |
 | `tier` | `separating`, `hard` or `saturated`. Any other value is refused. |
 | `mined: { signal, at }` | Provenance. Checked, never stored, and not part of the digest. |
-| `ref`, `env` | A revision and literal `NAME: value` pairs for a task-shaped case. Parsed and stored on the case (`ref`, `env`); nothing acts on them yet. |
+| `ref` | The git ref a task's workspace starts at: a branch, tag or sha (a value git would read as an option or a range is refused). Read by an `agent` target ([HARNESS_BENCH.md](HARNESS_BENCH.md)); absent means `HEAD`. Other target kinds ignore it. |
+| `env` | Literal `NAME: value` pairs added to this case's `exec` checks, on top of the rubric's `check.env` (the case wins a clash), so one rubric command can dispatch on which case it is checking. Applied in compare mode (a benchmark with targets), for every target kind; a benchmark that judges outputs already stored on its cases does not apply it. A name that is not a variable name, or that looks like a credential (the `check.env` rule, §3d), is refused — in the spec, at `POST /v1/projects/:id/benchmarks`, and when the sandbox job is built. Never read from the host environment. |
 
 A case with only `input` and `expected` is the case it always was: the added fields are absent
 from the wire when unset, and the digest of `examples/eval-gate/lighttrack.yml` is pinned to the

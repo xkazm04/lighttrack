@@ -32,7 +32,11 @@ pub(crate) const TARGET: &[&str] = &[
     "system_prompt_file",
     "schema_file",
     "http",
+    // Track residue (M32) appended `agent`; other tracks append after it.
+    "agent",
 ];
+/// A target's `agent`: the harness, the config files under test, and the ref they are read from.
+pub(crate) const TARGET_AGENT: &[&str] = &["harness", "config", "config_ref"];
 // Track residue (M32) appended `id` … `env`, in this order; other tracks append after them.
 pub(crate) const CASE: &[&str] = &[
     "input", "expected", "id", "source", "tier", "mined", "ref", "env",

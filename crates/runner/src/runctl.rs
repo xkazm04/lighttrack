@@ -120,6 +120,11 @@ impl<'a> RunControl<'a> {
     }
 
     /// Whether the operator asked this run to stop. Checked at case boundaries, before spending.
+    /// Whether this run was claimed from the job queue (as opposed to started by an operator).
+    pub(crate) fn queued(&self) -> bool {
+        self.job.is_some()
+    }
+
     pub(crate) fn cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
     }

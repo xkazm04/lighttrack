@@ -591,13 +591,17 @@ pub(crate) fn judge_output(
     prices: &[ModelPriceRow],
 ) -> Result<JudgeResult> {
     if let Some(r) = rubric {
+        // A case's literal `env` joins the rubric's `exec` checks for this case only (track
+        // residue): one `cmd`, dispatching on which task this is.
+        let r = lighttrack_engine::rubric_with_case_env(r, case.env.as_ref())
+            .context("the case's `env`")?;
         // jobs=1: compare parallelizes across (target, case) cells, so per-cell sample judging stays
         // sequential to keep total concurrency bounded at --jobs.
         let o = run_rubric_judge(
             engine,
             judge_provider,
             judge_model,
-            r,
+            &r,
             &case.input,
             case.expected.as_deref(),
             output,

@@ -48,9 +48,11 @@ use lighttrack_core::DimensionCheck;
 
 use crate::{Determinism, EngineError, Result};
 
+mod case_env;
 mod contree;
 mod docker;
 
+pub use case_env::rubric_with_case_env;
 pub use contree::ContreeCli;
 pub use docker::DockerCli;
 

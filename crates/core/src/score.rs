@@ -427,11 +427,12 @@ pub struct BenchmarkCase {
     /// whether an agent may see a case is a different axis under a different key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tier: Option<crate::case_stats::CaseClass>,
-    /// The revision a task-shaped case is checked out at. Carried, not yet acted on: the agent
-    /// target is what reads it.
+    /// The revision a task-shaped case's workspace starts at. Read by an `agent` target, which
+    /// checks it out into a throwaway worktree; absent means `HEAD`. Other target kinds ignore it.
     #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
     pub git_ref: Option<String>,
-    /// Literal environment for a task-shaped case's `exec` check. Carried, not yet acted on.
+    /// Literal environment added to this case's `exec` checks, on top of the rubric's `check.env`
+    /// (the case wins a clash). Names answer to [`crate::case_env::validate_case_env`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env: Option<std::collections::BTreeMap<String, String>>,
 }

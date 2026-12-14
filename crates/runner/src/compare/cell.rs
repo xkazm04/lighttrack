@@ -125,6 +125,8 @@ pub(super) struct CellCtx<'a> {
     pub(super) budget: &'a Budget,
     pub(super) ctl: &'a RunControl<'a>,
     pub(super) health: &'a TargetHealth,
+    /// Set when the matrix has `agent` targets: what their cells share (track residue).
+    pub(super) agents: Option<&'a crate::agent_target::AgentRun>,
 }
 
 /// Generate `ng` candidates for one case from one target and judge each; pure (no printing/posting)
@@ -148,6 +150,7 @@ pub(super) fn compute_cell(
         budget,
         ctl,
         health,
+        agents,
     } = *cx;
     let t = &rt.target;
     let mut cell = Cell::blank();
@@ -190,8 +193,9 @@ pub(super) fn compute_cell(
     let mut generation_failed: Option<(lighttrack_engine::FailureClass, String)> = None;
     for _ in 0..ng {
         // The target decides how it generates: a model call with the RESOLVED prompt (not the
-        // target's stored literal), or a POST to the operator's own endpoint.
-        let gen = match rt.generate(engine, &case.input, case.expected.as_deref(), pin) {
+        // target's stored literal), a POST to the operator's own endpoint, or a harness run whose
+        // patch is the candidate.
+        let gen = match crate::agent_target::generate_or(agents, engine, rt, case, pin) {
             Ok(g) => g,
             Err(e) => {
                 cell.error_msg = Some(format!("generation error — {e}"));

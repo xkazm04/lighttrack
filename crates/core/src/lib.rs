@@ -7,6 +7,7 @@
 //! per-project [`limits`] evaluation, and the [`score`] / benchmark types. One file per data type;
 //! `lib.rs` is the module list and the re-exports, nothing heavier.
 
+pub mod agent_target;
 pub mod alert;
 pub mod alert_channel;
 pub mod alert_sign;
@@ -18,6 +19,7 @@ pub mod calibration_pairs;
 pub mod calibration_record;
 pub mod calibration_trust;
 pub mod candidate;
+pub mod case_env;
 pub mod case_limits;
 pub mod collective;
 pub mod customer;
@@ -179,7 +181,8 @@ pub use relay_verdict::{RelayCancel, RelaySettle};
 pub use revenue::{RevenueEvent, RevenueKind};
 pub use rollup::{Dimension, RollupQuery, RollupRow, Storage, TimeKey, MAX_GROUP_BY};
 pub use rubric::{
-    DimensionCheck, DimensionKind, Rubric, RubricDimension, DEFAULT_RUBRIC_THRESHOLD,
+    credential_shaped_env, DimensionCheck, DimensionKind, Rubric, RubricDimension,
+    DEFAULT_RUBRIC_THRESHOLD,
 };
 pub use schedule::{Schedule, MIN_INTERVAL_SECS as SCHEDULE_MIN_INTERVAL_SECS};
 pub use score::reserved_target_keys_in;

@@ -96,6 +96,10 @@
     {
       "path": "docs/REPLAY.md",
       "note": "written 2026-12-14 with the code it describes (track residue R4: crates/runner/src/replay_traffic, crates/api/src/traffic_replays.rs, crates/core/src/replay.rs): lt-runner replay, the eligibility reasons, the manifest, verdict reuse, the replay block, the three write doors and the caller-mode registration. Outcome-reference scoring, McNemar, A/A, --gate and the queued mode are stated as not built."
+    },
+    {
+      "path": "docs/HARNESS_BENCH.md",
+      "note": "written 2026-12-14 with the code it describes (track residue R8: crates/runner/src/agent_target, crates/core/src/agent_target.rs, crates/core/src/case_env.rs, crates/engine/src/sandbox/case_env.rs): the agent target spec, the worktree/overlay/patch cell, case env into exec checks, the edit-acceptance posture (D-residue-8), the pre-run refusals and examples/harness-bench. Checked against the fake-harness end-to-end tests and a real-binary smoke with a fake harness; the docker run of the example and any real claude run are stated as not run. Config digest identity, not_run and the paired A/B verdict are stated as not built."
     }
   ],
   "skipped": [

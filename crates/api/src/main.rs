@@ -352,6 +352,8 @@ mod outcomes_coverage;
 mod outcomes_derive;
 mod outcomes_survey;
 #[cfg(test)]
+mod tests_agent_targets;
+#[cfg(test)]
 mod tests_case_stats;
 #[cfg(test)]
 mod tests_lab_fixture;

@@ -1,0 +1,57 @@
+# Harness Bench: does an instruction file change what a coding harness gets right?
+#
+# Two `agent` targets run Claude Code on three small tasks in `fixture/`. They differ only in where
+# `fixture/CLAUDE.md` is read from: `working-tree` uses the file as it is on disk right now,
+# `committed` uses the one at HEAD. Untouched, the two are the same config and this run is an A/A;
+# edit `fixture/CLAUDE.md` and re-run to see whether your edit moves a task.
+#
+# Each task's candidate is the patch the harness leaves in a throwaway worktree. One `exec`
+# dimension (rubric.yaml) applies that patch in the sandbox and runs the task's check, chosen by the
+# case's `env`. Run from the repository root, with a sandbox (docs/HARNESS_BENCH.md):
+#
+#   docker build -t lt-harness-bench-fixture:v1 examples/harness-bench/fixture
+#   lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml
+#
+# This spends seat time: 2 targets x 3 tasks = 6 harness runs.
+name: harness-bench
+project: ci
+rubric_file: rubric.yaml
+targets:
+  - label: working-tree
+    agent:
+      harness: claude-code
+      config: [examples/harness-bench/fixture/CLAUDE.md]
+    model: sonnet
+  - label: committed
+    agent:
+      harness: claude-code
+      config: [examples/harness-bench/fixture/CLAUDE.md]
+      config_ref: HEAD
+    model: sonnet
+# `ref: HEAD` because the fixture ships in this repository and a commit cannot name itself. In your
+# own bench, pin each task to the sha it was written against, so the task does not move under you.
+cases:
+  - id: slugify
+    ref: HEAD
+    env: { TASK: slugify }
+    input: |
+      In examples/harness-bench/fixture/textkit/slug.py, implement slugify(text). It returns the
+      text lowercased, with every run of characters that are not ASCII letters or digits replaced by
+      a single "-", and with no "-" at the start or the end. slugify("Hello, World!") is
+      "hello-world"; slugify("  --  ") is "".
+  - id: wrap
+    ref: HEAD
+    env: { TASK: wrap }
+    input: |
+      wrap(text, width) in examples/harness-bench/fixture/textkit/wrap.py cuts lines in the middle
+      of words. Fix it: split the text on whitespace and fill each line with as many whole words as
+      fit in width characters, joined by single spaces. A word longer than width goes on a line of
+      its own, uncut. An empty or all-whitespace text gives an empty list.
+  - id: median
+    ref: HEAD
+    env: { TASK: median }
+    input: |
+      median(values) in examples/harness-bench/fixture/textkit/stats.py is wrong for an even number
+      of values and fails obscurely on an empty list. For an even count it must return the mean of
+      the two middle values; for an empty input it must raise ValueError. Do not sort the caller's
+      list in place.

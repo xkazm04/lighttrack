@@ -164,6 +164,13 @@ impl Default for DimensionCheck {
 const FORBIDDEN_ENV_SUBSTRINGS: [&str; 6] =
     ["KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE"];
 
+/// Whether an environment name is one a sandbox may never be handed — the one rule a rubric's
+/// `check.env` and a case's `env` (see [`crate::case_env`]) both answer to.
+pub fn credential_shaped_env(name: &str) -> bool {
+    let upper = name.to_uppercase();
+    FORBIDDEN_ENV_SUBSTRINGS.iter().any(|f| upper.contains(f))
+}
+
 impl DimensionCheck {
     /// Nothing configured — so an `llm` dimension can omit the whole object when serializing.
     pub fn is_default(&self) -> bool {
@@ -200,8 +207,7 @@ impl DimensionCheck {
             ));
         }
         for name in self.env.keys() {
-            let upper = name.to_uppercase();
-            if FORBIDDEN_ENV_SUBSTRINGS.iter().any(|f| upper.contains(f)) {
+            if credential_shaped_env(name) {
                 return Err(format!(
                     "rubric dimension '{key}' (exec) sets `check.env.{name}`, whose name looks like \
                      a credential. A sandbox runs untrusted model-written code and never receives \

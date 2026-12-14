@@ -182,6 +182,32 @@ One section per track so three parallel branches merge without interleaving. Dec
   `candidate`, `since`, `system_prompt`) and `propose-cases` (`benchmark`). `why-red` and
   `propose-cases` name read tools only, apart from the `enqueue_benchmark` call `why-red` proposes
   and does not make. `replay-my-change` asks the agent to call `start_replay`.
+- **Agent targets** (`docs/HARNESS_BENCH.md`, D-residue-8): a spec target `agent: { harness:
+  claude-code, config: [CLAUDE.md, .claude/skills], config_ref?: <ref> }` beside `model` (and
+  optional `label`, `effort`) runs a coding harness on each case as a task. For every (task,
+  target) `lt-runner bench` cuts a detached git worktree at the case's `ref` (default `HEAD`) in
+  the temp directory, replaces the listed config paths with the target's (from the working tree,
+  or from `config_ref`), runs the harness there on the case's `input`, takes the change — new files
+  included, the config overlay excluded — as a binary-safe patch, and removes the worktree on every
+  exit path. The patch is the cell's candidate: scored by the rubric (an `exec` dimension applies
+  it in the sandbox), stored on the score as `detail.candidate` (8192-character cap; the check
+  receives the whole patch), and reported with `target_kind: "agent"`. `--gen-samples` runs each
+  task again in a fresh worktree.
+- The harness runs in edit mode with `--permission-mode acceptEdits` and `--disallowedTools Bash
+  PowerShell`: edits inside the workspace are accepted, nothing is pre-approved, the host shells
+  are denied, and `bypassPermissions` is never used. Only `claude-code` is accepted as a harness.
+- An agent run is refused, before any harness run, when the rubric has an `exec` dimension and no
+  `--sandbox` was passed, under `--pairwise`, under `--bare`, from the job queue, outside a git
+  checkout, or when a `ref`, `config_ref` or config path does not exist.
+- `lt-runner --agent-repo <dir>` (`LIGHTTRACK_AGENT_REPO`): the checkout agent workspaces are cut
+  from; default, the one the runner is started in. `LIGHTTRACK_AGENT_TIMEOUT_SECS` (default 1800)
+  bounds one harness run.
+- Target kind `{"type":"agent","harness","config","config_ref"?}` on `BenchTarget`, accepted in the
+  `targets` of `POST /v1/projects/:id/benchmarks` when a runner could run it (400 otherwise).
+- Spec case key `env` is now read: its pairs are added to that case's `exec` checks
+  (`check.env`), the case winning a clash. Spec target key `agent`.
+- `examples/harness-bench/`: a spec, a one-dimension `exec` rubric and a three-task fixture with
+  its check image.
 
 **Changed**
 
@@ -220,6 +246,17 @@ One section per track so three parallel branches merge without interleaving. Dec
   only under `LIGHTTRACK_MCP_ALLOW_WRITES=operate` (or the full switch). In a read-only session the
   prompt still resolves and tells the agent to hand the operator a command instead.
 - Compare-mode run reports gain `unselected_cases` (0 on a whole run).
+- A `dataset` case whose `env` carries a name that is not a variable name, or one that looks like a
+  credential (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `COOKIE`), is now refused: by
+  `bench --spec` when the spec is read and by `POST /v1/projects/:id/benchmarks` (400). `env` was
+  stored and unused until now, so no run changes; a spec carrying such a name must rename it. A
+  case `ref` that git would read as an option or a range is refused the same way.
+- A case's `env` is now **used**: in compare mode (a benchmark with targets) it is added to that
+  case's `exec` checks, for every target kind. A benchmark with targets, `exec` dimensions and
+  cases that already carried `env` hands its checks those variables from this release on. A
+  benchmark with no targets (stored outputs) does not apply it.
+- `target_kind` on a compare-mode run report is the target's own kind word (`model`, `http`,
+  `served`, `agent`); it was `model` for anything that was not `http`.
 
 ## [0.0.9] — 2026-12-14
 

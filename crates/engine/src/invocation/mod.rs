@@ -83,6 +83,11 @@ pub struct Invocation<'a> {
     pub cwd: Option<PathBuf>,
     /// Extra tools beyond the mode's base allowlist. Must be empty for [`Mode::Generate`].
     pub allowed_tools: Vec<String>,
+    /// Tools denied outright (`--disallowedTools`). A deny outranks every allow — this list, a
+    /// project's settings file, the operator's own — which is what makes it the way to say "no
+    /// shell" about a workspace whose settings are themselves under test. Empty for
+    /// [`Mode::Generate`], which has no tools to deny.
+    pub disallowed_tools: Vec<String>,
     /// `--permission-mode`. Forbidden for [`Mode::Generate`], required for [`Mode::Edit`].
     pub permission_mode: Option<&'a str>,
     pub system: Option<&'a str>,
@@ -110,6 +115,7 @@ impl<'a> Invocation<'a> {
             mode,
             cwd: None,
             allowed_tools: Vec::new(),
+            disallowed_tools: Vec::new(),
             permission_mode: None,
             system: None,
             schema: None,
@@ -152,6 +158,14 @@ impl<'a> Invocation<'a> {
         tools: impl IntoIterator<Item = S>,
     ) -> Self {
         self.allowed_tools = tools.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn with_disallowed_tools<S: Into<String>>(
+        mut self,
+        tools: impl IntoIterator<Item = S>,
+    ) -> Self {
+        self.disallowed_tools = tools.into_iter().map(Into::into).collect();
         self
     }
 

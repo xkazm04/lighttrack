@@ -64,6 +64,9 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         Some(rid) => Some(get(cli, http, &format!("/v1/rubrics/{rid}"))?),
         None => None,
     };
+    // Agent targets (track residue): every reason such a run could not be scored is refused here,
+    // before the estimate and long before a harness spends seat time on an ungradeable patch.
+    let agents = crate::agent_target::preflight(p, rubric.as_ref())?;
     // For providers whose API doesn't return a $ cost (e.g. Gemini/OpenAI), price by tokens from the DB.
     let prices: Vec<ModelPriceRow> = crate::bench::fetch_prices(cli, http);
 
@@ -144,6 +147,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         budget: &budget,
         ctl,
         health: &health,
+        agents: agents.as_ref(),
     };
     // Generate + judge the WHOLE (target, case) matrix with up to `jobs` concurrency. Cells are
     // folded below in (target, case) order, so aggregation is byte-identical at any `--jobs`; see

@@ -174,6 +174,11 @@ pub(crate) fn validate_target_matrix_for(
                     .to_string(),
             );
         }
+        // Track residue (M32): an `agent` target is storable — a spec lands as a benchmark — but
+        // only one a runner could run: a harness this build drives, config paths that stay inside
+        // the checkout, and none of the fields that state a model target's instructions.
+        t.validate_agent()
+            .map_err(|e| format!("target '{}': {e}", t.display_label()))?;
         // A ceiling no run could pass is a typo, and this benchmark may be what gates a deploy.
         if let Some(l) = &t.limits {
             l.validate()?;
@@ -277,6 +282,34 @@ mod tests {
             "prompt_ref": { "name": "support-reply", "label": "production" }
         }]))
         .is_ok());
+    }
+
+    /// Track residue (M32): a spec with an `agent` target lands as a stored matrix, so the door
+    /// accepts one a runner could run and refuses, by name, one it could not.
+    #[test]
+    fn an_agent_target_is_storable_only_when_a_runner_could_run_it() {
+        let agent = |kind: serde_json::Value| {
+            validate_target_matrix(&json!([{
+                "provider": "claude", "model": "sonnet", "label": "with-skills", "kind": kind
+            }]))
+        };
+        let ok = agent(json!({
+            "type": "agent", "harness": "claude-code",
+            "config": ["CLAUDE.md", ".claude/skills"], "config_ref": "main"
+        }))
+        .expect("a runnable agent target");
+        assert!(ok[0].kind.is_agent());
+        let e = agent(json!({ "type": "agent", "harness": "aider", "config": [] }))
+            .expect_err("a harness this build does not drive");
+        assert!(e.contains("`aider`") && e.contains("with-skills"), "{e}");
+        let e = agent(json!({ "type": "agent", "harness": "claude-code", "config": ["../x"] }))
+            .expect_err("a path that leaves the checkout");
+        assert!(e.contains("../x"), "{e}");
+        let e = agent(json!({
+            "type": "agent", "harness": "claude-code", "config": [], "config_ref": "--exec=x"
+        }))
+        .expect_err("a ref git would read as an option");
+        assert!(e.contains("config_ref"), "{e}");
     }
 
     #[test]

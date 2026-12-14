@@ -10,6 +10,7 @@
 //! `saphyr` has no serde layer of its own; `serde-saphyr` is pure Rust but pulls a much larger
 //! graph for a file this small.
 
+mod agent;
 mod baseline;
 mod case;
 mod digest;
@@ -18,6 +19,8 @@ mod parse;
 mod sources;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_agent;
 #[cfg(test)]
 mod tests_cases;
 mod upsert;

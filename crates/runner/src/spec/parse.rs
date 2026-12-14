@@ -127,8 +127,21 @@ fn d_key(d: &Value) -> Option<String> {
     d.get("key").and_then(Value::as_str).map(str::to_string)
 }
 
+/// A target's `effort`, when it states one.
+pub(super) fn effort(t: &Value, at: &str) -> Result<Option<Effort>> {
+    match t.get("effort") {
+        None | Some(Value::Null) => Ok(None),
+        Some(e) => Ok(Some(serde_json::from_value(e.clone()).with_context(
+            || format!("{at}: `effort` (low|medium|high|xhigh|max)"),
+        )?)),
+    }
+}
+
 fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
     keys::check(t, keys::TARGET, at)?;
+    if let Some(a) = t.get("agent") {
+        return super::agent::target(t, a, at);
+    }
     let s = |k: &str| t.get(k).and_then(Value::as_str).map(str::to_string);
     let system_prompt = match (s("system_prompt"), t.get("system_prompt_file")) {
         (Some(p), None) => Some(p),
@@ -139,13 +152,7 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         (Some(_), Some(_)) => bail!("{at}: `system_prompt` and `system_prompt_file` are exclusive"),
         (None, None) => None,
     };
-    let effort: Option<Effort> = match t.get("effort") {
-        None | Some(Value::Null) => None,
-        Some(e) => Some(
-            serde_json::from_value(e.clone())
-                .with_context(|| format!("{at}: `effort` (low|medium|high|xhigh|max)"))?,
-        ),
-    };
+    let effort = effort(t, at)?;
     let schema = match t.get("schema_file") {
         None => None,
         Some(f) => Some(read_doc(&rel(dir, f, &format!("{at}.schema_file"))?)?),
@@ -170,7 +177,9 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         None => {
             let need = |k: &str| {
                 s(k).filter(|v| !v.trim().is_empty())
-                    .ok_or_else(|| anyhow!("{at}: `{k}` is required (or `http:` for an endpoint)"))
+                    .ok_or_else(|| {
+                        anyhow!("{at}: `{k}` is required (or `http:` for an endpoint, `agent:` for a harness)")
+                    })
             };
             (need("provider")?, need("model")?, TargetKind::Model, label)
         }

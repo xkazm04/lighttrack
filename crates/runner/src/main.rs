@@ -13,6 +13,7 @@
 //! Layout: `cli` (args), `http` (API client), `util` (helpers), `judge_spec` (the `--rubric` /
 //! `--rubric-id` contract), `score`, `dataset`, `bench` (+`compare`, `rubric`), `serve`.
 
+mod agent_target;
 mod answers;
 mod batch;
 mod bench;

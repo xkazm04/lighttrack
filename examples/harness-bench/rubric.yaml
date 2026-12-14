@@ -1,0 +1,16 @@
+# One `exec` dimension for every task. The command is the rubric's; which task it checks is the
+# case's (`env: { TASK: ... }`), so three tasks need one rubric, not three.
+#
+# `image` is a local tag here, so verdicts are stamped best-effort. Pin it by digest
+# (`lt-harness-bench-fixture@sha256:...`) for a run that claims to be reproducible.
+threshold: 1.0
+dimensions:
+  - key: check
+    description: the patch applies to the fixture and the task's tests pass
+    kind: exec
+    weight: 1
+    check:
+      image: lt-harness-bench-fixture:v1
+      write: /work/patch.diff
+      cmd: sh /checks/run.sh
+      timeout_secs: 120

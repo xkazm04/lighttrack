@@ -958,3 +958,33 @@ proposed, because the served answer passes the case and a proof must say it fail
 covers an event-sourced case as the file states it (event and hash), so it does not depend on which
 server a run reached; `mined` is provenance and is not in the digest; and applying a proposal
 changes the digest, so the next gated run has no baseline — by design, not by omission.
+
+## D-residue-8 — An agent target runs with edit acceptance in a throwaway workspace and no host shell (2026-12-14)
+*Default, owner to confirm (contract §2, O5). The host numbers this entry at the merge.*
+*The question.* A Harness Bench task is run unattended, so the harness needs at least its file edits
+accepted without a prompt; a task that must run commands would need a shell on the operator's
+machine. The engine's seam makes both a stated choice: `Mode::Edit` requires an explicit workspace
+and permission mode, and `bypassPermissions` needs its own opt-in. *The decision.* An `agent` target
+runs `claude -p` in `Mode::Edit` with `--permission-mode acceptEdits`, the workspace — a detached
+git worktree in the temp directory, removed when the cell ends — as its working directory, no tool
+on the allow list, and `--disallowedTools Bash PowerShell`. `bypassPermissions` is never used, and
+`--bare` is refused because it skips the files under test. *Why a deny list and not only the
+permission mode.* `acceptEdits` does not approve a shell command, but an allow rule can, and the
+config under test may carry one in `.claude/settings.json`; a deny outranks every allow, so the
+settings being measured cannot grant the run a shell. The seam gained `disallowed_tools` for this
+(rendered before the allow list, both variadic and last; a tool on both lists, or a deny list on a
+completion, is a posture error before any spawn). *What it costs.* A task that needs a command — run
+the tests, install a package — cannot be done by the harness; tasks are written as read-and-edit
+work and the check runs the tests afterwards, in the sandbox. *What it is not.* The posture is
+stated with flags and enforced by the harness, not by LightTrack: the process runs on the
+operator's machine as the operator, reads the operator's user-level configuration, and starts any
+hook or MCP server an overlaid settings file names. Only the check is sandboxed; a hermetic agent
+run is deferred, and `docs/HARNESS_BENCH.md` says all of this where an operator reads it. *Also
+decided here.* An agent target is refused from the job queue — an `operate` key that can enqueue a
+benchmark must not thereby be able to start a harness editing a worker's checkout — and under
+`--pairwise`. The candidate is the difference between two trees of the workspace (staged before
+and after the run), so new files are in it and the config overlay is not, and the listed config
+paths are excluded from it. A case's literal `env` is merged into its `exec` checks as a rubric
+value rather than threaded through the judge path, so both sandbox runners and the
+credential-shaped-name refusal apply to it unchanged. The second harness is deferred; it will be
+whichever CLI the engine already drives.

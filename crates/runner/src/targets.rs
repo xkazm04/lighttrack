@@ -78,6 +78,14 @@ impl ResolvedTarget {
         expected: Option<&str>,
         pin: bool,
     ) -> lighttrack_engine::Result<GenOutcome> {
+        // An agent target's candidate is a patch from a workspace, made by `agent_target`; asked
+        // for a completion it would answer as a bare model and be scored as something it is not.
+        if self.target.kind.is_agent() {
+            return Err(lighttrack_engine::EngineError::Other(
+                "an `agent` target runs a harness in a workspace; it has no plain completion"
+                    .to_string(),
+            ));
+        }
         let (system_prompt, user_input) = self.render(input);
         match self.target.http_url() {
             Some(url) => generate_http(url, system_prompt.as_deref(), &user_input, expected),

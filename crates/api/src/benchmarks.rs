@@ -172,11 +172,21 @@ pub(crate) async fn create_benchmark(
     // the operator's next question when a dataset has eighteen cases in it.
     let mut dataset = Vec::with_capacity(req.dataset.len());
     for (i, stated) in req.dataset.into_iter().enumerate() {
-        dataset.push(
-            stated
-                .into_case()
-                .map_err(|e| ApiError::bad_request(format!("dataset case {i}: {e}")))?,
-        );
+        let case = stated
+            .into_case()
+            .map_err(|e| ApiError::bad_request(format!("dataset case {i}: {e}")))?;
+        // Track residue (M32): a case's literal `env` reaches the sandbox its `exec` check runs
+        // in, so its names answer to the rule a rubric's `check.env` does, at the same moment.
+        // Its `ref` is handed to git by an agent target, so it is a ref and never an option.
+        if let Some(env) = &case.env {
+            lighttrack_core::case_env::validate_case_env(env)
+                .map_err(|e| ApiError::bad_request(format!("dataset case {i}: {e}")))?;
+        }
+        if let Some(r) = &case.git_ref {
+            lighttrack_core::agent_target::validate_git_ref("ref", r)
+                .map_err(|e| ApiError::bad_request(format!("dataset case {i}: {e}")))?;
+        }
+        dataset.push(case);
     }
     // The target matrix (if any) is stored in the `target` field as a JSON array. A typed `targets`
     // deserialized, but that is not the same as being *runnable*: an `Http` target's URL and a

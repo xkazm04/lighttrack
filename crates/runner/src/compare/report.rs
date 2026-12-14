@@ -56,7 +56,7 @@ impl TargetAcc {
             // report must be able to tell which of the two it certified.
             "effort": t.resolved_effort().map(|e| e.as_str()),
             "prompt_label": t.label, "gen_cost_usd": self.gen_cost, "judge_cost_usd": self.judge_cost,
-            "target_kind": if t.http_url().is_some() { "http" } else { "model" },
+            "target_kind": t.kind.as_str(),
             "target_resolved_prompt_version": rt.resolved_version,
             "gen_tokens": self.gen_tokens, "judge_tokens": self.judge_tokens,
             "errored_cases": self.errored, "gen_samples": ng, "judge_samples": samples,
