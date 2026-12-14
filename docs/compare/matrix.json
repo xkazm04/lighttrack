@@ -1,0 +1,1278 @@
+{
+ "checked": "2026-12-14",
+ "rows": [
+  [
+   "llm_judge",
+   "LLM-as-judge scoring"
+  ],
+  [
+   "judge_measured",
+   "Measures the judge's agreement with human labels"
+  ],
+  [
+   "judge_acts",
+   "Acts on that measurement (gates, flags or refuses)"
+  ],
+  [
+   "human_labels",
+   "Human labels / annotation"
+  ],
+  [
+   "experiments",
+   "Datasets and experiment comparison"
+  ],
+  [
+   "ci_gate",
+   "Fails a CI build on an eval regression"
+  ],
+  [
+   "significance",
+   "Statistical test when comparing runs"
+  ],
+  [
+   "tracing",
+   "Production tracing ingest"
+  ],
+  [
+   "cost",
+   "Cost tracking with a price table"
+  ],
+  [
+   "gateway",
+   "LLM gateway with fallback"
+  ],
+  [
+   "web_ui",
+   "Web UI"
+  ],
+  [
+   "mcp",
+   "MCP server for agents"
+  ],
+  [
+   "prompt_mgmt",
+   "Prompt management"
+  ],
+  [
+   "integrations",
+   "Framework integrations"
+  ]
+ ],
+ "tools": [
+  {
+   "id": "lighttrack",
+   "name": "LightTrack",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "Rubric judge with weighted dimensions, floors and deterministic checks; any provider as judge (`[provider/]model`).",
+     "evidence": [
+      "docs/BENCHMARK_FRAMEWORK.md"
+     ]
+    },
+    "judge_measured": {
+     "status": "Yes",
+     "note": "Cohen's kappa computed by the server from stored verdicts and human labels, with a bar (never below 0.60), at least 30 pairs and 10 labels per class.",
+     "evidence": [
+      "docs/CALIBRATION.md",
+      "crates/core/src/calibration_trust.rs"
+     ]
+    },
+    "judge_acts": {
+     "status": "Yes",
+     "note": "Every gate reports the judge's trust; a regression from an untrusted or uncalibrated judge is reported as unverified (exit 4), not as a verified failure, and a pass carries a caveat; with `require_trusted_judge` the gate and prompt promotion refuse (409) until the judge is calibrated; the viewer never paints such verdicts green.",
+     "evidence": [
+      "docs/CALIBRATION.md",
+      "docs/CI_GATE.md",
+      "docs/VIEWER.md"
+     ]
+    },
+    "human_labels": {
+     "status": "Partial",
+     "note": "Labels through the API, `lt labels add` and dataset promotion; no annotation-queue UI.",
+     "evidence": [
+      "docs/CALIBRATION.md"
+     ]
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Benchmarks over frozen datasets with target matrices (model x effort), per-case scores, and a run-to-run diff in the viewer.",
+     "evidence": [
+      "docs/BENCHMARK_FRAMEWORK.md",
+      "docs/VIEWER.md"
+     ]
+    },
+    "ci_gate": {
+     "status": "Yes",
+     "note": "GitHub Action and `lt-runner bench --gate` exit codes (0 passed, 3 regressed, 4 unverified) against a committed per-case baseline, with a sticky PR comment.",
+     "evidence": [
+      "docs/CI_GATE.md",
+      "action.yml"
+     ]
+    },
+    "significance": {
+     "status": "Yes",
+     "note": "Paired per-case z-test against the previous comparable run, Bonferroni-corrected across targets; the viewer's diff runs the same code.",
+     "evidence": [
+      "crates/core/src/stats/compare.rs",
+      "docs/CI_GATE.md"
+     ]
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "OTLP/HTTP GenAI span ingest plus Python, TypeScript and Rust SDKs.",
+     "evidence": [
+      "docs/OTLP.md",
+      "clients/README.md"
+     ]
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "A database-backed price book (seeded from a shipped table) prices calls whose provider reports no cost; unpriced is shown as unpriced, never $0.",
+     "evidence": [
+      "docs/PRICING.md"
+     ]
+    },
+    "gateway": {
+     "status": "Partial",
+     "note": "`lt-gateway` is a loopback OpenAI-compatible wrapper over Claude and Codex CLI seats with failover; not a multi-provider production gateway.",
+     "evidence": [
+      "docs/GATEWAY.md"
+     ]
+    },
+    "web_ui": {
+     "status": "Partial",
+     "note": "A read-only viewer for benchmarks, runs, diffs and the judge; no trace explorer, playground or editing.",
+     "evidence": [
+      "docs/VIEWER.md"
+     ]
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "`lt-mcp` exposes read tools to agents; write tools are off unless `LIGHTTRACK_MCP_ALLOW_WRITES` is set.",
+     "evidence": [
+      "crates/mcp/src/main.rs"
+     ]
+    },
+    "prompt_mgmt": {
+     "status": "Partial",
+     "note": "Versioned prompts with promotion behind the gate; no playground.",
+     "evidence": [
+      "docs/API.md"
+     ]
+    },
+    "integrations": {
+     "status": "Partial",
+     "note": "Three SDKs and OTLP ingest; no framework-specific integrations (LangChain, LlamaIndex, agent SDKs).",
+     "evidence": [
+      "clients/README.md",
+      "docs/OTLP.md"
+     ]
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "MIT OR Apache-2.0; everything is in the one public repository, with no paid tier.",
+     "evidence": [
+      "LICENSE-MIT",
+      "LICENSE-APACHE"
+     ],
+     "short": "MIT OR Apache-2.0, no paid tier"
+    },
+    "owner": {
+     "note": "Independent open-source project, mostly one maintainer (see the commit history); v0.0.9 released 2026-12-14.",
+     "evidence": [
+      "CHANGELOG.md"
+     ],
+     "short": "Independent; mostly one maintainer"
+    },
+    "self_host": {
+     "note": "One API binary on SQLite by default; Postgres or Firestore optional; Docker Compose, Helm and Terraform assets.",
+     "evidence": [
+      "docs/PACKAGING.md",
+      "deploy/README.md"
+     ],
+     "short": "One binary on SQLite; Postgres or Firestore optional"
+    }
+   },
+   "stronger_at": []
+  },
+  {
+   "id": "langfuse",
+   "name": "Langfuse",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "Managed LLM-as-judge evaluators built from templates or blank prompts with your own rubric, numeric/categorical/boolean scores, several evaluators per rule, run on live traces or experiments.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Yes",
+     "note": "Annotation queues for domain experts over traces, observations or sessions, each driven by score configs; also user feedback scores via SDK.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Datasets plus experiments run from SDK or UI; experiments table with aggregate scores, side-by-side compare against a chosen baseline, per-item review.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/experiments/experiments-via-ui"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Yes",
+     "note": "Official GitHub Action `langfuse/experiment-action` (launched May 2026) runs an experiment script; raising RegressionError on a threshold fails the job (should_fail_on_regression defaults true) and posts a PR comment with scores. Also a baseline check for previously-passing cases that now fail.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "Comparison is score deltas, fixed thresholds and baselines only; no significance test, CI or p-value on the CI-gate page or the compare-experiments page (docs/evaluation/experiments/compare-experiments, opened). The compare page itself warns averages alone are not enough.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/experiments/compare-experiments"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "Production tracing built on OpenTelemetry; any OTel-instrumented app or collector can send traces. Typed SDKs for Python and JS/TS; other languages via OTel.",
+     "sources": [
+      "https://github.com/langfuse/langfuse"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "Built-in price definitions for common OpenAI/Anthropic/Google models matched on model name; custom prices per project/org via UI or Models API, including tiered pricing; ingested cost overrides inferred cost.",
+     "sources": [
+      "https://langfuse.com/docs/observability/features/token-and-cost-tracking"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Yes",
+     "note": "Langfuse AI Gateway (listed as OSS); virtual models added 2026-12-08 give weighted load balancing and ordered fallback on 429/5xx/timeout across providers. A search snippet of the docs calls the gateway public beta.",
+     "sources": [
+      "https://langfuse.com/changelog/2026-12-08-ai-gateway-virtual-models"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Full web app: traces/sessions, prompts, evaluators, datasets/experiments, annotation queues, custom dashboards, alerts.",
+     "sources": [
+      "https://github.com/langfuse/langfuse"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "Built-in MCP server (streamable HTTP, API-key bearer) with read/write tools over prompts, observations, scores, datasets, experiments, annotation queues, dashboards.",
+     "sources": [
+      "https://langfuse.com/docs/api-and-data-platform/features/mcp-server"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Prompt versioning with deployment labels per environment; playground and prompt experiments listed as free OSS features (pricing-self-host page).",
+     "sources": [
+      "https://langfuse.com/docs/prompt-management/overview"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "README tables list 35 (OpenAI, LangChain/LangGraph, LlamaIndex, Haystack, LiteLLM, Vercel AI SDK, OpenAI Agents SDK, Claude Agent SDK, Pydantic AI, CrewAI, DSPy, ...) and claim 100+ overall.",
+     "sources": [
+      "https://github.com/langfuse/langfuse"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Yes",
+     "note": "Score Analytics compares judge and human scores with Cohen's kappa, F1, agreement rate and a confusion matrix.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "Core is MIT except the `ee` folders. Self-host Enterprise tier adds SCIM, audit logs, project-level RBAC, data retention, admin/instance APIs, server-side masking, protected prompt labels. LLM-as-judge, annotation queues, playground, SSO and the gateway are listed as free OSS.",
+     "sources": [
+      "https://langfuse.com/pricing-self-host"
+     ],
+     "checked": "2026-12-14",
+     "short": "MIT core; `ee` folders commercial"
+    },
+    "owner": {
+     "note": "Acquired by ClickHouse (announced 2026-01-16); the post says no licensing changes are planned and self-hosting stays first-class. Very active: v4.98.0 tagged 11 Dec (year not shown on the page, assumed 2026), three releases in two days (see github.com/langfuse/langfuse/releases).",
+     "sources": [
+      "https://langfuse.com/blog/joining-clickhouse"
+     ],
+     "checked": "2026-12-14",
+     "short": "ClickHouse (acquired Jan 2026); frequent releases (latest Dec 2026)"
+    },
+    "self_host": {
+     "note": "Heavy footprint: Postgres + ClickHouse + Redis/Valkey + S3-compatible blob storage, plus separate web and worker containers (optional gateway container). Docker Compose is for testing only; production uses Helm/K8s or cloud templates.",
+     "sources": [
+      "https://langfuse.com/self-hosting"
+     ],
+     "checked": "2026-12-14",
+     "short": "Postgres + ClickHouse + Redis + S3, web and worker containers"
+    }
+   },
+   "stronger_at": [
+    "Community and maturity: 38.6k GitHub stars and 4.5k forks (repo page, 2026-12-14), near-daily releases, backed by ClickHouse since Jan 2026.",
+    "Built-in judge-vs-human agreement view: Score Analytics already computes Cohen's kappa, F1 and a confusion matrix in the UI (it measures, though nothing acts on it).",
+    "Breadth of the platform: production tracing at scale on ClickHouse, prompt management, annotation queues, dashboards, alerts, an AI gateway with fallback, MCP, and a managed cloud.",
+    "Ecosystem: 100+ claimed integrations and an official GitHub Action that comments eval results on PRs."
+   ]
+  },
+  {
+   "id": "promptfoo",
+   "name": "Promptfoo",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "Many model-graded assertions: llm-rubric (custom rubric), g-eval, factuality, closed-QA, answer/context relevance and faithfulness, select-best, agent/trajectory rubrics; per-assertion grader override.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/configuration/expected-outputs/model-graded/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Partial",
+     "note": "In the local web viewer you can manually mark outputs pass/fail, set a 0-1 score and comment; ratings persist into exports. No labeling queues or reviewer workflow documented.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/usage/web-ui/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Core design is a prompts x providers x test-cases matrix viewed side by side; viewer can diff one eval against another and plot two prompts head-to-head.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/usage/web-ui/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Yes",
+     "note": "CLI flag to fail on any test failure, documented GitHub Actions/Jenkins quality-gate steps (exit 1 on failures or a pass-rate script), and promptfoo/promptfoo-action for PRs.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/integrations/ci-cd/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "Viewer shows pass rates, histograms and scatter plots only; nothing on significance tests or intervals in the web-ui, CI/CD or model-graded pages.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/usage/web-ui/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Partial",
+     "note": "OpenTelemetry support is eval-time: a built-in OTLP receiver stores spans per test case so assertions can inspect them. No continuous production trace ingest is described.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/tracing/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Partial",
+     "note": "Cost assertion thresholds on the cost the provider reports (can also be logged as a zero-weight metric). No maintained price book described on that page.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/configuration/expected-outputs/deterministic/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Not documented",
+     "note": "No proxy/gateway with fallback found in README, pricing page or providers list; LiteLLM appears only as a provider to call through.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/providers/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Local results viewer (`promptfoo view`): filter/search, per-cell rating and comments, charts, eval compare, sharing. Team dashboard is Enterprise.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/usage/web-ui/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "`promptfoo mcp` (stdio or HTTP) exposes list/get/run/share evaluations, dataset and test generation, provider comparison, red-team runs, config validation.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/integrations/mcp-server/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Partial",
+     "note": "Prompts live in config/files with Nunjucks templating and vars; versioning is via your git repo. No prompt registry, version labels or deployment flow on the configuration guide.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/configuration/guide/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "About 95-100 providers listed, including OpenAI Agents SDK, Claude Agent SDK, Codex SDK, MCP and LiteLLM; frameworks such as LangChain/CrewAI go through the generic Python/JS provider.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/providers/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Partial",
+     "note": "A documented recipe: label a golden set and compare verdicts with a jq one-liner until agreement passes 90%. No built-in metric.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/guides/llm-as-a-judge/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/guides/llm-as-a-judge/"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "MIT core (README says it stays MIT). Paid Enterprise adds team sharing, SSO/permissions, continuous monitoring and central dashboard, red-team volume past 10k probes/month, API/webhook integrations, managed cloud; a separate On-Premise tier.",
+     "sources": [
+      "https://www.promptfoo.dev/pricing/"
+     ],
+     "checked": "2026-12-14",
+     "short": "MIT; team features paid"
+    },
+    "owner": {
+     "note": "Being acquired by OpenAI (announced 2026-03-09); README now says it is part of OpenAI and the post says it will remain open source. Active: 0.128.0 released 2026-12-13, 0.127.0 on 2026-12-02 (github.com/promptfoo/promptfoo/releases).",
+     "sources": [
+      "https://www.promptfoo.dev/blog/promptfoo-joining-openai"
+     ],
+     "checked": "2026-12-14",
+     "short": "OpenAI (acquisition announced Mar 2026); frequent releases (latest Dec 2026)"
+    },
+    "self_host": {
+     "note": "Primarily a local CLI/npm package. Optional self-hosted results server is one Docker image on SQLite with a volume; docs say not recommended for production: single replica, no auth/RBAC/SSO. Production on-prem is the paid tier.",
+     "sources": [
+      "https://www.promptfoo.dev/docs/usage/self-hosting/"
+     ],
+     "checked": "2026-12-14",
+     "short": "Local CLI; a SQLite results server, not for production"
+    }
+   },
+   "stronger_at": [
+    "Red teaming and security scanning: a large catalogue of attack probes plus PR code scanning, now backed by OpenAI (acquisition announced 2026-03-09).",
+    "Adoption: 28.4k GitHub stars (repo page, 2026-12-14); OpenAI cites 125k+ developers and use at over a quarter of the Fortune 500.",
+    "Zero-infrastructure dev loop: config-file evals run locally via npx with caching and live reload, and roughly 100 providers built in.",
+    "Breadth of ready-made assertions (deterministic + model-graded + agent trajectory) usable straight from YAML."
+   ]
+  },
+  {
+   "id": "phoenix",
+   "name": "Phoenix",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "phoenix-evals LLM evaluators (classification and custom templates), project evaluators on live traces, decision-model evaluators; multi-criteria classification evaluators shipped 2026-12-08 (Phoenix 22.2.0).",
+     "sources": [
+      "https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Partial",
+     "note": "Annotation configs (categorical, continuous, free text) and keyboard-driven UI annotation of spans/traces. Labeling queues are documented for Arize AX, not found in Phoenix docs or 2026 release notes.",
+     "sources": [
+      "https://www.arize.com/docs/phoenix/tracing/concepts-tracing/annotations-concepts"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Versioned datasets and experiments; two-lane compare view (base pinned left, candidate right) with annotation deltas colored by optimization direction, plus per-trace lanes.",
+     "sources": [
+      "https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Yes",
+     "note": "pytest marker records runs to Phoenix; your assertions fail the GitHub Actions check (Vitest/Jest too since 2026-06-26). A Harbor path uses a gate script exiting 1 below a pass@1 threshold. Phoenix records; the test decides.",
+     "sources": [
+      "https://arize.com/docs/phoenix/learn/ci-checks"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "Compare guide only discusses average scores and per-answer review; CI page and 2026 release notes mention no significance tests or intervals.",
+     "sources": [
+      "https://arize.com/docs/phoenix/learn/compare-experiments"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "OpenTelemetry-native collector (HTTP + gRPC) with OpenInference auto-instrumentation; SDKs for Python and TypeScript, integrations for Java and Go.",
+     "sources": [
+      "https://github.com/Arize-ai/phoenix"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "Built-in price table auto-refreshed (~daily, can be disabled), custom per-model prices in Settings > Models; span cost at ingest rolled up to trace, session, experiment, project.",
+     "sources": [
+      "https://www.arize.com/docs/phoenix/tracing/how-to-tracing/cost-tracking"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Partial",
+     "note": "OpenAI-compatible /v1/chat/completions proxy (19.16.0+, Aug 2026) that keeps provider keys server-side; provider chosen by model prefix, no fallback or routing described.",
+     "sources": [
+      "https://www.arize.com/docs/phoenix/release-notes/08-2026/08-04-2026-chat-completions-proxy-ai-query-and-annotation-charts"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Web UI for traces, evals, datasets/experiments, playground with span replay, prompt management, plus the PXI in-app agent.",
+     "sources": [
+      "https://github.com/Arize-ai/phoenix"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "Remote MCP server built into the instance at /mcp (projects, traces, datasets, experiments, prompts, annotations; later analytics SQL and GraphQL tools); legacy npm stdio server in maintenance.",
+     "sources": [
+      "https://arize.com/docs/phoenix/release-notes/2026.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Prompt versioning and tagging, playground that edits/tests specific versions, sync with Python/TS clients.",
+     "sources": [
+      "https://github.com/Arize-ai/phoenix"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "README lists roughly 39 Python tracing integrations (OpenAI, Anthropic, LangChain, LlamaIndex, CrewAI, Claude Agent SDK, ...), ~10 JS, 4 Java, 2 Go, plus platforms like Dify/Flowise.",
+     "sources": [
+      "https://github.com/Arize-ai/phoenix"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Partial",
+     "note": "A judge-alignment agent skill (2026-11-25) measures how often the judge agrees with human labels; no named metric such as kappa.",
+     "sources": [
+      "https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "Elastic License 2.0 (source-available, not OSI open source). Self-host page says there are no feature limits; the paid product is the separate Arize AX platform.",
+     "sources": [
+      "https://github.com/Arize-ai/phoenix"
+     ],
+     "checked": "2026-12-14",
+     "short": "Elastic License 2.0 (source-available)"
+    },
+    "owner": {
+     "note": "Arize was acquired by Dynatrace (deal completed ~2026-10-01, reported ~$915M by third parties); Dynatrace says Phoenix stays open source. Active: v23.0.0 on 2026-12-11, v22.3.0 on 12-09 (github.com/Arize-ai/phoenix/releases).",
+     "sources": [
+      "https://www.dynatrace.com/news/blog/dynatrace-completes-acquisition-of-arize"
+     ],
+     "checked": "2026-12-14",
+     "short": "Arize, now Dynatrace (Oct 2026); frequent releases (latest Dec 2026)"
+    },
+    "self_host": {
+     "note": "Lightest of the four: one Phoenix container (or `pip install arize-phoenix`) on SQLite by default, Postgres 14+ recommended for multi-user/production. Docker, Compose, Helm, one-click cloud templates.",
+     "sources": [
+      "https://arize.com/docs/phoenix/self-hosting/architecture"
+     ],
+     "checked": "2026-12-14",
+     "short": "One container or pip package; SQLite or Postgres"
+    }
+   },
+   "stronger_at": [
+    "OpenTelemetry/OpenInference leadership: Arize maintains the OpenInference instrumentation conventions used across ~50+ integrations in several languages.",
+    "UI depth and release cadence: experiment two-lane compare, playground with span replay, in-app agent (PXI), releases every few days (v23.0.0 on 2026-12-11).",
+    "Enterprise backing and an upgrade path: Dynatrace ownership (Oct 2026) and the Arize AX platform for large-scale/managed use.",
+    "Community: 12.7k GitHub stars, 11k+ commits (repo page, 2026-12-14)."
+   ]
+  },
+  {
+   "id": "opik",
+   "name": "Opik",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "G-Eval with custom instructions plus ~20 built-in judge metrics (hallucination, answer relevance, agent task completion, trajectory accuracy, LLM juries) and conversation-level judges; online evaluation rules on production traces.",
+     "sources": [
+      "https://www.comet.com/docs/opik/evaluation/metrics/overview"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Yes",
+     "note": "Annotation queues of traces or threads shared with SMEs, with instructions and workspace feedback definitions; labels stored as human feedback scores.",
+     "sources": [
+      "https://www.comet.com/docs/opik/evaluation/annotation_queues"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Datasets/test suites and experiments; Compare page for two or more experiments on the same suite, showing pass rate, suite version and prompt versions (2.3.x, Nov 2026).",
+     "sources": [
+      "https://www.comet.com/docs/opik/changelog/2026/11/23.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Partial",
+     "note": "README advertises a PyTest integration for CI; a first-party Comet blog (2026-11-30) shows pytest + Opik asserting a minimum pass rate so the GitHub Actions job exits nonzero. The pytest docs pages I opened did not describe exit-code behaviour, and no official GitHub Action was found.",
+     "sources": [
+      "https://www.comet.com/site/blog/test-langgraph-agent-tool-calls/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "Nov 2026 compare changelog shows pass rates only; no significance tests or intervals found there or on the metrics overview. Test-suite execution policies (runs_per_item, pass_threshold) handle nondeterminism, not statistics.",
+     "sources": [
+      "https://www.comet.com/docs/opik/changelog/2026/11/23.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "Production tracing with Python and TypeScript SDKs, REST API and first-party OpenTelemetry ingest (Java, Ruby, .NET via OTel); README claims 40M+ traces/day scale.",
+     "sources": [
+      "https://github.com/comet-ml/opik"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "Automatic cost estimates for LLM spans of supported providers/integrations from a maintained price list; custom total_cost at creation or backfilled via update_span; rolled up per trace.",
+     "sources": [
+      "https://www.comet.com/docs/opik/tracing/advanced/cost_tracking"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Partial",
+     "note": "Opik LLM Gateway is beta and described as for development and testing; no fallback/routing documented. Production gateways are third-party integrations (Kong, LiteLLM, Portkey, OpenRouter, ...).",
+     "sources": [
+      "https://www.comet.com/docs/opik/integrations/opik-llm-gateway"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Web UI for traces, dashboards, experiments compare, annotation queues, prompt library and playground, online eval rules.",
+     "sources": [
+      "https://github.com/comet-ml/opik"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "MCP server (`uvx opik mcp configure`) for Claude Code, Cursor, Copilot, Codex; works against cloud and self-hosted; hosted streamable-HTTP endpoint on Opik Cloud.",
+     "sources": [
+      "https://github.com/comet-ml/opik"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Prompt Library with immutable numbered versions, UI diff between versions, deploy-to-environment; playground for side-by-side prompt/model comparison.",
+     "sources": [
+      "https://www.comet.com/docs/opik/development/prompt-library/version-control"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "About 66 integrations in the README table: LangChain/LangGraph, LlamaIndex, CrewAI, AG2, Google ADK, Pydantic AI, OpenAI, Anthropic, Bedrock, Ollama, n8n, Dify, Claude Code, ...",
+     "sources": [
+      "https://github.com/comet-ml/opik"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Partial",
+     "note": "A judge-alignment guide optimizes the judge prompt toward human scores; the agreement measure is user-written code (mean absolute gap), not kappa.",
+     "sources": [
+      "https://www.comet.com/docs/opik/evaluation/judge_alignment"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://www.comet.com/docs/opik/evaluation/judge_alignment"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "Apache-2.0; open-source tier is the full feature set with unlimited spans. Enterprise-only: SSO (SAML/LDAP), project/org RBAC, view-only users, service accounts, compliance attestations, custom data region. Self-host lacks user management per the self-host page.",
+     "sources": [
+      "https://www.comet.com/site/pricing/"
+     ],
+     "checked": "2026-12-14",
+     "short": "Apache-2.0; SSO and RBAC are Enterprise"
+    },
+    "owner": {
+     "note": "Owned by Comet ML; no 2025-2026 acquisition found (searched; Comet press pages only). Very active: 2.4.20 and 2.4.19 tagged 14 Dec, 2.4.18 on 11 Dec (year not shown; Nov 2026 changelog covers 2.3.x).",
+     "sources": [
+      "https://github.com/comet-ml/opik/releases"
+     ],
+     "checked": "2026-12-14",
+     "short": "Comet ML; frequent releases (latest Dec 2026)"
+    },
+    "self_host": {
+     "note": "Docker Compose via opik.sh/opik.ps1 runs MySQL, Redis, ClickHouse, ZooKeeper, MinIO plus backend and frontend (optional guardrails container); local mode called not production-ready, Helm on K8s for production.",
+     "sources": [
+      "https://www.comet.com/docs/opik/self-host/local_deployment"
+     ],
+     "checked": "2026-12-14",
+     "short": "MySQL + Redis + ClickHouse + ZooKeeper + MinIO"
+    }
+   },
+   "stronger_at": [
+    "Permissive licence with no feature gating for self-host: Apache-2.0 and the full feature set free, only SSO/RBAC/compliance are Enterprise.",
+    "Optimization tooling: Agent Optimizer SDK (MetaPrompt, GEPA) can rewrite prompts and even judge prompts toward human scores.",
+    "Breadth and scale: 23.6k GitHub stars (repo page, 2026-12-14), ~66 integrations, guardrails, online eval rules, cheap hosted cloud (free tier, Pro at $19/month).",
+    "Mature UI workflow for SMEs: annotation queues, prompt library with diffs, experiment compare, dashboards."
+   ]
+  },
+  {
+   "id": "deepeval",
+   "name": "DeepEval",
+   "cells": {
+    "llm_judge": {
+     "status": "Yes",
+     "note": "50+ built-in metrics plus G-Eval (custom criteria, explicit evaluation steps, 0-10 rubric bands, threshold, strict mode), DAG decision-tree metrics and custom metrics. The judge is an OpenAI model by default, or any model wrapped as DeepEvalBaseLLM.",
+     "sources": [
+      "https://deepeval.com/docs/metrics-llm-evals"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Yes",
+     "note": "Confident AI has annotation queues, annotation history, feedback collection and error analysis. Pricing lists annotation queues from the Starter plan up. These are not in the OSS library.",
+     "sources": [
+      "https://www.confident-ai.com/docs/human-in-the-loop/annotation-queues.md",
+      "https://www.confident-ai.com/pricing"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Yes",
+     "note": "Datasets (manage, pull, synthetic generation) plus Experiments that compare contestants per evaluator with winner markers, deltas against a base run and per-golden breakdowns. A separate regression-testing view compares two test runs.",
+     "sources": [
+      "https://www.confident-ai.com/docs/llm-evaluation/experiments.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Yes",
+     "note": "'deepeval test run' wraps pytest/Vitest and fails the build when assert_test() falls below a metric threshold. The docs include a GitHub Actions workflow. '--official' marks a baseline run, but it requires a Confident AI key. Flaky cases only warn. Exit codes are not documented.",
+     "sources": [
+      "https://deepeval.com/docs/evaluation-unit-testing-in-ci-cd"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "Run comparison shows averages, deltas and a 'winner' marker only. The experiments page just advises adding cases for close calls. Checked the experiments and CI/CD pages and the docs index: no test, CI or p-value found.",
+     "sources": [
+      "https://www.confident-ai.com/docs/llm-evaluation/experiments.md",
+      "https://deepeval.com/docs/evaluation-unit-testing-in-ci-cd"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "DeepEval has @observe tracing in Python and TypeScript. Confident AI ingests OTLP at otel.confident-ai.com and accepts the gen_ai, OpenInference and OpenLLMetry conventions, plus distributed tracing. Production tracing runs on the platform.",
+     "sources": [
+      "https://www.confident-ai.com/docs/integrations.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Partial",
+     "note": "Confident AI tracing records token cost: per-span costs set in code, custom per-project model-cost regex rules, or automatic lookup, which covers only OpenAI, Anthropic and Gemini models.",
+     "sources": [
+      "https://www.confident-ai.com/docs/llm-tracing/features/token-usage-cost.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Not documented",
+     "note": "No proxy or gateway of its own. The integrations index lists third-party gateways (LiteLLM, Portkey, Bifrost, OpenRouter) only as tracing sources.",
+     "sources": [
+      "https://www.confident-ai.com/docs/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "The Confident AI web app covers test runs, experiments, arena, datasets, traces, annotations, dashboards and alerts. The OSS library has only a terminal inspector.",
+     "sources": [
+      "https://www.confident-ai.com/docs/llms.txt",
+      "https://deepeval.com/docs/evaluation-local-backend-storage"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "Official hosted Confident AI MCP server at mcp.confident-ai.com, with OAuth. Its tools pull prompts and datasets, run cloud evals, browse traces, manage annotations, dashboards and alerts, and run red-team checks. The page does not say which tools are read-only. The library also ships metrics for evaluating MCP agents.",
+     "sources": [
+      "https://www.confident-ai.com/docs/reference/mcp.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Confident AI versions prompts and serves them to code (pull); Git-based prompt workflows are on the Team plan. The DeepEval library adds automatic prompt optimization (GEPA, MIPROv2, SIMBA, COPRO).",
+     "sources": [
+      "https://www.confident-ai.com/docs/llm-evaluation/prompt-management/version-prompts.md",
+      "https://deepeval.com/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "About 16 framework integrations: LangChain, LangGraph, LlamaIndex, OpenAI Agents, Claude Agent SDK, Pydantic AI, CrewAI, Vercel AI SDK, Google ADK, Strands, smolagents, Agno, Spring AI, LiveKit, Pipecat and Deep Agents. Plus OTel from any language.",
+     "sources": [
+      "https://www.confident-ai.com/docs/integrations.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Partial",
+     "note": "The paid Confident AI platform reports an alignment rate, a strict/lenient confusion matrix and Spearman correlation against human annotations; the open-source library does not.",
+     "sources": [
+      "https://www.confident-ai.com/docs/human-in-the-loop/eval-alignment.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://www.confident-ai.com/docs/human-in-the-loop/eval-alignment.md"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "DeepEval framework is Apache-2.0; the Confident AI platform (UI, annotation, alignment, hosted tracing) is a proprietary SaaS: Free, Starter $200/mo, Team $2,000/mo, Enterprise custom.",
+     "sources": [
+      "https://github.com/confident-ai/deepeval",
+      "https://www.confident-ai.com/pricing"
+     ],
+     "checked": "2026-12-14",
+     "short": "Apache-2.0 library; Confident AI platform proprietary"
+    },
+    "owner": {
+     "note": "Built and maintained by Confident AI (YC W25), still independent: no acquisition found in 2026. Very active: PyPI deepeval 4.3.7 uploaded 2026-12-01, last commit 2026-12-12.",
+     "sources": [
+      "https://github.com/confident-ai/deepeval",
+      "https://pypi.org/pypi/deepeval/json"
+     ],
+     "checked": "2026-12-14",
+     "short": "Confident AI, independent; active"
+    },
+    "self_host": {
+     "note": "The DeepEval library is a pip/npm package that runs locally and stores runs as JSON or SQLite under .deepeval/ (terminal 'deepeval inspect', no web UI). Self-hosting the Confident AI platform is Enterprise-only ('Dedicated On-Prem'), needs Kubernetes plus ClickHouse, Redis, PostgreSQL and object storage, and a license key.",
+     "sources": [
+      "https://deepeval.com/docs/evaluation-local-backend-storage",
+      "https://www.confident-ai.com/docs/self-hosting/architecture.md",
+      "https://www.confident-ai.com/pricing"
+     ],
+     "checked": "2026-12-14",
+     "short": "Library runs locally; platform self-hosting is Enterprise-only"
+    }
+   },
+   "stronger_at": [
+    "Metric breadth: 50+ ready-made metrics (RAG, agents, multi-turn, MCP, voice, multimodal), plus G-Eval, DAG and prompt optimizers that LightTrack does not have.",
+    "Community and maturity: about 20.2k GitHub stars (GitHub API, 2026-12-14), 11k+ commits and a pytest-native workflow that Python teams already know.",
+    "Its hosted platform measures judge alignment against human annotations (confusion matrix, Spearman) next to annotation queues, error analysis, dashboards and an official MCP server. That is a deeper UI than a small self-hosted tool, though it does not gate on alignment.",
+    "OTel-native ingest with about 16 framework integrations and Python and TypeScript SDKs."
+   ]
+  },
+  {
+   "id": "helicone",
+   "name": "Helicone",
+   "cells": {
+    "llm_judge": {
+     "status": "Partial",
+     "note": "Helicone says it is 'not an evaluation framework'. It does not run judges itself. It only stores integer or boolean scores that you compute elsewhere (your own judge, RAGAS, LangSmith) and post through the score API.",
+     "sources": [
+      "https://docs.helicone.ai/features/advanced-usage/scores.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Partial",
+     "note": "End-user thumbs up/down via a feedback API, plus scores added by hand on a request in the dashboard. No annotation queue or reviewer workflow is documented.",
+     "sources": [
+      "https://docs.helicone.ai/features/advanced-usage/feedback.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Partial",
+     "note": "Datasets built from logged requests can be exported (JSONL/CSV) for fine-tuning or evals. The side-by-side prompt Experiments feature was deprecated and scheduled for removal on 2025-09-01.",
+     "sources": [
+      "https://docs.helicone.ai/features/datasets.md",
+      "https://docs.helicone.ai/guides/cookbooks/experiments.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Not documented",
+     "note": "The GitHub Actions cookbook only proxies, logs and caches LLM calls made in CI. It has no pass/fail step on eval scores. Nothing else in the docs index covers this.",
+     "sources": [
+      "https://docs.helicone.ai/guides/cookbooks/github-actions.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "No statistical comparison of runs. The score-distribution API and dashboards show aggregates only. Checked the scores, experiments and docs index pages.",
+     "sources": [
+      "https://docs.helicone.ai/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "Logs traffic through its proxy or gateway, or async through the OpenLLMetry-based logger (Python and Node). Manual loggers exist for TypeScript, Python and Go. Supports sessions for agent traces. No raw OTLP endpoint is documented.",
+     "sources": [
+      "https://docs.helicone.ai/getting-started/integration-method/openllmetry.md",
+      "https://docs.helicone.ai/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "Calculates cost automatically from returned token usage against an open-source price table (the costs directory in the repo), which it says covers nearly all models.",
+     "sources": [
+      "https://docs.helicone.ai/references/how-we-calculate-cost.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Yes",
+     "note": "The AI Gateway routes to the cheapest provider, fails over on 429/5xx and similar errors, and takes ordered comma-separated fallback chains, provider locking and exclusion. Retries are opt-in.",
+     "sources": [
+      "https://docs.helicone.ai/gateway/provider-routing.md",
+      "https://docs.helicone.ai/gateway/concepts/error-handling.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Dashboard covers requests, segments, sessions, users, HQL, prompts, datasets, playground, rate limits and alerts.",
+     "sources": [
+      "https://www.helicone.ai/"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Yes",
+     "note": "Official @helicone/mcp server with two query tools (query_requests, query_sessions). Both appear read-only.",
+     "sources": [
+      "https://docs.helicone.ai/integrations/tools/mcp.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Versioned prompts with commit history, tags, per-environment deploys and rollback, a playground, and gateway-served prompts called by prompt_id (Chat Completions only).",
+     "sources": [
+      "https://docs.helicone.ai/features/advanced-usage/prompts/overview.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "README lists about 14 providers and about 14 frameworks (LangChain, LlamaIndex, LangGraph, Vercel AI, Semantic Kernel, CrewAI, Dify and others). The docs add the Claude Agent SDK, OpenAI Agents and LiteLLM.",
+     "sources": [
+      "https://github.com/Helicone/helicone",
+      "https://docs.helicone.ai/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Not documented",
+     "note": "No judge-vs-human agreement measure found (scores, feedback, datasets and experiments pages, docs index).",
+     "sources": [
+      "https://docs.helicone.ai/features/advanced-usage/scores.md",
+      "https://docs.helicone.ai/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://docs.helicone.ai/features/advanced-usage/scores.md",
+      "https://docs.helicone.ai/llms.txt"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "The whole repo is Apache-2.0. Paid hosted tiers add alerts, reports and HQL (Pro, $79/mo) and SOC-2/HIPAA (Team, $799/mo). SAML SSO and on-prem deployment are Enterprise.",
+     "sources": [
+      "https://github.com/Helicone/helicone",
+      "https://www.helicone.ai/pricing"
+     ],
+     "checked": "2026-12-14",
+     "short": "Apache-2.0"
+    },
+    "owner": {
+     "note": "Ownership changed twice in 2026. Mintlify acquired Helicone on 2026-03-03 and put it in maintenance mode (security fixes, bug fixes, new models; no new features). helicone.ai now says it is 'now part of Experiential Labs'; Dealroom (third-party) dates that deal to 2026-12-06. Commits continue (last 2026-12-11) but the last GitHub release was 2025-08-21.",
+     "sources": [
+      "https://www.mintlify.com/blog/mintlify-acquires-helicone",
+      "https://www.helicone.ai/",
+      "https://dealroom.co/news/179168-experiential-labs-acquires-llm-observability-startup-helicone/ (third-party, acquisition news only)"
+     ],
+     "checked": "2026-12-14",
+     "short": "Mintlify (Mar 2026, maintenance mode); site now says Experiential Labs"
+    },
+    "self_host": {
+     "note": "Docker Compose or Helm: Next.js web, Jawn API, PostgreSQL, ClickHouse and MinIO/S3, with an all-in-one image as well. The AI Gateway deploys separately next to Jawn. 'On-prem deployment' with support is listed under Enterprise.",
+     "sources": [
+      "https://docs.helicone.ai/getting-started/self-host/docker.md",
+      "https://docs.helicone.ai/getting-started/self-host/overview.md"
+     ],
+     "checked": "2026-12-14",
+     "short": "Postgres + ClickHouse + MinIO, or an all-in-one image"
+    }
+   },
+   "stronger_at": [
+    "Zero-code proxy onboarding (change the base URL) with automatic cost from an open-source price table, plus a polished request, session and user analytics UI with HQL.",
+    "Mature self-host story: Docker Compose, Helm or a single all-in-one image; about 6.3k GitHub stars (GitHub API, 2026-12-14).",
+    "Gateway with cheapest-provider routing and fallback chains, and prompt deploys through the gateway.",
+    "Caveat for the page: these strengths come with ownership risk. Helicone has been in maintenance mode since the Mintlify deal (2026-03) and moved to Experiential Labs (2026-12)."
+   ]
+  },
+  {
+   "id": "portkey",
+   "name": "Portkey",
+   "cells": {
+    "llm_judge": {
+     "status": "Partial",
+     "note": "No built-in rubric judge. A cookbook builds one from a stored prompt template and logs verdicts as feedback. The LLM-based PRO guardrails (moderation, language, PII, gibberish) take no custom rubric.",
+     "sources": [
+      "https://portkey.ai/docs/guides/prompts/llm-as-a-judge",
+      "https://portkey.ai/docs/product/guardrails/list-of-guardrail-checks.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "human_labels": {
+     "status": "Partial",
+     "note": "Feedback API: integer value -10 to 10 with a weight and metadata per trace, shown in logs and analytics. No annotation queue or labeling workflow.",
+     "sources": [
+      "https://portkey.ai/docs/product/observability/feedback.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "experiments": {
+     "status": "Partial",
+     "note": "The prompt playground compares models and prompt versions side by side for one set of variables, with latency and token counts. There are no dataset-level experiment runs; a cookbook shows batch evals through the batch API.",
+     "sources": [
+      "https://portkey.ai/docs/product/prompt-engineering-studio/prompt-playground.md",
+      "https://portkey.ai/docs/guides/use-cases/run-batch-evals"
+     ],
+     "checked": "2026-12-14"
+    },
+    "ci_gate": {
+     "status": "Not documented",
+     "note": "No eval-regression CI gate is documented. Checked the docs index (latest/docs.txt), the gateway README and the eval cookbooks.",
+     "sources": [
+      "https://portkey.ai/docs/_llms/latest/docs.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "significance": {
+     "status": "Not documented",
+     "note": "There is no run comparison with statistics. The playground shows per-run latency and tokens only. Checked the playground, feedback and docs index pages.",
+     "sources": [
+      "https://portkey.ai/docs/_llms/latest/docs.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "tracing": {
+     "status": "Yes",
+     "note": "Logs, traces and analytics from gateway traffic. OTLP HTTP ingest at api.portkey.ai/v1/otel, from any OTel language. Ships a Python SDK (portkey-ai), and integrates 11 tracing providers. OTel export is Enterprise.",
+     "sources": [
+      "https://portkey.ai/docs/product/observability/opentelemetry.md",
+      "https://portkey.ai/docs/_llms/latest/integrations.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "cost": {
+     "status": "Yes",
+     "note": "Cost management backed by the open-source Portkey Models price DB (2,300+ LLMs). Supports budget limits, pricing adjustments and model overrides.",
+     "sources": [
+      "https://portkey.ai/docs/_llms/latest/docs.txt",
+      "https://portkey.ai/docs/product/open-source.md"
+     ],
+     "checked": "2026-12-14"
+    },
+    "gateway": {
+     "status": "Yes",
+     "note": "This is the core product: fallbacks, retries, load balancing, conditional routing, circuit breaker, caching and guardrails across 1,600+ models. Also includes an MCP Gateway.",
+     "sources": [
+      "https://github.com/Portkey-AI/gateway"
+     ],
+     "checked": "2026-12-14"
+    },
+    "web_ui": {
+     "status": "Yes",
+     "note": "Hosted dashboard covers logs, traces, analytics, prompts, guardrails, configs and budgets. The OSS gateway has only a local console at /public/.",
+     "sources": [
+      "https://github.com/Portkey-AI/gateway",
+      "https://portkey.ai/docs/_llms/latest/docs.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "mcp": {
+     "status": "Partial",
+     "note": "The MCP Gateway proxies third-party MCP servers with auth, RBAC and logging. No official MCP server exposes Portkey's own logs or prompts to agents; the admin MCP servers found are community projects.",
+     "sources": [
+      "https://portkey.ai/docs/product/mcp"
+     ],
+     "checked": "2026-12-14"
+    },
+    "prompt_mgmt": {
+     "status": "Yes",
+     "note": "Prompt Engineering Studio has a library, versioning with labels, a playground, a Prompt API and prompt observability. The Developer tier is capped at 3 templates; the README marks it hosted or enterprise only.",
+     "sources": [
+      "https://portkey.ai/docs/product/prompt-engineering-studio/prompt-playground.md",
+      "https://github.com/Portkey-AI/gateway"
+     ],
+     "checked": "2026-12-14"
+    },
+    "integrations": {
+     "status": "Yes",
+     "note": "Broad: 17 agent frameworks (OpenAI Agents SDK, Claude Agent SDK, LangChain/LangGraph, LlamaIndex, CrewAI, Autogen, Pydantic AI, Mastra, Strands and more), 11 tracing providers, 5 MCP clients, 45+ LLM providers.",
+     "sources": [
+      "https://portkey.ai/docs/_llms/latest/integrations.txt"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_measured": {
+     "status": "Not documented",
+     "note": "The LLM-as-a-judge cookbook suggests comparing against 20-30 expert-rated cases by hand; no built-in agreement metric.",
+     "sources": [
+      "https://portkey.ai/docs/guides/prompts/llm-as-a-judge"
+     ],
+     "checked": "2026-12-14"
+    },
+    "judge_acts": {
+     "status": "Not documented",
+     "note": "Nothing documented blocks, gates or flags results from a judge that disagrees with people; deciding what to do with the measurement is left to the user.",
+     "sources": [
+      "https://portkey.ai/docs/guides/prompts/llm-as-a-judge"
+     ],
+     "checked": "2026-12-14"
+    }
+   },
+   "ownership": {
+    "license": {
+     "note": "The gateway core is MIT, and the model price DB (Portkey-AI/models) is also open. Hosted or Enterprise only: prompt management, full observability, semantic caching, PRO (LLM-based) guardrails, RBAC, PII redaction, hybrid deployment. The README says a 2.0 pre-release will merge the enterprise gateway into open source.",
+     "sources": [
+      "https://github.com/Portkey-AI/gateway",
+      "https://portkey.ai/docs/product/product-feature-comparison.md"
+     ],
+     "checked": "2026-12-14",
+     "short": "MIT gateway; platform features hosted or Enterprise"
+    },
+    "owner": {
+     "note": "Palo Alto Networks closed its acquisition on 2026-05-29. Portkey is now the 'Prisma AIRS AI Gateway', and portkey.ai/pricing redirects to a Palo Alto contact form. OSS activity has slowed: last release v1.15.2 (2026-01-12), last main commit 2026-05-25, newest 2.0.0-branch commits seen 2026-03.",
+     "sources": [
+      "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-completes-acquisition-of-portkey-to-secure-ai-agents",
+      "https://github.com/Portkey-AI/gateway"
+     ],
+     "checked": "2026-12-14",
+     "short": "Palo Alto Networks (May 2026); open-source releases slowed"
+    },
+    "self_host": {
+     "note": "The OSS gateway is one Node service (npx, Docker, Cloudflare Workers) with a local console. The full product self-hosts only as an Enterprise hybrid: gateway, Redis and S3/MongoDB log store in your VPC, with the control plane and dashboard hosted by Portkey. Air-gapped is no longer offered to new deployments.",
+     "sources": [
+      "https://portkey.ai/docs/self-hosting/hybrid-deployments/architecture.md",
+      "https://github.com/Portkey-AI/gateway"
+     ],
+     "checked": "2026-12-14",
+     "short": "Gateway is one Node service; full product is an Enterprise hybrid"
+    }
+   },
+   "stronger_at": [
+    "Production gateway depth: fallbacks, load balancing, conditional routing, circuit breakers, semantic caching, 50+ guardrails and an MCP gateway across 1,600+ models.",
+    "Enterprise backing and compliance: owned by Palo Alto Networks since 2026-05-29 (Prisma AIRS), with SOC2/ISO/HIPAA/GDPR and hybrid VPC deployment.",
+    "Ecosystem: about 13.5k GitHub stars on the gateway (GitHub API, 2026-12-14), an open price DB of 2,300+ models, and 17 documented agent-framework integrations.",
+    "Caveat for the page: Portkey is a gateway rather than an eval tool. Its OSS releases have stalled since 2026-01 and its pricing now routes to a Palo Alto sales form."
+   ]
+  }
+ ]
+}

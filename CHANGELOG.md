@@ -28,6 +28,15 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
+  Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
+  every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
+  where each tool is stronger. Generated from `docs/compare/matrix.json` by
+  `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
+  path disappears, an outside claim loses its date, or a cell says a bare "No".
+
 ## [0.0.9] — 2026-12-14
 
 The viewer release: a read-only web viewer served by `lighttrack-api` at `/ui/` (overview, runs,

@@ -28,6 +28,9 @@ add `uses: xkazm04/lighttrack@<tag>`, and a PR that makes your LLM feature worse
 with a paired per-case test and a sticky comment ([CI gate](docs/CI_GATE.md),
 [example](examples/eval-gate/)). No LightTrack server needed: the Action boots a throwaway one.
 
+**How it compares** with Langfuse, Promptfoo, Phoenix, Opik, DeepEval, Helicone and Portkey, cell by
+cell with sources, including where they are stronger: [docs/compare](docs/compare/README.md).
+
 Why it exists: in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
 dual MIT/Apache, runs as one container on **SQLite, Postgres or Firestore**, gives you raw SQL over
 every row, and keeps its judge honest — a regression verdict from a judge that has not earned trust

@@ -219,7 +219,8 @@ public Lab run on released bytes.
 - [x] GitHub Action eval gate with PR scorecard (`action.yml`, `bench --spec`, committed baselines) - usable from the next release tag
 - [x] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card - `/ui/` and `lt ui`,
       docs/VIEWER.md, D29 (2026-12-14)
-- [ ] Comparison pages (`docs/compare/`) + README GIF
+- [x] Comparison page (`docs/compare/`), 2026-12-14: one cited matrix against seven tools, held by a build guard
+- [ ] README first screen + viewer GIF
 - [x] Runner: store candidate text with each score (`detail.candidate`, capped at 8192 chars;
       `--no-store-answers` opts out) (2026-12-14)
 - [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
