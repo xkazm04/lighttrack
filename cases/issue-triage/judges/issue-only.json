@@ -1,0 +1,11 @@
+{
+  "name": "k8s-triage-judge-issue-only",
+  "threshold": 0.5,
+  "dimensions": [
+    {
+      "key": "triage_correct",
+      "weight": 2.0,
+      "description": "Would a kubernetes maintainer accept this triage? Judge the predicted `kind` AND `sig` for this issue. 1.0 = both are the right labels for this issue; 0.0 = either is wrong or the reason does not support it."
+    }
+  ]
+}

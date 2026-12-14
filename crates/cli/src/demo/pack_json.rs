@@ -79,7 +79,9 @@ fn parse_item(v: &Value) -> Result<Item> {
     })
 }
 
-pub(super) fn parse_recording(v: &Value) -> Result<Recording> {
+/// `v2`: rows may carry `verdicts` (schema `lighttrack-case-recording/2`); a /1 row is read exactly as
+/// before.
+pub(super) fn parse_recording(v: &Value, v2: bool) -> Result<Recording> {
     let targets = v
         .get("targets")
         .and_then(Value::as_array)
@@ -100,7 +102,7 @@ pub(super) fn parse_recording(v: &Value) -> Result<Recording> {
         .ok_or_else(|| anyhow!("missing `results`"))?
         .iter()
         .enumerate()
-        .map(|(i, r)| parse_row(r).with_context(|| format!("results[{i}]")))
+        .map(|(i, r)| parse_row(r, v2).with_context(|| format!("results[{i}]")))
         .collect::<Result<Vec<_>>>()?;
     Ok(Recording {
         recorded_at: text(v, "recorded_at")?,
@@ -120,11 +122,37 @@ pub(super) fn parse_recording(v: &Value) -> Result<Recording> {
     })
 }
 
-fn parse_row(v: &Value) -> Result<Row> {
+fn parse_row(v: &Value, v2: bool) -> Result<Row> {
     let verdict = v
         .get("verdict")
         .ok_or_else(|| anyhow!("missing `verdict`"))?;
-    let dimensions = verdict
+    let verdicts = match v.get("verdicts").filter(|_| v2) {
+        None => Vec::new(),
+        Some(m) => m
+            .as_object()
+            .ok_or_else(|| anyhow!("`verdicts` is not an object"))?
+            .iter()
+            .map(|(k, x)| {
+                parse_verdict(x)
+                    .map(|vd| (k.clone(), vd))
+                    .with_context(|| format!("verdicts.{k}"))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    };
+    Ok(Row {
+        item: id_of(v, "item")?,
+        target: text(v, "target")?,
+        output: text(v, "output")?,
+        latency_ms: v.get("latency_ms").and_then(Value::as_u64),
+        usage: v.get("usage").filter(|u| u.is_object()).cloned(),
+        cost_usd: v.get("cost_usd").and_then(Value::as_f64),
+        verdict: parse_verdict(verdict).context("verdict")?,
+        verdicts,
+    })
+}
+
+fn parse_verdict(v: &Value) -> Result<Verdict> {
+    let dimensions = v
         .get("dimensions")
         .and_then(Value::as_object)
         .map(|m| {
@@ -133,24 +161,13 @@ fn parse_row(v: &Value) -> Result<Row> {
                 .collect()
         })
         .unwrap_or_default();
-    Ok(Row {
-        item: id_of(v, "item")?,
-        target: text(v, "target")?,
-        output: text(v, "output")?,
-        latency_ms: v.get("latency_ms").and_then(Value::as_u64),
-        usage: v.get("usage").filter(|u| u.is_object()).cloned(),
-        cost_usd: v.get("cost_usd").and_then(Value::as_f64),
-        verdict: Verdict {
-            overall: verdict
-                .get("overall")
-                .and_then(Value::as_f64)
-                .ok_or_else(|| anyhow!("missing `verdict.overall`"))?,
-            pass: verdict
-                .get("pass")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            dimensions,
-            judge_cost_usd: verdict.get("judge_cost_usd").and_then(Value::as_f64),
-        },
+    Ok(Verdict {
+        overall: v
+            .get("overall")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| anyhow!("missing `overall`"))?,
+        pass: v.get("pass").and_then(Value::as_bool).unwrap_or(false),
+        dimensions,
+        judge_cost_usd: v.get("judge_cost_usd").and_then(Value::as_f64),
     })
 }

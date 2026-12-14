@@ -9,8 +9,10 @@ use serde_json::{json, Value};
 use super::aggregate::{TargetAgg, TRIAGE_DIM};
 use super::api::{reason, Api};
 use super::bodies::{self, BENCHMARK_NAME};
+use super::bodies_judge;
 use super::derive::Cell;
 use super::pack::Pack;
+use super::pack_judges::Judge;
 use crate::query::Query;
 
 /// Both sides of the calibration are 0/1 (a label is 0 or 1, the recorded dimension a judge score),
@@ -25,6 +27,8 @@ pub(crate) struct Counts {
     pub(crate) labels: usize,
     pub(crate) runs_new: usize,
     pub(crate) runs_kept: usize,
+    /// Verdicts by the recording's non-primary judges.
+    pub(crate) judge_scores: usize,
 }
 
 /// Create the project, or reuse it on 409. Returns whether it was created.
@@ -93,6 +97,26 @@ pub(crate) fn seed_cells(
         counts.labels += 1;
     }
     Ok(())
+}
+
+/// A non-primary judge: its rubric (context inlined; keyed by name, so a re-run reuses it) and its
+/// recorded verdict on every cell it has one for. Returns the rubric id its calibration is keyed by.
+pub(crate) fn seed_judge(
+    api: &Api,
+    project: &str,
+    pack: &Pack,
+    judge: &Judge,
+    cells: &[Cell],
+    counts: &mut Counts,
+) -> Result<String> {
+    let rubric_id = ensure_rubric(api, project, &judge.rubric)?;
+    for c in cells {
+        if let Some(body) = bodies_judge::score(project, pack, judge, c, &rubric_id) {
+            api.post("/v1/scores", &body)?;
+            counts.judge_scores += 1;
+        }
+    }
+    Ok(rubric_id)
 }
 
 /// The server pairs the stored verdicts with the stored labels and measures κ itself, so the record
