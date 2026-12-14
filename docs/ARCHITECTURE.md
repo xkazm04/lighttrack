@@ -5,8 +5,9 @@
 Gemini / Anthropic; open, queryable data; per-project cost/limit tracking; LLM-as-judge scoring &
 benchmarking; near-zero infra cost on GCP free tier; MCP access for Claude Code.
 
-**Non-goals (for now):** multi-org SaaS, fine-grained RBAC, a bespoke web UI (use Looker Studio),
-tracking LightTrack's own internal calls.
+**Non-goals (for now):** multi-org SaaS, fine-grained RBAC, a web UI that writes (the API serves a
+read-only viewer at `/ui/`, see [VIEWER.md](VIEWER.md) and D29; dashboards over the store stay with
+Grafana / Looker Studio), tracking LightTrack's own internal calls.
 
 ## 2. Data flow
 ```

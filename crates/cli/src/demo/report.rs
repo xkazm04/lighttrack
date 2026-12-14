@@ -170,8 +170,10 @@ pub(crate) fn next_steps(
     rubric_id: &str,
     bench_id: &str,
 ) -> String {
+    let viewer = crate::ui::viewer_url(base);
     format!(
         "Next:\n  \
+         View it: {viewer}\n  \
          see it     lt --base {base} judges trust {judge} --project {project} --rubric-id {rubric_id} --dimension {TRIAGE_DIM}\n             \
          lt --base {base} events --project {project}   |   MCP (lt-mcp): get_judge_trust, get_benchmark_runs\n  \
          re-judge   lt-runner --base {base} bench --benchmark {bench_id}\n             \
@@ -216,6 +218,15 @@ mod tests {
         assert!(m.contains("0.0010 (+1 unpriced)"), "{m}");
         let widths: Vec<usize> = m.lines().take(2).map(|l| l.chars().count()).collect();
         assert_eq!(widths[0], widths[1], "header and rule align:\n{m}");
+    }
+
+    #[test]
+    fn next_opens_with_the_viewer_url() {
+        let n = next_steps("http://127.0.0.1:8787/", "demo-triage", "j", "r1", "b1");
+        let mut lines = n.lines();
+        assert_eq!(lines.next(), Some("Next:"));
+        assert_eq!(lines.next(), Some("  View it: http://127.0.0.1:8787/ui/"));
+        assert!(n.contains("re-judge   lt-runner"), "{n}");
     }
 
     #[test]

@@ -12,13 +12,16 @@ your app's LLM calls with an LLM-as-judge, gate releases in CI on a real confide
 curl -fsSL https://raw.githubusercontent.com/xkazm04/lighttrack/main/deploy/install.sh | sh   # or install.ps1 on Windows
 lighttrack-api &          # SQLite in ./data, dev mode, http://127.0.0.1:8787
 lt demo                   # a real judged model matrix + Judge Card, in seconds, no API key
+lt ui                     # open the read-only web viewer at http://127.0.0.1:8787/ui/
 ```
 
-`lt demo` replays [Lab #1](docs/LAB.md): six models triaging real
+`lt demo` replays [Lab #1](docs/LAB.md): four model configurations triaging 36 real
 [kubernetes](https://github.com/kubernetes/kubernetes) issues, judged by an LLM, with the kubernetes
 maintainers' own labels as the human ground truth. It prints the model matrix and a **Judge Card**:
 the judge's Cohen's κ against those maintainers, computed by your server from the stored verdicts and
-labels. Then `lt init` wires a project into your app's directory and `lt doctor` checks every link.
+labels. `lt ui` opens the same run in the [web viewer](docs/VIEWER.md), where each case shows what
+the judge said and why. Then `lt init` wires a project into your app's directory and `lt doctor`
+checks every link.
 
 **Gate your pull requests** with the GitHub Action: commit a YAML spec and a per-case baseline,
 add `uses: xkazm04/lighttrack@<tag>`, and a PR that makes your LLM feature worse fails its check
@@ -45,7 +48,8 @@ exits `4 unverified`, not `3 regressed` ([CI gate](docs/CI_GATE.md), [calibratio
   scorecards (aggregate quality/cost/latency per model × task type — no prompts, no ids, no customer
   data) to a shared hub, and read back a leaderboard built from other operators' *real* tasks.
 - **Notify** on limit breaches and score regressions.
-- **Visualize** with a provisioned **Grafana** dashboard over the Postgres store.
+- **Visualize** in the built-in read-only **[web viewer](docs/VIEWER.md)** at `/ui/` (runs,
+  run-to-run diff, Judge Card), and with a provisioned **Grafana** dashboard over the Postgres store.
 - **Query from agents** via a built-in **MCP server** — rendered tables + slash-command workflows in
   Claude Code (or any MCP client).
 

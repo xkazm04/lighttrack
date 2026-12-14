@@ -5,6 +5,7 @@
 //!   --key   LIGHTTRACK_KEY  (admin key for management, or a project key for scoped reads)
 //!
 //! Examples:
+//!   lt ui   |   lt ui --no-open   (the read-only web viewer at <base>/ui/)
 //!   lt health   |   lt capabilities   |   lt storage status   |   lt ingest status
 //!   lt projects create --name billing-demo --id billing-demo
 //!   lt projects update <id> --disable   |   lt projects redaction <id> --since 30d
@@ -62,6 +63,7 @@ mod relay;
 mod revenue;
 mod rubrics;
 mod schedules;
+mod ui;
 mod usage;
 mod use_cases;
 
@@ -76,6 +78,7 @@ fn main() -> Result<()> {
         Cmd::Init(args) => init::run(&cli, args),
         Cmd::Demo(args) => demo::run(&cli, args),
         Cmd::Doctor(args) => doctor::run(&cli, args),
+        Cmd::Ui(args) => ui::run(&cli, args),
         Cmd::Health => platform::health(&cli),
         Cmd::Openapi => platform::openapi(&cli),
         Cmd::Capabilities => platform::capabilities(&cli),

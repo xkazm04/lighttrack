@@ -217,10 +217,13 @@ public Lab run on released bytes.
 - [ ] Publish everywhere: PyPI / npm / crates.io SDKs, Homebrew / Scoop binaries
 - [x] Rename `actions/` (the relay prompt library) to `relay-actions/`, with a fallback for existing devices
 - [x] GitHub Action eval gate with PR scorecard (`action.yml`, `bench --spec`, committed baselines) - usable from the next release tag
-- [ ] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card
+- [x] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card - `/ui/` and `lt ui`,
+      docs/VIEWER.md, D29 (2026-12-14)
 - [ ] Comparison pages (`docs/compare/`) + README GIF
-- [ ] Runner: store candidate text with each score; latch a seat refusal; cost guard that knows seat
-      calls from paid ones (all three found by Lab #1)
+- [x] Runner: store candidate text with each score (`detail.candidate`, capped at 8192 chars;
+      `--no-store-answers` opts out) (2026-12-14)
+- [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
+      Lab #1)
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
 ## Parallelism & scale targets

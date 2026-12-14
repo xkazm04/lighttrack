@@ -12,6 +12,10 @@ metrics/limits.
 Use **Looker Studio** (free) over BigQuery rather than building a web UI. *Implication:* keep the cloud
 store query-friendly (flat, well-typed `events`); no frontend crate for now.
 
+**SUPERSEDED by D29 (2026-12-14)** for the "no web UI" half: the API now serves a read-only viewer
+at `/ui/`. Looker Studio and the provisioned Grafana dashboard remain options for SQL-level
+dashboards; the store stays query-friendly for the same reason as before.
+
 ## D3 — Run local first, e2-micro later (2026-05-31)
 Phase A runs on this Windows box; Phase B moves `api`→Cloud Run, `runner`→e2-micro. *Implication:* a `Store`
 trait with **SQLite (local)** and **BigQuery+Firestore (cloud)** backends, schemas kept in lockstep.
@@ -785,3 +789,25 @@ unpriced model reports no cost) is counted and named as unchecked rather than ad
 gate that silently stopped gating is worth more to know about than one that passed. And a
 non-positive ceiling is a **400 at write time**, not a target that goes red forever: it fails every
 case by construction, so it is a typo, and this benchmark may be what gates a deploy.
+
+## D29 — A read-only viewer in the API, server-rendered, no Node toolchain (2026-12-14)
+Supersedes **D2**'s "rather than building a web UI". D2 was right for a dashboard: spend and volume
+over time are a SQL question, and Looker Studio or Grafana answer it without us. It was wrong for the
+moment this product is for: a judge scored a case, and the operator asks *why did it score that*. The
+answer is one case's input, the candidate's answer, the rubric's dimensions, the judge's reasons and
+whether that judge has earned trust, side by side; a chart over a table does not show it, and
+`lt`/MCP show it one JSON object at a time. *Decision:* `lighttrack-api` serves a **read-only viewer
+at `/ui/`**: server-rendered HTML (maud) with **vendored htmx** (2.0.11, 0BSD, compiled into the
+binary) swapping fragments in place. Pages: overview (the benchmark matrix with the Judge Card), runs,
+run-to-run diff, Judge page. No Node toolchain, no client build, no new crate; one binary still
+serves everything. *How it was chosen:* a three-way bake-off built the same overview three ways
+(plain JS over the JSON API, Rust SSR, a Svelte SPA) and compared them on UI quality and on project
+cost: a JS build and its dependency tree in a Rust-only workspace, a second rendering of the same
+data to keep in step with the first, and the security surface a client-side app adds. The operator
+picked the Rust SSR build. *Three consequences, each deliberate.* The viewer **reads
+through the `/v1` handlers** with the browser's headers, so it can never see more than `curl` with
+the same key: auth, key scopes and tenancy stay the API's, and the viewer owns no access rule of its
+own. It is **read-only**: no page writes, so no CSRF surface and no write path to gate. And a key in
+enforced mode is **typed into the page and kept in `sessionStorage`** for that tab, sent as
+`Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
+and the security headers: [VIEWER.md](VIEWER.md).

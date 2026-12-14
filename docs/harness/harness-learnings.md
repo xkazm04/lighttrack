@@ -4,7 +4,8 @@
 - **2026-07-16** — Rust workspace, 14 crates under `crates/` + a Rust client SDK under `clients/rust/`.
   Three store backends behind one `Store` trait (`crates/store/src/lib.rs`): SQLite (dev/self-host, single
   global `Mutex<Connection>`), Postgres, Firestore (billed per doc read, reached over REST). Renders to
-  **markdown** (`crates/render/`), no web UI. Gate = `cargo check --workspace --all-targets` + `cargo test
+  **markdown** (`crates/render/`), no web UI (true on this date; a read-only viewer at `/ui/` landed
+  2026-12-14, D29). Gate = `cargo check --workspace --all-targets` + `cargo test
   --workspace` (222+ tests, 0 failed at baseline).
 - **2026-07-16** — Two crates are separate binaries with their own reactive loops: `crates/responder`
   (`lt-responder`, an axum service that runs Claude Code read-only against a mapped repo on an alert webhook)

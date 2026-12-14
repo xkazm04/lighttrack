@@ -28,6 +28,32 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Read-only web viewer** at `/ui/`, served by `lighttrack-api` itself (server-rendered with maud
+  and vendored htmx; no Node toolchain): an overview (benchmark matrix and Judge Card), the runs
+  list (`/ui/runs`), a run-to-run diff (`/ui/diff?a=&b=`) with the CI gate's paired per-case test,
+  a Judge page (`/ui/judge`), and live refresh while a run is in progress. Every page reads through
+  the `/v1` handlers with the browser's key, so it sees what `curl` with that key would; in enforced
+  mode the key is typed into the page and kept in the tab's `sessionStorage`, never in a URL or a
+  cookie. See [docs/VIEWER.md](docs/VIEWER.md).
+- **`lt ui [--no-open]`**: checks the API's `/health`, prints `<base>/ui/` and opens it in the
+  default browser (no shell involved; `http`/`https` only). An unreachable API prints how to start
+  it and exits 1.
+- **Answers stored on scores**: `lt-runner bench` stores each candidate's answer on its score as
+  `detail.candidate = {"text": "...", "truncated": true}` (capped at 8192 characters; `truncated`
+  omitted when false; the key is absent when no answer was stored). `--no-store-answers` turns it
+  off.
+- `lt demo`'s "Next:" block now starts with `View it: <base>/ui/`.
+
+### Changed
+
+- **D2 superseded by D29**: LightTrack now ships a read-only web UI instead of deferring every view to
+  Looker Studio / Grafana ([DECISIONS](docs/DECISIONS.md)).
+- The paired significance test behind the CI gate moved to `lighttrack-core::stats`
+  (`paired_compare`), so the gate and the viewer's diff page compute the same verdict. Gate behaviour
+  is unchanged.
+
 ## [0.0.8] — 2026-12-13
 
 The first-run and CI release: `lt demo` / `lt init` / `lt doctor`, a zero-config loopback boot, the
