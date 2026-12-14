@@ -40,6 +40,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   exchange, not its average, so one failing turn fails the dimension. One sentence on that
   dimension's prompt bullet; schema and aggregation unchanged. See `docs/BENCHMARK_FRAMEWORK.md` §3g.
 
+### Fixed
+
+- `lt-runner score-traces` treated a trace as already scored when a verdict carried the same rubric
+  **name**, so a new rubric version (`POST /v1/rubrics/:id/versions`, same name, new id) judged
+  nothing on traces the old version had scored. It now matches on the verdict's `rubric_id`. A
+  verdict that cites no id still covers by name.
+
 ## [0.0.9] — 2026-12-14
 
 The viewer release: a read-only web viewer served by `lighttrack-api` at `/ui/` (overview, runs,
