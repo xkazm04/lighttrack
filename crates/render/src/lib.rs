@@ -18,6 +18,7 @@ mod benchmarks;
 mod capabilities;
 mod collective;
 mod compare;
+mod corrected;
 mod costs;
 mod datasets;
 mod effort_curve;
@@ -68,6 +69,7 @@ const RENDERERS: &[Renderer] = &[
     ("get_benchmark", benchmarks::detail),
     ("get_benchmark_runs", benchmarks::runs),
     ("check_benchmark_gate", benchmarks::gate),
+    ("get_benchmark_corrected", corrected::report),
     ("list_jobs", jobs::list),
     ("list_schedules", schedules::list),
     ("get_job", jobs::detail),

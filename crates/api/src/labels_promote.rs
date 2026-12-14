@@ -113,6 +113,7 @@ pub(crate) async fn item_from_label(
         dimensions: label.dimensions.clone(),
         labeler: label.labeler.clone(),
         note: label.note.clone(),
+        session_id: None,
         created_at: Utc::now(),
     };
     let store = st.store.clone();

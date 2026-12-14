@@ -4,7 +4,9 @@
 //! "Comparable" is deliberately strict. A paired test over case sets that aren't the same cases is
 //! worse than no paired test at all — it would silently attribute a dataset change to the model —
 //! so a candidate run must match on mode, target and (when both recorded it, which is every run
-//! since candidate generation was pinned) dataset version.
+//! since candidate generation was pinned) dataset version. It must also have been measured by the
+//! same **instrument** — judge and rubric — for the same reason: a baseline another judge scored
+//! differs from this run by the judge as well as by the candidate ([`instrument`]).
 //!
 //! What it must *not* do is decide "the same cases" by counting them. That is what it used to do
 //! (`s.len() == n_cases`), and a compare run's per-case vector is compacted past errored cells, so a
@@ -13,10 +15,18 @@
 //! `case_reports.push(json!({ "case": i + 1, … }))` — and read back discarded. It is now read, and
 //! the alignment is done on it by [`crate::stats::paired_deltas_by_case`].
 
+mod instrument;
+
 use lighttrack_core::BenchmarkRun;
 use serde_json::Value;
 
 use crate::stats::CaseScore;
+
+pub(crate) use instrument::Instrument;
+
+/// The caveat a verdict carries when the newest otherwise-comparable run was passed over because
+/// another judge or rubric scored it. The identifier is stable; the sentence after it is prose.
+pub(crate) const BASELINE_INSTRUMENT_CHANGED: &str = "baseline_instrument_changed";
 
 /// A previous run's per-case scores, with what the reader needs to know about how complete they are.
 pub(crate) struct PreviousRun {
@@ -27,6 +37,17 @@ pub(crate) struct PreviousRun {
     /// a valid paired test, but a systematic subset rather than a random one. That is more useful
     /// than nothing **provided it is said out loud**, which is what this flag is for.
     pub(crate) preview_limited: bool,
+}
+
+/// What this run is, for the purpose of finding its baseline.
+pub(crate) struct Comparable<'a> {
+    pub(crate) target: &'a str,
+    /// This run's own per-case scores.
+    pub(crate) current: &'a [CaseScore],
+    /// Its dataset version, when known.
+    pub(crate) dsv: Option<u64>,
+    /// The judge and rubric scoring it.
+    pub(crate) instrument: &'a Instrument,
 }
 
 /// The per-case scores a compare-mode run report recorded, each carrying the case it measured.
@@ -75,16 +96,40 @@ fn preview_limited(report: &Value) -> bool {
 ///
 /// A run still in flight (`finished_at = None`) is skipped: an unfinished run's report is not a
 /// baseline.
-pub(crate) fn previous_case_scores(
-    runs: &[BenchmarkRun],
-    target: &str,
-    current: &[CaseScore],
-    dsv: Option<u64>,
-) -> Option<PreviousRun> {
-    previous_run(runs, target, current, dsv).map(|(r, scores)| PreviousRun {
+pub(crate) fn previous_case_scores(runs: &[BenchmarkRun], c: &Comparable) -> Option<PreviousRun> {
+    previous_run(runs, c).map(|(r, scores)| PreviousRun {
         scores,
         preview_limited: preview_limited(&r.report),
     })
+}
+
+/// The [`BASELINE_INSTRUMENT_CHANGED`] caveat, when it applies: a run that would have been this
+/// run's baseline on mode, target, dataset version and shared cases, and is newer than the one
+/// actually chosen (or than nothing), was skipped because a different judge or rubric scored it.
+/// Without this the verdict would say "no comparable previous run" about a run the operator can see.
+pub(crate) fn instrument_caveat(runs: &[BenchmarkRun], c: &Comparable) -> Option<String> {
+    let lenient = Comparable {
+        instrument: &Instrument::default(),
+        ..*c
+    };
+    let (newest, _) = previous_run(runs, &lenient)?;
+    let chosen = previous_run(runs, c).map(|(r, _)| r.id.as_str());
+    if chosen == Some(newest.id.as_str()) {
+        return None;
+    }
+    Some(format!(
+        "{BASELINE_INSTRUMENT_CHANGED}: the most recent run of this target ({}) was scored by {}, \
+         and this run by {}. A run measured by another instrument is not a baseline, so it was \
+         not paired{}",
+        newest.id,
+        Instrument::of_report(&newest.report).describe(),
+        c.instrument.describe(),
+        if chosen.is_some() {
+            "; an older run by the same instrument was used instead"
+        } else {
+            ""
+        }
+    ))
 }
 
 /// The run [`previous_case_scores`] pairs against, with its per-case scores — the one selection
@@ -92,11 +137,10 @@ pub(crate) fn previous_case_scores(
 /// the same run the paired test used rather than re-deciding which one that was.
 pub(crate) fn previous_run<'a>(
     runs: &'a [BenchmarkRun],
-    target: &str,
-    current: &[CaseScore],
-    dsv: Option<u64>,
+    c: &Comparable,
 ) -> Option<(&'a BenchmarkRun, Vec<CaseScore>)> {
-    let mine: std::collections::BTreeSet<u32> = current.iter().map(|c| c.case).collect();
+    let (target, dsv) = (c.target, c.dsv);
+    let mine: std::collections::BTreeSet<u32> = c.current.iter().map(|c| c.case).collect();
     let mut candidates: Vec<&BenchmarkRun> = runs
         .iter()
         .filter(|r| {
@@ -109,6 +153,8 @@ pub(crate) fn previous_run<'a>(
                     (Some(a), Some(b)) => a == b,
                     _ => true,
                 }
+                // Same leniency for the instrument: only a recorded mismatch refuses.
+                && c.instrument.comparable_with(&Instrument::of_report(&r.report))
         })
         .collect();
     candidates.sort_by_key(|r| r.finished_at);
@@ -169,6 +215,112 @@ mod tests {
 
     fn cs(pairs: &[(u32, f64)]) -> Vec<CaseScore> {
         pairs.iter().map(|&(c, s)| CaseScore::new(c, s)).collect()
+    }
+
+    /// The old four-argument call, for the tests that are not about the instrument: this run
+    /// recorded none, so every prior run is comparable on that axis.
+    fn previous_case_scores(
+        runs: &[BenchmarkRun],
+        target: &str,
+        current: &[CaseScore],
+        dsv: Option<u64>,
+    ) -> Option<PreviousRun> {
+        super::previous_case_scores(
+            runs,
+            &Comparable {
+                target,
+                current,
+                dsv,
+                instrument: &Instrument::default(),
+            },
+        )
+    }
+
+    fn judged_by(mut report: Value, judge: Option<&str>, rubric: Option<&str>) -> Value {
+        if let Some(j) = judge {
+            report["judge"] = json!(j);
+        }
+        if let Some(r) = rubric {
+            report["rubric_id"] = json!(r);
+        }
+        report
+    }
+
+    /// A baseline scored by another judge, or under another rubric, is not a baseline; a legacy
+    /// run that recorded no judge still is.
+    #[test]
+    fn a_run_judged_by_another_instrument_is_not_chosen() {
+        let mine = cs(&[(1, 0.0), (2, 0.0)]);
+        let me = Instrument::new("haiku", Some("r1"));
+        let c = Comparable {
+            target: "gpt",
+            current: &mine,
+            dsv: Some(3),
+            instrument: &me,
+        };
+        let report = |s: &[f64]| compare_report("gpt", &whole(s), Some(3));
+        let other_judge = run(
+            judged_by(report(&[0.9, 0.9]), Some("anthropic/opus"), Some("r1")),
+            50,
+        );
+        let other_rubric = run(
+            judged_by(report(&[0.8, 0.8]), Some("anthropic/haiku"), Some("r2")),
+            40,
+        );
+        let same = run(
+            judged_by(report(&[0.5, 0.6]), Some("anthropic/haiku"), Some("r1")),
+            30,
+        );
+        let legacy = run(report(&[0.4, 0.4]), 20);
+
+        let only_other = [other_judge.clone(), other_rubric.clone()];
+        assert!(super::previous_case_scores(&only_other, &c).is_none());
+        let caveat = instrument_caveat(&only_other, &c).expect("a baseline was skipped");
+        assert!(
+            caveat.starts_with("baseline_instrument_changed: "),
+            "{caveat}"
+        );
+        assert!(caveat.contains("anthropic/opus") && caveat.contains("anthropic/haiku"));
+
+        // The same instrument wins over newer runs by other instruments, and the caveat says an
+        // older run was used.
+        let all = [other_judge, other_rubric, same.clone(), legacy.clone()];
+        assert_eq!(
+            super::previous_case_scores(&all, &c).map(|p| p.scores),
+            Some(cs(&[(1, 0.5), (2, 0.6)]))
+        );
+        assert!(instrument_caveat(&all, &c)
+            .expect("skipped")
+            .contains("an older run by the same instrument was used instead"));
+
+        // A legacy run recorded no judge: still a baseline, and nothing was skipped to reach it.
+        let old = [legacy];
+        assert_eq!(
+            super::previous_case_scores(&old, &c).map(|p| p.scores),
+            Some(cs(&[(1, 0.4), (2, 0.4)]))
+        );
+        assert!(instrument_caveat(&old, &c).is_none());
+        assert!(instrument_caveat(&[same], &c).is_none());
+    }
+
+    /// A report older than the canonical `judge` key pinned the raw `judge_model`; that is read
+    /// through the same canonical rule, so a bare name and its two-part form are one judge.
+    #[test]
+    fn a_legacy_judge_model_pin_is_compared_canonically() {
+        let mine = cs(&[(1, 0.0)]);
+        let me = Instrument::new("anthropic/haiku", None);
+        let c = Comparable {
+            target: "gpt",
+            current: &mine,
+            dsv: None,
+            instrument: &me,
+        };
+        let mut bare = compare_report("gpt", &[(1, 0.5)], None);
+        bare["judge_model"] = json!("haiku");
+        assert!(super::previous_case_scores(&[run(bare, 10)], &c).is_some());
+        let mut other = compare_report("gpt", &[(1, 0.5)], None);
+        other["judge_model"] = json!("sonnet");
+        assert!(super::previous_case_scores(&[run(other, 10)], &c).is_none());
     }
 
     #[test]

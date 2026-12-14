@@ -27,3 +27,6 @@ sha2 = "0.11"
 # `test_env::EnvGuard`, the one lock every test that writes the process environment takes. Enabled
 # from `[dev-dependencies]` only, so no shipped binary links an environment writer.
 test-env = []
+# `lab_fixture::LabFixture`, the recorded `cases/issue-triage` run as test data. Enabled from
+# `[dev-dependencies]` only: it embeds the recording, which no shipped binary needs.
+lab-fixture = []

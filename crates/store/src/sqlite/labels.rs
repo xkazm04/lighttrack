@@ -15,7 +15,7 @@ use crate::codec::{decode_event_cursor, fmt_ts, parse_ts};
 use crate::{Result, StoreError};
 
 const COLS: &str = "id, project_id, subject_kind, subject_id, rubric_id, value, pass, \
-     dimensions, labeler, note, created_at";
+     dimensions, labeler, note, created_at, session_id";
 
 /// A duplicate label id is a [`StoreError::Conflict`] (409), never a silent overwrite: the row is
 /// somebody's recorded opinion, and quietly replacing one with another is the one thing a ledger
@@ -27,7 +27,7 @@ pub(super) fn insert(conn: &Connection, l: &Label) -> Result<()> {
         Some(serde_json::to_string(&l.dimensions)?)
     };
     conn.execute(
-        &format!("INSERT INTO labels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)"),
+        &format!("INSERT INTO labels ({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)"),
         params![
             l.id,
             l.project_id,
@@ -40,6 +40,7 @@ pub(super) fn insert(conn: &Connection, l: &Label) -> Result<()> {
             l.labeler,
             l.note,
             fmt_ts(l.created_at),
+            l.session_id,
         ],
     )
     .map_err(|e| match &e {
@@ -69,6 +70,10 @@ pub(super) fn list(conn: &Connection, f: &LabelFilter) -> Result<Vec<Label>> {
     if let Some(r) = &f.rubric_id {
         args.push(Box::new(r.clone()));
         sql.push_str(&format!(" AND rubric_id = ?{}", args.len()));
+    }
+    if let Some(sid) = &f.session_id {
+        args.push(Box::new(sid.clone()));
+        sql.push_str(&format!(" AND session_id = ?{}", args.len()));
     }
     if let Some((ts, id)) = f.cursor.as_deref().and_then(decode_event_cursor) {
         args.push(Box::new(ts.clone()));
@@ -130,6 +135,7 @@ type LabelRaw = (
     String,
     Option<String>,
     String,
+    Option<String>,
 );
 
 fn map_raw(row: &Row) -> rusqlite::Result<LabelRaw> {
@@ -145,6 +151,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<LabelRaw> {
         row.get(8)?,
         row.get(9)?,
         row.get(10)?,
+        row.get(11)?,
     ))
 }
 
@@ -171,6 +178,7 @@ fn from_raw(r: LabelRaw, subject: LabelSubject) -> Result<Label> {
             .unwrap_or_default(),
         labeler: r.8,
         note: r.9,
+        session_id: r.11,
         created_at: parse_ts(&r.10)?,
     })
 }

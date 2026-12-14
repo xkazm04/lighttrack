@@ -234,3 +234,138 @@ fn two_gates_get_two_markers_and_an_html_comment_cannot_be_closed_early() {
     assert_eq!(marker_for("a--b"), "<!-- lighttrack-eval-gate:a-b -->");
     assert_eq!(badge("errored", false), "⛔ ERRORED");
 }
+
+/// The Lab fixture's power block (36 paired cases, sd 0.2262) as `annotate_verdict` writes it.
+fn with_power(mut r: BenchmarkRun) -> BenchmarkRun {
+    r.report["significance"]["power"] = json!({
+        "detectable_drop": 0.1056, "power": 0.8, "alpha_per_comparison": 0.05,
+        "sd_paired": 0.2262, "paired_cases": 36, "cases_for": { "0.05": 161, "0.03": 447 },
+    });
+    r
+}
+
+#[test]
+fn a_pass_says_once_what_drop_it_could_have_seen() {
+    let b = bench(None);
+    let d = decide("passed", Some(TRUST_NOT_APPLICABLE));
+    let mine = [with_power(run(
+        "r2",
+        "passed",
+        "paired-z",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    ))];
+    let r = report(&b, "passed", &d, TRUST_NOT_APPLICABLE, &mine, &[]);
+    assert_eq!(
+        r["targets"][0]["power"]["detectable_drop"],
+        json!(0.1056),
+        "copied from the run report"
+    );
+    let md = render_md(&r);
+    let sentence = "Passed. This run could detect a drop of 10.6 pts or more; a smaller one would \
+                    pass unnoticed. 161 cases would detect 5 pts.";
+    assert_eq!(md.matches(sentence).count(), 1, "{md}");
+    assert_eq!(md.matches("could detect").count(), 1, "{md}");
+    // The marker is still the first line, unchanged.
+    assert_eq!(
+        md.lines().next(),
+        Some("<!-- lighttrack-eval-gate:support-replies -->")
+    );
+    // The sentence sits directly under the table, before the caveats.
+    let table_end = md.rfind("| svc |").expect("the target row");
+    let at = md.find(sentence).expect("the sentence");
+    assert!(table_end < at && at < md.find("**Caveats**").expect("caveats"));
+}
+
+#[test]
+fn no_paired_test_means_no_power_sentence() {
+    let b = bench(None);
+    let d = decide("no_baseline", Some(TRUST_NOT_APPLICABLE));
+    let mine = [run(
+        "r2",
+        "no_baseline",
+        "none",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 0.0],
+    )];
+    let r = report(&b, "no_baseline", &d, TRUST_NOT_APPLICABLE, &mine, &[]);
+    assert!(r["targets"][0].get("power").is_none());
+    assert!(!render_md(&r).contains("could detect"));
+}
+
+#[test]
+fn an_unverified_run_states_its_floor_without_claiming_a_pass() {
+    let b = bench(None);
+    let why = "baseline b.json was recorded for a different spec; not used";
+    let d = unused_baseline(decide("passed", Some(TRUST_NOT_APPLICABLE)), Some(why));
+    let mine = [with_power(run(
+        "r2",
+        "passed",
+        "paired-z",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    ))];
+    let md = render_md(&report(&b, "passed", &d, TRUST_NOT_APPLICABLE, &mine, &[]));
+    assert!(
+        md.contains("This run could detect a drop of 10.6 pts or more."),
+        "{md}"
+    );
+    assert!(!md.contains("Passed. This run"), "{md}");
+}
+
+#[test]
+fn the_judge_line_prints_the_interval_when_the_record_has_one() {
+    let b = bench(Some(0.3));
+    let d = decide("passed", Some("trusted"));
+    let mine = [run(
+        "r2",
+        "passed",
+        "unpaired-ci",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    )];
+    let with = |trust: &str, interval: Option<Value>| {
+        let trust = JudgeTrust {
+            trust: Some(trust.into()),
+            interval,
+            ..Default::default()
+        };
+        build(&ReportInput {
+            bench: &b,
+            project: "ci",
+            spec_digest: None,
+            status: "passed",
+            decision: &d,
+            trust: &trust,
+            runs: &mine,
+            history: &[],
+            notes: &[],
+        })
+    };
+    let iv = json!({ "lo": 0.36, "hi": 0.79, "decided": "undecided",
+                     "labels_to_decide": 4700, "method": "bootstrap_by_case" });
+    let r = with("trusted", Some(iv.clone()));
+    assert_eq!(r["judge"]["interval"], iv);
+    let md = render_md(&r);
+    assert!(
+        md.contains(
+            "trust: trusted · κ 95% interval [0.36, 0.79], undecided: about 4700 more labels \
+             would decide"
+        ),
+        "{md}"
+    );
+    let decided = json!({ "lo": 0.65, "hi": 0.9, "decided": "trusted",
+                          "method": "bootstrap_by_case" });
+    let md = render_md(&with("trusted", Some(decided)));
+    assert!(
+        md.contains("κ 95% interval [0.65, 0.90], decided (trusted)"),
+        "{md}"
+    );
+    // No interval on the record, or no judge to qualify: the line is as it was.
+    let r = with("trusted", None);
+    assert!(r["judge"].get("interval").is_none());
+    assert!(!render_md(&r).contains("95% interval"));
+    assert!(with(TRUST_NOT_APPLICABLE, Some(iv))["judge"]
+        .get("interval")
+        .is_none());
+}

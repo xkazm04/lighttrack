@@ -111,6 +111,7 @@ mod tests {
             dimensions: vec![],
             labeler: "me".into(),
             note: None,
+            session_id: None,
             created_at: Utc::now(),
         }
     }

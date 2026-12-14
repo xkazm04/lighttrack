@@ -160,6 +160,21 @@ pub enum Surface {
     /// The declared inventory of a project's LLM call sites, and the observed-name read that makes
     /// the declared-vs-actual difference reportable.
     UseCases,
+    /// Label sessions: a server-owned queue of a comparison's cells that one person answers in one
+    /// sitting, and the compare-and-set that ends it.
+    ///
+    /// Separate from [`Surface::Labels`] because the ledger does not need it: a backend can store
+    /// every label and have no session table. What must never be accidental is the *end* of a
+    /// session, since that is when its calibration is written: a backend that could not hold the
+    /// compare-and-set would let two finishes each record one.
+    LabelSessions,
+    /// Judge forge: label splits, the trials tried against them, and the compare-and-set that
+    /// opens a split's sealed half once.
+    ///
+    /// Its own surface because the whole value of a sealed half is that it is read one time: a
+    /// backend that could not hold that compare-and-set would let two callers each open it with a
+    /// different candidate and each believe theirs was the only look.
+    JudgeForge,
 }
 
 impl Surface {
@@ -195,6 +210,8 @@ impl Surface {
         Surface::Calibrations,
         Surface::DatasetLineage,
         Surface::UseCases,
+        Surface::LabelSessions,
+        Surface::JudgeForge,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -230,6 +247,8 @@ impl Surface {
             Surface::Labels => "labels",
             Surface::Calibrations => "calibrations",
             Surface::DatasetLineage => "dataset_lineage",
+            Surface::LabelSessions => "label_sessions",
+            Surface::JudgeForge => "judge_forge",
         }
     }
 
@@ -536,6 +555,27 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "observed_use_case_names",
             "list_benchmarks_for_use_case",
             "use_case_evidence",
+        ],
+    ),
+    (
+        Surface::LabelSessions,
+        &[
+            "insert_label_session",
+            "get_label_session",
+            "list_label_sessions",
+            "finish_label_session",
+        ],
+    ),
+    (
+        Surface::JudgeForge,
+        &[
+            "insert_label_split",
+            "get_label_split",
+            "list_label_splits",
+            "unseal_label_split",
+            "accept_label_split",
+            "insert_judge_trial",
+            "list_judge_trials",
         ],
     ),
 ];

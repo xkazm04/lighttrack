@@ -144,7 +144,32 @@ pub(crate) fn trust(v: &Value) -> Option<String> {
     ]);
     out.push('\n');
     out.push_str(&t.render());
+    if let Some(line) = v.get("interval").and_then(interval_line) {
+        out.push('\n');
+        out.push_str(&line);
+    }
     Some(out)
+}
+
+/// The 95% interval on κ and which side of the bar it is on. A `trusted` verdict whose interval
+/// straddles the bar is still trusted; this line says how firmly.
+fn interval_line(iv: &Value) -> Option<String> {
+    let (lo, hi) = (opt_f(iv, "lo")?, opt_f(iv, "hi")?);
+    let mut line = format!("κ 95% interval [{lo:.3}, {hi:.3}] ({})", s(iv, "method"));
+    match s(iv, "decided") {
+        "undecided" => {
+            line.push_str(" — **undecided**: the interval straddles the bar");
+            if let Some(n) = opt_u(iv, "labels_to_decide") {
+                line.push_str(&format!("; about {n} more labels would decide"));
+            }
+        }
+        "" => {}
+        side => line.push_str(&format!(
+            " — **decided** ({side}): entirely on one side of the bar"
+        )),
+    }
+    line.push('\n');
+    Some(line)
 }
 
 #[cfg(test)]
@@ -177,6 +202,31 @@ mod tests {
         assert!(out.contains("no check"), "{out}");
         assert!(!out.contains("untrusted"), "{out}");
         assert!(out.contains("calibrate"), "the fix is named: {out}");
+    }
+
+    #[test]
+    fn the_interval_says_how_firmly_the_verdict_stands() {
+        let base = |interval: Value| {
+            json!({
+                "trust":"trusted",
+                "calibration":{"judge":"anthropic/haiku","kappa":0.65,"kappa_bar":0.6,"n":40,
+                               "pearson":0.7,"mae":0.2,"rmse":0.25,
+                               "created_at":"2026-01-02T03:04:05.000000000Z"},
+                "interval": interval,
+            })
+        };
+        let out = trust(&base(json!({"lo":0.41,"hi":0.84,"decided":"undecided",
+                                     "labels_to_decide":880,"method":"bootstrap_by_case"})))
+        .expect("rendered");
+        assert!(out.contains("[0.410, 0.840]"), "{out}");
+        assert!(
+            out.contains("**undecided**") && out.contains("about 880 more labels"),
+            "{out}"
+        );
+        let out = trust(&base(json!({"lo":0.62,"hi":0.9,"decided":"trusted",
+                                     "method":"bootstrap_by_case"})))
+        .expect("rendered");
+        assert!(out.contains("**decided** (trusted)"), "{out}");
     }
 
     #[test]

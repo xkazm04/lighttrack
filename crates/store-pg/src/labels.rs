@@ -15,7 +15,7 @@ use lighttrack_store::codec::decode_event_cursor;
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str = "id, project_id, subject_kind, subject_id, rubric_id, value, pass, \
-     dimensions, labeler, note, created_at";
+     dimensions, labeler, note, created_at, session_id";
 
 pub(crate) async fn insert(pool: &PgPool, l: &Label) -> Result<()> {
     let dims = if l.dimensions.is_empty() {
@@ -24,7 +24,7 @@ pub(crate) async fn insert(pool: &PgPool, l: &Label) -> Result<()> {
         Some(serde_json::to_string(&l.dimensions)?)
     };
     sqlx::query(&format!(
-        "INSERT INTO labels ({COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)"
+        "INSERT INTO labels ({COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)"
     ))
     .bind(l.id.clone())
     .bind(l.project_id.clone())
@@ -37,6 +37,7 @@ pub(crate) async fn insert(pool: &PgPool, l: &Label) -> Result<()> {
     .bind(l.labeler.clone())
     .bind(l.note.clone())
     .bind(fmt_ts(l.created_at))
+    .bind(l.session_id.clone())
     .execute(pool)
     .await
     .map_err(insert_err(&l.id))?;
@@ -71,6 +72,10 @@ pub(crate) async fn list(pool: &PgPool, f: &LabelFilter) -> Result<Vec<Label>> {
     if let Some(r) = &f.rubric_id {
         binds.push(r.clone());
         sql.push_str(&format!(" AND rubric_id = ${}", binds.len()));
+    }
+    if let Some(sid) = &f.session_id {
+        binds.push(sid.clone());
+        sql.push_str(&format!(" AND session_id = ${}", binds.len()));
     }
     if let Some((ts, id)) = f.cursor.as_deref().and_then(decode_event_cursor) {
         binds.push(ts.clone());
@@ -142,6 +147,7 @@ fn from_row(row: &PgRow, subject: LabelSubject) -> Result<Label> {
             .unwrap_or_default(),
         labeler: row.try_get(8).map_err(pgerr)?,
         note: row.try_get(9).map_err(pgerr)?,
+        session_id: row.try_get(11).map_err(pgerr)?,
         created_at: parse_ts(&created_at)?,
     })
 }
@@ -168,7 +174,8 @@ mod tests {
                 "dimensions",
                 "labeler",
                 "note",
-                "created_at"
+                "created_at",
+                "session_id"
             ]
         );
     }

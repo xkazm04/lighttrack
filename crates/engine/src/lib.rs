@@ -72,7 +72,9 @@ pub use prompts::{
     build_eval_prompt, build_freeform_prompt, build_pairwise_prompt, build_rubric_prompt,
     build_rubric_schema, Prompt,
 };
-pub use providers::{generate, generate_chat, generate_deterministic, wire_output_ceiling};
+pub use providers::{
+    generate, generate_chat, generate_deterministic, wire_output_ceiling, Metering, Routing,
+};
 pub use sandbox::{
     run_exec, ContreeCli, DockerCli, ExecOutcome, ExecVerdict, SandboxJob, SandboxRunner,
 };

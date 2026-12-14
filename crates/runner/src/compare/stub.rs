@@ -71,6 +71,17 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
             "provider": "openai", "model": "judge-x", "input_per_mtok": 1_000_000.0,
             "output_per_mtok": 1_000_000.0,
         }]),
+        // The benchmark's history is whatever this stub was posted: a second run against the same
+        // stub finds the first as its previous comparable run.
+        ("GET", "/v1/benchmarks/bid/runs") => Value::Array(
+            posts
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(p, _)| p == "/v1/benchmark-runs")
+                .map(|(_, b)| b.clone())
+                .collect(),
+        ),
         ("GET", _) => json!([]),
         // `strong` answers every case; `weak` only the easy ones — so the tiers separate them.
         ("POST", "/t/strong") | ("POST", "/t/weak") => {
@@ -106,16 +117,44 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
 }
 
 pub(crate) fn serve(posts: Posts) -> String {
+    serve_logged(posts, Arc::default())
+}
+
+/// Every request the stub received, as `(method, path)`: the proof a caller made no call at all.
+pub(crate) type Requests = Arc<Mutex<Vec<(String, String)>>>;
+
+/// [`serve`], also recording each request in `log`.
+pub(crate) fn serve_logged(posts: Posts, log: Requests) -> String {
+    serve_routed(posts, log, |_, _, _, _| None)
+}
+
+/// Routes a test adds in front of the stub's own: `(method, path, body, posts)` to an answer, or
+/// `None` to fall through. A test's domain stays in the test, not in this file.
+pub(crate) type Routes = fn(&str, &str, &Value, &Posts) -> Option<Value>;
+
+/// [`serve_logged`] with `routes` consulted first.
+pub(crate) fn serve_routed(posts: Posts, log: Requests, routes: Routes) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let base = format!("http://{}", listener.local_addr().expect("addr"));
     std::thread::spawn(move || {
         for conn in listener.incoming().flatten() {
-            let posts = posts.clone();
+            let (posts, log) = (posts.clone(), log.clone());
             std::thread::spawn(move || {
                 let mut conn = conn;
                 let Some((m, p, body)) = read_request(&mut conn) else {
                     return;
                 };
+                log.lock().unwrap().push((m.clone(), p.clone()));
+                let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                if let Some(out) = routes(&m, &p, &parsed, &posts) {
+                    let out = out.to_string();
+                    let _ = write!(
+                        conn,
+                        "HTTP/1.1 200 X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}",
+                        out.len()
+                    );
+                    return;
+                }
                 let (status, retry_after, out) = answer(&m, &p, &body, &posts);
                 let out = out.to_string();
                 let retry = retry_after.map_or(String::new(), |r| format!("retry-after: {r}\r\n"));

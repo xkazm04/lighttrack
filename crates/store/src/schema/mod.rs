@@ -133,9 +133,12 @@ mod tests {
             "calibrations",
             "use_cases",
             "benchmark_matrices",
+            "label_sessions",
+            "label_splits",
+            "judge_trials",
         ] {
             assert!(names.contains(&want), "{want} is missing from the model");
         }
-        assert_eq!(names.len(), 27, "a table was added or removed: {names:?}");
+        assert_eq!(names.len(), 30, "a table was added or removed: {names:?}");
     }
 }

@@ -15,12 +15,13 @@ use lighttrack_store::codec::decode_event_cursor;
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence, \
+     kappa_lo, kappa_hi, session_id";
 
 pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     sqlx::query(&format!(
         "INSERT INTO calibrations ({COLS}) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)"
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)"
     ))
     .bind(c.id.clone())
     .bind(c.project_id.clone())
@@ -45,6 +46,9 @@ pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
             .transpose()
             .map_err(StoreError::Json)?,
     )
+    .bind(c.kappa_lo)
+    .bind(c.kappa_hi)
+    .bind(c.session_id.clone())
     .execute(pool)
     .await
     .map_err(|e| match &e {
@@ -152,6 +156,9 @@ fn from_row(row: &PgRow) -> Result<CalibrationRecord> {
             .try_get::<Option<String>, _>(16)
             .map_err(pgerr)?
             .and_then(|j| serde_json::from_str::<CalibrationEvidence>(&j).ok()),
+        kappa_lo: row.try_get(17).map_err(pgerr)?,
+        kappa_hi: row.try_get(18).map_err(pgerr)?,
+        session_id: row.try_get(19).map_err(pgerr)?,
     })
 }
 
@@ -163,7 +170,9 @@ mod tests {
     #[test]
     fn the_select_list_matches_the_positional_reads() {
         let names = select_list_names(COLS);
-        assert_eq!(names.len(), 17);
+        assert_eq!(names.len(), 20);
+        assert_eq!(names[17], "kappa_lo");
+        assert_eq!(names[19], "session_id");
         assert_eq!(names[0], "id");
         assert_eq!(names[10], "n");
         assert_eq!(names[12], "trusted");

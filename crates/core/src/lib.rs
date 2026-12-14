@@ -18,6 +18,7 @@ pub mod calibration_pairs;
 pub mod calibration_record;
 pub mod calibration_trust;
 pub mod candidate;
+pub mod case_key;
 pub mod case_limits;
 pub mod collective;
 pub mod customer;
@@ -35,7 +36,13 @@ pub mod grounding;
 pub mod job;
 pub mod job_kinds;
 pub mod job_status;
+pub mod judge_key;
+pub mod judge_trial;
+pub mod kappa_interval;
 pub mod label;
+pub mod label_queue;
+pub mod label_session;
+pub mod label_split;
 pub mod lease;
 pub mod limits;
 pub mod margin;
@@ -67,6 +74,8 @@ pub mod use_case_evidence;
 #[cfg(test)]
 mod vocab_check;
 
+#[cfg(any(test, feature = "lab-fixture"))]
+pub mod lab_fixture;
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
 
@@ -82,7 +91,9 @@ pub use bench_target::{
 };
 pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
 pub use calibration::{agreement, degenerate_reason, Agreement, CalibrationItem};
-pub use calibration_pairs::{pair as pair_for_calibration, PairSkips, PairSpec, Paired};
+pub use calibration_pairs::{
+    pair as pair_for_calibration, PairAnchor, PairSkips, PairSpec, Paired,
+};
 pub use calibration_record::{
     certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
 };
@@ -127,7 +138,18 @@ pub use job_kinds::{
     JudgeSpec, ScoreEventsPayload, ScoreTracesPayload,
 };
 pub use job_status::{finish_refusal, progress_refusal, JobProgress, JobStatus};
+pub use judge_key::{canonical_judge_key, split_judge_spec, DEFAULT_JUDGE_PROVIDER};
+pub use judge_trial::{
+    kappa_at, pairs_digest, ForgePair, ForgeVerdict, HalfKappa, JudgeForgeResult, JudgeTrial,
+    JudgeTrialKind,
+};
+pub use kappa_interval::{Decided, IntervalPair, Strata, TrustInterval};
 pub use label::{Label, LabelFilter, LabelSubject, MAX_LABEL_DIMENSIONS, MAX_LABEL_TEXT};
+pub use label_session::{
+    LabelSession, LabelSessionResult, NextStep, QueueItem, SessionEnd, SessionExcluded,
+    SessionStatus,
+};
+pub use label_split::{half_of, LabelSplit, SplitHalf, SplitUnseal};
 pub use lease::{LeaseFence, LeaseHeld};
 pub use limits::{
     scope_matches, shed_ticket, CostEvidence, Escalation, LimitAction, LimitMetric, LimitRule,

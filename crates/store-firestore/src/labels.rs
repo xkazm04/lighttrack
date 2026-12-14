@@ -42,6 +42,7 @@ pub(crate) fn insert_label(rest: &Rest, l: &Label) -> Result<()> {
     m.insert("dimensions".into(), json!(dims));
     m.insert("labeler".into(), json!(l.labeler));
     m.insert("note".into(), json!(l.note));
+    m.insert("session_id".into(), json!(l.session_id));
     m.insert("created_at".into(), json!(fmt_ts(l.created_at)));
     rest.put_doc(LABELS, &l.id, &m)
 }
@@ -57,6 +58,9 @@ pub(crate) fn list_labels(rest: &Rest, f: &LabelFilter) -> Result<Vec<Label>> {
     }
     if let Some(r) = &f.rubric_id {
         filters.push(("rubric_id", "EQUAL", json!(r)));
+    }
+    if let Some(sid) = &f.session_id {
+        filters.push(("session_id", "EQUAL", json!(sid)));
     }
     let cursor = f.cursor.as_deref().and_then(decode_event_cursor);
     if let Some((ts, _)) = &cursor {
@@ -145,6 +149,7 @@ fn label_from(m: &Fields) -> Result<Option<Label>> {
             .unwrap_or_default(),
         labeler: freq(m, "labeler")?,
         note: fstr(m, "note"),
+        session_id: fstr(m, "session_id"),
         created_at: parse_ts(&freq(m, "created_at")?)?,
     }))
 }
@@ -179,6 +184,9 @@ pub(crate) fn insert_calibration(rest: &Rest, c: &CalibrationRecord) -> Result<(
             .transpose()
             .map_err(lighttrack_store::StoreError::from)?),
     );
+    m.insert("kappa_lo".into(), json!(c.kappa_lo));
+    m.insert("kappa_hi".into(), json!(c.kappa_hi));
+    m.insert("session_id".into(), json!(c.session_id));
     rest.put_doc(CALIBRATIONS, &c.id, &m)
 }
 
@@ -276,5 +284,8 @@ fn calibration_from(m: &Fields) -> Result<CalibrationRecord> {
         dimension: fstr(m, "dimension"),
         // An unreadable blob degrades to "never reported" — the weaker claim.
         evidence: fstr(m, "evidence").and_then(|j| serde_json::from_str(&j).ok()),
+        kappa_lo: ff64(m, "kappa_lo"),
+        kappa_hi: ff64(m, "kappa_hi"),
+        session_id: fstr(m, "session_id"),
     })
 }

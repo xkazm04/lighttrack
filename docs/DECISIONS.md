@@ -811,3 +811,107 @@ own. It is **read-only**: no page writes, so no CSRF surface and no write path t
 enforced mode is **typed into the page and kept in `sessionStorage`** for that tab, sent as
 `Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
 and the security headers: [VIEWER.md](VIEWER.md).
+
+## D-calibration-1 — An interval qualifies a trust verdict and never decides it (2026-12-14)
+Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
+trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
+raises is whether an `undecided` interval should block a gate. *Decision (default, owner to
+confirm):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
+interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
+the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
+on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
+about [0.36, 0.79]. An interval that wide stays undecided for thousands of labels, so a blocking
+rule would turn every project that calibrated honestly into a red gate, and teach people to stop
+calibrating. The point rule with sample and class minimums stays the gate; the interval says how far
+to believe it.
+
+## D-calibration-2 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
+`POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
+own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
+the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (default, owner to confirm):* an overall
+compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
+whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
+**breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
+`bad_request` with a stable message prefix, not a new error code, because the error-code table is a
+frozen wire contract. A dimension has no stored pass line and keeps the caller's.
+
+## D-calibration-3 — A label session's sample and stopping rule are the server's (2026-12-14)
+A calibration goes wrong before any statistic: a person labels the cells they find interesting,
+reads the judge first, and stops when κ looks good. *Decision:* a label session's queue is sampled
+and pinned by the server; it is blind by default and a non-blind session never certifies; a
+calibration is written only when the whole queue is answered, or when no agreement on the rest could
+clear the bar (an `untrusted` record); and while a blind session is open the server does not say
+where κ stands. *Two consequences.* The queue takes half its cells from each side of the judge, so
+κ is reweighted to the population and the record's κ is not the κ of the raw sample. And a futile
+stop whose partial table has one class on a side records the best κ still reachable, a bound, since
+an undefined κ cannot be stored and "unknown" would be the wrong verdict for a judge that just
+failed a check.
+
+## D-calibration-4 — The corrected pass rate reports; it does not decide (2026-12-14)
+With labels on some cells of a comparison, a target's pass rate can be restated as what a person
+would have scored it. *Decision:* that number is computed on read (`GET
+/v1/benchmarks/{id}/corrected`), never written to the run, and read by no gate, status or exit code.
+Under 10 labels on a target, or with one side of the judge's verdict unlabelled, the row carries the
+judged rate and no corrected one. *Why not gate on it:* at gate time a run's cells are seconds old
+and carry no labels, so a gate would need a correction carried over from older runs, which is its
+own estimator with its own failure (the judge's error moves with the model being judged). The key
+`corrected` in the run report stays reserved for that work. *The interval.* The first form, a normal
+interval centred on the raw share, contained the all-labels rate in 91.5% of 2,000 draws for one
+target of the recorded run at 24 labels. The shipped form centres each partly labelled side on its
+plus-two share, uses the survey variance with the finite-population factor and a t quantile, and is
+clipped to what the unlabelled cells could still make true; the unit test holds it to 95% at 12 and
+at 24 labels per target. It is wide at 12 labels (roughly ±20 to ±30 points on the recorded run),
+which is what 12 labels support.
+
+## D-calibration-5 — Forge never certifies, and its cut is a rule (2026-12-14)
+`lt judges forge` asks whether another pass threshold would make a failed judge agree with its
+labels. *Decisions.* (1) The labelled pairs are cut into a train and a sealed half by
+`sha256(rubric_id ":" case_key)[0] & 1`: no seed, so nobody rerolls until a candidate wins, and
+whole cases, because several targets' verdicts on one case are one piece of evidence. (2) The
+sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
+is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
+rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
+This is the contract's default for "does Forge certify from the sealed half" (*default, owner to
+confirm*): it does not.
+*Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
+version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
+Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
+and `accepted_rubric_id` a column nothing wrote. `list_label_splits` exists because the rule makes
+every split of a rubric and judge share its sealed cases: an unseal counts the earlier ones
+(`prior_unseals`) rather than pretend each split is a fresh look. *Not solved:* the seal is a
+record, not a lock. `POST /v1/calibrations/compute` with `dry_run` reads the same labels at any
+threshold.
+
+## D-calibration-6 — The cost guard binds paid dollars; seat calls are reported beside them (2026-12-14)
+Lab #1 found that `--max-cost` counted the list price `claude -p` reports for a subscription-seat
+call as spend, so a matrix that billed nothing was halted by its own price tag. *Decisions.* (1) A
+call is a seat call exactly when the engine's dispatch sends it to a CLI: the Codex CLI always,
+Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
+(`lighttrack_engine::Routing`, read once per run). An HTTP target is the operator's endpoint and
+is paid. (2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars
+are compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs
+entirely on seats is never refused or halted for its price. (3) The seat column is still printed
+and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary), because
+allowance is not free either and a reader should see how much of it a run used.
+*Changed meaning:* `budget_spent_usd` and the summary's `spend_usd` are now paid spend only.
+*Not changed:* a run's recorded `cost_usd` and every per-target cost column still hold whatever the
+provider or the price book says, list price included, so cost-per-quality comparisons between a
+seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
+bounds it; the seat latch stops a run once the quota is spent, not before.
+
+## D-calibration-7 — A judge model candidate is read on the train half only (2026-12-14)
+`lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's
+default for this milestone was "built last, cut first" (*default, owner to confirm*); it was built
+last and not cut. *Decisions.* (1) The
+API still calls no judge: the runner fetches the train half's items, judges them, and posts one
+verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
+no label and nothing of the stock judge, so the candidate cannot be tuned against what it is
+scored on by reading the route. (2) Sealed-half items are never served. A model candidate
+therefore has no sealed reading: its trial cannot be unsealed and cannot be accepted. The
+alternative, having the runner judge both halves and the server hold the sealed verdicts back,
+doubles the judge calls of every trial for a number that still certifies nothing, since trust for
+a new judge needs labels on *its own* run's verdicts either way. (3) A trial is all or nothing,
+and is compared with the stock judge on exactly the items it judged (`stock_on_same`); an answer
+stored clipped or a case no longer inline is excluded from both and counted. *Not built:* effort
+or prompt variants as a sweep (one `--judge` per invocation), a queued job, and any path from a
+`judge_model` trial to a benchmark's `judge_model` setting.

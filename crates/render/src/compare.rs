@@ -281,6 +281,16 @@ pub(crate) fn leaderboard(v: &Value) -> Option<String> {
             money(spent)
         ));
     }
+    // Calls a subscription seat answered carry a list price and no bill. Said once, so the $
+    // columns are not read as an invoice.
+    let seat = f(v, "seat_usd");
+    if seat > 0.0 {
+        out.push_str(&format!(
+            "\n_{} of the cost above is the list price of calls a subscription seat answered: \
+             nothing was billed for them and they did not count against the spend ceiling._\n",
+            money(seat)
+        ));
+    }
     // Unpriced models make every $ column a lower bound. Surfaced here rather than only inside each
     // run report's nested array, which nobody reading the table ever opens.
     if let Some(w) = v
@@ -613,6 +623,24 @@ mod tests {
         }))
         .unwrap();
         assert!(!md.contains("Effort"), "no column nobody can fill: {md}");
+    }
+
+    #[test]
+    fn seat_calls_are_named_as_list_price_not_as_a_bill() {
+        let row = json!([{ "label": "a", "mean": 0.9, "errored": 0 }]);
+        let md = leaderboard(&json!({
+            "n_cases": 10, "targets": row, "budget_halted": false, "seat_usd": 3.2,
+        }))
+        .unwrap();
+        assert!(
+            md.contains("$3.20 of the cost above is the list price"),
+            "{md}"
+        );
+        let none = leaderboard(&json!({
+            "n_cases": 10, "targets": row, "budget_halted": false, "seat_usd": 0.0,
+        }))
+        .unwrap();
+        assert!(!none.contains("subscription seat"), "{none}");
     }
 
     #[test]

@@ -108,6 +108,11 @@ pub struct Label {
     pub labeler: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The label session this answer belongs to ([`crate::LabelSession`]). Stamped by the API after
+    /// it has checked the subject against the session's queue; a label written any other way
+    /// carries none, and can never join a session afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
@@ -148,6 +153,8 @@ pub struct LabelFilter {
     pub project: Option<String>,
     pub subject: Option<LabelSubject>,
     pub rubric_id: Option<String>,
+    /// Only the answers of this label session.
+    pub session_id: Option<String>,
     /// `0` means [`LabelFilter::DEFAULT_LIMIT`].
     pub limit: usize,
     /// Opaque keyset cursor from a previous page.
@@ -208,6 +215,7 @@ mod tests {
             dimensions: vec![],
             labeler: "x".repeat(MAX_LABEL_TEXT + 50),
             note: None,
+            session_id: None,
             created_at: Utc::now(),
         }
         .capped();
@@ -230,6 +238,7 @@ mod tests {
             dimensions: vec![],
             labeler: "me".into(),
             note: None,
+            session_id: None,
             created_at: Utc::now(),
         };
         assert!(!base.passed(0.7));

@@ -48,6 +48,10 @@ pub(crate) struct CreateLabelReq {
     labeler: String,
     #[serde(default)]
     note: Option<String>,
+    /// The label session this answers ([`crate::label_sessions`]). The subject must be in that
+    /// session's queue.
+    #[serde(default)]
+    session_id: Option<String>,
 }
 
 pub(crate) async fn create_label(
@@ -71,7 +75,7 @@ pub(crate) async fn create_label(
         Some(id) => replay::client_id(id)?,
         None => new_id(),
     };
-    let l = Label {
+    let mut l = Label {
         id,
         project_id: project,
         subject,
@@ -81,9 +85,13 @@ pub(crate) async fn create_label(
         dimensions: req.dimensions,
         labeler: req.labeler,
         note: req.note,
+        session_id: None,
         created_at: Utc::now(),
     }
     .capped();
+    if let Some(sid) = req.session_id.as_deref().filter(|s| !s.trim().is_empty()) {
+        crate::label_sessions::admit(&st, sid.trim(), &mut l).await?;
+    }
     let store = st.store.clone();
     let l2 = l.clone();
     // The stored row is looked up by its subject: a replay that is identical names the same one,
@@ -134,6 +142,7 @@ pub(crate) struct LabelsQuery {
     project: Option<String>,
     subject: Option<String>,
     rubric_id: Option<String>,
+    session_id: Option<String>,
     limit: Option<usize>,
     cursor: Option<String>,
 }
@@ -160,6 +169,7 @@ pub(crate) async fn list_labels(
         project,
         subject,
         rubric_id: q.rubric_id,
+        session_id: q.session_id,
         limit: q.limit.unwrap_or(0),
         cursor: q.cursor,
     };
@@ -271,6 +281,9 @@ pub(crate) async fn create_calibration(
         _ => None,
     };
     rec.dimension = rec.dimension.take().filter(|d| !d.trim().is_empty());
+    // An interval and a session are things only the server can vouch for: it resampled the pairs,
+    // it ran the queue. A posted record keeps neither.
+    (rec.kappa_lo, rec.kappa_hi, rec.session_id) = (None, None, None);
     // A client-sent `trusted` is ignored and recomputed under the full rule (bar, n, class
     // balance): a `manage` key can record a measurement, not declare a verdict.
     rec.recompute_trusted();

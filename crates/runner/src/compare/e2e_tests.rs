@@ -52,11 +52,18 @@ fn fixture(base: &str) -> (Benchmark, Vec<BenchmarkCase>, Vec<ResolvedTarget>) {
 fn run_offline(store_answers: bool, ctl: &RunControl) -> (Posts, Outcome) {
     let posts: Posts = Arc::default();
     let base = serve(posts.clone());
+    let outcome = run_against(&base, store_answers, ctl);
+    (posts, outcome)
+}
+
+/// One run of the fixture against the stub already serving at `base`.
+fn run_against(base: &str, store_answers: bool, ctl: &RunControl) -> Outcome {
+    let base = base.to_string();
     let cli = Cli::parse_from(["lt-runner", "--base", &base, "serve"]);
     let http = crate::http::client().expect("client");
     let (bench, cases, targets) = fixture(&base);
     let engine = EngineConfig::default();
-    let outcome = compare_matrix(&CompareParams {
+    compare_matrix(&CompareParams {
         cli: &cli,
         http: &http,
         engine: &engine,
@@ -71,8 +78,7 @@ fn run_offline(store_answers: bool, ctl: &RunControl) -> (Posts, Outcome) {
         ctl,
         store_answers,
     })
-    .expect("compare run");
-    (posts, outcome)
+    .expect("compare run")
 }
 
 fn posted_scores(posts: &Posts) -> Vec<Value> {
@@ -100,6 +106,48 @@ fn each_compare_cell_score_keeps_the_answer_it_judged() {
         };
         assert_eq!(text, Some(want), "{s}");
         assert!(s["detail"]["candidate"].get("truncated").is_none(), "{s}");
+    }
+}
+
+fn posted_runs(posts: &Posts) -> Vec<Value> {
+    let posted = posts.lock().unwrap();
+    posted
+        .iter()
+        .filter(|(p, _)| p == "/v1/benchmark-runs")
+        .map(|(_, b)| b.clone())
+        .collect()
+}
+
+/// A run with no previous run has no paired test, so nothing to size; the next run of the same
+/// benchmark pairs with it and says what drop it could have seen.
+#[test]
+fn a_paired_run_reports_its_power_and_a_first_run_does_not() {
+    let posts: Posts = Arc::default();
+    let base = serve(posts.clone());
+    let ctl = RunControl::inert();
+    run_against(&base, true, &ctl);
+    let first = posted_runs(&posts);
+    assert_eq!(first.len(), 2);
+    for r in &first {
+        let sig = &r["report"]["significance"];
+        assert!(sig.get("power").is_none(), "no baseline, no power: {sig}");
+    }
+    run_against(&base, true, &ctl);
+    let all = posted_runs(&posts);
+    assert_eq!(all.len(), 4);
+    for r in &all[2..] {
+        let sig = &r["report"]["significance"];
+        assert_eq!(sig["method"], json!("paired-z"), "{sig}");
+        let power = &sig["power"];
+        assert_eq!(power["paired_cases"], json!(6), "{sig}");
+        assert_eq!(power["power"], json!(0.8));
+        assert_eq!(
+            power["alpha_per_comparison"], sig["alpha_per_comparison"],
+            "the α the verdict used"
+        );
+        // The stub's targets answer identically run to run: no spread, so nothing to plan for.
+        assert_eq!(power["detectable_drop"], json!(0.0), "{sig}");
+        assert!(power.get("cases_for").is_none(), "{sig}");
     }
 }
 

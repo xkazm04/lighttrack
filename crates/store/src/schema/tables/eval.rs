@@ -205,6 +205,9 @@ pub static LABELS: Table = Table::new(
             .doc("who said so: what makes a result auditable"),
         C::new("note", Text),
         C::new("created_at", Ts).nn(),
+        C::new("session_id", Text)
+            .added("label-sprint")
+            .doc("the label session this answer belongs to; NULL = written outside any session"),
     ],
 )
 .doc(
@@ -216,6 +219,7 @@ pub static LABELS: Table = Table::new(
     I::new("idx_labels_subject", "subject_kind, subject_id"),
     I::new("idx_labels_project", "project_id, created_at"),
     I::new("idx_labels_rubric", "rubric_id, created_at"),
+    I::new("idx_labels_session", "session_id").doc("A session's own answers, read on every step."),
 ]);
 
 pub static CALIBRATIONS: Table = Table::new(
@@ -252,6 +256,13 @@ pub static CALIBRATIONS: Table = Table::new(
             "core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, \
              agreement, bias. NULL = class balance never reported, which can never be trusted",
         ),
+        C::new("kappa_lo", Real)
+            .added("label-sprint")
+            .doc("lower bound of the 95% interval on kappa, resampled by case; NULL = no interval"),
+        C::new("kappa_hi", Real).added("label-sprint"),
+        C::new("session_id", Text)
+            .added("label-sprint")
+            .doc("the label session this record certifies, when a sprint produced it"),
     ],
 )
 .doc("One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.")

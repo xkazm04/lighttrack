@@ -16,6 +16,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::calibration::Agreement;
+use crate::kappa_interval::TrustInterval;
 
 /// One completed judge↔human calibration, stored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -65,6 +66,17 @@ pub struct CalibrationRecord {
     /// row whose client sent no counts) — such a record cannot be trusted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<CalibrationEvidence>,
+    /// The 95% interval on `kappa`, resampled by case ([`crate::kappa_interval`]). Present on a
+    /// server-computed record whose pairs could be resampled; a client-claimed record cannot carry
+    /// one the server believes, so the API clears it. It qualifies the verdict and never decides
+    /// it: `trusted` is still the point rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kappa_lo: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kappa_hi: Option<f64>,
+    /// The label session this record certifies, when a sprint produced it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
@@ -164,8 +176,18 @@ impl CalibrationRecord {
                 bias: Some(a.bias),
                 ..CalibrationEvidence::from_counts(a.n as u32, a.human_pass, a.judge_pass)
             }),
+            kappa_lo: None,
+            kappa_hi: None,
+            session_id: None,
             created_at: Utc::now(),
         })
+    }
+
+    /// The interval this record carries, read against its own bar. `None` when it has none.
+    pub fn interval(&self) -> Option<TrustInterval> {
+        let (lo, hi) = (self.kappa_lo?, self.kappa_hi?);
+        (lo.is_finite() && hi.is_finite() && lo <= hi)
+            .then(|| TrustInterval::new(self.kappa, lo, hi, self.n, self.kappa_bar))
     }
 
     /// The trust this record asserts.
@@ -222,6 +244,11 @@ pub struct JudgeTrustVerdict {
     pub reasons: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calibration: Option<CalibrationRecord>,
+    /// The 95% interval on the deciding record's κ, and which side of the bar it is on. Absent
+    /// when the record has none. Informational: `trust` above is the point rule, and an
+    /// `undecided` interval beside a `trusted` verdict says the next sprint could reverse it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<TrustInterval>,
 }
 
 impl JudgeTrustVerdict {
@@ -251,6 +278,7 @@ impl JudgeTrustVerdict {
                 .map(CalibrationRecord::trust)
                 .unwrap_or_default(),
             reasons,
+            interval: record.as_ref().and_then(CalibrationRecord::interval),
             calibration: record,
         }
     }
@@ -260,6 +288,7 @@ impl JudgeTrustVerdict {
             trust: JudgeTrust::Unknown,
             reasons: Vec::new(),
             calibration: None,
+            interval: None,
         }
     }
 }

@@ -17,13 +17,14 @@ use crate::codec::{decode_event_cursor, fmt_ts, parse_ts};
 use crate::{Result, StoreError};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence, \
+     kappa_lo, kappa_hi, session_id";
 
 pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
     conn.execute(
         &format!(
             "INSERT INTO calibrations ({COLS}) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)"
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)"
         ),
         params![
             c.id,
@@ -43,6 +44,9 @@ pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
             c.provenance.as_str(),
             c.dimension,
             evidence_json(c.evidence.as_ref())?,
+            c.kappa_lo,
+            c.kappa_hi,
+            c.session_id,
         ],
     )
     .map_err(|e| match &e {
@@ -148,7 +152,11 @@ type CalRaw = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Interval,
 );
+
+/// `(kappa_lo, kappa_hi, session_id)`: the columns a label sprint added.
+type Interval = (Option<f64>, Option<f64>, Option<String>);
 
 fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
     Ok((
@@ -169,6 +177,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
         row.get(14)?,
         row.get(15)?,
         row.get(16)?,
+        (row.get(17)?, row.get(18)?, row.get(19)?),
     ))
 }
 
@@ -195,6 +204,9 @@ fn from_raw(r: CalRaw) -> Result<CalibrationRecord> {
             .16
             .as_deref()
             .and_then(|j| serde_json::from_str::<CalibrationEvidence>(j).ok()),
+        kappa_lo: r.17 .0,
+        kappa_hi: r.17 .1,
+        session_id: r.17 .2,
     })
 }
 

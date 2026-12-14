@@ -183,6 +183,7 @@ mod tests {
             dimensions: vec![],
             labeler: "reviewer".into(),
             note: None,
+            session_id: None,
             created_at: Utc::now() - Duration::seconds(age_secs),
         }
     }

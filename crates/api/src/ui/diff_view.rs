@@ -67,6 +67,15 @@ fn side_card(letter: &str, role: &str, s: &Side, trust: JudgeTrust) -> Html {
                 div { dt { "Pass rate" } dd .num { (s.run.pass_rate.map_or(ABSENT.to_string(), fmt::pct)) } }
                 div { dt { "Judge" } dd .mono title=(s.judge) { (s.judge) } }
             }
+            @if let Some((c, rate, lo, hi)) = s.corrected.as_ref().and_then(|c| Some((c, c.corrected_rate?, c.lo?, c.hi?))) {
+                p .drill-meta title="The pass rate above is the judge's. This one is what the human labels on this run's cases support; no gate reads it." {
+                    span { "Corrected by labels " strong .num { (fmt::pct(rate)) } }
+                    span .dot-sep aria-hidden="true" { "·" }
+                    span { "95% " (fmt::pct(lo)) " to " (fmt::pct(hi)) }
+                    span .dot-sep aria-hidden="true" { "·" }
+                    span { (c.n_labels) " of " (c.n_cells) " cases labelled" }
+                }
+            }
         }
     }
 }

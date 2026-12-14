@@ -227,6 +227,15 @@ pub(crate) enum Cmd {
         /// see what the target said; use this when answers must not leave the machine that made them.
         #[arg(long)]
         no_store_answers: bool,
+        /// Print what the run would do and stop: per target, the generation and judge calls, the
+        /// estimated cost, and the smallest drop its verdict could detect, predicted from the
+        /// spread of the run it would pair against. Calls no provider, writes no run, creates
+        /// nothing (a spec is looked up, not upserted; `--baseline` is read, not seeded), exits 0.
+        #[arg(
+            long,
+            conflicts_with_all = ["gate", "write_baseline", "report", "report_md", "pairwise", "heal"]
+        )]
+        plan: bool,
     },
     /// Build a dataset by sampling real events and anonymizing them.
     Dataset {
@@ -237,6 +246,28 @@ pub(crate) enum Cmd {
     Billing {
         #[command(subcommand)]
         action: BillingCmd,
+    },
+    /// Judge Forge, model candidates: re-judge a label split's train half with another judge and
+    /// let the API score it against labels this command never sees.
+    ///
+    /// Reads `GET /v1/label-splits/{id}/items` (each case and its stored answer; no label, no
+    /// stock verdict), judges every answer with `--judge` under the split's rubric, and posts one
+    /// verdict per item to `POST /v1/judge-trials`. Prints the candidate's κ beside the stock
+    /// judge's on the same items. Certifies nothing, and a judge model is never read on the sealed
+    /// half. The judge is called directly and is unbudgeted.
+    JudgeForge {
+        /// The label split (`lt judges forge` prints its id).
+        #[arg(long)]
+        split: String,
+        /// The candidate judge, `[provider/]model[@effort]`.
+        #[arg(long)]
+        judge: String,
+        /// The split's project (needed with an admin key).
+        #[arg(long)]
+        project: Option<String>,
+        /// Judge each answer this many times and average.
+        #[arg(long, default_value_t = 1)]
+        samples: u32,
     },
     /// Measure judge↔human agreement on a labeled set (Cohen's κ, correlation) to validate a rubric.
     Calibrate {

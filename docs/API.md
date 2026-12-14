@@ -10,12 +10,12 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 140 |
-| Distinct `/v1` routes | 109 |
-| MCP tools | 72 (50 read, 22 write) |
-| CLI verbs | 99 |
-| Endpoints with a Markdown renderer | 46 |
-| Machine doors (SDK / device / provider) | 18 |
+| Endpoints (method × path) | 153 |
+| Distinct `/v1` routes | 120 |
+| MCP tools | 73 (51 read, 22 write) |
+| CLI verbs | 111 |
+| Endpoints with a Markdown renderer | 47 |
+| Machine doors (SDK / device / provider) | 19 |
 | Paged reads | 6 |
 | Reachable from neither MCP nor CLI | 0 |
 
@@ -73,6 +73,18 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/calibrations/compute` | `manage` |  | `lt judges calibrate` |  |
 | GET | `/v1/calibrations` | `read` | `list_calibrations` | `lt judges history` | `list_calibrations` |
 | GET | `/v1/judges/trust` | `read` | `get_judge_trust` | `lt judges trust` | `get_judge_trust` |
+| POST | `/v1/label-sessions` | `manage` |  | `lt labels sprint` |  |
+| GET | `/v1/label-sessions` | `read` |  | `lt labels sessions` |  |
+| GET | `/v1/label-sessions/{id}` | `read` |  | `lt labels sprint` |  |
+| GET | `/v1/label-sessions/{id}/next` | `read` |  | `lt labels sprint` |  |
+| POST | `/v1/label-sessions/{id}/finish` | `manage` |  | `lt labels sprint` |  |
+| POST | `/v1/label-splits` | `manage` |  | `lt judges forge` |  |
+| GET | `/v1/label-splits/{id}` | `read` |  | `lt judges forge` |  |
+| POST | `/v1/label-splits/{id}/unseal` | `manage` |  | `lt judges forge` |  |
+| POST | `/v1/label-splits/{id}/accept` | admin |  | `lt judges forge` |  |
+| POST | `/v1/judge-trials` | `manage` |  | `lt judges forge` |  |
+| GET | `/v1/label-splits/{id}/items` | `read` | 🔒 |  |  |
+| GET | `/v1/judge-trials` | `read` |  | `lt judges forge` |  |
 | POST | `/v1/projects/{id}/rubrics` | admin | `create_rubric` | `lt rubrics create` |  |
 | GET | `/v1/projects/{id}/rubrics` | `read` | `list_rubrics` | `lt rubrics list` | `list_rubrics` |
 | GET | `/v1/rubrics/{id}` | `read` | `get_rubric` | `lt rubrics show` | `get_rubric` |
@@ -88,6 +100,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/benchmarks/{id}` | `read` | `get_benchmark` |  | `get_benchmark` |
 | GET | `/v1/benchmarks/{id}/runs` | `read` | `get_benchmark_runs` |  | `get_benchmark_runs` |
 | GET | `/v1/benchmarks/{id}/gate` | `read` | `check_benchmark_gate` |  | `check_benchmark_gate` |
+| GET | `/v1/benchmarks/{id}/corrected` | `read` | `get_benchmark_corrected` | `lt benchmarks corrected` | `get_benchmark_corrected` |
 | POST | `/v1/benchmark-runs` | `manage` | 🔒 |  |  |
 | POST | `/v1/benchmarks/{id}/enqueue` | admin | `enqueue_benchmark` |  |  |
 | POST | `/v1/benchmarks/{id}/matrices` | `manage` | 🔒 |  |  |
@@ -186,8 +199,8 @@ acknowledged, never double-counted.
 
 ## Response types
 
-65 of 140 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 74 build their body with
+66 of 153 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 86 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

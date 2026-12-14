@@ -174,10 +174,25 @@ pub(crate) enum LabelsCmd {
         #[arg(long)]
         id: Option<String>,
     },
+    /// Label a benchmark's stored answers in the terminal and get a judge verdict the gate reads.
+    /// The server picks the cells and their order; the judge's verdict is hidden unless
+    /// `--show-judge`. Keys: `p` pass, `f` fail, `n` note, `s` skip for now, `q` quit.
+    Sprint(super::calibration::SprintArgs),
+    /// A project's label sessions, newest first.
+    Sessions {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
 }
 
 #[derive(Subcommand)]
 pub(crate) enum JudgesCmd {
+    /// Would another pass threshold make this judge agree with the labels? Cuts the labelled
+    /// pairs in two by a rule, tries thresholds on one half, and reads the other half once.
+    /// Calls no judge and writes no calibration.
+    Forge(super::calibration::ForgeArgs),
     /// Is this judge trusted for this rubric? `trusted` | `untrusted` | `unknown` — and `unknown`
     /// is a real answer, not a missing one: nobody has measured this pair.
     Trust {
@@ -217,7 +232,7 @@ pub(crate) enum JudgesCmd {
         /// Compute server-side from stored verdicts + labels (`POST /v1/calibrations/compute`).
         #[arg(long, requires = "judge")]
         from_labels: bool,
-        /// The judge, exactly as its verdicts' `scored_by` reads (with `--from-labels`).
+        /// The judge as `[provider/]model` (with `--from-labels`); a bare name is an Anthropic model.
         #[arg(long)]
         judge: Option<String>,
         /// Only verdicts judged under this rubric; omit for the freeform calibration.
@@ -229,7 +244,9 @@ pub(crate) enum JudgesCmd {
         /// Only verdicts of this kind (e.g. `trace`).
         #[arg(long)]
         kind: Option<String>,
-        /// Pass threshold both sides are binarized at (server default 0.7).
+        /// Pass threshold both sides are binarized at (server default 0.7). Omit it for the overall
+        /// verdict of a stored rubric: the server uses the rubric's own threshold and refuses
+        /// another one unless `--dry-run`.
         #[arg(long)]
         threshold: Option<f64>,
         /// Kappa bar (server default 0.6; never below 0.6).

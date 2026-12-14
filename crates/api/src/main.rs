@@ -43,11 +43,16 @@
 //!   POST /v1/calibrations  GET /v1/calibrations?project=     judge-human agreement history
 //!   POST /v1/calibrations/compute     server-side calibration from stored verdicts + labels
 //!   GET  /v1/judges/trust?project=&rubric_id=&judge=         trusted | untrusted | unknown
+//!   POST|GET /v1/label-sessions  GET .../{id}  GET .../{id}/next  POST .../{id}/finish   a label sprint's queue
+//!   POST /v1/label-splits  GET .../{id}  POST .../{id}/unseal  POST .../{id}/accept   a judge's labels cut in two; the sealed half read once
+//!   GET  /v1/label-splits/{id}/items   the train half as a candidate judge may see it (no labels, no verdicts)
+//!   POST|GET /v1/judge-trials          candidates tried on a split's train half
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
 //!   GET  /v1/benchmarks/{id}/gate         CI-gate verdict from the latest finished run
 //!   POST|GET /v1/benchmarks/{id}/matrices  GET .../matrices/{matrix_id|latest}   a comparison's cross-target verdict
 //!   GET  /v1/benchmarks/{id}/regression?run=&against=   per-dimension deltas, flipped cases, failure families
+//!   GET  /v1/benchmarks/{id}/corrected?matrix=&baseline=   each target's pass rate restated from human labels
 //!                                        (pass|regressed|no_baseline|no_runs + run_id/mean/baseline/n)
 //!   POST /v1/projects/{id}/prompts  GET /v1/projects/{id}/prompts          prompt registry
 //!   GET  /v1/projects/{id}/prompts/{name}?label=production|version=N       runtime fetch by label
@@ -189,9 +194,11 @@ mod auth_scopes;
 mod auth_throttle;
 mod benchmark_matrices;
 mod benchmarks;
+mod benchmarks_corrected;
 mod benchmarks_regression;
 mod benchmarks_target;
 mod billing;
+mod calibration_interval;
 mod calibrations_compute;
 mod capabilities;
 mod collective;
@@ -219,7 +226,15 @@ mod ingest_proximity;
 mod jobs;
 mod jobs_enqueue;
 mod json_envelope;
+mod judge_forge;
+mod judge_forge_accept;
+mod judge_forge_model;
+mod judge_forge_pairs;
+mod judge_forge_trials;
 mod judges;
+mod label_sessions;
+mod label_sessions_queue;
+mod label_sessions_result;
 mod labels;
 mod labels_promote;
 mod limits;
@@ -289,6 +304,8 @@ mod tests_collective;
 #[cfg(test)]
 mod tests_contribute;
 #[cfg(test)]
+mod tests_corrected;
+#[cfg(test)]
 mod tests_dev_mode;
 #[cfg(test)]
 mod tests_erosion_observed_days;
@@ -306,6 +323,10 @@ mod tests_health;
 mod tests_ingest;
 #[cfg(test)]
 mod tests_ingest_usage;
+#[cfg(test)]
+mod tests_kappa_interval;
+#[cfg(test)]
+mod tests_lab;
 #[cfg(test)]
 mod tests_limit_scope;
 #[cfg(test)]
@@ -697,6 +718,38 @@ pub(crate) fn build_router(state: AppState) -> Router {
             "/v1/labels",
             post(labels::create_label).get(labels::list_labels),
         )
+        // Label sessions: a server-owned queue of a comparison's cells, answered by one person.
+        .route(
+            "/v1/label-sessions",
+            post(label_sessions::create_session).get(label_sessions::list_sessions),
+        )
+        .route("/v1/label-sessions/{id}", get(label_sessions::get_session))
+        .route(
+            "/v1/label-sessions/{id}/next",
+            get(label_sessions::next_item),
+        )
+        .route(
+            "/v1/label-sessions/{id}/finish",
+            post(label_sessions::finish_session),
+        )
+        .route("/v1/label-splits", post(judge_forge::create_split))
+        .route("/v1/label-splits/{id}", get(judge_forge::get_split))
+        .route(
+            "/v1/label-splits/{id}/unseal",
+            post(judge_forge::unseal_split),
+        )
+        .route(
+            "/v1/label-splits/{id}/accept",
+            post(judge_forge_accept::accept_split),
+        )
+        .route(
+            "/v1/label-splits/{id}/items",
+            get(judge_forge_model::list_items),
+        )
+        .route(
+            "/v1/judge-trials",
+            post(judge_forge_trials::create_trials).get(judge_forge_trials::list_trials),
+        )
         .route(
             "/v1/calibrations",
             post(labels::create_calibration).get(labels::list_calibrations),
@@ -746,6 +799,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/benchmarks/{id}/regression",
             get(benchmarks_regression::benchmark_regression),
+        )
+        .route(
+            "/v1/benchmarks/{id}/corrected",
+            get(benchmarks_corrected::benchmark_corrected),
         )
         .route("/v1/benchmark-runs", post(benchmarks::post_benchmark_run))
         .route(

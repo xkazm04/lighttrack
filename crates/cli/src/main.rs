@@ -18,6 +18,8 @@
 //!   lt alerts channels set --project <id> --type webhook --target <url>  (signed; secret ONCE)   |   lt alerts channels rotate <id>
 //!   lt rubrics create --project <id> --file rubric.json
 //!   lt labels add --subject event:<id> --value 0.9 --labeler me   |   lt labels list
+//!   lt labels sprint --benchmark <id> --labeler me   |   lt labels sprint --resume <session_id>   |   lt labels sessions
+//!   lt judges forge --rubric <id> --judge <model>   |   lt judges forge --split <id> --unseal --trial <id>   |   ... --accept
 //!   lt judges trust anthropic/claude-haiku-4-5 --project <id> --rubric-id <id>
 //!   lt judges calibrate --from-labels --judge opus --rubric-id <id> --dimension containment --project <id>
 //!   lt schedules create --project <id> --type bench_run --every 6h --payload '{"benchmark_id":"b1"}'
@@ -51,7 +53,9 @@ mod doctor;
 mod http;
 mod init;
 mod judges_calibrate;
+mod judges_forge;
 mod labels;
+mod labels_sprint;
 mod limits;
 mod margin;
 mod platform;

@@ -55,6 +55,13 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "check_benchmark_gate" => bind(args, "benchmark", |b| {
             c.get(&format!("/v1/benchmarks/{b}/gate"))
         }),
+        "get_benchmark_corrected" => bind(args, "benchmark", |b| {
+            let mut q = String::new();
+            push_str_params(&mut q, args, &["matrix", "baseline"]);
+            // `push_str_params` joins with `&`; the first one opens the query.
+            let q = q.replacen('&', "?", 1);
+            c.get(&format!("/v1/benchmarks/{b}/corrected{q}"))
+        }),
         "get_benchmark_regression" => bind(args, "benchmark", |b| {
             // `run` is required by the HTTP row, so it is required here too rather than defaulted:
             // a forwarder that invents a run id answers a question nobody asked.

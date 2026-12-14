@@ -58,6 +58,12 @@ pub(crate) fn run(cli: &Cli, action: &LabelsCmd) -> Result<()> {
             }
             call(cli, Method::POST, "/v1/labels", Some(body), "list_labels")
         }
+        LabelsCmd::Sprint(args) => crate::labels_sprint::run(cli, args),
+        LabelsCmd::Sessions { project, limit } => {
+            let mut path = format!("/v1/label-sessions?limit={limit}");
+            push(&mut path, "project", project.as_deref());
+            call(cli, Method::GET, &path, None, "")
+        }
     }
 }
 
@@ -87,6 +93,7 @@ pub(crate) fn run_judges(cli: &Cli, action: &JudgesCmd) -> Result<()> {
         }
         // The record is structured data (κ, Pearson, MAE, RMSE, n, the bar it was judged against),
         // so it comes from the file the measurement produced rather than from a wall of flags.
+        JudgesCmd::Forge(args) => crate::judges_forge::run(cli, args),
         JudgesCmd::Calibrate {
             from_labels: true, ..
         } => crate::judges_calibrate::from_labels(cli, action),

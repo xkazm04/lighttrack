@@ -2253,6 +2253,99 @@ pub trait Store: Send + Sync {
         Err(StoreError::Unsupported("the calibration ledger"))
     }
 
+    // --- label sessions: a fixed queue one person answers in one sitting ---
+    //
+    // Refused by default, like the ledgers above: a backend that answered `None` for a session it
+    // cannot store would let the API stamp answers into a session nobody can ever finish.
+
+    /// Open a session. Append-only; a duplicate id is [`StoreError::Conflict`]. The session
+    /// carries its project (stamped by the API from the authorized benchmark).
+    fn insert_label_session(&self, _s: &lighttrack_core::LabelSession) -> Result<()> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// One session, or `Ok(None)` when there is none in this scope.
+    fn get_label_session(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSession>> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// A scope's sessions, newest first, at most `limit` (clamped to 1..=200).
+    fn list_label_sessions(
+        &self,
+        _scope: Scope<'_>,
+        _limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSession>> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+    /// End an **open** session: one compare-and-set on `status`. `Ok(true)` when this call ended
+    /// it, `Ok(false)` when it was already ended (or is not in scope), so two concurrent finishes
+    /// cannot both believe they wrote the session's calibration.
+    fn finish_label_session(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+        _end: &lighttrack_core::SessionEnd,
+    ) -> Result<bool> {
+        Err(StoreError::Unsupported("label sessions"))
+    }
+
+    // --- judge forge: label splits and the trials tried against them ---
+    //
+    // Refused by default. An empty trial list or a `false` unseal from a backend with no table
+    // would be an answer about evidence it never held.
+
+    /// Record a split. Append-only; a duplicate id is [`StoreError::Conflict`].
+    fn insert_label_split(&self, _s: &lighttrack_core::LabelSplit) -> Result<()> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// One split, or `Ok(None)` when there is none in this scope.
+    fn get_label_split(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSplit>> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// A rubric's splits in this scope, newest first, at most `limit` (clamped to 1..=200).
+    fn list_label_splits(
+        &self,
+        _scope: Scope<'_>,
+        _rubric_id: &str,
+        _limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSplit>> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// Open a split's sealed half: one compare-and-set on `unsealed_at`. `Ok(true)` when this call
+    /// stored its result, `Ok(false)` when the half was already opened (or the split is not in
+    /// scope), so two callers cannot each believe their candidate had the only look.
+    fn unseal_label_split(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+        _unseal: &lighttrack_core::SplitUnseal,
+    ) -> Result<bool> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// Record the rubric version minted from a split's result: one compare-and-set that only an
+    /// unsealed, not yet accepted split passes. `Ok(true)` when this call recorded it.
+    fn accept_label_split(&self, _scope: Scope<'_>, _id: &str, _rubric_id: &str) -> Result<bool> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// Record a trial. Append-only; a duplicate id is [`StoreError::Conflict`].
+    fn insert_judge_trial(&self, _t: &lighttrack_core::JudgeTrial) -> Result<()> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+    /// A split's trials in this scope, oldest first (at most 1000).
+    fn list_judge_trials(
+        &self,
+        _scope: Scope<'_>,
+        _split_id: &str,
+    ) -> Result<Vec<lighttrack_core::JudgeTrial>> {
+        Err(StoreError::Unsupported("judge forge"))
+    }
+
     // --- eval corpus lineage (M24) ---
     //
     // `Dataset::version` was written once as `1` and never updated by anything, which made every

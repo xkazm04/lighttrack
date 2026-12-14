@@ -32,6 +32,8 @@ mod forecast;
 mod job_leases;
 mod job_lifecycle;
 mod jobs;
+mod judge_forge;
+mod label_sessions;
 mod labels;
 mod maintenance;
 mod margin;

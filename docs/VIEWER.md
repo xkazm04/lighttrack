@@ -50,13 +50,16 @@ Every run of the benchmark, newest first: started (relative, absolute on hover),
 ### Diff (`/ui/diff`)
 A is always the older run (the baseline) and B the newer; if you name them the other way round the page swaps them. With no `a`/`b`, the default is the newest finished run that has an earlier finished run of the same target, compared with that earlier run. If there is no such pair, it uses the newest two runs. If only one of `a`/`b` is given, the other is the previous run of the same target.
 
-- **Run cards**: A and B side by side, with target, run id, start time, n, mean, pass rate, judge and status.
+- **Run cards**: A and B side by side, with target, run id, start time, n, mean, pass rate, judge and status. When the run belongs to the benchmark's newest comparison and enough of its cases carry human labels, a line under the card reads **Corrected by labels**: the pass rate a person would have given, its 95% interval, and how many cases were labelled (see [CALIBRATION.md](CALIBRATION.md), "Corrected pass rate"). The judged pass rate stays where it is; no verdict on the page reads the corrected one.
 - **Verdict**: the result of the shared paired test (`lighttrack_core::stats::paired_compare`, two-sided paired z, α = 0.05). It shows the direction, mean Δ (B − A), p, the number of paired cases, and how many cases were dropped and why.
 - **Dimensions**: the mean of each judge dimension in A and in B, and Δ.
 - **Cases**: paired by case index. Each row shows A's score and pass/fail, B's score and pass/fail, Δ, and a `pass → fail` or `fail → pass` marker. Filter with **All / Flipped / Worse / Better**. Opening a case shows the input once, then both answers side by side and both judges' reasoning.
 
 ### Judge (`/ui/judge`)
 - The full Judge Card: verdict, κ against the bar, the pairs it was measured on, provenance, Pearson/MAE/RMSE.
+  When the record carries one, the card prints the 95% interval on κ under the gauge and says
+  whether it is **decided** (entirely on one side of the bar) or **undecided**, with the forecast of
+  how many more labels would decide it. The same line appears on the overview's Judge Card.
 - **κ over time**: one chart per dimension on record for this judge and rubric. The trust bar is dashed. A filled dot was trusted when it was measured. Click a dimension to switch the card to it.
 - **The trust rule**, checked against the newest record: κ ≥ bar (never below 0.60), ≥ 30 pairs, ≥ 10 human labels in each class. The rule card also says whether the server computed κ or a client posted it.
 - **Where the judge and people disagree**: across the newest 20 runs scored by this judge, every case where the judge's value and the human label fall on opposite sides of the calibration threshold (default 0.50). **Open case** goes to that case in the overview drill-in.

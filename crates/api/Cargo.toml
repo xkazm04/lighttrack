@@ -49,4 +49,4 @@ tracing-subscriber = { version = "0.3", default-features = false, features = [
 # Drives the wired axum Router end-to-end in integration tests via `ServiceExt::oneshot`.
 tower = { version = "0.5", features = ["util"] }
 # The one process-wide lock for tests that write the environment (lighttrack_core::test_env).
-lighttrack-core = { workspace = true, features = ["test-env"] }
+lighttrack-core = { workspace = true, features = ["test-env", "lab-fixture"] }

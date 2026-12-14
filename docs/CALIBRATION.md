@@ -135,6 +135,9 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `dimension` | the rubric dimension measured (`containment`); absent = the overall verdict. Part of the trust key |
 | `evidence` | `{human_pass, human_fail, judge_pass, judge_fail, threshold?, agreement?, bias?}` — the class balance κ rests on. On a posted record it is built from the `human_pass`/`judge_pass` counts the body sent; absent when none were sent |
 
+| `kappa_lo` / `kappa_hi` | the 95% interval on `kappa`, resampled by case (see [The interval on κ](#the-interval-on-κ)). Only a server-computed record carries one; the API clears them on a posted record |
+| `session_id` | the label session this record certifies, when a sprint produced it |
+
 `POST /v1/calibrations` answers 400 for `n = 0`, non-finite metrics, or a `kappa` outside `-1..=1`: a
 measurement of nothing is not a result. It also answers 400 when the optional `human_pass` / `judge_pass`
 counts show one class on either side - Cohen's kappa is **undefined** there (expected agreement is 1),
@@ -187,13 +190,32 @@ server can pair them and measure the agreement itself:
 lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   --dimension containment --threshold 0.5 --project myproj [--kind trace] [--dry-run]
 # = POST /v1/calibrations/compute
-#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold? (0.7), kappa_bar? (0.6), dry_run? }
+#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold?, kappa_bar? (0.6), dry_run? }
 ```
 
-- **Subjects.** A pair is one event id carrying both a verdict by `judge` (`scores.scored_by`) and a
-  label (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a label on the
-  root event pairs with it. The newest verdict and newest label per subject win; older verdicts are
-  counted as `superseded_verdicts`.
+- **Judge.** `judge` is `[provider/]model`. It is matched against `scores.scored_by` and recorded
+  under its canonical `provider/model` key (a bare `opus` is `anthropic/opus`), which is the key a
+  gate looks up. Verdicts a client wrote under the bare spelling are still read.
+- **Threshold.** A caller does not choose the pass line of an overall verdict. When `rubric_id` names
+  a rubric this server stores and no `dimension` is given, both sides are binarized at **that
+  rubric's own `threshold`**, because that is the line the gate decides pass and fail at. Omit
+  `threshold`. A different value is refused with 400 (`threshold_not_rubric: …`), since the record
+  would certify a pass line the gate never uses; `dry_run: true` still answers at any line and
+  records nothing. A dimension has no stored pass line, and a rubric id the server holds no row for
+  (a freeform contract digest) has none it can read: both take `threshold`, default 0.7.
+
+- **Subjects.** A pair is one subject carrying both a verdict by `judge` (`scores.scored_by`) and a
+  label. Two kinds:
+  - an **event** (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a
+    label on the root event pairs with it. The newest verdict and newest label per event win; older
+    verdicts are counted as `superseded_verdicts`.
+  - a **verdict itself** (`subject: score:<id>`). This is how a benchmark cell is labelled: a compare
+    cell belongs to a run and a case and has no event, so the stored verdict (with the answer it
+    kept in `detail.candidate`) is the only thing a person can point at.
+    `lt labels add score:<score-id> --value 1 --labeler ann` followed by
+    `lt judges calibrate --from-labels --judge <judge> --rubric-id <id>` calibrates a benchmark's
+    judge from its own cells. A verdict with neither an event nor a label of its own is counted as
+    `unanchored_verdicts`.
 - **Rubric.** `rubric_id` narrows the verdicts (`scores.rubric_id`), names the record, and admits only
   labels formed under that rubric or under none. Omitted: verdicts of any rubric, recorded as the
   freeform calibration, paired with rubric-less labels only.
@@ -212,6 +234,36 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift
 check reads.
+
+### The interval on κ
+
+A κ of 0.59 over 144 pairs and a κ of 0.59 over 14 are different facts, and a bare number hides
+which one it is. Every server-computed record therefore carries a **95% interval**
+(`kappa_lo`, `kappa_hi`), and every trust answer carries it read against the bar:
+
+```json
+"interval": { "lo": 0.36, "hi": 0.79, "decided": "undecided", "labels_to_decide": 4700,
+              "method": "bootstrap_by_case" }
+```
+
+- **Resampled by case.** Several targets answer each benchmark case, and their verdicts on one case
+  rise and fall together: a hard case fools the judge on all of them. Treating 144 pairs of 36 cases
+  as independent gives [0.41, 0.73] on the recorded `cases/issue-triage` run; resampling whole cases
+  gives [0.36, 0.79]. A cell's case is its benchmark and its case index; an event stands alone.
+- **Deterministic.** 2,000 resamples (fewer above 2,000 pairs), from a generator seeded with the
+  sorted subject ids. The same pairs give the same interval on any machine.
+- **`decided`** is `trusted` when the whole interval clears the bar, `untrusted` when the whole
+  interval is below it, and `undecided` when it straddles the bar. `labels_to_decide` is a forecast,
+  absent when decided: about how many more labels would put the interval on one side, if κ stays
+  where it is and the width shrinks with √n.
+- **It qualifies the verdict and never changes it.** `trust` is still the point rule above, and
+  `gate::decide` does not read the interval. A `trusted` beside `undecided` says the next
+  measurement could reverse it. An undecided interval does not block a gate
+  ([DECISIONS.md](DECISIONS.md), `D-calibration-1`).
+
+`lt judges trust`, the viewer's Judge Card and the gate report's judge line all print it. A record
+too thin or too one-sided to resample (fewer than two cases, or most resamples with one class on a
+side) has no interval, and none is invented.
 
 The reserved-rubric `Score` still exists and is still posted — but it is now **derived from the
 record**, not the other way round. It is kept for exactly one reason: every `POST /v1/scores` feeds
@@ -248,6 +300,10 @@ Three-valued, and **`unknown` is not `untrusted`**: a judge nobody has measured 
 not failed one. The deciding record travels with the verdict, because "untrusted" alone is not
 actionable — κ, the bar it missed and the `n` it rests on are what say whether to recalibrate or to
 change judges.
+
+The judge is looked up under its **canonical key**: `judge=claude-haiku-4-5` and
+`judge=anthropic/claude-haiku-4-5` are one judge, and a benchmark whose `judge_model` is a bare name
+finds the calibration the runner recorded under `anthropic/<name>`.
 
 The lookup is **exact on the rubric, `NULL` included**. A rubric never inherits the freeform
 measurement, nor a sibling rubric's: "good" means a different thing under a different set of
@@ -302,6 +358,202 @@ The sentinel reads the previous cycle's κ through the same `(rubric, judge)` lo
 read, replacing a client-side scan of the newest 500 scores that silently returned "no baseline" the
 moment a busy project pushed the last calibration off that page, quietly disabling drift detection
 exactly where it was needed most.
+
+## Label sprint: a queue the server owns
+
+`lt labels add score:<id>` records one opinion and leaves three choices to whoever is typing: which
+cells to label, whether to read the judge's verdict first, and when to stop. Each one bends κ before
+any statistic is computed. A **label session** takes all three away.
+
+```bash
+lt labels sprint --benchmark <benchmark-id> --labeler ana        # 40 items, blind
+lt labels sprint --resume <session-id>                           # the same queue, after a quit
+lt labels sessions --project myproj                              # sessions, newest first
+```
+
+The sprint runs in line mode on stdin and stdout, so it works over SSH and from a piped answer
+file. Each item prints the case input, the candidate's answer and the rubric, then reads one key:
+`p` pass, `f` fail, `n` add a note to the next answer, `s` skip for now (it comes back after the
+rest), `q` quit. End of input is a quit. `--budget N` changes the queue size, `--matrix <id>` picks
+an older comparison, `--dimension <key> --threshold <t>` measures one dimension, and `--show-judge`
+opens a session that is not blind. It ends by printing the weighted 2×2 table, κ with its interval,
+the verdict the gate now reads, and one next-step line.
+
+```
+POST /v1/label-sessions            { benchmark_id, labeler, matrix?, budget?, dimension?, blind? }
+GET  /v1/label-sessions/{id}/next  the first unanswered item
+POST /v1/labels                    { subject, value, pass, labeler, session_id }
+POST /v1/label-sessions/{id}/finish
+```
+
+- **The queue is sampled once.** Up to `budget` cells (default 40) of the benchmark's latest
+  comparison: half from the cells the judge failed and half from those it passed (all of a side that
+  is smaller), one cell per case before any case gives a second, in an order pinned at creation. A
+  uniform 40 from a run that passed 82% of its cells would hold seven judge-fail cells, and the trust
+  rule needs ten human labels of each class. Cells with no stored answer (`no_candidate`) or with a
+  label already (`already_labelled`) are left out and counted on the session.
+- **κ is reweighted to the population.** Twenty answers stand for the 26 cells the judge failed and
+  twenty for the 118 it passed; each counts for its side's population over its side's answers, and
+  the interval resamples whole cases under the same weights. The record's `n` and class counts are
+  the labels actually given, which is what the sample minimums are about.
+- **Blind unless asked.** `next` carries the case input, the candidate's answer and the rubric. It
+  carries no verdict, score, reasoning or judge name, and the two sides of the queue are shuffled
+  together so position says nothing. `blind: false` adds a `judge` block to each item, and such a
+  session **never writes a calibration** (`not_recorded: not_blind`): a person who read the verdict
+  first is measuring their agreement with what they just read.
+- **A session's sample is fixed.** `POST /v1/labels` with a `session_id` is a 409 for a subject
+  outside the queue, for a cell already answered in the session, and for a session that has ended.
+- **Partial evidence never certifies.** `finish` writes the session's calibration when the whole
+  queue is answered. Called earlier it writes nothing, says how many items remain, and withholds κ
+  from a blind labeler, so there is no stopping when it looks good. A second `finish` returns the
+  same record.
+- **A hopeless session stops early.** After each answer the server asks whether κ could still reach
+  the bar if every unanswered cell were answered as the judge decided. When it could not, `next`
+  answers `stop: futile` with the labels saved, and `finish` records an `untrusted` calibration. If
+  the answers so far have one class on a side, κ is undefined and the record carries the bound
+  instead: the most the session could still have reached.
+
+The record is `provenance: server_computed` for the **overall** verdict at the rubric's own pass
+line, with `kappa_lo`, `kappa_hi` and the `session_id` that produced it, and the trust rule above
+reads it like any other. The judge's side of a cell is its verdict's own pass flag, which is what a
+run's pass rate counts. `dimension` measures one rubric dimension instead; no gate reads a dimension
+record. On Firestore the session routes answer 501 (`label_sessions` is refused there); labels and
+`--from-labels` still work.
+
+`finish` ends with one of three next steps: `decided` (the interval clears the bar), `undecided`
+with about how many more labels would settle it, or `stop` (the interval is under the bar, or the
+session was futile): more labels will not fix this judge.
+
+## Corrected pass rate: what a person would have scored it
+
+A comparison's pass rates are the judge's. Once some of its cells carry a human label, the judge's
+error on those cells can be measured and taken out of each target's rate:
+
+```
+lt benchmarks corrected <benchmark_id> [--matrix <id|latest>] [--baseline <target>]
+GET /v1/benchmarks/{id}/corrected?matrix=&baseline=        (MCP: get_benchmark_corrected)
+```
+
+Per target it prints the judged rate, the labels used, the corrected rate with a 95% interval, and
+a status. On the recorded issue-triage run with every cell labelled: haiku 75.0% judged, 58.3% by
+people; sonnet 83.3% and 66.7%; opus 88.9% and 80.6%; gpt-5.6-sol 80.6% and 72.2%.
+
+**The estimate.** A target's cells are split by the judge's own verdict. Inside each side, the
+labelled cells give the share a person passes; the corrected rate is those two shares weighted by
+how many cells each side has. Labels are read at the rubric's pass line when they carry no pass
+flag, and the newest label on a verdict stands.
+
+**The interval.** Each side that is only partly labelled contributes a plus-two share (one phantom
+pass, one phantom fail) as the centre and variance of its part, with the survey variance
+`p(1-p)/(n-1)`, the finite-population factor `1 - n/N`, and a Student's t quantile. A fully
+labelled side is known and adds no width, and the interval never leaves what the unlabelled cells
+could still make true, so labelling every cell gives the human rate exactly. Drawing 12 or 24
+labels per target from the recording 2,000 times, the interval contains the all-labels rate in at
+least 95% of draws (`crates/core/src/stats/corrected_tests.rs` holds that; the plain normal
+interval covered 91.5% on one target and was replaced).
+
+**It reports before it estimates.**
+
+| `status` | When | What the row carries |
+|---|---|---|
+| `ok` | at least 10 labels on the target, and each side of the judge that has cells has a label | corrected rate, interval, and `more_labels_for` (about how many more labels bring the interval inside ±5 points) |
+| `insufficient_labels` | fewer than 10 labels on the target | the judged rate only |
+| `stratum_unlabelled` | one side of the judge has cells and no label | the judged rate only: correcting would assume the judge right exactly where nobody checked |
+
+A label session draws 40 cells across all targets, so one session usually leaves each target near
+the 10-label floor. The rows say so; a second session, or `--budget`, fills them.
+
+**`--baseline <target>`** adds a paired test on the cases a person labelled for both targets
+(`source: label`), printed beside the judged difference. On the full recording against opus:
+sonnet −13.9 points (z −2.38), haiku −22.2 points (z −3.16). Under 10 such cases the row says
+`insufficient_pairs` and runs no test: three cases that all moved would otherwise print p = 0.
+
+**What it does not do.** It is computed on read from the labels the project holds now; nothing is
+stored on the run. No gate, run status or exit code reads it. It corrects the pass rate, not the
+mean score (people give pass or fail). The viewer's diff page shows it under each run card when the
+status is `ok`.
+
+## Judge forge: would another pass line fix this judge?
+
+A sprint can end with `stop`: the judge does not agree with people well enough, and more labels
+will not change that. The cheapest thing to try next is the pass line. A judge whose scores rank
+answers well but whose rubric draws the line in the wrong place is fixed by moving the line, and
+that costs no judge call: the stored scores are read again at another threshold.
+
+The danger is obvious once said. Try ten thresholds against the labels, keep the best, and it will
+look better whether or not it is. So the labels are cut in two first.
+
+```
+lt judges forge --rubric <id> --judge <model> [--benchmark <id>] [--thresholds 0.5,0.6,...]
+lt judges forge --split <id> --unseal --trial <trial_id>
+lt judges forge --split <id> --accept
+lt judges forge --split <id>                    # the split and every trial on record
+```
+
+1. **Split** (`POST /v1/label-splits`). The labelled pairs of the rubric and judge are cut into a
+   *train* half and a *sealed* half. The cut is a rule, `sha256(rubric_id ":" case_key)[0] & 1`:
+   no seed, no reroll, and every cell of a case in the same half. The answer describes the stock
+   judge on the train half and gives only counts for the sealed half. It refuses (409
+   `insufficient_labels`, with both halves' counts) unless each half holds 30 pairs and 10 of each
+   human class.
+2. **Try** (`POST /v1/judge-trials`). Each threshold (default 0.50 to 0.95 in steps of 0.05) is
+   scored on the train half and stored as one trial row. Any number may be tried; that is what the
+   train half is for. A line at which the judge passes or fails everything is listed as not tried.
+3. **Unseal** (`POST /v1/label-splits/{id}/unseal`). One trial is read on the sealed half beside
+   the stock judge, **once**. `better` means the candidate's κ there exceeds the stock judge's;
+   anything else, including a half where either cannot be measured, is `not_better`. A second call
+   is a 409 that carries the stored result.
+4. **Accept** (`POST /v1/label-splits/{id}/accept`, admin key). Only after `better`: mints the next
+   version of the rubric at that threshold, the same new-row-new-id a hand-made version is.
+
+**Forge never certifies.** No step writes a calibration. The new rubric version is `unknown` like
+every new version, and earns trust the way every judge does: a run under it, then a label sprint.
+A benchmark defined by a spec file takes the change as an edit (`threshold:` under `rubric:`),
+since a spec defines its own rubric; the command prints that line.
+
+**What the one look is worth.** The sealed half is the same cases for every split of a rubric and
+judge, because the cut is a rule. A second split can be unsealed with another candidate, and its
+result says so (`prior_unseals`): every look after the first is weaker evidence, and nothing hides
+that it happened. The same labels can also be read through `POST /v1/calibrations/compute` with
+`dry_run`, so the seal is a discipline the record keeps, not a lock.
+
+On the recorded issue-triage run with every cell labelled, the overall verdict reads κ 0.593 at
+the rubric's 0.8, 0.677 at 0.85, 0.697 at 0.9 and 0.611 at 0.95 over all 144 pairs. That curve is
+what a search over thresholds sees, and the reason the answer is checked on the half it did not.
+
+### Another judge as the candidate
+
+A pass line can only re-read the scores a judge already gave. `lt-runner judge-forge --split <id>
+--judge <provider/model[@effort]>` asks the other question: would a different judge agree with
+these labels? Its output has this shape (the candidate's numbers here are illustrative):
+
+```text
+judge-forge: re-judging 60 train-half answer(s) of split b68cb0cb-… with openai/gpt-x (stock judge: anthropic/claude-fable-5-2)
+train half, pass line 0.80:
+  stock     anthropic/claude-fable-5-2: kappa 0.370 (95% 0.04 to 0.70)
+  candidate openai/gpt-x: kappa 0.512 (95% 0.21 to 0.80)  (+0.142 vs stock)
+  on 60 item(s), the same for both. trial 37987b8c-…
+```
+
+- The runner reads `GET /v1/label-splits/{id}/items`: each train-half case and the answer the
+  stock judge scored, **and nothing else**. No label, no stock verdict or reasoning. The labels
+  never leave the API.
+- It judges every answer with the candidate under the split's rubric, directly and unbudgeted
+  like every judge call (never through `lt-gateway`), and posts one verdict per item to
+  `POST /v1/judge-trials` (`judge` + `verdicts`). The API computes κ against the labels and stores
+  one `judge_model` trial. All or nothing: if one item cannot be judged, nothing is posted, and
+  the API refuses a set that is not exactly one verdict per item.
+- `stock_on_same` is the stock judge re-read on exactly the items the candidate judged. An answer
+  that was stored clipped, or whose case is no longer in the benchmark's inline dataset, cannot be
+  shown to a judge; it is left out of both and counted in `unservable`.
+- **It is a train-half reading and stays one.** Sealed-half answers are never served, so a
+  `judge_model` trial cannot be unsealed (409) and `--accept` has nothing to mint. One judge tried
+  once is a fair reading; the best of several flatters itself, and the record keeps every trial.
+  To earn trust for the new judge: set it as the benchmark's `judge_model`, rerun, and run a label
+  sprint on that run.
+
+Rows land in `label_splits` and `judge_trials` (surface `judge_forge`: full on SQLite and Postgres,
+501 on Firestore).
 
 ## Alerting: riding the existing `score_drop` channel
 

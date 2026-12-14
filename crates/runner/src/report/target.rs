@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 
 use lighttrack_core::BenchmarkRun;
 
-use crate::history::{case_scores, dataset_version, previous_run};
+use crate::history::{case_scores, dataset_version, previous_run, Comparable, Instrument};
 
 /// What the gate report says about a target's run status. `downgraded` is the gate having turned
 /// the runner's verdict into unverified — the line may never be stronger than the decision.
@@ -44,7 +44,7 @@ pub(crate) fn baseline_of(run: &BenchmarkRun, baseline_score: Option<f64>) -> Va
 }
 
 /// The target's entry: `{target, run_id, n, mean, ci_low, ci_high, pass_rate, cost_usd?, verdict,
-/// baseline}`. A value the run did not record is omitted, never written as 0 or null.
+/// baseline, power?}`. A value the run did not record is omitted, never written as 0 or null.
 pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded: bool) -> Value {
     let r = &run.report;
     let mut e = Map::new();
@@ -83,6 +83,8 @@ pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded:
     }
     e.insert("verdict".into(), json!(verdict_of(&run.status, downgraded)));
     e.insert("baseline".into(), baseline_of(run, baseline_score));
+    // What the paired test could have seen, as the verdict recorded it. Copied, never recomputed.
+    put(&mut e, "power", &r["significance"]["power"]);
     Value::Object(e)
 }
 
@@ -96,7 +98,16 @@ pub(crate) fn paired_previous<'a>(
     }
     let target = run.report["target"].as_str()?;
     let mine = case_scores(&run.report)?;
-    previous_run(history, target, &mine, dataset_version(&run.report)).map(|(r, _)| r)
+    previous_run(
+        history,
+        &Comparable {
+            target,
+            current: &mine,
+            dsv: dataset_version(&run.report),
+            instrument: &Instrument::of_report(&run.report),
+        },
+    )
+    .map(|(r, _)| r)
 }
 
 /// Per-dimension means across `runs`, weighted by each run's `n`.

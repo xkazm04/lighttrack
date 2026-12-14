@@ -67,6 +67,94 @@ must fall below the baseline, so a noisy 3-case run does not trip as easily as a
 `n < 2` there is no stderr, so it falls back to a plain scalar compare and annotates the run report
 (`caveats: ["scalar fallback, n=1"]`).
 
+### What a pass could have seen
+
+A `passed` verdict means no drop the run could detect, and a small run detects only large ones. Every
+paired verdict therefore records a `significance.power` block on the run report:
+
+```json
+"power": { "detectable_drop": 0.1056, "power": 0.8, "alpha_per_comparison": 0.05,
+           "sd_paired": 0.2262, "paired_cases": 36, "cases_for": { "0.05": 161, "0.03": 447 } }
+```
+
+`detectable_drop` is the smallest true mean drop the paired test finds 80% of the time, at the α the
+verdict itself tested at (after the family-wise correction across targets) and over the cases the
+paired test actually ran on. `cases_for` is how many paired cases would detect a 5 pt and a 3 pt
+drop. The gate report copies the block to `targets[].power`, and the PR comment states it once,
+directly under the table, for the least sensitive target:
+
+> Passed. This run could detect a drop of 10.6 pts or more; a smaller one would pass unnoticed. 161
+> cases would detect 5 pts.
+
+A verdict with no paired test (`no_baseline`, or a compare against a fixed `baseline_score` only) has
+no per-case deltas to size, so it carries no block and the comment no sentence. When every case moved
+by exactly the same amount the spread is zero: `detectable_drop` is `0` and `cases_for` is absent.
+The arithmetic lives in `crates/core/src/stats/power.rs`.
+
+### Plan before you spend
+
+`lt-runner bench --plan` (with `--spec <file>` or `--benchmark <id>`) answers the same question
+before the run instead of after it. It prints one row per target and stops:
+
+```text
+plan: 'support-router': 8 case(s) x 1 target(s), no judge model (every dimension is a mechanical check), gen_samples=1, judge_samples=1
+history: benchmark da7f3d92-3114-4104-aa82-d87b088b28bc
+
+  target          generations  judge calls  paid est.  seat (list price)  detectable drop
+  support-router            8            0     ≥$0.00                  -  26.5 pts; 225 cases would detect 5 pts (spread 0.267 from run 3e1fe366)
+  total                     8            0     ≥$0.00                  -
+```
+
+- **Calls and cost** are the pre-flight's own arithmetic (`--gen-samples` and `--samples` apply).
+  `paid est.` is what `--max-cost` is compared with, and the plan says whether it would refuse the
+  run. `seat (list price)` counts the calls a subscription seat answers (`claude -p` with no API
+  key, the Codex CLI) and what they would cost at the price book's rate: they bill nothing and
+  never count against the ceiling.
+- **Detectable drop** is predicted from the `sd_paired` of the run each target would pair against,
+  chosen by the rule the verdict uses (same target, same judge and rubric, a shared case), carried
+  to the planned case count at the α the verdict will test at. It assumes every planned case
+  pairs. Read it as "is this run worth making": if the floor is 26 pts and you care about 5, the
+  row says how many cases that takes.
+- A target whose baseline was never paired itself prints `unknown`, and a target with nothing to
+  pair against prints `none: ... the verdict would be no_baseline`. No floor is invented.
+
+A plan reads and prints. It calls no provider, writes no run and creates nothing: a spec is looked
+up, never upserted, and `--baseline <file>` is read (when the API has no history of its own) but
+not seeded. The exit code is always 0, and `--plan` cannot be combined with `--gate`, the report
+flags, `--write-baseline`, `--pairwise` or `--heal`.
+
+### How firmly the judge is trusted
+
+When the judge's deciding calibration carries a 95% interval on κ (every server-computed one does,
+see [CALIBRATION.md](CALIBRATION.md#the-interval-on-κ)), the gate report copies it to
+`judge.interval` and the PR comment's judge line prints it:
+
+> **Judge:** `anthropic/claude-haiku-4-5` — trust: trusted · κ 95% interval [0.41, 0.84], undecided:
+> about 880 more labels would decide
+
+The exit code does not read the interval: `trusted`, `untrusted` and `unknown` decide exactly as
+before.
+
+### Which previous run is a baseline
+
+The paired test compares this run with the newest finished compare-mode run of the same target that
+shares at least one case with it. Three recorded facts must also agree, each with the same leniency
+(a run that recorded none of a fact still matches on it):
+
+- the **dataset version**;
+- the **judge**, compared under its canonical `provider/model` key (`judge` on the run report; an
+  older report's raw `judge_model` is read through the same rule, so `haiku` and `anthropic/haiku`
+  are one judge);
+- the **rubric** (`rubric_id` on the run report: the stored rubric's id, or the freeform contract's
+  digest).
+
+A run scored by another judge or under another rubric differs from this one by the instrument as
+well as by the candidate, so it is passed over. When that happens the verdict carries a caveat that
+begins `baseline_instrument_changed:` and names both instruments. An older run by the same
+instrument is used if one exists; otherwise the target has no paired baseline, which with no
+`baseline_score` is `no_baseline` (exit 4). Changing the judge or the rubric therefore costs one
+unverified run, on purpose.
+
 ## 1. Runner exit codes — `lt-runner bench --gate`
 
 Without `--gate`, `lt-runner bench` exits `0` on success as before. With `--gate` it maps the

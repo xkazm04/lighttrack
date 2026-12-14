@@ -10,14 +10,22 @@
 //! - [`cases`] — case identity, and pairing two score vectors by it rather than by position.
 //! - [`paired`] — the per-case deltas and the paired z on them.
 //! - [`compare`] — two runs compared case by case, as the viewer's diff page prints it.
+//! - [`power`] — the smallest drop a paired test could have seen, and the cases a smaller one needs.
+//! - [`corrected`] — a pass rate restated from the labels on some of its cells, with an interval.
 
 pub mod cases;
 pub mod compare;
+pub mod corrected;
 pub mod normal;
 pub mod paired;
+pub mod power;
 pub mod summary;
 
 pub use cases::{paired_deltas_by_case, values, CaseScore, PairedByCase, Unpairable};
 pub use compare::{paired_compare, Direction, PairedComparison};
+pub use corrected::{
+    corrected_rate, Cell, CorrectedEstimate, CorrectedStatus, MoreLabels, CORRECTED_MIN_LABELS,
+};
 pub use paired::{paired_deltas, paired_z, ALPHA};
+pub use power::{cases_for, detectable_delta, PowerBlock, PLANNING_DROPS, POWER};
 pub use summary::{Summary, EPS, Z_95};

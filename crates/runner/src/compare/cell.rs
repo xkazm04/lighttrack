@@ -79,6 +79,8 @@ pub(super) struct CellCtx<'a> {
     pub(super) samples: u32,
     pub(super) prices: &'a [ModelPriceRow],
     pub(super) budget: &'a Budget,
+    /// Which providers a subscription seat answers, fixed for the run.
+    pub(super) routing: lighttrack_engine::Routing,
     pub(super) ctl: &'a RunControl<'a>,
     pub(super) health: &'a TargetHealth,
 }
@@ -102,6 +104,7 @@ pub(super) fn compute_cell(
         samples,
         prices,
         budget,
+        routing,
         ctl,
         health,
     } = *cx;
@@ -248,7 +251,9 @@ pub(super) fn compute_cell(
     }
     // Charge the run's ledger with what this cell actually cost, including the spend of a cell that
     // errored part-way: those calls were paid for too.
-    budget.spend(cell.gen_cost + cell.judge_cost);
+    // Two ledgers: what a seat answered is reported at list price and binds nothing.
+    budget.spend(crate::budget::metering_of_target(routing, t), cell.gen_cost);
+    budget.spend(routing.metering_of(jp), cell.judge_cost);
     match &generation_failed {
         Some((class, detail)) => {
             cell.latch = Latch::of(class, detail);
