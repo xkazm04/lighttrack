@@ -19,7 +19,7 @@ use serde_json::Value;
 use lighttrack_core::stats::normal::bonferroni_alpha;
 use lighttrack_core::stats::{PowerBlock, ALPHA};
 use lighttrack_core::{BenchTarget, Benchmark, BenchmarkRun, DatasetItem, ModelPriceRow, Rubric};
-use lighttrack_engine::parse_judge_spec;
+use lighttrack_engine::{parse_judge_spec, Routing};
 
 use crate::bench_cmd::BenchArgs;
 use crate::budget::{estimate_compare, CostEstimate};
@@ -79,8 +79,10 @@ pub(crate) struct Plan {
     pub(crate) history_from: String,
 }
 
-/// The plan for `def` against `history`, priced from `prices`. Pure: every input was read already.
+/// The plan for `def` against `history`, priced from `prices` and metered under `routing`. Pure:
+/// every input was read already.
 pub(crate) fn build(
+    routing: Routing,
     def: &Definition,
     prices: &[ModelPriceRow],
     history: &[BenchmarkRun],
@@ -90,11 +92,11 @@ pub(crate) fn build(
     let (jp, jm) = parse_judge_spec(&def.judge);
     let cost = |targets: &[BenchTarget]| {
         estimate_compare(
+            routing,
             prices,
             targets,
             def.n_cases,
-            gen_samples,
-            samples,
+            (gen_samples, samples),
             (&jp, &jm),
             def.model_judged,
         )
@@ -246,6 +248,7 @@ pub(crate) fn run(cli: &Cli, http: &reqwest::blocking::Client, a: &BenchArgs) ->
     let (def, history) = gather(cli, http, a)?;
     let prices = bench::fetch_prices(cli, http);
     let plan = build(
+        Routing::current(),
         &def,
         &prices,
         &history,

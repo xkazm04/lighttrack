@@ -5,7 +5,7 @@ use serde_json::Value;
 use lighttrack_core::{
     family_of, BenchTarget, BenchmarkRun, Difficulty, ModelPriceRow, ProviderFamily, Rubric,
 };
-use lighttrack_engine::{parse_judge_spec, probe_openai_base, same_family};
+use lighttrack_engine::{parse_judge_spec, probe_openai_base, same_family, Routing};
 
 use super::acc::TargetAcc;
 use super::cell::{compute_cell, Cell, CellCtx};
@@ -78,12 +78,14 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     let model_judged = rubric
         .as_ref()
         .is_none_or(|r| r.dimensions.iter().any(|d| d.kind.is_llm()));
+    // Which calls a subscription seat answers, decided once for the whole run.
+    let routing = Routing::current();
     let estimate = estimate_compare(
+        routing,
         &prices,
         &bench_targets,
         cases.len(),
-        ng,
-        samples,
+        (ng, samples),
         (&jp, &jm),
         model_judged,
     );
@@ -135,6 +137,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         samples,
         prices: &prices,
         budget: &budget,
+        routing,
         ctl,
         health: &health,
     };

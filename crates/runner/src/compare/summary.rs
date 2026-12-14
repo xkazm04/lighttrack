@@ -32,6 +32,14 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             cli.max_cost,
         );
     }
+    if budget.seat_usd() > 0.0 {
+        println!(
+            "\nSeat calls: ${:.4} at list price ran on a subscription seat. Nothing was billed for \
+             them and they did not count against --max-cost (paid spend: ${:.4}).",
+            budget.seat_usd(),
+            budget.spent_usd(),
+        );
+    }
     if !mx.all_price_warnings.is_empty() {
         println!(
             "\nwarning: no price book entry for {} — every $ figure below is a LOWER bound",
@@ -88,6 +96,7 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
         "budget_halted": budget.halted(),
         "cancelled": cancelled,
         "spend_usd": budget.spent_usd(),
+        "seat_usd": budget.seat_usd(),
         "budget_limit_usd": budget.limit_usd(),
         // Unpriced models make every $ figure above a LOWER bound. This is the aggregate view of
         // the per-target `price_warnings` arrays, which no reader of the table ever opened.

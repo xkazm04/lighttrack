@@ -92,6 +92,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   α), then stops. It calls no provider, writes no run, creates nothing (a spec is looked up, not
   upserted; `--baseline` is read, not seeded) and exits 0. See
   [docs/CI_GATE.md](docs/CI_GATE.md), "Plan before you spend".
+- **The compare cost guard counts seat calls and paid calls apart.** A call a subscription seat
+  answers (`claude -p` with no `ANTHROPIC_API_KEY`, the Codex CLI) is no longer spend:
+  `--max-cost` is compared with paid dollars only, at pre-flight and during the run, so a matrix on
+  seats is not halted by its list price. The pre-flight line, `bench --plan` and the leaderboard
+  name the seat share. **Changed meaning:** `budget_spent_usd` on a run report and `spend_usd` on
+  the matrix summary are now paid spend only; the list price of seat calls is in the new
+  `budget_seat_usd` and `seat_usd`. A run's `cost_usd` is unchanged. DECISIONS D-calibration-6.
 - **Fixed: a label session stopped as futile always leaves its `untrusted` record.** A stop that
   came before any cell of one judge side was answered recorded nothing (`not_recorded:
   unmeasurable`); it now records the most the session could still have reached, with no agreement

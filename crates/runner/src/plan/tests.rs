@@ -6,12 +6,18 @@ use clap::Parser;
 use serde_json::{json, Value};
 
 use lighttrack_core::{BenchTarget, BenchmarkRun, ModelPriceRow};
+use lighttrack_engine::Routing;
 
 use super::render::text;
 use super::{build, gather, run, Definition, Floor};
 use crate::bench_cmd::BenchArgs;
 use crate::cli::Cli;
 use crate::compare::stub::{serve_logged, Posts, Requests};
+
+/// Every API billed, whatever the machine running the tests has in its environment.
+const KEYED: Routing = Routing {
+    anthropic_api_key: true,
+};
 
 fn target(label: &str) -> BenchTarget {
     serde_json::from_value(json!({ "provider": "openai", "model": "m", "label": label }))
@@ -67,7 +73,14 @@ fn paired(sd: f64) -> Value {
 #[test]
 fn the_floor_is_predicted_from_the_spread_of_the_run_it_would_pair_against() {
     let history = [finished("run-aaaaaaaa", "haiku", 36, paired(0.2262))];
-    let plan = build(&definition(&["haiku"], 36), &[], &history, (1, 1), 25.0);
+    let plan = build(
+        KEYED,
+        &definition(&["haiku"], 36),
+        &[],
+        &history,
+        (1, 1),
+        25.0,
+    );
     let Floor::Predicted { power, from_run } = &plan.rows[0].floor else {
         panic!(
             "a paired baseline predicts a floor: {:?}",
@@ -94,7 +107,7 @@ fn the_floor_moves_with_the_planned_cases_and_the_number_of_targets() {
         finished("b", "opus", 36, paired(0.226)),
     ];
     let drop = |labels: &[&str], n: usize| {
-        let plan = build(&definition(labels, n), &[], &history, (1, 1), 0.0);
+        let plan = build(KEYED, &definition(labels, n), &[], &history, (1, 1), 0.0);
         match &plan.rows[0].floor {
             Floor::Predicted { power, .. } => power.detectable_drop,
             other => panic!("{other:?}"),
@@ -122,6 +135,7 @@ fn a_target_with_no_paired_history_gets_no_invented_floor() {
         ),
     ];
     let plan = build(
+        KEYED,
         &definition(&["sonnet", "opus", "new"], 36),
         &[],
         &history,
@@ -145,7 +159,14 @@ fn a_target_with_no_paired_history_gets_no_invented_floor() {
 fn the_plan_counts_calls_per_target_and_says_when_the_run_would_be_refused() {
     let prices = [price("openai", "m"), price("anthropic", "j")];
     // $1000/Mtok: a generation is $1.5 and a judge call $1.9, so 10 cases x 2 samples = $68.
-    let plan = build(&definition(&["a", "b"], 10), &prices, &[], (2, 1), 100.0);
+    let plan = build(
+        KEYED,
+        &definition(&["a", "b"], 10),
+        &prices,
+        &[],
+        (2, 1),
+        100.0,
+    );
     assert_eq!(plan.rows.len(), 2);
     assert_eq!(
         (plan.rows[0].cost.gen_calls, plan.rows[0].cost.judge_calls),
@@ -155,16 +176,65 @@ fn the_plan_counts_calls_per_target_and_says_when_the_run_would_be_refused() {
     assert!((plan.total.usd - 136.0).abs() < 1e-9);
     let out = text(&plan);
     assert!(out.contains("the run would be refused"), "{out}");
-    let roomy = build(&definition(&["a", "b"], 10), &prices, &[], (2, 1), 500.0);
-    assert!(text(&roomy).contains("the estimate is within it"));
+    let roomy = build(
+        KEYED,
+        &definition(&["a", "b"], 10),
+        &prices,
+        &[],
+        (2, 1),
+        500.0,
+    );
+    assert!(text(&roomy).contains("the paid estimate is within it"));
     // A mechanical rubric makes no judge call, and the plan does not count one.
     let mechanical = Definition {
         model_judged: false,
         ..definition(&["a"], 10)
     };
-    let plan = build(&mechanical, &prices, &[], (1, 1), 0.0);
+    let plan = build(KEYED, &mechanical, &prices, &[], (1, 1), 0.0);
     assert_eq!(plan.rows[0].cost.judge_calls, 0);
     assert!(text(&plan).contains("no judge model"));
+}
+
+/// A seat target is planned in its own column: its list price is shown, the paid total and the
+/// `--max-cost` line ignore it.
+#[test]
+fn a_seat_target_is_planned_in_its_own_column() {
+    let prices = [
+        price("codex", "gpt-x"),
+        price("openai", "m"),
+        price("anthropic", "j"),
+    ];
+    let seat: BenchTarget =
+        serde_json::from_value(json!({ "provider": "codex", "model": "gpt-x", "label": "seat" }))
+            .expect("target");
+    let def = Definition {
+        targets: vec![seat, target("paid")],
+        model_judged: false,
+        ..definition(&[], 10)
+    };
+    // $1.5 a generation: 10 on the seat, 10 billed.
+    let plan = build(KEYED, &def, &prices, &[], (1, 1), 20.0);
+    assert_eq!(plan.rows[0].cost.seat_calls, 10);
+    assert_eq!(plan.rows[0].cost.usd, 0.0);
+    assert!((plan.total.usd - 15.0).abs() < 1e-9);
+    assert!((plan.total.seat_usd - 15.0).abs() < 1e-9);
+    let out = text(&plan);
+    let row = |label: &str| {
+        out.lines()
+            .find(|l| l.trim_start().starts_with(label))
+            .unwrap_or_else(|| panic!("a row for {label}: {out}"))
+            .to_string()
+    };
+    assert!(row("seat").contains("~$0.00") && row("seat").contains("10 call(s) ~$15.00"));
+    assert!(
+        row("paid").contains("~$15.00") && row("paid").contains(" - "),
+        "{out}"
+    );
+    assert!(
+        out.contains("the paid estimate is within it"),
+        "$30 at list price, $15 billed, ceiling $20: {out}"
+    );
+    assert!(out.contains("do not count against --max-cost"), "{out}");
 }
 
 const SPEC: &str = r#"
@@ -217,7 +287,7 @@ fn a_plan_prints_a_row_per_target_and_calls_nothing() {
     let (def, history) = gather(&cli, &http, &args).expect("gather");
     assert!(history.is_empty());
     let prices: Vec<ModelPriceRow> = crate::bench::fetch_prices(&cli, &http);
-    let out = text(&build(&def, &prices, &history, (1, 1), cli.max_cost));
+    let out = text(&build(KEYED, &def, &prices, &history, (1, 1), cli.max_cost));
     for label in ["strong", "weak"] {
         let row = out
             .lines()
@@ -288,7 +358,7 @@ fn a_plan_reads_the_baseline_file_a_run_would_seed() {
         "{}",
         def.history_from
     );
-    let plan = build(&def, &[], &history, (1, 1), 0.0);
+    let plan = build(KEYED, &def, &[], &history, (1, 1), 0.0);
     assert!(
         matches!(&plan.rows[0].floor, Floor::Predicted { from_run, .. } if from_run == "seeded-run-1"),
         "{:?}",

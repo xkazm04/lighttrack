@@ -225,6 +225,9 @@ public Lab run on released bytes.
       `--no-store-answers` opts out) (2026-12-14)
 - [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
       Lab #1)
+- [x] Runner: the cost guard counts seat calls and paid calls apart, and `--max-cost` binds paid
+      spend only; `bench --plan` prints both columns (2026-12-14, D-calibration-6). The second half
+      of the line above.
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
 ## Parallelism & scale targets

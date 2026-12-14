@@ -880,3 +880,20 @@ every split of a rubric and judge share its sealed cases: an unseal counts the e
 (`prior_unseals`) rather than pretend each split is a fresh look. *Not solved:* the seal is a
 record, not a lock. `POST /v1/calibrations/compute` with `dry_run` reads the same labels at any
 threshold.
+
+## D-calibration-6 — The cost guard binds paid dollars; seat calls are reported beside them (2026-12-14)
+Lab #1 found that `--max-cost` counted the list price `claude -p` reports for a subscription-seat
+call as spend, so a matrix that billed nothing was halted by its own price tag. *Decisions.* (1) A
+call is a seat call exactly when the engine's dispatch sends it to a CLI: the Codex CLI always,
+Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
+(`lighttrack_engine::Routing`, read once per run). An HTTP target is the operator's endpoint and
+is paid. (2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars
+are compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs
+entirely on seats is never refused or halted for its price. (3) The seat column is still printed
+and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary), because
+allowance is not free either and a reader should see how much of it a run used.
+*Changed meaning:* `budget_spent_usd` and the summary's `spend_usd` are now paid spend only.
+*Not changed:* a run's recorded `cost_usd` and every per-target cost column still hold whatever the
+provider or the price book says, list price included, so cost-per-quality comparisons between a
+seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
+bounds it; the seat latch stops a run once the quota is spent, not before.

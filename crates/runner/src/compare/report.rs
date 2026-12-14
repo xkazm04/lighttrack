@@ -81,6 +81,9 @@ impl TargetAcc {
             "cases_planned": n_c,
             "budget_limit_usd": budget.limit_usd(),
             "budget_spent_usd": budget.spent_usd(),
+            // List price of the calls a subscription seat answered: reported, never billed, and
+            // never part of the figure above.
+            "budget_seat_usd": budget.seat_usd(),
             "estimated_cost_usd": cx.estimate_usd,
         });
         // What this target's generations spent in tokens, and which count stands for its thinking:

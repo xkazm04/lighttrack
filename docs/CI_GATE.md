@@ -100,13 +100,16 @@ before the run instead of after it. It prints one row per target and stops:
 plan: 'support-router': 8 case(s) x 1 target(s), no judge model (every dimension is a mechanical check), gen_samples=1, judge_samples=1
 history: benchmark da7f3d92-3114-4104-aa82-d87b088b28bc
 
-  target          generations  judge calls  est. cost  detectable drop
-  support-router            8            0     ≥$0.00  26.5 pts; 225 cases would detect 5 pts (spread 0.267 from run 3e1fe366)
-  total                     8            0     ≥$0.00
+  target          generations  judge calls  paid est.  seat (list price)  detectable drop
+  support-router            8            0     ≥$0.00                  -  26.5 pts; 225 cases would detect 5 pts (spread 0.267 from run 3e1fe366)
+  total                     8            0     ≥$0.00                  -
 ```
 
-- **Calls and cost** are the pre-flight's own arithmetic (`--gen-samples` and `--samples` apply),
-  and the plan says whether `--max-cost` would refuse the run.
+- **Calls and cost** are the pre-flight's own arithmetic (`--gen-samples` and `--samples` apply).
+  `paid est.` is what `--max-cost` is compared with, and the plan says whether it would refuse the
+  run. `seat (list price)` counts the calls a subscription seat answers (`claude -p` with no API
+  key, the Codex CLI) and what they would cost at the price book's rate: they bill nothing and
+  never count against the ceiling.
 - **Detectable drop** is predicted from the `sd_paired` of the run each target would pair against,
   chosen by the rule the verdict uses (same target, same judge and rubric, a shared case), carried
   to the planned case count at the α the verdict will test at. It assumes every planned case
