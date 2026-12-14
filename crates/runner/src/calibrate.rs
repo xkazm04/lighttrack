@@ -11,14 +11,12 @@ use std::fs;
 
 use anyhow::{bail, Context, Result};
 
-use lighttrack_core::{agreement, Agreement, CalibrationItem, ModelPriceRow, Rubric};
+use lighttrack_core::{Agreement, CalibrationItem, ModelPriceRow, Rubric};
 use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
-use crate::calibrate_judge::judge_item;
 use crate::calibrate_repeat::{ItemRuns, RepeatReport};
 use crate::cli::Cli;
 use crate::http::get;
-use crate::util::{parallel_map, short};
 
 /// Outcome of judging a calibration set: the agreement metrics plus judge cost and skip count.
 pub(crate) struct Calibrated {
@@ -26,6 +24,9 @@ pub(crate) struct Calibrated {
     /// Every run's judge cost, repeats included.
     pub(crate) cost: f64,
     pub(crate) skipped: u32,
+    /// The judge's seat ran out part-way: the calls after it were not made, so the measurement
+    /// covers a subset nobody chose and must not be recorded as the judge's trust.
+    pub(crate) seat_spent: bool,
     /// Every item's runs, in input order (one run unless `--repeat`).
     pub(crate) runs: Vec<ItemRuns>,
     /// The judge against itself, when `--repeat` asked for it.
@@ -108,7 +109,7 @@ pub(crate) fn calibrate(
     let (jp, jm) = parse_judge_spec(&engine.model);
     let prices: Vec<ModelPriceRow> = crate::bench::fetch_prices(cli, http);
 
-    let c = judge_set(
+    let c = crate::calibrate_set::judge_set(
         engine,
         &jp,
         &jm,
@@ -147,7 +148,12 @@ pub(crate) fn calibrate(
     // An undefined κ (no pairs, or one class on a side) is "measured nothing": nothing is posted
     // and the process ends in the unverified lane, never as a certified or failed judge.
     let unverified = c.agreement.cohen_kappa.is_none();
-    if let Some(kappa) = c.agreement.cohen_kappa {
+    if c.seat_spent {
+        eprintln!(
+            "the judge's seat is spent: calls stopped at the first refusal, so nothing is recorded \
+             (a trust record over whichever items happened to finish would describe no chosen set)"
+        );
+    } else if let Some(kappa) = c.agreement.cohen_kappa {
         if let Err(e) =
             crate::calibration_post::persist(cli, http, &measured, &c.agreement, &reserved)
         {
@@ -176,6 +182,9 @@ pub(crate) fn calibrate(
             .with_context(|| format!("writing {p}"))?;
         println!("wrote report to {p}");
     }
+    if c.seat_spent {
+        bail!("calibration incomplete: the judge's seat is spent; rerun when it resets");
+    }
     if unverified {
         use std::io::Write;
         let _ = std::io::stdout().flush();
@@ -201,116 +210,6 @@ pub(crate) fn resolve_rubric(
     match rubric_id {
         Some(id) => Ok(Some(get(cli, http, &format!("/v1/rubrics/{id}"))?)),
         None => Ok(None),
-    }
-}
-
-/// Judge every item (up to `jobs` concurrency) and fold the per-item results — in file order, so κ is
-/// identical at any `jobs` — into an [`Agreement`]. With `repeat > 1` every item is judged that many
-/// times, independently; κ is still measured on the FIRST run, so it is the κ a run without
-/// `--repeat` would give, and the other runs only feed the flip count. When `verbose`, prints the
-/// one-shot CLI view (the header, the per-item table, and the summary block); the watch sentinel
-/// passes `false` and prints its own compact per-cycle line instead.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn judge_set(
-    engine: &EngineConfig,
-    jp: &str,
-    jm: &str,
-    rubric: &Option<Rubric>,
-    rubric_text: Option<&str>,
-    items: &[CalibrationItem],
-    threshold: f64,
-    kappa_bar: f64,
-    samples: u32,
-    repeat: u32,
-    jobs: usize,
-    prices: &[ModelPriceRow],
-    verbose: bool,
-) -> Calibrated {
-    let reps = repeat.max(1) as usize;
-    if verbose {
-        println!(
-            "calibrating {} item(s) — judge={jp}/{jm}, threshold={threshold:.2}, \u{3ba}-bar={kappa_bar:.2}{}",
-            items.len(),
-            rubric.as_ref().map(|r| format!(", rubric={}", r.name)).unwrap_or_default(),
-        );
-        if reps > 1 {
-            // Said before the first call: --repeat multiplies the judge bill by N.
-            println!(
-                "  judging {} items x {reps} = {} calls (\u{3ba} from run 1; runs 2..{reps} measure flips)",
-                items.len(),
-                items.len() * reps
-            );
-        }
-        println!(
-            "  {:<10}  {:>6}  {:>6}  {:>7}  {:<5}",
-            "item", "human", "judge", "delta", "agree"
-        );
-    }
-
-    let flat = parallel_map(items.len() * reps, jobs, |k| {
-        judge_item(
-            engine,
-            jp,
-            jm,
-            rubric,
-            rubric_text,
-            &items[k / reps],
-            samples,
-            prices,
-        )
-    });
-    let mut runs: Vec<ItemRuns> = items.iter().map(|_| Vec::with_capacity(reps)).collect();
-    for (k, r) in flat.into_iter().enumerate() {
-        runs[k / reps].push(r.map_err(|e| format!("{e:#}")));
-    }
-
-    let mut pairs: Vec<(f64, f64)> = Vec::new();
-    let cost: f64 = runs.iter().flatten().flatten().map(|j| j.cost).sum();
-    let mut skipped = 0u32;
-    for (i, (it, item_runs)) in items.iter().zip(&runs).enumerate() {
-        let judge_score = match &item_runs[0] {
-            Ok(j) => j.overall,
-            // A phantom 0.0 here would poison kappa/MAE; drop the item from the calibration set.
-            Err(e) => {
-                eprintln!("  item #{} skipped — judge output unparseable: {e}", i + 1);
-                skipped += 1;
-                continue;
-            }
-        };
-        pairs.push((it.human_score, judge_score));
-        if verbose {
-            let agree = (it.human_score >= threshold) == (judge_score >= threshold);
-            let label = it
-                .note
-                .as_deref()
-                .map(|s| short(s).to_string())
-                .unwrap_or_else(|| format!("#{}", i + 1));
-            println!(
-                "  {:<10}  {:>6.2}  {:>6.2}  {:>+7.2}  {:<5}",
-                label,
-                it.human_score,
-                judge_score,
-                judge_score - it.human_score,
-                if agree { "ok" } else { "MISS" },
-            );
-        }
-    }
-
-    let a = agreement(&pairs, threshold, kappa_bar);
-    let repeated = (reps > 1)
-        .then(|| crate::calibrate_repeat::measure(&runs, reps as u32, threshold, rubric.as_ref()));
-    if verbose {
-        crate::calibrate_report::print_summary(&a, cost, skipped, kappa_bar);
-        if let Some(r) = &repeated {
-            r.print();
-        }
-    }
-    Calibrated {
-        agreement: a,
-        cost,
-        skipped,
-        runs,
-        repeat: repeated,
     }
 }
 

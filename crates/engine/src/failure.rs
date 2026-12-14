@@ -58,16 +58,23 @@ pub enum FailureClass {
 
 /// Phrases a CLI prints when the seat, not the call, is the problem. `claude -p` exits non-zero
 /// with prose rather than a typed status, and Codex reports quota the same way, so this is the one
-/// place a string is read. `rate limit` is last on purpose: it clears in seconds, where the first
-/// five name a spent quota or a logged-out seat (see [`names_spent_quota`]).
-const SEAT_PHRASES: [&str; 6] = [
+/// place a string is read. `rate limit` is last on purpose: it clears in seconds, where the others
+/// name a spent quota or a logged-out seat (see [`names_spent_quota`]).
+///
+/// `you've hit your` is the per-model form (Lab #2, `claude -p` 2.1.347: "You've hit your Fable
+/// limit · resets 7pm"): it names no "usage limit", so without it a spent seat read as an ordinary
+/// failure and every remaining call was still made.
+const SEAT_PHRASES: [&str; 7] = [
     "usage limit",
     "limit reached",
     "out of extra usage",
     "not logged in",
     "please run /login",
+    "you've hit your",
     "rate limit",
 ];
+/// How many of [`SEAT_PHRASES`] name a quota or login rather than a momentary rate limit.
+const QUOTA_PHRASES: usize = SEAT_PHRASES.len() - 1;
 
 /// Phrases a CLI prints when the seat will not serve the *model*. Not a spent seat (nothing clears
 /// it) and not a bad request (another seat or an API key may serve the same prompt), so it is a
@@ -98,7 +105,9 @@ pub fn names_spent_seat(message: &str) -> bool {
 /// retried as a transient failure.
 pub fn names_spent_quota(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
-    SEAT_PHRASES[..5].iter().any(|p| lower.contains(p))
+    SEAT_PHRASES[..QUOTA_PHRASES]
+        .iter()
+        .any(|p| lower.contains(p))
 }
 
 impl EngineError {
@@ -204,6 +213,9 @@ mod tests {
             "You're out of extra usage",
             "Not logged in · Please run /login",
             "rate limit exceeded",
+            "You've hit your Fable limit · resets 7pm (Europe/Prague). Switch to another model, or \
+             manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to \
+             continue.",
         ] {
             assert_eq!(
                 nz(msg).class(),
@@ -213,6 +225,9 @@ mod tests {
         }
         assert_eq!(nz("segfault").class(), FailureClass::Transient);
         assert!(names_spent_quota("You've hit your usage limit."));
+        assert!(names_spent_quota(
+            "You've hit your Fable limit · resets 7pm"
+        ));
         assert!(!names_spent_quota("rate limit exceeded"));
     }
 

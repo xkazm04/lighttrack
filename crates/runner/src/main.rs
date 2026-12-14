@@ -25,6 +25,7 @@ mod calibrate_items;
 mod calibrate_judge;
 mod calibrate_repeat;
 mod calibrate_report;
+mod calibrate_set;
 mod calibrate_watch;
 mod calibration_post;
 mod case_spend;

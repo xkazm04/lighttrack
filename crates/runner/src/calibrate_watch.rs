@@ -20,7 +20,8 @@ use anyhow::{bail, Result};
 use lighttrack_core::{Agreement, ModelPriceRow, Rubric};
 use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
-use crate::calibrate::{judge_set, resolve_rubric};
+use crate::calibrate::resolve_rubric;
+use crate::calibrate_set::judge_set;
 use crate::calibration_post;
 use crate::cli::Cli;
 use crate::util::now_ts;

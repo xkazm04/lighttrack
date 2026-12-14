@@ -28,6 +28,19 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A spent seat's per-model limit is recognised.** `claude -p` says "You've hit your Fable limit ·
+  resets 7pm" when one model's allowance is gone; the engine's spent-seat phrases did not match it,
+  so it read as an ordinary failure. It now classifies as a spent seat (latched in compare runs).
+- **`lt-runner calibrate` stops at a spent seat.** It kept calling the judge for every remaining
+  item and labelled each failure "judge output unparseable"; the first spent-seat refusal now stops
+  the remaining calls, nothing is recorded (a trust record over whichever items finished would
+  describe no chosen set), `--report` is still written, and it exits non-zero.
+- **The calibrate verdict names its real blocker.** An untrusted judge whose κ cleared the bar
+  (too few pairs, one-sided classes) printed "κ 0.667 < bar 0.60"; it now prints the trust
+  blockers, e.g. `insufficient_n`.
+
 ## [0.0.10] — 2026-12-14
 
 The judge-evidence release: a rubric can give its judge domain knowledge (`context`), `calibrate

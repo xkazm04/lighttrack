@@ -4,7 +4,7 @@
 
 use serde_json::{json, Map, Value};
 
-use lighttrack_core::{Agreement, CalibrationItem};
+use lighttrack_core::{trust_blockers, Agreement, CalibrationEvidence, CalibrationItem};
 
 use crate::calibrate_repeat::ItemRuns;
 
@@ -59,10 +59,32 @@ pub(crate) fn item_rows(
         .collect()
 }
 
+/// The verdict as one line. Not trusted can be the bar, the sample size or the class balance, so
+/// it names which, rather than printing "kappa < bar" over a kappa that cleared it.
+pub(crate) fn verdict_line(a: &Agreement) -> String {
+    match (a.cohen_kappa, &a.degenerate) {
+        (Some(k), _) if a.trusted => format!("TRUSTED (\u{3ba} {k:.3} >= bar {:.2})", a.kappa_bar),
+        (Some(k), _) => {
+            let ev = CalibrationEvidence::from_counts(a.n as u32, a.human_pass, a.judge_pass);
+            let why = trust_blockers(a.n as u32, Some(k), a.kappa_bar, Some(&ev));
+            let why = if why.is_empty() {
+                format!("bar {:.2}", a.kappa_bar)
+            } else {
+                why.join("; ")
+            };
+            format!("NOT TRUSTED (\u{3ba} {k:.3}; {why})")
+        }
+        (None, reason) => format!(
+            "UNVERIFIED - {} (nothing recorded)",
+            reason.as_deref().unwrap_or("kappa is undefined")
+        ),
+    }
+}
+
 /// Print the one-shot summary block (agreement line, rates, verdict, bias note).
 pub(crate) fn print_summary(a: &Agreement, cost: f64, skipped: u32, kappa_bar: f64) {
     if skipped > 0 {
-        println!("  note: {skipped} item(s) skipped — judge output was unparseable.");
+        println!("  note: {skipped} item(s) skipped — the judge call failed (see above).");
     }
     let kappa = a
         .cohen_kappa
@@ -77,18 +99,7 @@ pub(crate) fn print_summary(a: &Agreement, cost: f64, skipped: u32, kappa_bar: f
         a.human_pass_rate * 100.0,
         a.judge_pass_rate * 100.0,
     );
-    match (a.cohen_kappa, &a.degenerate) {
-        (Some(k), _) => println!(
-            "  verdict: {} (\u{3ba} {k:.3} {} bar {:.2})",
-            if a.trusted { "TRUSTED" } else { "NOT TRUSTED" },
-            if a.trusted { ">=" } else { "<" },
-            a.kappa_bar,
-        ),
-        (None, reason) => println!(
-            "  verdict: UNVERIFIED - {} (nothing recorded)",
-            reason.as_deref().unwrap_or("kappa is undefined")
-        ),
-    }
+    println!("  verdict: {}", verdict_line(a));
     if kappa_bar < a.kappa_bar {
         println!(
             "  note: --kappa-bar {kappa_bar:.2} is below the {:.2} floor; the floor was applied.",
@@ -172,5 +183,23 @@ mod tests {
         // Without --repeat there is no `runs` key at all.
         let single = item_rows(&items, &runs, 0.7, false);
         assert!(single[0].get("runs").is_none());
+    }
+
+    #[test]
+    fn an_untrusted_verdict_names_its_blocker_not_a_bar_the_kappa_cleared() {
+        // Lab #2: kappa 0.667 over 6 pairs printed "kappa 0.667 < bar 0.60".
+        let pairs = [
+            (1.0, 0.9),
+            (1.0, 0.8),
+            (0.0, 0.1),
+            (1.0, 0.9),
+            (0.0, 0.9),
+            (0.0, 0.2),
+        ];
+        let a = lighttrack_core::agreement(&pairs, 0.5, 0.6);
+        let line = super::verdict_line(&a);
+        assert!(line.starts_with("NOT TRUSTED"), "{line}");
+        assert!(line.contains("insufficient_n"), "{line}");
+        assert!(!line.contains(" < bar 0.60"), "{line}");
     }
 }
