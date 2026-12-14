@@ -38,6 +38,7 @@ mod http;
 mod judge_spec;
 mod labels;
 mod pairwise;
+mod plan;
 mod provenance;
 mod regression;
 mod report;
@@ -207,6 +208,7 @@ fn main() -> Result<()> {
             report_md,
             project,
             no_store_answers,
+            plan,
         } => {
             let args = bench_cmd::BenchArgs {
                 benchmark: benchmark.as_deref(),
@@ -224,7 +226,11 @@ fn main() -> Result<()> {
                 project: project.as_deref(),
                 store_answers: !*no_store_answers,
             };
-            let code = bench_cmd::run(&cli, &http, &engine, &args)?;
+            let code = if *plan {
+                plan::run(&cli, &http, &args)?
+            } else {
+                bench_cmd::run(&cli, &http, &engine, &args)?
+            };
             if code != 0 {
                 std::process::exit(code);
             }

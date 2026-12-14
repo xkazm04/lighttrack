@@ -86,6 +86,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `label_splits` and `judge_trials`, arriving with the schema batch, no migration step. New store
   surface `judge_forge`: full on SQLite and Postgres, refused (501) on Firestore. See
   [docs/CALIBRATION.md](docs/CALIBRATION.md), "Judge forge".
+- **`lt-runner bench --plan`.** Prints, per target, the generation and judge calls a run would
+  make, the estimated cost, and the smallest drop its verdict could detect (predicted from the
+  `sd_paired` of the run the target would pair against, at the planned case count and the verdict's
+  α), then stops. It calls no provider, writes no run, creates nothing (a spec is looked up, not
+  upserted; `--baseline` is read, not seeded) and exits 0. See
+  [docs/CI_GATE.md](docs/CI_GATE.md), "Plan before you spend".
 - **Fixed: a label session stopped as futile always leaves its `untrusted` record.** A stop that
   came before any cell of one judge side was answered recorded nothing (`not_recorded:
   unmeasurable`); it now records the most the session could still have reached, with no agreement

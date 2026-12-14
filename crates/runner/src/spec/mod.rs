@@ -21,10 +21,10 @@ mod upsert;
 use lighttrack_core::rubric::RubricDimension;
 use lighttrack_core::{BenchTarget, BenchmarkCase};
 
-pub(crate) use baseline::{seed, write_file as write_baseline};
+pub(crate) use baseline::{read_file as read_baseline, seed, write_file as write_baseline};
 pub(crate) use digest::spec_digest;
 pub(crate) use parse::load;
-pub(crate) use upsert::upsert;
+pub(crate) use upsert::{find, upsert};
 
 /// A rubric as the spec gives it: the `POST /v1/projects/:id/rubrics` body.
 #[derive(Debug, Clone)]

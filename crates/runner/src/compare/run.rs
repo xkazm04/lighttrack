@@ -96,7 +96,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
             join_csv(&estimate.unpriced)
         );
     }
-    if cli.max_cost > 0.0 && estimate.usd > cli.max_cost {
+    if estimate.over(cli.max_cost) {
         println!(
             "  ABORT (compare): estimated ${:.2} exceeds --max-cost ${:.2}. Re-run with \
              --max-cost {:.2} to proceed, or reduce targets/cases/--gen-samples.",

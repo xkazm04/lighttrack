@@ -91,6 +91,35 @@ no per-case deltas to size, so it carries no block and the comment no sentence. 
 by exactly the same amount the spread is zero: `detectable_drop` is `0` and `cases_for` is absent.
 The arithmetic lives in `crates/core/src/stats/power.rs`.
 
+### Plan before you spend
+
+`lt-runner bench --plan` (with `--spec <file>` or `--benchmark <id>`) answers the same question
+before the run instead of after it. It prints one row per target and stops:
+
+```text
+plan: 'support-router': 8 case(s) x 1 target(s), no judge model (every dimension is a mechanical check), gen_samples=1, judge_samples=1
+history: benchmark da7f3d92-3114-4104-aa82-d87b088b28bc
+
+  target          generations  judge calls  est. cost  detectable drop
+  support-router            8            0     ≥$0.00  26.5 pts; 225 cases would detect 5 pts (spread 0.267 from run 3e1fe366)
+  total                     8            0     ≥$0.00
+```
+
+- **Calls and cost** are the pre-flight's own arithmetic (`--gen-samples` and `--samples` apply),
+  and the plan says whether `--max-cost` would refuse the run.
+- **Detectable drop** is predicted from the `sd_paired` of the run each target would pair against,
+  chosen by the rule the verdict uses (same target, same judge and rubric, a shared case), carried
+  to the planned case count at the α the verdict will test at. It assumes every planned case
+  pairs. Read it as "is this run worth making": if the floor is 26 pts and you care about 5, the
+  row says how many cases that takes.
+- A target whose baseline was never paired itself prints `unknown`, and a target with nothing to
+  pair against prints `none: ... the verdict would be no_baseline`. No floor is invented.
+
+A plan reads and prints. It calls no provider, writes no run and creates nothing: a spec is looked
+up, never upserted, and `--baseline <file>` is read (when the API has no history of its own) but
+not seeded. The exit code is always 0, and `--plan` cannot be combined with `--gate`, the report
+flags, `--write-baseline`, `--pairwise` or `--heal`.
+
 ### How firmly the judge is trusted
 
 When the judge's deciding calibration carries a 95% interval on κ (every server-computed one does,

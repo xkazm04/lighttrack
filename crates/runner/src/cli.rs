@@ -227,6 +227,15 @@ pub(crate) enum Cmd {
         /// see what the target said; use this when answers must not leave the machine that made them.
         #[arg(long)]
         no_store_answers: bool,
+        /// Print what the run would do and stop: per target, the generation and judge calls, the
+        /// estimated cost, and the smallest drop its verdict could detect, predicted from the
+        /// spread of the run it would pair against. Calls no provider, writes no run, creates
+        /// nothing (a spec is looked up, not upserted; `--baseline` is read, not seeded), exits 0.
+        #[arg(
+            long,
+            conflicts_with_all = ["gate", "write_baseline", "report", "report_md", "pairwise", "heal"]
+        )]
+        plan: bool,
     },
     /// Build a dataset by sampling real events and anonymizing them.
     Dataset {

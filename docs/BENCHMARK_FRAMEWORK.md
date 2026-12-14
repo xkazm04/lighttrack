@@ -1320,6 +1320,9 @@ be knowable only from the invoice. Compare mode now has the same contract pairwi
   `$0`, so the figure is a *lower bound* and the line says `≥$` rather than `~$`).
 - **`--max-cost <usd>`** (default `$25`, `0` disables) aborts the run at pre-flight when the estimate
   exceeds it, printing the exact value to pass to proceed.
+- **`bench --plan`** prints that pre-flight per target, beside the smallest drop the run's verdict
+  could detect, and stops: no provider call, no run, exit 0 (see `docs/CI_GATE.md`, "Plan before you
+  spend").
 - The same ceiling is **live during the run**. Cells check it at a case boundary before spending, so a run
   whose real cost outruns the nominal estimate stops instead of finishing the invoice.
 - A halted run is **`partial`**, never `passed`: per-target reports carry `partial` / `budget_halted` /

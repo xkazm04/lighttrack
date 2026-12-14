@@ -117,16 +117,25 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
 }
 
 pub(crate) fn serve(posts: Posts) -> String {
+    serve_logged(posts, Arc::default())
+}
+
+/// Every request the stub received, as `(method, path)`: the proof a caller made no call at all.
+pub(crate) type Requests = Arc<Mutex<Vec<(String, String)>>>;
+
+/// [`serve`], also recording each request in `log`.
+pub(crate) fn serve_logged(posts: Posts, log: Requests) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let base = format!("http://{}", listener.local_addr().expect("addr"));
     std::thread::spawn(move || {
         for conn in listener.incoming().flatten() {
-            let posts = posts.clone();
+            let (posts, log) = (posts.clone(), log.clone());
             std::thread::spawn(move || {
                 let mut conn = conn;
                 let Some((m, p, body)) = read_request(&mut conn) else {
                     return;
                 };
+                log.lock().unwrap().push((m.clone(), p.clone()));
                 let (status, retry_after, out) = answer(&m, &p, &body, &posts);
                 let out = out.to_string();
                 let retry = retry_after.map_or(String::new(), |r| format!("retry-after: {r}\r\n"));

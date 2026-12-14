@@ -36,20 +36,44 @@ pub(crate) struct CostEstimate {
 }
 
 impl CostEstimate {
-    /// One line for the pre-flight log.
-    pub(crate) fn line(&self) -> String {
-        let dollars = if self.unpriced.is_empty() {
+    /// The dollar figure as it may honestly be printed: a tilde estimate, or a lower bound when a
+    /// model in it has no price.
+    pub(crate) fn dollars(&self) -> String {
+        if self.unpriced.is_empty() {
             format!("~${:.2}", self.usd)
         } else {
-            format!("≥${:.2} (unpriced models excluded)", self.usd)
+            format!("≥${:.2}", self.usd)
+        }
+    }
+
+    /// One line for the pre-flight log.
+    pub(crate) fn line(&self) -> String {
+        let excluded = if self.unpriced.is_empty() {
+            ""
+        } else {
+            " (unpriced models excluded)"
         };
         format!(
-            "cost pre-flight: {} generation + {} judge call(s) ⇒ {dollars} at a nominal \
-             {EST_GEN_IN}/{EST_GEN_OUT} tokens per generation and {EST_JUDGE_IN}/{EST_JUDGE_OUT} \
-             per judge call",
-            self.gen_calls, self.judge_calls,
+            "cost pre-flight: {} generation + {} judge call(s) ⇒ {}{excluded} at {}",
+            self.gen_calls,
+            self.judge_calls,
+            self.dollars(),
+            nominal_note(),
         )
     }
+
+    /// Whether the pre-flight refuses to start this matrix under `max_cost` (`0` = no ceiling).
+    pub(crate) fn over(&self, max_cost: f64) -> bool {
+        max_cost > 0.0 && self.usd > max_cost
+    }
+}
+
+/// The token counts every estimate assumes, as the phrase a printed estimate ends with.
+pub(crate) fn nominal_note() -> String {
+    format!(
+        "a nominal {EST_GEN_IN}/{EST_GEN_OUT} tokens per generation and \
+         {EST_JUDGE_IN}/{EST_JUDGE_OUT} per judge call"
+    )
 }
 
 /// Estimate a compare run's cost BEFORE the first paid call: every target generates `ng` candidates
