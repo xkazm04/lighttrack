@@ -22,6 +22,9 @@ pub enum Refusal {
     MissingCredential,
     /// This build has no generation adapter for the provider.
     NoAdapter,
+    /// The seat or account behind the adapter will not serve this model (a ChatGPT login asked for a
+    /// model only an API key reaches). A fact about the target, so every later case would get it too.
+    ModelUnsupported,
 }
 
 impl Refusal {
@@ -30,6 +33,7 @@ impl Refusal {
             Refusal::EffortUnsupported => "effort_unsupported",
             Refusal::MissingCredential => "missing_credential",
             Refusal::NoAdapter => "no_adapter",
+            Refusal::ModelUnsupported => "model_unsupported",
         }
     }
 }
@@ -65,6 +69,24 @@ const SEAT_PHRASES: [&str; 6] = [
     "rate limit",
 ];
 
+/// Phrases a CLI prints when the seat will not serve the *model*. Not a spent seat (nothing clears
+/// it) and not a bad request (another seat or an API key may serve the same prompt), so it is a
+/// refusal. Sources, lower-cased:
+/// - Codex on a ChatGPT login (Lab #1): "The 'gpt-5.5' model is not supported when using Codex with
+///   a ChatGPT account."
+/// - `claude -p` (string in the Claude Code 2.1.347 binary): "There's an issue with the selected
+///   model (<model>). It may not exist or you may not have access to it."
+const MODEL_REFUSAL_PHRASES: [&str; 2] = [
+    "not supported when using codex",
+    "issue with the selected model",
+];
+
+/// Whether CLI text says this seat will not serve the requested model.
+pub fn names_unsupported_model(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    MODEL_REFUSAL_PHRASES.iter().any(|p| lower.contains(p))
+}
+
 /// Whether CLI text says the seat is unusable for this call, including a plain rate limit.
 pub fn names_spent_seat(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
@@ -93,6 +115,16 @@ impl EngineError {
             },
             EngineError::SeatExhausted { .. } | EngineError::Auth { .. } => {
                 FailureClass::Exhausted { wait: None }
+            }
+            // Wherever the words arrive: a CLI's stderr, a 400 body, or an adapter's catch-all. A
+            // 400 is otherwise Terminal ("another seat would fail the same way"), which is exactly
+            // what a model refusal is not.
+            EngineError::NonZero { stderr: m, .. }
+            | EngineError::BadRequest { body: m, .. }
+            | EngineError::Other(m)
+                if names_unsupported_model(m) =>
+            {
+                FailureClass::Refused(Refusal::ModelUnsupported)
             }
             EngineError::NonZero { stderr, .. } if names_spent_seat(stderr) => {
                 FailureClass::Exhausted { wait: None }
@@ -182,6 +214,36 @@ mod tests {
         assert_eq!(nz("segfault").class(), FailureClass::Transient);
         assert!(names_spent_quota("You've hit your usage limit."));
         assert!(!names_spent_quota("rate limit exceeded"));
+    }
+
+    /// Lab #1: the runner attempted all 72 cells of two `codex/gpt-5.5` targets because this
+    /// sentence classified as an ordinary failure. It names the target, so it is a refusal.
+    #[test]
+    fn a_seat_that_will_not_serve_the_model_is_a_refusal() {
+        for msg in [
+            "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
+            "There's an issue with the selected model (claude-nope). It may not exist or you may \
+             not have access to it. Run --model to pick a different model.",
+        ] {
+            assert!(names_unsupported_model(msg), "{msg}");
+            assert_eq!(
+                nz(msg).class(),
+                FailureClass::Refused(Refusal::ModelUnsupported),
+                "{msg}"
+            );
+            assert!(!names_spent_seat(msg), "not a spent seat: {msg}");
+        }
+        let as_400 = EngineError::BadRequest {
+            who: "x".into(),
+            status: 400,
+            body: r#"{"detail":"The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account."}"#.into(),
+        };
+        assert_eq!(
+            as_400.class(),
+            FailureClass::Refused(Refusal::ModelUnsupported)
+        );
+        assert_eq!(Refusal::ModelUnsupported.as_str(), "model_unsupported");
+        assert!(!names_unsupported_model("tools are not supported"));
     }
 
     #[test]

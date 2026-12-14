@@ -18,6 +18,9 @@ pub(super) const OPEN_AFTER_FAILURES: u32 = 3;
 /// streak.
 pub(crate) struct TargetHealth {
     consecutive: Vec<AtomicU32>,
+    /// How many of the latest consecutive failures were [`FailureClass::Terminal`]. A breaker opened
+    /// by those is not a health hypothesis — see [`TargetHealth::admit`].
+    terminal: Vec<AtomicU32>,
     threshold: u32,
     /// Per-target latch for the two failure classes that are not evidence about health: see [`Latch`].
     latched: Vec<Mutex<Option<Latch>>>,
@@ -63,7 +66,7 @@ impl Latch {
 pub(crate) enum Admit {
     /// Breaker closed — an ordinary attempt.
     Attempt,
-    /// Breaker open, but so is every other target's: attempt anyway, and say so.
+    /// Breaker open on ill health, and no other target is a candidate: attempt anyway, and say so.
     Override,
     /// Breaker open while some other target still looks healthy: skip this cell.
     Filtered,
@@ -73,6 +76,7 @@ impl TargetHealth {
     pub(crate) fn new(n_targets: usize, threshold: u32) -> Self {
         TargetHealth {
             consecutive: (0..n_targets).map(|_| AtomicU32::new(0)).collect(),
+            terminal: (0..n_targets).map(|_| AtomicU32::new(0)).collect(),
             // A misconfigured `0` must not open every breaker on the first cell — the same reason
             // `crates/responder/src/breaker.rs:56-57` floors its permit count at one.
             threshold: threshold.max(1),
@@ -86,6 +90,14 @@ impl TargetHealth {
             .is_some_and(|c| c.load(Ordering::Relaxed) >= self.threshold)
     }
 
+    /// The breaker opened on a run of failures that were all [`FailureClass::Terminal`]: the request
+    /// or its answer is the problem, and the next case will fail the same way.
+    fn is_stuck(&self, ti: usize) -> bool {
+        self.terminal
+            .get(ti)
+            .is_some_and(|c| c.load(Ordering::Relaxed) >= self.threshold)
+    }
+
     /// Whether target `ti`'s next cell should be dispatched.
     ///
     /// **All open is not "no candidates".** A health hypothesis that indicts every target at once is
@@ -93,11 +105,23 @@ impl TargetHealth {
     /// it turns a partial outage into a total one, and it also removes the only thing that could
     /// revise it, since the traffic that closes a breaker is traffic allowed through it. This is a
     /// set narrowed by *health*, so it fails open; a set narrowed by *permission* would fail closed.
+    ///
+    /// The override is for a *hypothesis*, so it is not extended to a breaker opened by terminal
+    /// failures: a run of rejected requests or unparseable answers is not ill health that more
+    /// traffic could disprove, and overriding it was how a single-target run kept dispatching every
+    /// doomed cell. Nor does a latched target count as a candidate that "still looks healthy": it
+    /// will never be dispatched again, so it must not filter the only targets that could be.
     pub(crate) fn admit(&self, ti: usize) -> Admit {
         if !self.is_open(ti) {
             return Admit::Attempt;
         }
-        if (0..self.consecutive.len()).all(|i| self.is_open(i)) {
+        if self.is_stuck(ti) {
+            return Admit::Filtered;
+        }
+        let no_other_candidate = (0..self.consecutive.len())
+            .filter(|&i| i != ti)
+            .all(|i| self.is_open(i) || self.latched(i).is_some());
+        if no_other_candidate {
             Admit::Override
         } else {
             Admit::Filtered
@@ -123,7 +147,16 @@ impl TargetHealth {
                     g.get_or_insert(l);
                 }
             }
-            None => self.record(ti, true),
+            None => {
+                if let Some(c) = self.terminal.get(ti) {
+                    if *class == FailureClass::Terminal {
+                        c.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        c.store(0, Ordering::Relaxed);
+                    }
+                }
+                self.record(ti, true)
+            }
         }
     }
 
@@ -137,6 +170,9 @@ impl TargetHealth {
             } else {
                 // Closed by demonstrated success, not by the passage of time.
                 c.store(0, Ordering::Relaxed);
+                if let Some(t) = self.terminal.get(ti) {
+                    t.store(0, Ordering::Relaxed);
+                }
             }
         }
     }

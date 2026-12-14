@@ -5,7 +5,7 @@ use serde_json::Value;
 use lighttrack_core::{
     family_of, BenchTarget, BenchmarkRun, Difficulty, ModelPriceRow, ProviderFamily, Rubric,
 };
-use lighttrack_engine::{parse_judge_spec, probe_openai_base, same_family};
+use lighttrack_engine::{parse_judge_spec, probe_openai_base, same_family, seat_metered};
 
 use super::acc::TargetAcc;
 use super::cell::{compute_cell, Cell, CellCtx};
@@ -78,14 +78,17 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     let model_judged = rubric
         .as_ref()
         .is_none_or(|r| r.dimensions.iter().any(|d| d.kind.is_llm()));
+    // Which calls a subscription seat pays for, asked of the engine that routes them: their list
+    // price is reported beside the estimate and never held to `--max-cost`.
+    let is_seat = |provider: &str| seat_metered(engine, provider);
     let estimate = estimate_compare(
         &prices,
         &bench_targets,
         cases.len(),
         ng,
         samples,
-        (&jp, &jm),
-        model_judged,
+        model_judged.then_some((jp.as_str(), jm.as_str())),
+        &is_seat,
     );
     println!("  {}", estimate.line());
     if !estimate.unpriced.is_empty() {
@@ -137,6 +140,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         budget: &budget,
         ctl,
         health: &health,
+        judge_on_seat: is_seat(&jp),
     };
     // Generate + judge the WHOLE (target, case) matrix with up to `jobs` concurrency. Cells are
     // folded below in (target, case) order, so aggregation is byte-identical at any `--jobs`; see

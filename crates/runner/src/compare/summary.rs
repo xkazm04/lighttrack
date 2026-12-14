@@ -32,6 +32,16 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             cli.max_cost,
         );
     }
+    // Seat calls are reported at list price beside the money, never inside it: the two answer
+    // "what did this cost us" and "what would it have cost on a key", and only the first is spend.
+    let seat_usd = budget.seat_usd();
+    if seat_usd > 0.0 {
+        println!(
+            "\nspend ${:.4} (held to --max-cost) · seat (list price) ${seat_usd:.4} (subscription \
+             seat calls: reported, not charged)",
+            budget.spent_usd(),
+        );
+    }
     if !mx.all_price_warnings.is_empty() {
         println!(
             "\nwarning: no price book entry for {} — every $ figure below is a LOWER bound",
@@ -93,6 +103,10 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
         // the per-target `price_warnings` arrays, which no reader of the table ever opened.
         "price_warnings": mx.all_price_warnings.iter().cloned().collect::<Vec<_>>(),
     });
+    // Only when a seat ran something, so a metered-only run keeps the exact shape it had.
+    if seat_usd > 0.0 {
+        summary["seat_list_usd"] = json!(seat_usd);
+    }
     // The cost–quality surface and the cheapest-sufficient recommendation, beside `best`. This is
     // the ONLY place either lives: compare mode posts one run report per target from inside the
     // per-target loop above, as each target finishes, so a crash mid-matrix still records the

@@ -43,13 +43,27 @@ fn read_request(s: &mut TcpStream) -> Option<(String, String, Vec<u8>)> {
     Some((method, path, buf[head_end..].to_vec()))
 }
 
-/// `(status, Retry-After, body)` for one stubbed request.
+/// Lab #1's seat refusal, verbatim: the sentence a ChatGPT login answers for a model it will not serve.
+pub(crate) const SEAT_REFUSAL: &str =
+    "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.";
+
+/// `(status, Retry-After, body)` for one stubbed request. Every call to a target is logged as a
+/// `hit <path>` post, so a test can count what was actually dispatched.
 fn answer(
     method: &str,
     path: &str,
     body: &[u8],
     posts: &Posts,
 ) -> (u16, Option<&'static str>, Value) {
+    if path.starts_with("/t/") {
+        posts
+            .lock()
+            .unwrap()
+            .push((format!("hit {path}"), Value::Null));
+    }
+    if path == "/t/unsupported" {
+        return (400, None, json!({ "detail": SEAT_REFUSAL }));
+    }
     if path == "/t/limited" {
         return (429, Some("0"), json!({}));
     }

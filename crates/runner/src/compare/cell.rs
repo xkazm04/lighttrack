@@ -5,7 +5,7 @@ use lighttrack_engine::{Determinism, EngineConfig};
 
 use super::health::{Admit, Latch, TargetHealth};
 use crate::bench::judge_output;
-use crate::budget::Budget;
+use crate::budget::{target_on_seat, Budget};
 use crate::case_spend::GenSpend;
 use crate::runctl::RunControl;
 use crate::targets::ResolvedTarget;
@@ -81,6 +81,8 @@ pub(super) struct CellCtx<'a> {
     pub(super) budget: &'a Budget,
     pub(super) ctl: &'a RunControl<'a>,
     pub(super) health: &'a TargetHealth,
+    /// The judge runs on a subscription seat: its list price is tallied, not charged.
+    pub(super) judge_on_seat: bool,
 }
 
 /// Generate `ng` candidates for one case from one target and judge each; pure (no printing/posting)
@@ -104,6 +106,7 @@ pub(super) fn compute_cell(
         budget,
         ctl,
         health,
+        judge_on_seat,
     } = *cx;
     let t = &rt.target;
     let mut cell = Cell {
@@ -247,8 +250,11 @@ pub(super) fn compute_cell(
         }
     }
     // Charge the run's ledger with what this cell actually cost, including the spend of a cell that
-    // errored part-way: those calls were paid for too.
-    budget.spend(cell.gen_cost + cell.judge_cost);
+    // errored part-way: those calls were paid for too. A seat's list price is tallied apart; the
+    // cell's own cost fields, and the scores posted from them, keep it either way.
+    let gen_on_seat = target_on_seat(t, &|p| lighttrack_engine::seat_metered(engine, p));
+    budget.charge(cell.gen_cost, gen_on_seat);
+    budget.charge(cell.judge_cost, judge_on_seat);
     match &generation_failed {
         Some((class, detail)) => {
             cell.latch = Latch::of(class, detail);

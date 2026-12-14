@@ -15,8 +15,11 @@
 //! `providers/gemini.rs`, beside the tests that assert what goes on their wire.
 
 mod gemini;
+mod metering;
 mod openai;
 mod openrouter;
+
+pub use metering::seat_metered;
 
 use std::io::Read;
 use std::sync::OnceLock;
