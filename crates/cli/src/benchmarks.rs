@@ -25,5 +25,30 @@ pub(crate) fn run(cli: &Cli, action: &BenchmarksCmd) -> Result<()> {
             None,
             "get_benchmark_matrix",
         ),
+        BenchmarksCmd::CaseStats {
+            id,
+            runs,
+            label_source,
+        } => {
+            let mut q: Vec<String> = Vec::new();
+            if let Some(n) = runs {
+                q.push(format!("runs={n}"));
+            }
+            if let Some(s) = label_source {
+                q.push(format!("label_source={}", crate::query::encode(s)));
+            }
+            let q = if q.is_empty() {
+                String::new()
+            } else {
+                format!("?{}", q.join("&"))
+            };
+            call(
+                cli,
+                Method::GET,
+                &format!("/v1/benchmarks/{id}/case-stats{q}"),
+                None,
+                "get_benchmark_case_stats",
+            )
+        }
     }
 }

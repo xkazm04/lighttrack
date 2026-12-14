@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.012406100Z",
+            "default": "2026-12-14T14:57:31.304900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "aadd1932-e9a6-4974-aed3-a8e6266f34a9",
+            "default": "7b58f19e-c8b0-471f-aa23-cacff0e35812",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.012512400Z",
+            "default": "2026-12-14T14:57:31.305026700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "477ab42b-038d-4792-8ac4-978be803e0d2",
+            "default": "1befc7bc-22cc-4b12-a3f6-b8307f3dc3fa",
             "type": "string"
           },
           "judge_model": {
@@ -285,6 +285,237 @@
         "title": "Benchmark",
         "type": "object"
       },
+      "BenchmarkCaseStats": {
+        "$defs": {
+          "CaseClass": {
+            "description": "What a case still measures, over the runs that were folded.",
+            "oneOf": [
+              {
+                "const": "separating",
+                "description": "Some cell passed and some cell failed: the case tells targets (or runs) apart.",
+                "type": "string"
+              },
+              {
+                "const": "hard",
+                "description": "No target passed it in any run.",
+                "type": "string"
+              },
+              {
+                "const": "saturated",
+                "description": "Every target passed it in every run.",
+                "type": "string"
+              }
+            ]
+          },
+          "CaseStat": {
+            "description": "One case, folded.",
+            "properties": {
+              "case": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "class": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CaseClass"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`None` when a target in the fold never judged this case: with a cell missing, \"every\ntarget passes\" and \"no target passes\" are both unknown, and guessing either would retire\nor condemn a case on evidence nobody has."
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "judge_check": {
+                "description": "A label contradicts the verdict on at least one cell of this case. Such a case is kept\nwhatever its class: the thing to fix is the judge, and the case is the evidence.",
+                "type": "boolean"
+              },
+              "judge_check_sources": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "targets": {
+                "items": {
+                  "$ref": "#/$defs/TargetCell"
+                },
+                "type": "array"
+              },
+              "unmeasured": {
+                "description": "Targets in the fold with no cell on this case.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unstable": {
+                "default": false,
+                "description": "One target both passed and failed this case across runs. A flag, not a class: the case\nseparates runs of one configuration, which is noise to measure before reading a delta.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "case",
+              "judge_check",
+              "targets"
+            ],
+            "type": "object"
+          },
+          "CaseStatsRun": {
+            "description": "One run the fold read.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "target",
+              "status"
+            ],
+            "type": "object"
+          },
+          "ClassCounts": {
+            "description": "How many cases fell in each class.",
+            "properties": {
+              "hard": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "judge_check": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "saturated": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "separating": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unclassified": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "separating",
+              "hard",
+              "saturated",
+              "unclassified",
+              "judge_check"
+            ],
+            "type": "object"
+          },
+          "TargetCell": {
+            "description": "One target's record on one case.",
+            "properties": {
+              "passes": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "runs": {
+                "description": "Cells observed (one per run that judged this case for this target).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "target",
+              "runs",
+              "passes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "`GET /v1/benchmarks/{id}/case-stats`: the fold plus which runs it was taken over.",
+        "properties": {
+          "benchmark_id": {
+            "type": "string"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/$defs/CaseStat"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/$defs/ClassCounts"
+          },
+          "excluded": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "default": {},
+            "description": "Runs left out, by reason (`unfinished`, `pairwise`, `instrument_moved`, `dataset_version`,\n`case_count`). A count, never silence: a fold over fewer runs than asked must say why.",
+            "type": "object"
+          },
+          "label_source": {
+            "description": "Which labels could raise `judge_check`: `any`, `human`, or `outcome:<policy>[@v<n>]`.",
+            "type": "string"
+          },
+          "labels_truncated": {
+            "description": "The project holds more labels than one request reads, so only the newest were consulted\nand a `judge_check` may be missing. Absent means every label was read.",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/$defs/CaseStatsRun"
+            },
+            "type": "array"
+          },
+          "runs_requested": {
+            "description": "The `runs=N` asked for: the newest N comparable runs **per target**.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "benchmark_id",
+          "runs_requested",
+          "runs",
+          "label_source",
+          "targets",
+          "counts",
+          "cases"
+        ],
+        "title": "BenchmarkCaseStats",
+        "type": "object"
+      },
       "BenchmarkRun": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "One execution of a [`Benchmark`].",
@@ -305,7 +536,7 @@
             ]
           },
           "id": {
-            "default": "264ee124-d285-4528-add9-2f0a01b5bd6f",
+            "default": "48119340-ecef-44db-b5f0-72f3ffb0d9d5",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +579,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T14:36:28.012563Z",
+            "default": "2026-12-14T14:57:31.305266800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +683,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.012678700Z",
+            "default": "2026-12-14T14:57:31.305374700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +722,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "b05cfad6-01ea-4695-9af2-938b1150365c",
+            "default": "9419cf04-dad5-4db0-8cd2-3dfebaecd335",
             "type": "string"
           },
           "judge": {
@@ -717,7 +948,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T14:36:28.012757Z",
+            "default": "2026-12-14T14:57:31.305459600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -788,7 +1019,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.012901100Z",
+            "default": "2026-12-14T14:57:31.305628Z",
             "format": "date-time",
             "type": "string"
           },
@@ -811,7 +1042,7 @@
             "type": "string"
           },
           "id": {
-            "default": "0d1a7541-7f63-4013-9fb6-a4e6848d015f",
+            "default": "f1630bbf-2ed3-4037-a79b-52a6b8c76f82",
             "type": "string"
           },
           "projects_excluded": {
@@ -885,7 +1116,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.012972500Z",
+            "default": "2026-12-14T14:57:31.305708500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -894,7 +1125,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "a1688d0f-582b-45f4-a1da-95a171a75e27",
+            "default": "54867021-789e-4b3f-892f-0b8a0729f958",
             "type": "string"
           },
           "name": {
@@ -977,7 +1208,7 @@
             ]
           },
           "id": {
-            "default": "ccb981f2-a6d4-41db-98e9-28f7208183a0",
+            "default": "8fdaa5e3-a5fd-4b21-adb9-3081ac203344",
             "type": "string"
           },
           "input": {
@@ -1036,12 +1267,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.013068100Z",
+            "default": "2026-12-14T14:57:31.305806400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "3f4250ee-dd5e-4556-8284-dd1db7a4ec70",
+            "default": "1f6ac427-5440-4845-9480-57996dac8815",
             "type": "string"
           },
           "key_hash": {
@@ -1103,7 +1334,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.013120400Z",
+            "default": "2026-12-14T14:57:31.305860400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1121,7 +1352,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "ed8c75cd-d059-4f2e-9043-c6115ab5c94c",
+            "default": "b3523a6c-b6fd-4625-8f2a-c2aec2ebc140",
             "type": "string"
           },
           "max_attempts": {
@@ -1162,7 +1393,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:36:28.013122900Z",
+            "default": "2026-12-14T14:57:31.305862700Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1397,7 +1628,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.013254100Z",
+            "default": "2026-12-14T14:57:31.306048200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1409,7 +1640,7 @@
             "type": "array"
           },
           "id": {
-            "default": "0ab544a8-4617-4811-af4b-ea6e619dede6",
+            "default": "a61e99a7-ecb8-4fec-9a45-c6897d926b75",
             "type": "string"
           },
           "labeler": {
@@ -1865,7 +2096,7 @@
             ]
           },
           "id": {
-            "default": "1320ca20-2e1e-4a6a-a749-927bc4b5cfda",
+            "default": "1f17653b-0be6-4fe8-955b-4c5aec05f706",
             "type": "string"
           },
           "input": {
@@ -1939,7 +2170,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T14:36:28.013645400Z",
+            "default": "2026-12-14T14:57:31.306394100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2101,7 +2332,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T14:36:28.013848100Z",
+            "default": "2026-12-14T14:57:31.306592900Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2170,16 +2401,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.013894900Z",
+            "default": "2026-12-14T14:57:31.306640400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "c1f96a2b-b638-4b88-b89c-1542e092def1",
+            "default": "eb421c90-ae16-432c-ac3f-6a659d3fc8d1",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-14T14:36:28.013892500Z",
+            "default": "2026-12-14T14:57:31.306638200Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2343,7 +2574,7 @@
         "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.013966600Z",
+            "default": "2026-12-14T14:57:31.306715Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2617,7 +2848,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T14:36:28.014190600Z",
+                "default": "2026-12-14T14:57:31.306994300Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2665,12 +2896,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.014198800Z",
+            "default": "2026-12-14T14:57:31.307009900Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "e755593c-864d-409e-a5de-9c27ed791c29",
+            "default": "934a890d-de15-480b-a057-2f3b0b380d0f",
             "type": "string"
           },
           "label_history": {
@@ -2699,7 +2930,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:36:28.014201100Z",
+            "default": "2026-12-14T14:57:31.307013800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2722,12 +2953,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.014272400Z",
+            "default": "2026-12-14T14:57:31.307098500Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "4b983901-25e6-454a-ac4d-163c77fc03e4",
+            "default": "97187a7c-1393-4856-b543-b4e92dbd6749",
             "type": "string"
           },
           "note": {
@@ -2820,7 +3051,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.014358400Z",
+            "default": "2026-12-14T14:57:31.307229500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2845,7 +3076,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "7e1a506d-2261-478d-bc74-beda6f114d23",
+            "default": "bbc09c5e-8861-4c9d-b1a9-b04cdbd36868",
             "type": "string"
           },
           "idempotency_key": {
@@ -2878,7 +3109,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T14:36:28.014353300Z",
+            "default": "2026-12-14T14:57:31.307222400Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2922,7 +3153,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:36:28.014361100Z",
+            "default": "2026-12-14T14:57:31.307232700Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3019,7 +3250,7 @@
             ]
           },
           "id": {
-            "default": "b6080e86-b73e-4e8d-9a06-bbe5f800ab06",
+            "default": "34fd9910-0244-46ba-b0cd-2f825dcdc604",
             "type": "string"
           },
           "kind": {
@@ -3058,7 +3289,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T14:36:28.014453400Z",
+            "default": "2026-12-14T14:57:31.307329200Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3254,7 +3485,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.014588500Z",
+            "default": "2026-12-14T14:57:31.307468100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3265,7 +3496,7 @@
             "type": "array"
           },
           "id": {
-            "default": "86526e76-7c7f-47ec-8b37-e0711bbecea4",
+            "default": "5cb56c6d-1ac5-4453-add9-3c1e0e26a95d",
             "type": "string"
           },
           "name": {
@@ -3307,7 +3538,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:36:28.014705200Z",
+            "default": "2026-12-14T14:57:31.307623300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3316,7 +3547,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "915296d7-0b32-4427-bc96-64fe24667690",
+            "default": "99a0f785-d8b1-416e-9c8e-e07f9f870f46",
             "type": "string"
           },
           "interval_secs": {
@@ -3804,7 +4035,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.014938200Z",
+            "default": "2026-12-14T14:57:31.307830Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3826,7 +4057,7 @@
             ]
           },
           "id": {
-            "default": "00f4f119-3d71-4bd8-b145-97367470a007",
+            "default": "d048233b-cd51-4169-a9f4-8e787058b144",
             "type": "string"
           },
           "kind": {
@@ -3975,7 +4206,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:36:28.015187100Z",
+            "default": "2026-12-14T14:57:31.308079100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3994,7 +4225,7 @@
             "type": "array"
           },
           "id": {
-            "default": "a41f574f-0221-4218-b5ed-39fcd0760c27",
+            "default": "733fa2e1-f5e9-43d6-8606-68cdad4422e2",
             "type": "string"
           },
           "key": {
@@ -4025,7 +4256,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T14:36:28.015189600Z",
+            "default": "2026-12-14T14:57:31.308081600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4569,6 +4800,76 @@
           }
         },
         "summary": "One benchmark by id, scoped to the caller's project."
+      }
+    },
+    "/v1/benchmarks/{id}/case-stats": {
+      "get": {
+        "description": "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_benchmark_case_stats",
+        "parameters": [
+          {
+            "description": "benchmark id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "benchmark id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "fold the newest N comparable runs of each target (default 5, max 50)",
+            "in": "query",
+            "name": "runs",
+            "required": false,
+            "schema": {
+              "description": "fold the newest N comparable runs of each target (default 5, max 50)",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any",
+            "in": "query",
+            "name": "label_source",
+            "required": false,
+            "schema": {
+              "description": "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any",
+              "type": "string"
+            }
+          },
+          {
+            "description": "pass bar for a label that carries no explicit pass/fail (default 0.7)",
+            "in": "query",
+            "name": "threshold",
+            "required": false,
+            "schema": {
+              "description": "pass bar for a label that carries no explicit pass/fail (default 0.7)",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkCaseStats"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge."
       }
     },
     "/v1/benchmarks/{id}/enqueue": {

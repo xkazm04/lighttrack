@@ -80,7 +80,7 @@ pub(crate) async fn ok(app: &Router, method: &str, uri: &str, token: &str, body:
     v
 }
 
-fn fixture(name: &str) -> Value {
+pub(crate) fn fixture(name: &str) -> Value {
     let path = format!(
         "{}/../../cases/issue-triage/{name}",
         env!("CARGO_MANIFEST_DIR")

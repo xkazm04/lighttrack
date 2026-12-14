@@ -40,6 +40,7 @@ mod scores;
 mod traces;
 mod unpriced;
 // Track residue (M32): appended as one block.
+mod case_stats;
 mod outcome_status;
 mod outcomes;
 
@@ -98,6 +99,7 @@ const RENDERERS: &[Renderer] = &[
     ("list_outcomes", outcomes::list),
     ("get_outcome_coverage", outcome_status::coverage),
     ("list_outcome_policies", outcome_status::policies),
+    ("get_benchmark_case_stats", case_stats::report),
 ];
 
 #[cfg(test)]

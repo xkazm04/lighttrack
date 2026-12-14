@@ -1950,3 +1950,102 @@ always present:
 
 Both SQLite and Postgres implement `list_benchmarks_for_use_case` and `use_case_evidence`
 (surface `use_cases`); Firestore does not serve the registry and answers `501`.
+
+## Which cases still tell the targets apart (track residue, M32)
+
+A benchmark's cases age at different rates. Some stop separating anything because every target
+passes them; some never separated anything because no target does; a few are where the judge itself
+is in doubt. A run's mean hides all three. `GET /v1/benchmarks/{id}/case-stats` answers per case,
+from what is already stored.
+
+**The three classes.** Over the newest `runs=N` comparable runs of **each target** (default 5,
+1-50), a case is:
+
+| class | rule | what it means |
+|---|---|---|
+| `separating` | some judged cells pass and some fail | it still tells targets, or runs, apart |
+| `hard` | no target passed it in any folded run | nothing clears it; a ceiling, or a broken case |
+| `saturated` | every target passed it in every folded run | it costs a call per target per run and separates nothing |
+
+There is no fourth value: `class` is one of the three or `null`. `null` (counted as `unclassified`)
+means at least one target has no pass/fail on that case in the folded runs, and the response names
+which (`unmeasured`). "Three of four targets passed it" is not "every target passed it", and the
+fold does not round the first up to the second. A case inside one target that passed in some runs
+and failed in others carries `unstable: true`; it is `separating`, but what it separates is one
+model from itself.
+
+This is a computed class, not the `difficulty` a person grades a case with in §1b (`easy < medium <
+hard`). The two share one word and nothing else: `difficulty` is authored and stored on the case;
+the class is recomputed from runs every time it is asked for.
+
+**Which runs are folded.** A run is folded when it finished, was scored by the judge and rubric the
+benchmark uses now (the gate's own comparability rule), and recorded the same `dataset_version` and
+`cases_planned` as the newest such run, wherever both recorded one. Everything else is left out and
+**counted by reason** in `excluded`: `unfinished`, `pairwise` (a game has a winner, not a per-target
+pass), `instrument_moved`, `dataset_version`, `case_count`. A comparison run is one stored run per
+target, so `runs=5` is five comparisons, not five rows. A single-target run folds under the target
+name `(benchmark)`.
+
+A case is identified by its **1-based index** in the case list (`case`); `id` is present only when
+the case carries one. Index identity holds exactly as long as the list does not move, which is what
+the `dataset_version` and case-count checks protect. An edit that replaces a case and keeps the
+count is invisible here, as it is to the gate.
+
+**`judge_check`.** A class is the judge's opinion, repeated. `judge_check: true` marks a case where,
+on at least one folded cell, a label on the same subject contradicts the judge's verdict: the label
+and the verdict disagree on pass/fail, or the judge's normalised value is 0.25 or more away from the
+label's. That is the review queue's own definition (`human_pass_mismatch`, `human_disagreement`),
+applied to labels on the score or on the event it judged. `judge_check_sources` says which kind of
+label did it: `human`, or `outcome:<policy>@v<n>` for a label an outcome policy derived
+(`docs/OUTCOMES.md`). By default both kinds can raise the flag; `label_source=human` or
+`label_source=outcome:<policy>[@v<n>]` narrows it. `label_source` never changes a class, only the
+flag. `threshold` is the pass bar for a label that carries no explicit pass/fail. When a project
+holds more labels than one request reads, the response carries `labels_truncated: true` rather than
+reporting an incomplete check as a complete one.
+
+Read key. CLI: `lt benchmarks case-stats <id> [--runs N] [--label-source human]`. MCP read tool:
+`get_benchmark_case_stats`. No `Store` method was added: the classes are a pure fold
+(`lighttrack_core::case_stats::fold`) above the trait, so two backends cannot disagree on them. A
+backend that does not serve labels answers `501` rather than `judge_check: false` everywhere.
+
+### `lt-runner spec propose`: the retire half
+
+```
+lt-runner spec propose --benchmark <id> [--runs 5] [--out evals/<name>.proposal.json] [--md review.md]
+```
+
+writes a proposal file and changes nothing else: not the benchmark, not a spec. The format is
+**`lighttrack-spec-proposal/1`** (the name the eval-file noun `spec` gives it; there is no
+`suite-proposal` format):
+
+```json
+{
+  "schema": "lighttrack-spec-proposal/1",
+  "benchmark": { "id": "…", "name": "issue-triage" },
+  "generated_at": "2026-12-14T09:00:00.000000000Z",
+  "runs": [ { "id": "…", "target": "claude/opus@low", "status": "passed" } ],
+  "stats": { "runs_requested": 5, "label_source": "any", "targets": ["…"], "cases": 36,
+             "counts": { "separating": 13, "hard": 1, "saturated": 22, "unclassified": 0, "judge_check": 19 } },
+  "add": [],
+  "retire": [ { "case": 4, "class": "saturated", "reason": "saturated",
+                "evidence": [ { "target": "claude/opus@low", "runs": 1, "passes": 1 } ] } ],
+  "keep":   [ { "case": 9, "class": "saturated", "reason": "judge_check",
+                "sources": ["outcome:github-labels@v1"], "detail": "…" } ]
+}
+```
+
+- **`retire`** is every `saturated` case with no `judge_check`.
+- **`keep`** is every `saturated` case **with** `judge_check`, and says why. A case every target
+  passes while a label says the judge was wrong about it is evidence about the judge; retiring it
+  on the judge's word would delete the evidence. `separating`, `hard` and unclassified cases are in
+  neither list: nothing is proposed about them.
+- **`add`** is always empty for now. `--from` accepts only `stats`; mining new cases from traffic
+  and outcomes, reading a spec file (`--spec`), and `spec apply` / `spec explain` are not built yet.
+- With no finished comparable run the command fails and writes nothing: an empty proposal would
+  read as "nothing to retire", which no run supports.
+
+On the Lab #1 recording (36 issues, four targets, one comparison, `cases/issue-triage/`) the judge
+calls 22 cases saturated; outcome labels contradict it on 8 of them, so the proposal retires 14 and
+keeps 8. Scored against the maintainers' triage instead of the judge, the same recording is 17
+separating, 4 hard and 15 saturated, of which one carries a judge check. Both readings are pinned
+by tests (`crates/api/src/tests_case_stats.rs`, `crates/core/src/case_stats/lab_tests.rs`).

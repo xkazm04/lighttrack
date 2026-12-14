@@ -63,6 +63,15 @@ pub(crate) fn review_reasons(
     out
 }
 
+/// Does this label contradict this verdict? The two label reasons of [`review_reasons`], asked as
+/// one question, so the review queue and the per-case statistics cannot disagree about what a
+/// contradicted verdict is.
+pub(crate) fn contradicts(s: &Score, threshold: f64, label: &Label) -> bool {
+    review_reasons(s, threshold, Some(label))
+        .iter()
+        .any(|r| matches!(*r, "human_disagreement" | "human_pass_mismatch"))
+}
+
 /// The verdict on 0..1. A `max` of zero (or worse) would make the ratio meaningless, so it falls
 /// back to the raw value rather than producing an infinity that flags everything.
 fn normalized(s: &Score) -> f64 {

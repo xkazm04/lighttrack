@@ -28,6 +28,7 @@ pub(crate) fn schema_for_name(name: &str) -> Option<Value> {
         "AlertChannel" => core::AlertChannel,
         "ApiKey" => core::ApiKey,
         "Benchmark" => core::Benchmark,
+        "BenchmarkCaseStats" => core::BenchmarkCaseStats,
         "BenchmarkRun" => core::BenchmarkRun,
         "CalibrationRecord" => core::CalibrationRecord,
         "CollectiveDigest" => core::CollectiveDigest,

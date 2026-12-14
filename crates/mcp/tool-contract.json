@@ -195,6 +195,18 @@
       "benchmark"
     ]
   },
+  "get_benchmark_case_stats": {
+    "properties": {
+      "benchmark": "string",
+      "label_source": "string",
+      "runs": "integer",
+      "threshold": "number"
+    },
+    "readOnly": true,
+    "required": [
+      "benchmark"
+    ]
+  },
   "get_benchmark_matrix": {
     "properties": {
       "benchmark": "string",

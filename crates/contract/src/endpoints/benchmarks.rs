@@ -205,4 +205,28 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`.",
         ..Endpoint::DEFAULT
     },
+    // Track residue (M32): appended as one block.
+    Endpoint {
+        id: "get_benchmark_case_stats",
+        method: Method::Get,
+        path: "/v1/benchmarks/{id}/case-stats",
+        access: Key(Read),
+        params: &[
+            pm("id", "benchmark", "benchmark id"),
+            qt("runs", JsonTy::Integer, "fold the newest N comparable runs of each target (default 5, max 50)"),
+            q("label_source", "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any"),
+            qt("threshold", JsonTy::Number, "pass bar for a label that carries no explicit pass/fail (default 0.7)"),
+        ],
+        response: TypeRef::Named("BenchmarkCaseStats"),
+        mcp: Some(McpTool {
+            name: "get_benchmark_case_stats",
+            description: "Which cases of a benchmark still tell its targets apart (M32). Folds the newest comparable runs into one row per case: pass counts per target and a class — `separating` (some cell passed and some failed), `hard` (no target passed), `saturated` (every target passed in every run) — plus `judge_check` when a label on the same subject contradicts the judge's verdict. A saturated case measures nothing and is a candidate to retire; a `judge_check` case is kept whatever its class, because it is evidence about the judge. `excluded` counts the runs left out and why.",
+            args: &["id", "runs", "label_source", "threshold"],
+            ..McpTool::DEFAULT
+        }),
+        cli: Some(&["benchmarks", "case-stats"]),
+        render_kind: Some("get_benchmark_case_stats"),
+        doc: "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge.",
+        ..Endpoint::DEFAULT
+    },
 ];

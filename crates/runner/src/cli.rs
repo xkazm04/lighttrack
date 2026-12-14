@@ -373,6 +373,12 @@ pub(crate) enum Cmd {
         #[arg(long, value_delimiter = ',')]
         providers: Vec<String>,
     },
+    // Track residue (M32): appended as one block.
+    /// A benchmark's spec as something reviewed: propose changes to its case list from evidence.
+    Spec {
+        #[command(subcommand)]
+        action: SpecCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -477,5 +483,34 @@ pub(crate) enum BillingCmd {
         /// Look back this many days.
         #[arg(long, default_value_t = 30)]
         days: i64,
+    },
+}
+
+// Track residue (M32): appended as one block.
+#[derive(Subcommand)]
+pub(crate) enum SpecCmd {
+    /// Write a proposal file: which cases to retire, and which to keep because a label contradicts
+    /// the judge on them. Never edits the benchmark or a spec — the file is for a person to review.
+    ///
+    /// A case every target passed in every folded run is `saturated`: it costs a call per target
+    /// per run and separates nothing, so it is proposed for retirement — unless a human or outcome
+    /// label disagrees with the judge's verdict on it, in which case it is kept and says why.
+    Propose {
+        /// The benchmark ID whose finished runs are mined.
+        #[arg(long)]
+        benchmark: String,
+        /// Fold the newest N comparable runs per target (1-50).
+        #[arg(long, default_value_t = 5)]
+        runs: u32,
+        /// Evidence to mine. Only `stats` (per-case statistics over past runs) exists in this
+        /// build, so a proposal only retires and keeps; it adds nothing yet.
+        #[arg(long, default_value = "stats")]
+        from: String,
+        /// Where to write the proposal. Defaults to `evals/<benchmark name>.proposal.json`.
+        #[arg(long)]
+        out: Option<String>,
+        /// Also write a Markdown review copy here.
+        #[arg(long)]
+        md: Option<String>,
     },
 }

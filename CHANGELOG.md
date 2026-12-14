@@ -87,6 +87,18 @@ One section per track so three parallel branches merge without interleaving. Dec
   `list_outcome_policies`.
 - Store: table `outcome_policies` and column `calibrations.label_source`, added on start on SQLite
   and Postgres. Existing rows read as human-sourced; no stored result changes.
+- **Case statistics** (`docs/BENCHMARK_FRAMEWORK.md`, "Which cases still tell the targets apart"):
+  `GET /v1/benchmarks/:id/case-stats?runs=N` (read key) classes every case over the newest N
+  comparable runs per target as `separating`, `hard` or `saturated` (`null` when a target never
+  judged it), with pass counts per target, and sets `judge_check` where a human or outcome label
+  contradicts the judge's verdict. Query: `runs` (default 5, 1-50), `label_source`, `threshold`.
+  Runs left out are counted by reason in `excluded`. No store change.
+- `lt benchmarks case-stats <id> [--runs N] [--label-source ...]`; MCP read tool
+  `get_benchmark_case_stats`.
+- `lt-runner spec propose --benchmark <id> [--runs 5] [--out evals/<name>.proposal.json] [--md
+  <file>]` writes a `lighttrack-spec-proposal/1` file: `retire` lists saturated cases, `keep` lists
+  saturated cases a label holds against the judge. `add` is empty and `--from` accepts only
+  `stats`. The command edits nothing.
 
 **Changed**
 

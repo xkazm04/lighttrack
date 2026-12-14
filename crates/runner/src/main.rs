@@ -38,6 +38,7 @@ mod history;
 mod http;
 mod judge_spec;
 mod labels;
+mod mine;
 mod pairwise;
 mod provenance;
 mod regression;
@@ -438,5 +439,25 @@ fn main() -> Result<()> {
                 )
             }
         }
+        // Track residue (M32): appended as one block.
+        Cmd::Spec { action } => match action {
+            cli::SpecCmd::Propose {
+                benchmark,
+                runs,
+                from,
+                out,
+                md,
+            } => mine::propose(
+                &cli,
+                &http,
+                &mine::ProposeArgs {
+                    benchmark,
+                    runs: *runs,
+                    from,
+                    out: out.as_deref(),
+                    md: md.as_deref(),
+                },
+            ),
+        },
     }
 }

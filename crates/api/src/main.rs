@@ -344,12 +344,15 @@ mod tests_use_case_evidence;
 mod tests_verdict_identity;
 
 // Track residue (M32): appended as one block, per docs/design/README.md.
+mod benchmarks_case_stats;
 mod outcome_policies;
 mod outcome_trust;
 mod outcomes;
 mod outcomes_coverage;
 mod outcomes_derive;
 mod outcomes_survey;
+#[cfg(test)]
+mod tests_case_stats;
 #[cfg(test)]
 mod tests_lab_fixture;
 #[cfg(test)]
@@ -971,6 +974,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/projects/{id}/outcome-policies/{name}/derive",
             post(outcomes_derive::derive_labels),
+        )
+        .route(
+            "/v1/benchmarks/{id}/case-stats",
+            get(benchmarks_case_stats::benchmark_case_stats),
         )
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule

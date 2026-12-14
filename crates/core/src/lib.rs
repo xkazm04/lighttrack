@@ -68,6 +68,7 @@ pub mod use_case_evidence;
 mod vocab_check;
 
 // Track residue (M32): appended as one block.
+pub mod case_stats;
 pub mod label_source;
 pub mod outcome;
 pub mod outcome_compare;
@@ -195,6 +196,10 @@ pub use use_case_evidence::{
 };
 
 // Track residue (M32): appended as one block.
+pub use case_stats::{
+    BenchmarkCaseStats, CaseClass, CaseObservation, CaseStat, CaseStats, CaseStatsRun, ClassCounts,
+    Disposition, TargetCell,
+};
 pub use label_source::{
     is_outcome_labeler, labeler_for, valid_policy_name, LabelSource, OUTCOME_LABELER_PREFIX,
 };

@@ -199,7 +199,7 @@ mod tests {
             resolved += 1;
         }
         assert!(
-            resolved >= 136,
+            resolved >= 137,
             "only {resolved} rows resolved to a surface — the mapping is empty or the table shrank"
         );
     }

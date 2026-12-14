@@ -65,6 +65,17 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
             push_str_params(&mut p, args, &["against"]);
             c.get(&p)
         }),
+        "get_benchmark_case_stats" => bind(args, "benchmark", |b| {
+            let mut p = format!("/v1/benchmarks/{b}/case-stats?");
+            push_str_params(&mut p, args, &["label_source"]);
+            if let Some(v) = args.get("runs").and_then(Value::as_u64) {
+                p.push_str(&format!("&runs={v}"));
+            }
+            if let Some(v) = args.get("threshold").and_then(Value::as_f64) {
+                p.push_str(&format!("&threshold={v}"));
+            }
+            c.get(&p)
+        }),
         "get_usecases" => c.get(&usecases_path(args)),
         "query_rollup" => c.get(&rollup_path(args)),
         "list_datasets" => bind(args, "project", |p| {

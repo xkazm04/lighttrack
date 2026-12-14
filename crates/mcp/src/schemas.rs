@@ -53,6 +53,7 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         // Track residue (M32): appended as one block.
         "list_outcomes" => outcomes_resp(),
         "get_outcome_coverage" => outcome_coverage_resp(),
+        "get_benchmark_case_stats" => case_stats_resp(),
         "list_outcome_policies" => outcome_policies_resp(),
         _ => return None,
     };
@@ -630,6 +631,43 @@ fn outcome_coverage_resp() -> Value {
             }))},
             "outcome_trust_mode": {"type":"string","description":"report | gate"},
             "truncated": {"type":"boolean"}
+        }
+    })
+}
+
+/// Per-case pass record over a benchmark's newest comparable runs (M32).
+fn case_stats_resp() -> Value {
+    let count = json!({"type":"integer"});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["benchmark_id", "runs", "targets", "counts", "cases"],
+        "properties": {
+            "benchmark_id": {"type":"string"},
+            "runs_requested": count,
+            "runs": {"type":"array","items": obj(json!({
+                "id": {"type":"string"}, "target": {"type":"string"}, "status": {"type":"string"}
+            }))},
+            "excluded": {"type":"object","description":"runs left out, counted by reason: unfinished | pairwise | instrument_moved | dataset_version | case_count"},
+            "label_source": {"type":"string","description":"which labels could raise judge_check: any | human | outcome:<policy>[@v<n>]"},
+            "labels_truncated": {"type":"boolean","description":"present and true when only the newest labels were read, so a judge_check may be missing"},
+            "targets": {"type":"array","items":{"type":"string"}},
+            "counts": obj(json!({
+                "separating": count, "hard": count, "saturated": count,
+                "unclassified": count, "judge_check": count
+            })),
+            "cases": {"type":"array","items": obj(json!({
+                "case": {"type":"integer","description":"1-based case index"},
+                "id": {"type":"string"},
+                "class": {"type":["string","null"],"description":"separating | hard | saturated; null when a target never judged the case"},
+                "judge_check": {"type":"boolean","description":"a label on the same subject contradicts the judge"},
+                "judge_check_sources": {"type":"array","items":{"type":"string"}},
+                "unstable": {"type":"boolean","description":"one target both passed and failed it across runs"},
+                "targets": {"type":"array","items": obj(json!({
+                    "target": {"type":"string"}, "runs": count, "passes": count
+                }))},
+                "unmeasured": {"type":"array","items":{"type":"string"}}
+            }))}
         }
     })
 }
