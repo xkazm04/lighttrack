@@ -53,6 +53,13 @@ pub(crate) fn signed(x: f64) -> String {
     format!("{x:+.2}")
 }
 
+/// The machine-readable form for a `<time datetime>` attribute. The one place the viewer formats a
+/// bare RFC3339 string: it is display-only, read by a browser, never compared against a stored
+/// timestamp (those use the store's fixed-width `fmt_ts`).
+pub(crate) fn iso(t: DateTime<Utc>) -> String {
+    t.to_rfc3339()
+}
+
 /// `2026-12-13 16:33 UTC` — the absolute form, for the `title` and the `datetime` reader.
 pub(crate) fn when(t: DateTime<Utc>) -> String {
     t.format("%Y-%m-%d %H:%M UTC").to_string()

@@ -84,6 +84,7 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target : e.target.parentElement;
     if (!t) return;
+    if (t.closest("[data-theme-toggle]")) { cycleTheme(); return; }
     if (t.closest("[data-open-key]")) { openKey(); return; }
     if (t.closest("[data-close-key]")) { $("#keydlg").close(); return; }
     if (t.closest("[data-forget-key]")) { setKey(""); $("#keydlg").close(); location.reload(); return; }
@@ -106,8 +107,20 @@
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
   }
   function unhideCopy(root) {
+    root.querySelectorAll("[data-theme-toggle][hidden]").forEach(function (b) { b.hidden = false; });
     if (!navigator.clipboard) return;
     root.querySelectorAll("[data-copy][hidden]").forEach(function (b) { b.hidden = false; });
+  }
+
+  // Theme: system -> light -> dark -> system. The button's word is picked by CSS from <html
+  // data-theme>, so a swapped top bar is right without asking this script again.
+  var THEME = "lighttrack.theme";
+  function cycleTheme() {
+    var root = document.documentElement;
+    var cur = root.getAttribute("data-theme");
+    var next = cur === "light" ? "dark" : cur === "dark" ? "" : "light";
+    if (next) root.setAttribute("data-theme", next); else root.removeAttribute("data-theme");
+    try { next ? localStorage.setItem(THEME, next) : localStorage.removeItem(THEME); } catch (_) {}
   }
 
   // Keyboard: arrows walk the matrix rows, Escape closes what is open (switcher, then cases).

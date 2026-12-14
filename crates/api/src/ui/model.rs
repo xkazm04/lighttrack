@@ -45,6 +45,8 @@ pub(crate) struct Row {
     /// `Some(true)` on the stored matrix's frontier, `Some(false)` off it, `None` with no matrix.
     pub(crate) frontier: Option<bool>,
     pub(crate) recommended: bool,
+    /// The run this target finished before this one, when there is one: the diff's baseline.
+    pub(crate) previous: Option<String>,
 }
 
 impl Row {
@@ -59,7 +61,7 @@ impl Row {
     }
 }
 
-fn target_of(run: &BenchmarkRun) -> String {
+pub(crate) fn target_of(run: &BenchmarkRun) -> String {
     run.report
         .get("target")
         .and_then(Value::as_str)
@@ -83,11 +85,23 @@ pub(crate) fn latest_per_target(runs: &[BenchmarkRun]) -> Vec<BenchmarkRun> {
     picked.into_iter().map(|(_, r)| r.clone()).collect()
 }
 
+/// The newest finished run of the same target that started before `run`.
+pub(crate) fn previous_of<'a>(
+    runs: &'a [BenchmarkRun],
+    run: &BenchmarkRun,
+) -> Option<&'a BenchmarkRun> {
+    let target = target_of(run);
+    runs.iter()
+        .filter(|x| x.id != run.id && x.finished_at.is_some() && x.started_at < run.started_at)
+        .filter(|x| target_of(x) == target)
+        .max_by_key(|x| x.started_at)
+}
+
 fn f(v: &Value, k: &str) -> Option<f64> {
     v.get(k).and_then(Value::as_f64)
 }
 
-fn cost(run: &BenchmarkRun) -> Cost {
+pub(crate) fn cost(run: &BenchmarkRun) -> Cost {
     let r = &run.report;
     let flagged = r.get("cost_unpriced").and_then(Value::as_bool);
     // `cost_usd` is a required number on a run, so a run nobody priced stores 0. Only a report
@@ -118,7 +132,7 @@ fn agreement(report: &Value) -> Option<Agreement> {
     })
 }
 
-fn dim_means(scores: &[Score]) -> BTreeMap<String, f64> {
+pub(crate) fn dim_means(scores: &[Score]) -> BTreeMap<String, f64> {
     let mut acc: BTreeMap<String, (f64, u32)> = BTreeMap::new();
     for d in scores
         .iter()
@@ -174,6 +188,7 @@ pub(crate) fn rows(
                 cost: cost(&run),
                 frontier: on_frontier.as_ref().map(|on| on.contains(&target.as_str())),
                 recommended: pick == Some(target.as_str()),
+                previous: None,
                 target,
                 run,
             }

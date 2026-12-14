@@ -37,7 +37,7 @@ pub(crate) fn render(d: &Drill, params: &Params) -> Html {
                         span { (d.run.n_cases) " cases" }
                         @if let Some(t) = tokens { span .dot-sep aria-hidden="true" { "·" } span { (fmt::tokens(t)) " tokens" } }
                         span .dot-sep aria-hidden="true" { "·" }
-                        time datetime=(d.run.started_at.to_rfc3339()) { (fmt::when(d.run.started_at)) }
+                        time datetime=(fmt::iso(d.run.started_at)) { (fmt::when(d.run.started_at)) }
                         @if let Some(p) = d.run.report.get("provenance").and_then(|v| v.as_str()) {
                             span .tag { (p) }
                         }

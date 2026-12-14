@@ -3,11 +3,14 @@
 
 use chrono::{DateTime, Utc};
 
-use lighttrack_core::{Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord};
-use lighttrack_core::{JudgeTrustVerdict, Score};
+use lighttrack_core::{Benchmark, BenchmarkMatrix, BenchmarkRun, Score};
 
 use super::data::{Reader, UiError, UiResult};
+pub(crate) use super::judge_load::JudgeCard;
+use super::judge_load::{self, DimPick};
+use super::layout::{Chrome, Viewer};
 use super::model::{self, Row, Sort};
+use super::tabs::Page;
 
 pub(crate) struct BenchEntry {
     pub(crate) bench: Benchmark,
@@ -37,18 +40,6 @@ pub(crate) struct Pick {
     pub(crate) benchmark: Option<String>,
 }
 
-pub(crate) struct JudgeCard {
-    pub(crate) judge: String,
-    pub(crate) rubric_id: Option<String>,
-    pub(crate) rubric_name: Option<String>,
-    /// The dimension the newest calibration of this judge on this rubric measured; `None` = the
-    /// overall verdict.
-    pub(crate) dimension: Option<String>,
-    pub(crate) verdict: JudgeTrustVerdict,
-    /// Every calibration with the same (judge, rubric, dimension) key, oldest first.
-    pub(crate) history: Vec<CalibrationRecord>,
-}
-
 pub(crate) struct Overview {
     pub(crate) index: Vec<ProjectEntry>,
     pub(crate) project: String,
@@ -58,6 +49,35 @@ pub(crate) struct Overview {
     pub(crate) rows: Vec<Row>,
     pub(crate) matrix: Option<BenchmarkMatrix>,
     pub(crate) card: JudgeCard,
+}
+
+/// One benchmark located for a page, with what every benchmark page needs: the switcher's index,
+/// and the benchmark's runs newest first.
+pub(crate) struct Ctx {
+    pub(crate) index: Vec<ProjectEntry>,
+    pub(crate) project: String,
+    pub(crate) bench: Benchmark,
+    pub(crate) runs: Vec<BenchmarkRun>,
+}
+
+impl Ctx {
+    /// The chrome for one of this benchmark's views: switcher, tabs, who is reading.
+    pub(crate) fn chrome<'a>(&'a self, page: Page, viewer: Viewer<'a>) -> Chrome<'a> {
+        Chrome {
+            index: &self.index,
+            current: Some((&self.project, &self.bench.id, &self.bench.name)),
+            viewer,
+            page,
+        }
+    }
+}
+
+pub(crate) enum Located {
+    Empty {
+        index: Vec<ProjectEntry>,
+        project: Option<String>,
+    },
+    Found(Box<Ctx>),
 }
 
 pub(crate) enum Loaded {
@@ -84,15 +104,39 @@ pub(crate) async fn index(r: &Reader) -> UiResult<Vec<ProjectEntry>> {
     Ok(out)
 }
 
-pub(crate) async fn load(r: &Reader, pick: &Pick, sort: &Sort) -> UiResult<Loaded> {
+/// The benchmark the URL names (or the most recently active one), or why there is none.
+pub(crate) async fn locate(r: &Reader, pick: &Pick) -> UiResult<Located> {
     let index = index(r).await?;
-    let chosen = choose(&index, pick);
-    let (project, entry) = match chosen {
-        Some(found) => found,
-        None => return resolve_miss(r, index, pick).await,
+    let Some((project, entry)) = choose(&index, pick) else {
+        return resolve_miss(r, index, pick).await;
     };
-    let (project, bench, runs) = (project.to_string(), entry.bench.clone(), entry.runs.clone());
-    let last_active = entry.last_active();
+    let (project, bench) = (project.to_string(), entry.bench.clone());
+    let mut runs = entry.runs.clone();
+    runs.sort_by_key(|x| std::cmp::Reverse(x.started_at));
+    Ok(Located::Found(Box::new(Ctx {
+        index,
+        project,
+        bench,
+        runs,
+    })))
+}
+
+pub(crate) async fn load(r: &Reader, pick: &Pick, sort: &Sort) -> UiResult<Loaded> {
+    let ctx = match locate(r, pick).await? {
+        Located::Found(c) => *c,
+        Located::Empty { index, project } => return Ok(Loaded::Empty { index, project }),
+    };
+    let Ctx {
+        index,
+        project,
+        bench,
+        runs,
+    } = ctx;
+    let last_active = runs
+        .iter()
+        .map(|x| x.started_at)
+        .max()
+        .unwrap_or(bench.created_at);
     let latest = model::latest_per_target(&runs);
     let mut scored: Vec<(BenchmarkRun, Vec<Score>)> = Vec::with_capacity(latest.len());
     for run in latest {
@@ -101,8 +145,20 @@ pub(crate) async fn load(r: &Reader, pick: &Pick, sort: &Sort) -> UiResult<Loade
     }
     let matrix = r.matrix(&bench.id).await?;
     let mut rows = model::rows(scored, matrix.as_ref());
+    for row in &mut rows {
+        row.previous = model::previous_of(&runs, &row.run).map(|p| p.id.clone());
+    }
     model::sort_rows(&mut rows, sort);
-    let card = judge_card(r, &project, &bench).await?;
+    let ledger = r.calibrations(&project).await?;
+    let card = judge_load::card(
+        r,
+        &project,
+        &ledger,
+        &bench.judge_model,
+        bench.rubric_id.as_deref(),
+        DimPick::Newest,
+    )
+    .await?;
     Ok(Loaded::Ready(Box::new(Overview {
         runs_total: runs.len(),
         index,
@@ -128,7 +184,7 @@ fn choose<'a>(index: &'a [ProjectEntry], pick: &Pick) -> Option<(&'a str, &'a Be
 
 /// The URL named something the index does not hold. Ask the API itself, so the page answers with
 /// the API's verdict (403 for a foreign project, 404 for a missing benchmark) instead of guessing.
-async fn resolve_miss(r: &Reader, index: Vec<ProjectEntry>, pick: &Pick) -> UiResult<Loaded> {
+async fn resolve_miss(r: &Reader, index: Vec<ProjectEntry>, pick: &Pick) -> UiResult<Located> {
     if let Some(b) = &pick.benchmark {
         r.benchmark(b).await?;
         return Err(UiError::NotFound(format!("benchmark '{b}' not found")));
@@ -136,42 +192,8 @@ async fn resolve_miss(r: &Reader, index: Vec<ProjectEntry>, pick: &Pick) -> UiRe
     if let Some(p) = &pick.project {
         r.benchmarks(p).await?;
     }
-    Ok(Loaded::Empty {
+    Ok(Located::Empty {
         index,
         project: pick.project.clone(),
-    })
-}
-
-async fn judge_card(r: &Reader, project: &str, bench: &Benchmark) -> UiResult<JudgeCard> {
-    let judge = bench.judge_model.clone();
-    let rubric_id = bench.rubric_id.clone();
-    let ledger = r.calibrations(project).await?;
-    let same_judge = |c: &&CalibrationRecord| c.judge == judge && c.rubric_id == rubric_id;
-    // Newest first, so the first match names the dimension this judge was last measured on.
-    let dimension = ledger
-        .iter()
-        .find(same_judge)
-        .and_then(|c| c.dimension.clone());
-    let mut history: Vec<CalibrationRecord> = ledger
-        .iter()
-        .filter(same_judge)
-        .filter(|c| c.dimension == dimension)
-        .cloned()
-        .collect();
-    history.reverse();
-    let verdict = r
-        .trust(project, &judge, rubric_id.as_deref(), dimension.as_deref())
-        .await?;
-    let rubric_name = match &rubric_id {
-        Some(id) => r.rubric_name(id).await?,
-        None => None,
-    };
-    Ok(JudgeCard {
-        judge,
-        rubric_id,
-        rubric_name,
-        dimension,
-        verdict,
-        history,
     })
 }

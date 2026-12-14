@@ -3,32 +3,50 @@
 //!
 //! `/ui/` answers three ways from one URL, chosen by htmx's `HX-Target` header: the whole document
 //! (a plain navigation, or no JavaScript), `#app` (a switch, or the enforced-mode bootstrap once a
-//! key is in sessionStorage), or one region (`#matrix` on a sort, `#drill` on a row click).
+//! key is in sessionStorage), or one region (`#matrix` on a sort, `#drill` on a row click). The
+//! benchmark's other views — `/ui/runs`, `/ui/diff`, `/ui/judge` (see `pages`) — answer the same way.
 
+mod answer;
 mod assets;
 mod case_view;
 mod cells;
 mod charts;
 mod data;
+mod diff;
+mod diff_cases;
+mod diff_pick;
+mod diff_view;
 mod drill;
 mod drill_view;
 mod fmt;
 mod icons;
+mod judge_chart;
+mod judge_load;
+mod judge_page;
+mod judge_page_view;
 mod judge_view;
 mod layout;
 mod matrix_view;
 mod model;
 mod overview;
 mod overview_view;
+mod pages;
 mod params;
+mod respond;
+mod runs;
+mod runs_view;
 mod sort;
 mod states;
+mod status;
+mod tabs;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_pages;
 
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::http::HeaderMap;
 use axum::response::{Redirect, Response};
 use axum::routing::get;
 use axum::Router;
@@ -36,60 +54,56 @@ use maud::Html;
 
 use crate::state::AppState;
 use data::{Reader, UiError, UiResult};
-use layout::{Chrome, Viewer};
+use layout::Viewer;
 use overview::Loaded;
 use params::Params;
+use respond::{failure, respond, whole};
+use tabs::Page;
 
 pub(crate) fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(|| async { Redirect::temporary("/ui/") }))
         .route("/ui", get(|| async { Redirect::permanent("/ui/") }))
         .route("/ui/", get(page))
+        .route("/ui/runs", get(pages::runs))
+        .route("/ui/diff", get(pages::diff))
+        .route("/ui/judge", get(pages::judge))
         .route("/ui/assets/{name}", get(assets::serve))
         .with_state(state)
 }
 
-fn hx_target(h: &HeaderMap) -> Option<&str> {
+pub(crate) fn hx_target(h: &HeaderMap) -> Option<&str> {
     h.get("hx-target").and_then(|v| v.to_str().ok())
 }
 
 async fn page(State(st): State<AppState>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
     let target = hx_target(&headers);
+    let retry = p.href();
     let reader = match Reader::open(&st, &headers).await {
         Ok(r) => r,
-        Err(e) => return failure(e, &p, target),
+        Err(e) => return failure(e, &retry, target),
     };
     let rendered = match target {
         Some("drill") => drill_region(&reader, &p).await,
         Some(t) if t.starts_with("case-body-") => case_region(&reader, &p, t).await,
         Some("matrix") => matrix_region(&reader, &p).await,
-        // htmx lifts a `<title>` out of a swapped fragment, so a switch renames the tab too.
-        Some("app") => app(&reader, &p)
-            .await
-            .map(|(title, m)| maud::html! { title { (title) " · LightTrack" } (m) }),
         _ => app(&reader, &p)
             .await
-            .map(|(title, m)| layout::document(&title, false, m)),
+            .map(|(title, m)| whole(target, &title, m)),
     };
-    match rendered {
-        Ok(m) => assets::html(StatusCode::OK, m),
-        Err(e) => failure(e, &p, target),
-    }
+    respond(rendered, &retry, target)
 }
 
 async fn app(r: &Reader, p: &Params) -> UiResult<(String, Html)> {
     let sort = p.sort();
     let viewer = Viewer::Reader(&r.principal);
     match overview::load(r, &p.pick(), &sort).await? {
-        Loaded::Empty { index, project } => {
-            let chrome = Chrome {
-                index: &index,
-                current: None,
-                viewer,
-            };
-            let body = states::empty(project.as_deref());
-            Ok(("No benchmarks".into(), layout::app(&chrome, body)))
-        }
+        Loaded::Empty { index, project } => Ok(respond::empty_app(
+            &index,
+            project.as_deref(),
+            viewer,
+            Page::Overview,
+        )),
         Loaded::Ready(o) => {
             let drill = match p.run() {
                 Some(run) => Some(drill::load(r, &o.bench.id, run, p.filter()).await?),
@@ -128,59 +142,5 @@ async fn matrix_region(r: &Reader, p: &Params) -> UiResult<Html> {
     match overview::load(r, &p.pick(), &sort).await? {
         Loaded::Ready(o) => Ok(overview_view::matrix(&o, p, &sort)),
         Loaded::Empty { project, .. } => Ok(states::empty(project.as_deref())),
-    }
-}
-
-/// A page that could not render. A whole-document request gets the full chrome around the state;
-/// an htmx region request gets the state swapped into `#main` (htmx does not swap 4xx bodies, so a
-/// fragment answers 200 and retargets) — except a missing key, which answers 401 so the page's
-/// script opens the key dialog instead of replacing what is on screen.
-fn failure(e: UiError, p: &Params, target: Option<&str>) -> Response {
-    let (status, body) = match &e {
-        UiError::NeedKey(reason) => (
-            StatusCode::UNAUTHORIZED,
-            states::need_key(reason.as_deref()),
-        ),
-        UiError::Denied(m) => (StatusCode::FORBIDDEN, states::denied(m)),
-        UiError::NotFound(m) => (StatusCode::NOT_FOUND, states::not_found(m)),
-        UiError::Failed(m) => {
-            tracing::warn!(error = %m, "viewer page failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                states::failed(m, &p.href()),
-            )
-        }
-    };
-    let locked = matches!(e, UiError::NeedKey(_));
-    let viewer = if locked {
-        Viewer::Locked
-    } else {
-        Viewer::Unstated
-    };
-    let chrome = Chrome {
-        index: &[],
-        current: None,
-        viewer,
-    };
-    match target {
-        None => assets::html(
-            status,
-            layout::document("LightTrack", locked, layout::app(&chrome, body)),
-        ),
-        Some(_) if locked => assets::html(status, body),
-        Some(t) => {
-            let markup = if t == "app" {
-                layout::app(&chrome, body)
-            } else {
-                body
-            };
-            let mut resp = assets::html(StatusCode::OK, markup);
-            if t != "app" {
-                let h = resp.headers_mut();
-                h.insert("hx-retarget", HeaderValue::from_static("#main"));
-                h.insert("hx-reswap", HeaderValue::from_static("innerHTML"));
-            }
-            resp
-        }
     }
 }

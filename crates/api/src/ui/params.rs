@@ -19,6 +19,13 @@ pub(crate) struct Params {
     pub(crate) filter: Option<String>,
     /// One case opened inline (its body rendered server-side, not fetched on toggle).
     pub(crate) case: Option<u32>,
+    /// The diff's baseline (older) and compared (newer) run ids.
+    pub(crate) a: Option<String>,
+    pub(crate) b: Option<String>,
+    /// The Judge page's key: which judge, on which rubric, on which dimension.
+    pub(crate) judge: Option<String>,
+    pub(crate) rubric_id: Option<String>,
+    pub(crate) dimension: Option<String>,
 }
 
 fn some(v: &Option<String>) -> Option<&str> {
@@ -53,7 +60,32 @@ impl Params {
         Filter::parse(some(&self.filter))
     }
 
+    pub(crate) fn a(&self) -> Option<&str> {
+        some(&self.a)
+    }
+
+    pub(crate) fn b(&self) -> Option<&str> {
+        some(&self.b)
+    }
+
+    pub(crate) fn judge(&self) -> Option<&str> {
+        some(&self.judge)
+    }
+
+    pub(crate) fn rubric_id(&self) -> Option<&str> {
+        some(&self.rubric_id)
+    }
+
+    pub(crate) fn dimension(&self) -> Option<&str> {
+        some(&self.dimension)
+    }
+
     pub(crate) fn href(&self) -> String {
+        self.href_at("/ui/")
+    }
+
+    /// The same state on another page: `/ui/runs`, `/ui/diff`, `/ui/judge`.
+    pub(crate) fn href_at(&self, path: &str) -> String {
         let mut parts: Vec<String> = Vec::new();
         let mut push = |k: &str, v: &Option<String>| {
             if let Some(v) = some(v) {
@@ -66,13 +98,27 @@ impl Params {
         push("sort", &self.sort);
         push("dir", &self.dir);
         push("filter", &self.filter);
+        push("a", &self.a);
+        push("b", &self.b);
+        push("judge", &self.judge);
+        push("rubric_id", &self.rubric_id);
+        push("dimension", &self.dimension);
         if let Some(c) = self.case {
             parts.push(format!("case={c}"));
         }
         if parts.is_empty() {
-            "/ui/".to_string()
+            path.to_string()
         } else {
-            format!("/ui/?{}", parts.join("&"))
+            format!("{path}?{}", parts.join("&"))
+        }
+    }
+
+    /// Two runs of one benchmark, compared: `a` the baseline, `b` the run read against it.
+    pub(crate) fn for_diff(project: &str, bench: &str, a: &str, b: &str) -> Params {
+        Params {
+            a: Some(a.to_string()),
+            b: Some(b.to_string()),
+            ..Params::for_bench(project, bench)
         }
     }
 

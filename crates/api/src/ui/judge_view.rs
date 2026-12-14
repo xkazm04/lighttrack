@@ -70,7 +70,7 @@ fn identity(c: &JudgeCard, rec: Option<&CalibrationRecord>) -> Html {
                 dt { "Provenance" }
                 dd { (provenance(r)) }
                 dt { "Measured" }
-                dd { time datetime=(r.created_at.to_rfc3339()) title=(fmt::when(r.created_at)) { (fmt::ago(r.created_at, Utc::now())) } }
+                dd { time datetime=(fmt::iso(r.created_at)) title=(fmt::when(r.created_at)) { (fmt::ago(r.created_at, Utc::now())) } }
             }
         }
     }

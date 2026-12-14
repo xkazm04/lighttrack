@@ -89,6 +89,10 @@ const BARE_ALLOWED: &[(&str, &str)] = &[
         "echo of the query window in a response body",
     ),
     (
+        "crates/api/src/ui/fmt.rs",
+        "display-only: the string reaches a human in HTML, never a store comparison",
+    ),
+    (
         "crates/gateway/src/telemetry.rs",
         "event body; parsed to an instant, stored via fmt_ts",
     ),

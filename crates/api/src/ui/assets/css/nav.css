@@ -1,0 +1,55 @@
+/* Benchmark view tabs, the theme toggle, the run-status vocabulary, and the page header shared by
+   Runs, Diff and Judge. */
+.ptabs { border-bottom: 1px solid var(--line); background: var(--surface); }
+.ptabs-in { display: flex; align-items: center; gap: 2px; max-width: 1480px; margin: 0 auto; padding: 0 18px; }
+.ptab {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  padding: 11px 10px 10px; color: var(--ink-2); text-decoration: none; font-weight: 550; font-size: 13px;
+}
+.ptab:hover { color: var(--ink); }
+.ptab.is-on { color: var(--ink); }
+.ptab.is-on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.ptab.is-leaf::after { background: var(--ink-3); }
+.ptab-crumb { color: var(--line-2); }
+
+.theme-btn .th { display: inline-flex; align-items: center; gap: 6px; }
+.theme-btn .th-light, .theme-btn .th-dark { display: none; }
+:root[data-theme="light"] .theme-btn .th-sys, :root[data-theme="dark"] .theme-btn .th-sys { display: none; }
+:root[data-theme="light"] .theme-btn .th-light, :root[data-theme="dark"] .theme-btn .th-dark { display: inline-flex; }
+
+.hero-slim { margin-bottom: 14px; }
+.hero-slim h1 { font-size: 22px; }
+.mono-title { font-family: var(--mono); font-size: 19px !important; overflow-wrap: anywhere; }
+#main > .notice { margin-bottom: 14px; }
+
+.btn-sm { height: 26px; padding: 0 8px; font-size: 12px; gap: 5px; }
+.btn-sm .ic { width: 14px; height: 14px; }
+.tag-link { position: relative; z-index: 2; color: var(--accent); background: var(--accent-soft); border-color: transparent; text-decoration: none; }
+.tag-link:hover { text-decoration: underline; }
+.tag-link .ic { width: 12px; height: 12px; }
+a.plain { color: inherit; text-decoration: none; }
+a.plain:hover .tmodel { text-decoration: underline; }
+
+/* Run status: six words, each with its own colour; a judged word from an unproven judge is a lead. */
+.rs {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  font-size: 12px; font-weight: 600; line-height: 20px; padding: 0 8px 0 7px; border-radius: 999px; border: 1px solid;
+}
+.rs .ic { width: 13px; height: 13px; }
+.rs-good { color: var(--good); background: var(--good-soft); border-color: var(--good-line); }
+.rs-bad { color: var(--crit); background: var(--crit-soft); border-color: var(--crit-line); }
+.rs-warn { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.rs-run { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.rs-neutral { color: var(--neutral); background: var(--neutral-soft); border-color: var(--neutral-line); }
+.rs-lead { color: var(--neutral); background: transparent; border-color: var(--neutral-line); border-style: dashed; }
+.rs-lead-tag { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+.verdict.xs { font-size: 11px; padding: 0 7px 0 5px; line-height: 18px; gap: 4px; }
+.verdict.xs .ic { width: 12px; height: 12px; }
+.pf-lead { color: var(--ink-2); background: var(--neutral-soft); box-shadow: inset 0 0 0 1px var(--neutral-line); }
+
+@media (max-width: 720px) {
+  .ptabs-in { padding: 0 8px; }
+}
+@media (forced-colors: active) {
+  .rs { border: 1px solid CanvasText; }
+}

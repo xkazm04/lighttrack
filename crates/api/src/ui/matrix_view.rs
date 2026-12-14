@@ -57,7 +57,7 @@ pub(crate) fn render(v: &MatrixView) -> Html {
                     }
                 }
             }
-            (trust_strip(v.trust))
+            (trust_strip(v.trust, "#judge"))
             (recommendation(v.matrix))
             div .table-wrap {
                 table .mx {
@@ -142,6 +142,13 @@ fn row(v: &MatrixView, r: &Row, dims: &[String], accs: &[String], agree: bool) -
                     @if r.recommended { span .tag .tag-rec title="The stored matrix's cheapest-sufficient pick" { "recommended" } }
                     @if r.frontier == Some(true) { span .tag title="On the stored matrix's cost–quality frontier" { "frontier" } }
                     @if !r.finished() { span .tag .tag-run { span .pulse aria-hidden="true" {} "running" } }
+                    @if let (Some(prev), Some(p), Some(b)) = (&r.previous, &v.params.project, &v.params.benchmark) {
+                        @let diff = Params::for_diff(p, b, prev, &r.run.id).href_at("/ui/diff");
+                        a .tag .tag-link href=(diff) hx-get=(diff) hx-target="#app" hx-swap="outerHTML"
+                            hx-push-url="true" title="Compare this run with the previous run of the same target" {
+                            (icons::compare()) "vs previous"
+                        }
+                    }
                 }
             }
             td .r .num { (r.run.n_cases) }
@@ -163,7 +170,7 @@ fn row(v: &MatrixView, r: &Row, dims: &[String], accs: &[String], agree: bool) -
 }
 
 /// A ranking from an unproven judge is a hypothesis. Said once, above the table, linked to why.
-fn trust_strip(t: JudgeTrust) -> Html {
+pub(crate) fn trust_strip(t: JudgeTrust, card: &str) -> Html {
     let (class, icon, text) = match t {
         JudgeTrust::Trusted => return html! {},
         JudgeTrust::Untrusted => (
@@ -178,7 +185,7 @@ fn trust_strip(t: JudgeTrust) -> Html {
         ),
     };
     html! {
-        p class=(class) { (icon) span { (text) } a href="#judge" { "Judge Card" (icons::arrow_right()) } }
+        p class=(class) { (icon) span { (text) } a href=(card) { "Judge Card" (icons::arrow_right()) } }
     }
 }
 

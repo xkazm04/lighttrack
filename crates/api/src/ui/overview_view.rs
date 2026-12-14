@@ -15,6 +15,8 @@ use super::params::Params;
 use super::{drill_view, layout};
 
 pub(crate) fn matrix(o: &Overview, params: &Params, sort: &Sort) -> Html {
+    // Pinned here too, so a sort's region render links to this benchmark like the full page does.
+    let params = &params.pinned(&o.project, &o.bench.id);
     matrix_view::render(&MatrixView {
         rows: &o.rows,
         matrix: o.matrix.as_ref(),
@@ -75,7 +77,7 @@ fn hero(o: &Overview) -> Html {
                     span { (o.runs_total) " runs" }
                     span .dot-sep aria-hidden="true" { "·" }
                     span { "last run "
-                        time datetime=(o.last_active.to_rfc3339()) title=(fmt::when(o.last_active)) { (fmt::ago(o.last_active, now)) }
+                        time datetime=(fmt::iso(o.last_active)) title=(fmt::when(o.last_active)) { (fmt::ago(o.last_active, now)) }
                     }
                 }
             }
@@ -118,5 +120,6 @@ pub(crate) fn chrome<'a>(o: &'a Overview, viewer: layout::Viewer<'a>) -> layout:
         index: &o.index,
         current: Some((&o.project, &o.bench.id, &o.bench.name)),
         viewer,
+        page: super::tabs::Page::Overview,
     }
 }
