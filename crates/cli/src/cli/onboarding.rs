@@ -1,6 +1,6 @@
 //! First-run verbs: `init` (wire a project into this directory), `demo` (replay the public
-//! issue-triage case with its recorded judge verdicts) and `doctor` (check every link a first run
-//! depends on, and name the fix for each one that is broken).
+//! issue-triage case with its recorded judge verdicts), `doctor` (check every link a first run
+//! depends on, and name the fix for each one that is broken) and `ui` (open the web viewer).
 
 use clap::Args;
 
@@ -32,4 +32,11 @@ pub(crate) struct DoctorArgs {
     /// Project id to check a key's scope against.
     #[arg(long, env = "LIGHTTRACK_PROJECT")]
     pub(crate) project: Option<String>,
+}
+
+#[derive(Args)]
+pub(crate) struct UiArgs {
+    /// Print the viewer's URL without opening a browser.
+    #[arg(long)]
+    pub(crate) no_open: bool,
 }
