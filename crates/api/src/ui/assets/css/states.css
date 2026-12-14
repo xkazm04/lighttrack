@@ -1,0 +1,55 @@
+/* Empty, key, denied and error states; the copyable command; the locked page's skeleton. */
+.state {
+  max-width: 580px; margin: 48px auto 28px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.state h1 { font-size: 22px; font-weight: 680; letter-spacing: -0.02em; margin-top: 4px; }
+.state-lede { color: var(--ink-2); max-width: 500px; line-height: 1.6; }
+.state-foot { font-size: 12.5px; max-width: 480px; line-height: 1.6; }
+.state-actions { display: flex; gap: 8px; margin-top: 4px; }
+.state-icon {
+  width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+  background: var(--surface-3); color: var(--ink-2); border: 1px solid var(--line);
+}
+.state-icon .ic { width: 22px; height: 22px; }
+.state-icon.crit { color: var(--crit); background: var(--crit-soft); border-color: var(--crit-line); }
+.state .notice { text-align: left; width: 100%; }
+.state-art svg { display: block; }
+.art-card { fill: var(--surface); stroke: var(--line-2); }
+.art-track { fill: var(--track); }
+.art-bar { fill: var(--series); opacity: .55; }
+.errbox {
+  text-align: left; width: 100%; margin: 0;
+  font: 12px/1.55 var(--mono); padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--crit-soft); border: 1px solid var(--crit-line); border-radius: 9px; color: var(--ink);
+}
+
+/* A terminal line reads the same in both modes. */
+.cmd {
+  display: flex; align-items: center; gap: 10px;
+  min-width: 300px; max-width: 100%;
+  padding: 7px 7px 7px 14px; border-radius: 11px;
+  background: #101116; color: #ececf2; border: 1px solid #262833;
+  font: 14px/1.4 var(--mono); text-align: left;
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.5);
+}
+.cmd-prompt { color: #7f8394; user-select: none; }
+.cmd-text { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; flex: 1 1 auto; }
+.cmd .btn-icon { color: #b9bbc8; background: transparent; border-color: transparent; margin-left: auto; position: relative; }
+.cmd .btn-icon:hover { background: #20222b; color: #fff; }
+.cmd .btn-icon:focus-visible { outline-color: #aeacff; }
+.copied:empty { display: none; }
+.copied {
+  position: absolute; right: 0; bottom: calc(100% + 6px);
+  font: 500 11px var(--font); background: var(--ink); color: var(--surface);
+  padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+}
+
+.skel-page { margin-top: 28px; opacity: .7; }
+.skel-h1 { height: 26px; width: 320px; margin-bottom: 10px; }
+.skel-meta { height: 14px; width: 240px; margin-bottom: 22px; }
+.skel-card { padding: 16px; display: grid; gap: 14px; min-height: 260px; align-content: start; }
+.skel-judge { min-height: 170px; grid-template-columns: 160px 1fr; align-items: center; }
+.skel-row { height: 18px; }
+.skel-badge { height: 26px; width: 120px; border-radius: 999px; }
+.skel-gauge { height: 70px; }

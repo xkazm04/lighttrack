@@ -34,6 +34,9 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 # Structured diagnostics. `tracing` was already in this crate's dependency graph (tokio/reqwest emit
 # through it); declaring it directly plus a subscriber is what turns those events into output.
 tracing = "0.1"
+# The local web viewer's pages (`ui/`): compile-time-checked HTML templates, no runtime template
+# engine, no client build. MIT OR Apache-2.0, default features off (no framework integration).
+maud = "0.28"
 tracing-subscriber = { version = "0.3", default-features = false, features = [
     "std",
     "fmt",

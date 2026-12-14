@@ -268,6 +268,7 @@ mod storage;
 mod store_select;
 mod traces;
 mod traces_score;
+mod ui;
 mod use_case_evidence;
 mod use_cases;
 
@@ -573,7 +574,9 @@ async fn main() -> anyhow::Result<()> {
     // pass, including every deferral, lands in the flight recorder behind /v1/storage/status.
     storage::spawn(state.clone(), maintenance_cfg);
 
-    let app = build_router(state);
+    // The web viewer sits outside `build_router`'s contract access layer (its routes are pages,
+    // not declared `/v1` operations) but inside the loopback Host guard below, like every route.
+    let app = build_router(state.clone()).merge(ui::router(state));
     let app = if boot == credential_boundary::Boot::LoopbackOnly {
         tracing::warn!(bind = %bind, "unauthenticated on loopback: serving loopback Host names only");
         app.layer(axum::middleware::from_fn(loopback::require_loopback_host))
