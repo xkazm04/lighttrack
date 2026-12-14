@@ -202,7 +202,7 @@ The stored candidate (`detail.candidate` on each score) is the patch, cut to 819
 
 ## Posture: what the harness may do
 
-Decision [D-residue-8](DECISIONS.md) (a default, for the owner to confirm).
+Decision [D59](DECISIONS.md) (a default, for the owner to confirm).
 
 The harness runs through the engine's one invocation seam in edit mode:
 

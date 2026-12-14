@@ -280,7 +280,7 @@ which one it is. Every server-computed record therefore carries a **95% interval
 - **It qualifies the verdict and never changes it.** `trust` is still the point rule above, and
   `gate::decide` does not read the interval. A `trusted` beside `undecided` says the next
   measurement could reverse it. An undecided interval does not block a gate
-  ([DECISIONS.md](DECISIONS.md), `D-calibration-1`).
+  ([DECISIONS.md](DECISIONS.md), `D30`).
 
 `lt judges trust`, the viewer's Judge Card and the gate report's judge line all print it. A record
 too thin or too one-sided to resample (fewer than two cases, or most resamples with one class on a

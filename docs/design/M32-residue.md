@@ -2,7 +2,7 @@
 
 Size XL · track `residue` (contest verdict A/2) · contexts: scoring, judge-calibration,
 benchmark-management, dataset-management, mcp-server, api-security · built in ten milestones
-(R0–R9), each one commit or a short series · decisions `D-residue-1` … in `docs/DECISIONS.md`
+(R0–R9), each one commit or a short series · decisions `D52` … in `docs/DECISIONS.md`
 
 ## Problem
 

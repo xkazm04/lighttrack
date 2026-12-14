@@ -368,7 +368,7 @@ request will succeed shortly.
   `POST /v1/projects/:id/keys {"scopes": ["ingest"]}` (or `lt keys create --scope ingest`) fixes that.
   A key minted before scopes existed reads as `["ingest","read"]` — the permissive back-compat default
   for **one release**; the documented next default is `["ingest"]`.
-- **The operate key is the key an agent holds** (D-residue-1). `operate` is minted alone or beside
+- **The operate key is the key an agent holds** (D52). `operate` is minted alone or beside
   `read` and with nothing else (400 otherwise), and it is the one scope that also *forbids*: a key
   carrying it is refused with 403 `ground_truth` on every route the contract flags `ground_truth` —
   labels, outcomes, outcome policies, calibrations, scores, baseline runs, datasets, rubrics, benchmark
@@ -377,7 +377,7 @@ request will succeed shortly.
   route, and every ground-truth route refuses an operate key through the real router. What it opens is
   `POST /v1/benchmarks/:id/enqueue` (which used to need the admin key, so an agent that could run an
   eval could also rewrite what it was graded against) and, for a project key, only with a stated
-  `max_cost_usd` (D-residue-2). `lt-mcp` has the matching switch: `LIGHTTRACK_MCP_ALLOW_WRITES=operate`
+  `max_cost_usd` (D53). `lt-mcp` has the matching switch: `LIGHTTRACK_MCP_ALLOW_WRITES=operate`
   lists and runs only the tools an operate key may call.
 - **Key expiry and rotation.** A key may carry `expires_at`; past it, it authenticates as nothing
   (401 `key_expired`). `POST /v1/projects/:id/keys/:kid/rotate {"grace_secs": 3600}` mints a successor with

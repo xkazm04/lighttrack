@@ -1,6 +1,6 @@
 //! Running the harness on one task: the posture it runs under, and what its failures mean.
 //!
-//! **Posture (O5, D-residue-8).** The harness runs through the engine's one invocation seam in
+//! **Posture (O5, D59).** The harness runs through the engine's one invocation seam in
 //! `Mode::Edit`, with the workspace as its working directory and permission mode `acceptEdits`:
 //! file edits inside the workspace are accepted without a prompt, and nothing else is. On top of
 //! that the host shells are **denied by name** ([`DENIED_TOOLS`]). A deny outranks every allow

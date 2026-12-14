@@ -95,7 +95,7 @@
     },
     {
       "path": "docs/OUTCOMES.md",
-      "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D-residue-3), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Extended 2026-12-14 (R2) with policies, derive, label sources, LIGHTTRACK_OUTCOME_TRUST and the status page; the status block is a real run (see tests_outcomes_lab.rs), checked against outcome_policies.rs, outcomes_derive.rs, outcomes_survey.rs and outcomes_coverage.rs."
+      "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D54), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Extended 2026-12-14 (R2) with policies, derive, label sources, LIGHTTRACK_OUTCOME_TRUST and the status page; the status block is a real run (see tests_outcomes_lab.rs), checked against outcome_policies.rs, outcomes_derive.rs, outcomes_survey.rs and outcomes_coverage.rs."
     },
     {
       "path": "docs/REPLAY.md",
@@ -103,7 +103,7 @@
     },
     {
       "path": "docs/HARNESS_BENCH.md",
-      "note": "written 2026-12-14 with the code it describes (track residue R8: crates/runner/src/agent_target, crates/core/src/agent_target.rs, crates/core/src/case_env.rs, crates/engine/src/sandbox/case_env.rs): the agent target spec, the worktree/overlay/patch cell, case env into exec checks, the edit-acceptance posture (D-residue-8), the pre-run refusals and examples/harness-bench. Checked against the fake-harness end-to-end tests and a real-binary smoke with a fake harness; the docker run of the example and any real claude run are stated as not run. Config digest identity, not_run and the paired A/B verdict are stated as not built."
+      "note": "written 2026-12-14 with the code it describes (track residue R8: crates/runner/src/agent_target, crates/core/src/agent_target.rs, crates/core/src/case_env.rs, crates/engine/src/sandbox/case_env.rs): the agent target spec, the worktree/overlay/patch cell, case env into exec checks, the edit-acceptance posture (D59), the pre-run refusals and examples/harness-bench. Checked against the fake-harness end-to-end tests and a real-binary smoke with a fake harness; the docker run of the example and any real claude run are stated as not run. Config digest identity, not_run and the paired A/B verdict are stated as not built."
     }
   ],
   "skipped": [

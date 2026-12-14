@@ -1353,7 +1353,7 @@ be knowable only from the invoice. Compare mode now has the same contract pairwi
   `ANTHROPIC_API_KEY`, the Codex CLI) bills nothing, though the Claude CLI reports a list price for
   it. The pre-flight and the live ledger keep that price in its own column: `--max-cost` is compared
   with paid dollars only, and a run report carries `budget_spent_usd` (paid) beside
-  `budget_seat_usd` (list price of the seat calls). DECISIONS D-calibration-6.
+  `budget_seat_usd` (list price of the seat calls). DECISIONS D35.
 - **`bench --plan`** prints that pre-flight per target, beside the smallest drop the run's verdict
   could detect, and stops: no provider call, no run, exit 0 (see `docs/CI_GATE.md`, "Plan before you
   spend").

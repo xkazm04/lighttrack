@@ -226,9 +226,9 @@ public Lab run on released bytes.
 - [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
       Lab #1)
 - [x] Runner: the cost guard counts seat calls and paid calls apart, and `--max-cost` binds paid
-      spend only; `bench --plan` prints both columns (2026-12-14, D-calibration-6). The second half
+      spend only; `bench --plan` prints both columns (2026-12-14, D35). The second half
       of the line above.
-- [x] Calibration track (2026-12-14, D-calibration-1 to 7): every paired verdict states the
+- [x] Calibration track (2026-12-14, D30 to 7): every paired verdict states the
       smallest drop it could detect, and `bench --plan` predicts it before the run; trust carries a
       95% interval on κ; label sessions and `lt labels sprint` (a blind queue the server samples and
       stops); corrected pass rate (`lt benchmarks corrected`); judge forge over a split of the
@@ -237,7 +237,7 @@ public Lab run on released bytes.
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
 ## Track residue (M32): what the traffic already knows (2026-12-14)
-Brief: `docs/design/M32-residue.md`. Decisions: `D-residue-1..9` in `docs/DECISIONS.md` (all
+Brief: `docs/design/M32-residue.md`. Decisions: `D52..60` in `docs/DECISIONS.md` (all
 defaults, owner to confirm). Five features, ten milestones (R0-R9), one branch.
 - [x] R0 **Operate key**: scope `operate` (combines only with `read`), the ground-truth guard (403
       `ground_truth` on every route that writes labels, calibrations, policies, baselines),

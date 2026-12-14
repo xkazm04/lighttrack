@@ -309,7 +309,7 @@ answers `{ replay_id, served_run_id, benchmark_id, project_id, name, mode }`. In
 (the default, and what `lt-runner replay` sends) the server finds or creates the replay benchmark
 and mints the two run ids; the caller runs both arms and records them. `POST /v1/benchmark-runs`
 accepts a caller-chosen run id, so the replay's id — its candidate-arm run id — is known before the
-first request is replayed (`D-residue-5` in [DECISIONS.md](DECISIONS.md)).
+first request is replayed (`D56` in [DECISIONS.md](DECISIONS.md)).
 
 `lt-runner replay` therefore needs the **admin key**. Registering needs `operate`, recording the
 verdicts needs `ingest` and recording the runs needs `manage`, and `operate` combines only with
@@ -356,7 +356,7 @@ exited with) for whoever does read the queue.
 A `replay_run` job may also be enqueued through `POST /v1/jobs` or a schedule (admin). Without a
 registration in its payload the worker registers the replay itself.
 
-**What bounds a replay an operate key starts** (`D-residue-6`):
+**What bounds a replay an operate key starts** (`D57`):
 
 | Bound | Rule |
 |---|---|

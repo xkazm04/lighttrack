@@ -106,7 +106,7 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   seats is not halted by its list price. The pre-flight line, `bench --plan` and the leaderboard
   name the seat share. **Changed meaning:** `budget_spent_usd` on a run report and `spend_usd` on
   the matrix summary are now paid spend only; the list price of seat calls is in the new
-  `budget_seat_usd` and `seat_usd`. A run's `cost_usd` is unchanged. DECISIONS D-calibration-6.
+  `budget_seat_usd` and `seat_usd`. A run's `cost_usd` is unchanged. DECISIONS D35.
 - **Fixed: a label session stopped as futile always leaves its `untrusted` record.** A stop that
   came before any cell of one judge side was answered recorded nothing (`not_recorded:
   unmeasurable`); it now records the most the session could still have reached, with no agreement
@@ -208,7 +208,7 @@ One section per track so three parallel branches merge without interleaving. Dec
 
 **Added**
 
-- **Key scope `operate`** (track residue, D-residue-1): the key an agent holds. `POST
+- **Key scope `operate`** (track residue, D52): the key an agent holds. `POST
   /v1/projects/:id/keys {"scopes": ["read","operate"]}` (or `lt keys create --scope read --scope
   operate`). `operate` combines only with `read`; any other combination is a 400.
 - **Error code `ground_truth`** (HTTP 403): a key carrying `operate` called a route that writes
@@ -218,7 +218,7 @@ One section per track so three parallel branches merge without interleaving. Dec
   `min(--max-cost, max_cost_usd)`. MCP tool `enqueue_benchmark` gains the argument.
 - `lt-mcp`: `LIGHTTRACK_MCP_ALLOW_WRITES=operate` lists and runs only the tools an operate key may
   call. `1|true|yes|on` behave as before.
-- **Outcome ledger** (track residue, D-residue-3, `docs/OUTCOMES.md`): `POST /v1/outcomes` records
+- **Outcome ledger** (track residue, D54, `docs/OUTCOMES.md`): `POST /v1/outcomes` records
   what happened to an answer after it was served — `{ subject: "event:<id>" | "trace:<id>", signal,
   value?, actor?, observed_at?, id? }` — with an **ingest** key; `GET /v1/outcomes` lists them
   (`subject`, `signal`, `since`, `until`, `limit`, `cursor`). A client `id` makes the write
@@ -243,7 +243,7 @@ One section per track so three parallel branches merge without interleaving. Dec
 - `GET /v1/judges/trust` accepts `source=human|outcome`, and its response (also `judge_trust` on
   `GET /v1/benchmarks/:id/gate`) gains `label_source` and `outcome_trust: { trust, reasons,
   calibration, label_source }`.
-- `lighttrack-api`: `LIGHTTRACK_OUTCOME_TRUST=report|gate`, default `report` (D-residue-4). Under
+- `lighttrack-api`: `LIGHTTRACK_OUTCOME_TRUST=report|gate`, default `report` (D55). Under
   `gate`, an outcome-sourced verdict stands in for `trust` only when no human-sourced calibration
   exists.
 - `lt outcomes status`, `lt outcomes derive`, `lt outcomes policy set|list`; `lt judges calibrate
@@ -262,7 +262,7 @@ One section per track so three parallel branches merge without interleaving. Dec
 - `lt-runner spec propose --benchmark <id> [--runs 5] [--out evals/<name>.proposal.json] [--md
   <file>]` writes a `lighttrack-spec-proposal/1` file: `retire` lists saturated cases, `keep` lists
   saturated cases a label holds against the judge. The command edits nothing.
-- **Traffic replay, judge-scored** (`docs/REPLAY.md`, D-residue-5): `lt-runner replay --project <p>
+- **Traffic replay, judge-scored** (`docs/REPLAY.md`, D56): `lt-runner replay --project <p>
   --since 7d --candidate <provider/model[@effort]> --rubric <id> [--until] [--name] [--served]
   [--system-prompt-file] [--n 100] [--strategy recent|random|stratified] [--score-by auto|judge]
   [--report] [--report-md] [--no-store-answers]` re-asks recorded requests of a candidate and
@@ -293,7 +293,7 @@ One section per track so three parallel branches merge without interleaving. Dec
   `regressed` needs a trusted judge to exit 3.
 - The global `--max-cost` now bounds a replay's candidate arm; a replay it stops is recorded
   `partial`.
-- **Queued replays** (D-residue-6): `POST /v1/replays` accepts `mode: "queue"` with `since`,
+- **Queued replays** (D57): `POST /v1/replays` accepts `mode: "queue"` with `since`,
   `until`, `served`, `n`, `strategy`, `score_by`, `policy`, `system_prompt`, `aa`, `store_answers`
   and `max_cost_usd`, enqueues a **`replay_run`** job for `lt-runner serve` and returns it beside
   the registration. A project key must send `max_cost_usd`, may ask for at most 1000 requests and
@@ -302,7 +302,7 @@ One section per track so three parallel branches merge without interleaving. Dec
 - Job kind `replay_run` (`POST /v1/jobs`, schedules, `lt-runner serve`).
 - MCP write tool **`start_replay`** (listed under `LIGHTTRACK_MCP_ALLOW_WRITES=operate`).
 - `GET /v1/replays` rows gain `aa` and `aa_floor`.
-- **Mined case proposals** (`docs/BENCHMARK_FRAMEWORK.md`, "Mined cases"; D-residue-7): `lt-runner
+- **Mined case proposals** (`docs/BENCHMARK_FRAMEWORK.md`, "Mined cases"; D58): `lt-runner
   spec propose --benchmark <id> | --spec <file> [--from stats,outcomes,replays,regression]
   [--threshold]` now fills `add`: one entry per distinct input for served answers the judge passed
   and an outcome label failed (`judge_vs_outcome`, with a `proof` that the served answer fails the
@@ -346,7 +346,7 @@ One section per track so three parallel branches merge without interleaving. Dec
   `candidate`, `since`, `system_prompt`) and `propose-cases` (`benchmark`). `why-red` and
   `propose-cases` name read tools only, apart from the `enqueue_benchmark` call `why-red` proposes
   and does not make. `replay-my-change` asks the agent to call `start_replay`.
-- **Agent targets** (`docs/HARNESS_BENCH.md`, D-residue-8): a spec target `agent: { harness:
+- **Agent targets** (`docs/HARNESS_BENCH.md`, D59): a spec target `agent: { harness:
   claude-code, config: [CLAUDE.md, .claude/skills], config_ref?: <ref> }` beside `model` (and
   optional `label`, `effort`) runs a coding harness on each case as a task. For every (task,
   target) `lt-runner bench` cuts a detached git worktree at the case's `ref` (default `HEAD`) in
@@ -372,7 +372,7 @@ One section per track so three parallel branches merge without interleaving. Dec
   (`check.env`), the case winning a clash. Spec target key `agent`.
 - `examples/harness-bench/`: a spec, a one-dimension `exec` rubric and a three-task fixture with
   its check image.
-- **Agent target identity** (`docs/HARNESS_BENCH.md`, "Identity"; D-residue-9): an agent target's
+- **Agent target identity** (`docs/HARNESS_BENCH.md`, "Identity"; D60): an agent target's
   run is keyed by `agent:<harness>@<digest>/<model>[@effort]`, where the digest is the first 12 hex
   characters of a sha256 over the config files' sorted paths and line-ending-normalised bytes, read
   from the working tree or from the commit `config_ref` names. That key is the run report's
@@ -389,7 +389,7 @@ One section per track so three parallel branches merge without interleaving. Dec
 
 **Changed**
 
-- `POST /v1/benchmarks/:id/enqueue` moves from **admin** to **`operate`** (D-residue-2). The admin
+- `POST /v1/benchmarks/:id/enqueue` moves from **admin** to **`operate`** (D53). The admin
   key still works and needs no change. A project key carrying `operate` may now call it and **must**
   send `max_cost_usd`. A `manage` key is still refused.
 - `POST /v1/labels` refuses a `labeler` that starts with `outcome:` (any case) with a 400: the

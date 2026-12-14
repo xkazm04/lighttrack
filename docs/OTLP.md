@@ -100,7 +100,7 @@ before.
 A span is a **tool call** when it carries `gen_ai.tool.name` and either `mcp.method.name =
 "tools/call"` (the [MCP semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md),
 status *Development*) or `gen_ai.operation.name = "execute_tool"`. It becomes a row in `tool_calls`,
-never an `LlmEvent`: it enters no cost, token, usage, limit, rollup or margin number (D-mcp-forge-5),
+never an `LlmEvent`: it enters no cost, token, usage, limit, rollup or margin number (D41),
 and it goes through no limits admission. It does go through the same key scope (`ingest`), project
 resolution, disabled-project refusal and payload redaction (persistence policy, PII scrub, stamp) as
 an event.

@@ -11,7 +11,7 @@
 //!   runs both arms and records them under the ids promised here. This is the mode an agent uses:
 //!   it holds an operate key and no key that could record a verdict.
 //!
-//! What bounds a queued replay started with a project key (decision D-residue-6): `n` is capped at
+//! What bounds a queued replay started with a project key (decision D57): `n` is capped at
 //! [`MAX_REPLAY_N`] requests, `max_cost_usd` is required and is the ceiling on what the candidate
 //! arm may spend generating, and the candidate must be a model spec — never a URL, because the
 //! worker would send recorded requests to it.

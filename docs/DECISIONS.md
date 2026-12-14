@@ -812,7 +812,216 @@ enforced mode is **typed into the page and kept in `sessionStorage`** for that t
 `Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
 and the security headers: [VIEWER.md](VIEWER.md).
 
-## D-residue-1 — A fourth key scope, `operate`, and the first rule of the form "this scope forbids" (2026-12-14)
+## D30 — An interval qualifies a trust verdict and never decides it (2026-12-14)
+Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
+trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
+raises is whether an `undecided` interval should block a gate. *Decision (default, owner to
+confirm):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
+interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
+the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
+on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
+about [0.36, 0.79]. An interval that wide stays undecided for thousands of labels, so a blocking
+rule would turn every project that calibrated honestly into a red gate, and teach people to stop
+calibrating. The point rule with sample and class minimums stays the gate; the interval says how far
+to believe it.
+
+## D31 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
+`POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
+own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
+the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (default, owner to confirm):* an overall
+compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
+whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
+**breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
+`bad_request` with a stable message prefix, not a new error code, because the error-code table is a
+frozen wire contract. A dimension has no stored pass line and keeps the caller's.
+
+## D32 — A label session's sample and stopping rule are the server's (2026-12-14)
+A calibration goes wrong before any statistic: a person labels the cells they find interesting,
+reads the judge first, and stops when κ looks good. *Decision:* a label session's queue is sampled
+and pinned by the server; it is blind by default and a non-blind session never certifies; a
+calibration is written only when the whole queue is answered, or when no agreement on the rest could
+clear the bar (an `untrusted` record); and while a blind session is open the server does not say
+where κ stands. *Two consequences.* The queue takes half its cells from each side of the judge, so
+κ is reweighted to the population and the record's κ is not the κ of the raw sample. And a futile
+stop whose partial table has one class on a side records the best κ still reachable, a bound, since
+an undefined κ cannot be stored and "unknown" would be the wrong verdict for a judge that just
+failed a check.
+
+## D33 — The corrected pass rate reports; it does not decide (2026-12-14)
+With labels on some cells of a comparison, a target's pass rate can be restated as what a person
+would have scored it. *Decision:* that number is computed on read (`GET
+/v1/benchmarks/{id}/corrected`), never written to the run, and read by no gate, status or exit code.
+Under 10 labels on a target, or with one side of the judge's verdict unlabelled, the row carries the
+judged rate and no corrected one. *Why not gate on it:* at gate time a run's cells are seconds old
+and carry no labels, so a gate would need a correction carried over from older runs, which is its
+own estimator with its own failure (the judge's error moves with the model being judged). The key
+`corrected` in the run report stays reserved for that work. *The interval.* The first form, a normal
+interval centred on the raw share, contained the all-labels rate in 91.5% of 2,000 draws for one
+target of the recorded run at 24 labels. The shipped form centres each partly labelled side on its
+plus-two share, uses the survey variance with the finite-population factor and a t quantile, and is
+clipped to what the unlabelled cells could still make true; the unit test holds it to 95% at 12 and
+at 24 labels per target. It is wide at 12 labels (roughly ±20 to ±30 points on the recorded run),
+which is what 12 labels support.
+
+## D34 — Forge never certifies, and its cut is a rule (2026-12-14)
+`lt judges forge` asks whether another pass threshold would make a failed judge agree with its
+labels. *Decisions.* (1) The labelled pairs are cut into a train and a sealed half by
+`sha256(rubric_id ":" case_key)[0] & 1`: no seed, so nobody rerolls until a candidate wins, and
+whole cases, because several targets' verdicts on one case are one piece of evidence. (2) The
+sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
+is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
+rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
+This is the contract's default for "does Forge certify from the sealed half" (*default, owner to
+confirm*): it does not.
+*Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
+version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
+Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
+and `accepted_rubric_id` a column nothing wrote. `list_label_splits` exists because the rule makes
+every split of a rubric and judge share its sealed cases: an unseal counts the earlier ones
+(`prior_unseals`) rather than pretend each split is a fresh look. *Not solved:* the seal is a
+record, not a lock. `POST /v1/calibrations/compute` with `dry_run` reads the same labels at any
+threshold.
+
+## D35 — The cost guard binds paid dollars; seat calls are reported beside them (2026-12-14)
+Lab #1 found that `--max-cost` counted the list price `claude -p` reports for a subscription-seat
+call as spend, so a matrix that billed nothing was halted by its own price tag. *Decisions.* (1) A
+call is a seat call exactly when the engine's dispatch sends it to a CLI: the Codex CLI always,
+Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
+(`lighttrack_engine::Routing`, read once per run). An HTTP target is the operator's endpoint and
+is paid. (2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars
+are compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs
+entirely on seats is never refused or halted for its price. (3) The seat column is still printed
+and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary), because
+allowance is not free either and a reader should see how much of it a run used.
+*Changed meaning:* `budget_spent_usd` and the summary's `spend_usd` are now paid spend only.
+*Not changed:* a run's recorded `cost_usd` and every per-target cost column still hold whatever the
+provider or the price book says, list price included, so cost-per-quality comparisons between a
+seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
+bounds it; the seat latch stops a run once the quota is spent, not before.
+
+## D36 — A judge model candidate is read on the train half only (2026-12-14)
+`lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's
+default for this milestone was "built last, cut first" (*default, owner to confirm*); it was built
+last and not cut. *Decisions.* (1) The
+API still calls no judge: the runner fetches the train half's items, judges them, and posts one
+verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
+no label and nothing of the stock judge, so the candidate cannot be tuned against what it is
+scored on by reading the route. (2) Sealed-half items are never served. A model candidate
+therefore has no sealed reading: its trial cannot be unsealed and cannot be accepted. The
+alternative, having the runner judge both halves and the server hold the sealed verdicts back,
+doubles the judge calls of every trial for a number that still certifies nothing, since trust for
+a new judge needs labels on *its own* run's verdicts either way. (3) A trial is all or nothing,
+and is compared with the stock judge on exactly the items it judged (`stock_on_same`); an answer
+stored clipped or a case no longer inline is excluded from both and counted. *Not built:* effort
+or prompt variants as a sweep (one `--judge` per invocation), a queued job, and any path from a
+`judge_model` trial to a benchmark's `judge_model` setting.
+
+## D37 — Compose with Anthropic's `build-mcp-server`; bring-your-own server is first-class (2026-12-14)
+*Default, owner to confirm* (owner decision 1 in the mcp-forge scope). The builder does not compete
+with Anthropic's server-building skill: every step after the build (catalog capture, eval suite,
+`spec check`, `try`, the gate, the connector) works on a server it did not generate, and the
+generated templates stay small (TypeScript and Python). The value is proving that models choose the
+tools correctly, not scaffolding.
+
+## D38 — `lt-mcp` stays on its current MCP revisions in this build (2026-12-14)
+*Default, owner to confirm* (owner decision 2). `lt-mcp` negotiates 2025-06-18 and earlier while the
+builder pins generated servers to 2026-07-28. Upgrading it (hand-rolled stateless core, or adopting
+`rmcp`, which reverses "no SDK") is the **first follow-up**, not part of this track.
+
+## D39 — No Anthropic tool translation in the engine before M7 (2026-12-14)
+*Default, owner to confirm* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
+targets; Claude models are reached through OpenRouter. An `anthropic` target with `tools_file` is
+refused by name, before any call.
+
+## D40 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
+*Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
+outward-facing publication from a public repository, which is the owner's call.
+
+## D41 — Tool calls never count against usage limits or cost (2026-12-14)
+*Default, owner to confirm* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
+call is not an LLM call, and counting it would change what a `calls` cap means.
+
+## D42 — OTLP stays JSON-only; Python gets a `JsonSpanExporter` (2026-12-14)
+*Default, owner to confirm* (owner decision 6). No `prost`. The Python template exports spans with
+a small JSON exporter in `clients/python/lighttrack/otel_json.py` instead of the stock protobuf one.
+
+## D43 — The skill is named `lighttrack-mcp-builder` (2026-12-14)
+*Default, owner to confirm* (owner decision 7). Namespaced so it does not collide with public skills
+of similar names.
+
+## D44 — The Python template (M7) lands before streamable HTTP and OAuth (M9) (2026-12-14)
+*Default, owner to confirm* (owner decision 8). Generated servers are stdio in the MVP: the primary
+user is a solo developer running local clients.
+
+## D45 — Generated servers pin SDK versions verified on the web, with URL and date (2026-12-14)
+`crates/mcpgen/templates/VERSIONS.toml` records each pinned package (the MCP spec revision, the
+TypeScript and Python SDKs, the Inspector) with the URL it was read from and the date. A bump is a
+reviewed diff to that file, never a floating range, so "latest" in a generated server means
+"latest as of a date someone checked".
+
+## D46 — A tool name over 64 characters is a lint error (2026-12-14)
+`MF-NAME-01` errors at 65 characters. MCP itself allows longer names, but OpenAI's function names
+are letters, digits, underscores and dashes up to 64 characters (the reference text is quoted in
+`crates/mcpgen/src/lint/name.rs`), so a longer name cannot be offered to the tool-call lane at all.
+A warning would let a suite be generated for a server no OpenAI target can call.
+
+## D47 — `try` claims `improved` on a null-variance paired test at ALPHA / attempts, and never writes to the API (2026-12-14)
+*For the stats owner (calibration) to confirm.* `lt-runner try` reports the existing paired verdict
+(`paired_z`: mean per-case delta and its 95% interval), but the *claim* `improved` uses the same
+deltas with the variance taken under the null (`z = Σd / √Σd²`) at `ALPHA / attempts`. With the
+plug-in stderr, a simulated agent making 40 tries against a model with no true change claimed
+`improved` in 10-16% of sessions on suites of 20 cases or fewer (the stderr of 0/1 deltas collapses
+exactly when a try looks best); with the null variance the rate is at most 1.45% at 6, 12, 20 and
+40 cases over 2,000 seeds (`crates/runner/tests/try_ledger.rs`). No McNemar was added. A try runs
+dev cases only and records them in a local ledger, never in the API: a dev-only run in a
+benchmark's history would become the gate's "previous comparable run".
+
+## D48 — MCP tool calls are rows of their own, never `LlmEvent`s (2026-12-14)
+A `tools/call` span becomes a `tool_calls` row (its own table and store surface), not an event with
+a sentinel model. An event carries tokens, cost and the usage counters that enforce budgets and
+caps; a tool call has none of them, so stored as an event it would either distort every cost and
+usage number or need an exception in each of them. The OTLP door classifies each span first: a
+SERVER `tools/call` span is a tool call, a CLIENT one is left unmapped (`mcp_client_span`) because
+its server reports the same call, and everything else keeps its existing path. Captured arguments
+and results go through the same redaction as an event's payloads (persistence policy, PII scrub,
+stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.
+
+## D49 — A rendered server ships a lockfile, and the template lane blocks (2026-12-14)
+*Default, owner to confirm.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
+lockfile for the pinned set, kept as `templates/typescript/package-lock.json.tmpl` with only the
+project's name and version substituted, so a rendered project installs with `npm ci` and every
+transitive package is pinned with its integrity hash (npm 11 records each platform's optional
+native packages, so one lockfile serves Linux, macOS and Windows). That makes the
+`test-mcp-templates` lane a pure function of the commit, which is what lets it be a hard pass in
+`controls.ciHardPass` like the SDK suites rather than an advisory lane whose input moves. The cost is
+one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.
+
+## D50 — The Python template publishes the plan's schemas and enforces them in middleware (2026-12-14)
+*Default, owner to confirm.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
+signature, and its argument model ignores unknown keys. The alternatives were (a) accept pydantic's
+schemas (titles, `anyOf` nulls, no `additionalProperties: false`), so the Python catalog differs from
+the plan and the TypeScript one and a misspelled argument silently takes its default; (b) drop to the
+low-level `Server` and hand-write list/call handlers, which leaves `MCPServer` that SCOPE names; or
+(c) keep `MCPServer`, build each `Tool` with `Tool.from_function`, replace its published schemas with
+the plan's, and validate every `tools/call` against them with a server middleware (`jsonschema`, a
+dependency `mcp` already has). The template takes (c): one catalog shape for both languages, unknown
+arguments answered as a correctable `isError` (which the SDK's span records as `tool_error`), and only
+public SDK surface used (`tools=`, `middleware=`, two `Tool` fields the SDK documents as read live).
+The cost: argument names must be Python identifiers, and the renderer refuses the rest by name.
+
+## D51 — Python pins direct dependencies exactly, ships no lockfile, and vendors the exporter (2026-12-14)
+*Default, owner to confirm.* pip has no standard cross-platform lockfile (a hashed
+`requirements.txt` is per-platform for wheels such as `pydantic-core`, and `uv.lock` needs a tool
+the template would then require). The rendered `pyproject.toml` pins every direct dependency and
+the build backend exactly from `VERSIONS.toml` (`versions_pinned.rs` holds them) and lets transitive
+versions resolve; the README says how to freeze a deployment. The lane therefore installs from the
+network like `npm ci` does, but its transitive set can move, which is a weaker guarantee than the
+TypeScript lane's and is written down here rather than hidden. The OTLP/JSON exporter is one stdlib
+file in the Python client (`lighttrack/otel_json.py`), which is not published on PyPI, so the
+renderer embeds that file at build time instead of depending on the client: one source, and a fix to
+the exporter reaches the next render.
+
+## D52 — A fourth key scope, `operate`, and the first rule of the form "this scope forbids" (2026-12-14)
 *Default, owner to confirm (contract §2, O2). The host numbers this entry at the merge.*
 Scopes were three capabilities and "deliberately not RBAC". They still are capabilities on a key —
 no roles, no inheritance, no per-resource grants — but the three could not express the key an agent
@@ -834,7 +1043,7 @@ ground-truth routes reachable by an operate key**. `LIGHTTRACK_MCP_ALLOW_WRITES=
 line drawn in `lt-mcp`. A later scope is a one-line addition on top; a new mutating route has to
 answer the ground-truth question on the row where its access is decided.
 
-## D-residue-2 — `enqueue_benchmark` moves from admin to `operate`, with a stated spend ceiling (2026-12-14)
+## D53 — `enqueue_benchmark` moves from admin to `operate`, with a stated spend ceiling (2026-12-14)
 *Default, owner to confirm (contract §2, O3). The host numbers this entry at the merge.*
 An operate key that starts runs spends the operator's seats and API budget. `--max-cost` bounds one
 run; nothing bounds the number of runs. *Decision:* lower `POST /v1/benchmarks/:id/enqueue` to
@@ -847,7 +1056,7 @@ A `manage` key does **not** gain the route: configuring a project and spending i
 different capabilities, and before this change neither could do it. *Not done, and said so:* a
 per-key limit on the number of runs. Until it exists, revoking the key is the control.
 
-## D-residue-3 — Outcomes are posted with an **ingest** key; a `manage` policy decides what they mean (2026-12-14)
+## D54 — Outcomes are posted with an **ingest** key; a `manage` policy decides what they mean (2026-12-14)
 *Default, owner to confirm (contract §2, O4). The host numbers this entry at the merge.*
 The label door refuses ingest keys on purpose: a key embedded in a shipped app that could quietly
 move ground truth would let the thing being measured edit the measurement. Outcomes are the
@@ -866,7 +1075,7 @@ and a number derived from outcomes names its label source so it is never read as
 one. *The alternative* — require `manage` — keeps forged facts out and also keeps every client app
 out, which leaves the ledger empty for the users it was built for.
 
-## D-residue-4 — Outcome-sourced judge trust is reported, and does not verify a gate unless the operator says so (2026-12-14)
+## D55 — Outcome-sourced judge trust is reported, and does not verify a gate unless the operator says so (2026-12-14)
 *Default, owner to confirm (contract §2, O1). The host numbers this entry at the merge.*
 A judge can now be measured against labels an outcome policy derived, with nobody labelling
 anything. The question is whether a `trusted` earned that way may do what a human-sourced `trusted`
@@ -891,7 +1100,7 @@ the exact policy version it was measured against, so a later version cannot chan
 meant.
 
 
-## D-residue-5 — A replay is two benchmark runs, and its id is the candidate arm's run id (2026-12-14)
+## D56 — A replay is two benchmark runs, and its id is the candidate arm's run id (2026-12-14)
 *The host numbers this entry at the merge.*
 A traffic replay (`docs/REPLAY.md`) needs somewhere to live: a cohort, two arms, a verdict. A table
 of its own would have meant a `Store` method on three backends, a capability surface, and a second
@@ -914,10 +1123,10 @@ block on each run is the authority for what that replay was scored with. *Access
 `operate` and not ground truth (it starts a measurement); the run door keeps `manage` and the score
 door keeps `ingest`, so the key that may start a replay cannot record its result.
 
-## D-residue-6 — What bounds a replay an operate key starts (2026-12-14)
+## D57 — What bounds a replay an operate key starts (2026-12-14)
 *Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
 `POST /v1/replays` with `mode: "queue"` lets an operate key — an agent's key — make a worker spend:
-one candidate generation per sampled request, plus judge calls. D-residue-2 set the pattern for
+one candidate generation per sampled request, plus judge calls. D53 set the pattern for
 benchmark runs (a stated ceiling); a replay has two properties a benchmark run does not, so the
 bound is three rules, all enforced at the door (400) before a job or a benchmark row exists.
 *Calls:* `n` is capped at 1000 (default 100). It is the only bound that holds for every candidate.
@@ -931,13 +1140,13 @@ safe to hand to an agent. The admin key may queue one, and anyone holding it can
 `lt-runner replay --candidate <url>` directly. *Not bounded, and said so in `docs/REPLAY.md`:* the
 judge (unbudgeted by invariant; at most `2 × n` calls per judge-scored reading), a candidate the
 price book cannot price (its spend reads as $0, so `n` is the bound), and the number of replays a
-key starts — the same open item D-residue-2 left for runs, with the same control: revoke the key.
+key starts — the same open item D53 left for runs, with the same control: revoke the key.
 *Also decided here:* `auto` takes the outcome reference only at full coverage of the sampled
 requests (a partial-coverage verdict is a different cohort; `--score-by outcome` opts into it), the
 second scorer's reading never decides status or the gate, an A/A floor is matched on name, served
 targets **and** scorer, and a served verdict derived from an outcome is never written as a score.
 
-## D-residue-7 — A proposal file is `lighttrack-spec-proposal/1` and holds ids and hashes only (2026-12-14)
+## D58 — A proposal file is `lighttrack-spec-proposal/1` and holds ids and hashes only (2026-12-14)
 *Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
 *The name.* The file a case proposal is written to is `lighttrack-spec-proposal/1`, and the verbs
 are `lt-runner spec propose | apply | explain`. The eval-as-code file is a **spec** everywhere else
@@ -959,7 +1168,7 @@ covers an event-sourced case as the file states it (event and hash), so it does 
 server a run reached; `mined` is provenance and is not in the digest; and applying a proposal
 changes the digest, so the next gated run has no baseline — by design, not by omission.
 
-## D-residue-8 — An agent target runs with edit acceptance in a throwaway workspace and no host shell (2026-12-14)
+## D59 — An agent target runs with edit acceptance in a throwaway workspace and no host shell (2026-12-14)
 *Default, owner to confirm (contract §2, O5). The host numbers this entry at the merge.*
 *The question.* A Harness Bench task is run unattended, so the harness needs at least its file edits
 accepted without a prompt; a task that must run commands would need a shell on the operator's
@@ -989,7 +1198,7 @@ value rather than threaded through the judge path, so both sandbox runners and t
 credential-shaped-name refusal apply to it unchanged. The second harness is deferred; it will be
 whichever CLI the engine already drives.
 
-## D-residue-9 — An agent target is keyed by its config digest and its model; a spent seat is `not_run`, not a failure (2026-12-14)
+## D60 — An agent target is keyed by its config digest and its model; a spent seat is `not_run`, not a failure (2026-12-14)
 *Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
 *The question.* A run is filed under its target's label, and the previous run a paired test reads
 is looked up by that label. For an agent target the label says nothing about the thing under test:
@@ -1028,211 +1237,3 @@ candidate: a patch is a byte-exact artifact, and the default trim removed the fi
 apply` requires. *Not built.* A gate on A against B (the paired test between two configs is
 reported, the exit code is each target against its own baseline); waiting out a seat window; a
 power statement for small task counts (the calibration track's).
-
-## D-calibration-1 — An interval qualifies a trust verdict and never decides it (2026-12-14)
-Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
-trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
-raises is whether an `undecided` interval should block a gate. *Decision (default, owner to
-confirm):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
-interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
-the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
-on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
-about [0.36, 0.79]. An interval that wide stays undecided for thousands of labels, so a blocking
-rule would turn every project that calibrated honestly into a red gate, and teach people to stop
-calibrating. The point rule with sample and class minimums stays the gate; the interval says how far
-to believe it.
-
-## D-calibration-2 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
-`POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
-own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
-the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (default, owner to confirm):* an overall
-compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
-whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
-**breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
-`bad_request` with a stable message prefix, not a new error code, because the error-code table is a
-frozen wire contract. A dimension has no stored pass line and keeps the caller's.
-
-## D-calibration-3 — A label session's sample and stopping rule are the server's (2026-12-14)
-A calibration goes wrong before any statistic: a person labels the cells they find interesting,
-reads the judge first, and stops when κ looks good. *Decision:* a label session's queue is sampled
-and pinned by the server; it is blind by default and a non-blind session never certifies; a
-calibration is written only when the whole queue is answered, or when no agreement on the rest could
-clear the bar (an `untrusted` record); and while a blind session is open the server does not say
-where κ stands. *Two consequences.* The queue takes half its cells from each side of the judge, so
-κ is reweighted to the population and the record's κ is not the κ of the raw sample. And a futile
-stop whose partial table has one class on a side records the best κ still reachable, a bound, since
-an undefined κ cannot be stored and "unknown" would be the wrong verdict for a judge that just
-failed a check.
-
-## D-calibration-4 — The corrected pass rate reports; it does not decide (2026-12-14)
-With labels on some cells of a comparison, a target's pass rate can be restated as what a person
-would have scored it. *Decision:* that number is computed on read (`GET
-/v1/benchmarks/{id}/corrected`), never written to the run, and read by no gate, status or exit code.
-Under 10 labels on a target, or with one side of the judge's verdict unlabelled, the row carries the
-judged rate and no corrected one. *Why not gate on it:* at gate time a run's cells are seconds old
-and carry no labels, so a gate would need a correction carried over from older runs, which is its
-own estimator with its own failure (the judge's error moves with the model being judged). The key
-`corrected` in the run report stays reserved for that work. *The interval.* The first form, a normal
-interval centred on the raw share, contained the all-labels rate in 91.5% of 2,000 draws for one
-target of the recorded run at 24 labels. The shipped form centres each partly labelled side on its
-plus-two share, uses the survey variance with the finite-population factor and a t quantile, and is
-clipped to what the unlabelled cells could still make true; the unit test holds it to 95% at 12 and
-at 24 labels per target. It is wide at 12 labels (roughly ±20 to ±30 points on the recorded run),
-which is what 12 labels support.
-
-## D-calibration-5 — Forge never certifies, and its cut is a rule (2026-12-14)
-`lt judges forge` asks whether another pass threshold would make a failed judge agree with its
-labels. *Decisions.* (1) The labelled pairs are cut into a train and a sealed half by
-`sha256(rubric_id ":" case_key)[0] & 1`: no seed, so nobody rerolls until a candidate wins, and
-whole cases, because several targets' verdicts on one case are one piece of evidence. (2) The
-sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
-is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
-rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
-This is the contract's default for "does Forge certify from the sealed half" (*default, owner to
-confirm*): it does not.
-*Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
-version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
-Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
-and `accepted_rubric_id` a column nothing wrote. `list_label_splits` exists because the rule makes
-every split of a rubric and judge share its sealed cases: an unseal counts the earlier ones
-(`prior_unseals`) rather than pretend each split is a fresh look. *Not solved:* the seal is a
-record, not a lock. `POST /v1/calibrations/compute` with `dry_run` reads the same labels at any
-threshold.
-
-## D-calibration-6 — The cost guard binds paid dollars; seat calls are reported beside them (2026-12-14)
-Lab #1 found that `--max-cost` counted the list price `claude -p` reports for a subscription-seat
-call as spend, so a matrix that billed nothing was halted by its own price tag. *Decisions.* (1) A
-call is a seat call exactly when the engine's dispatch sends it to a CLI: the Codex CLI always,
-Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
-(`lighttrack_engine::Routing`, read once per run). An HTTP target is the operator's endpoint and
-is paid. (2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars
-are compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs
-entirely on seats is never refused or halted for its price. (3) The seat column is still printed
-and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary), because
-allowance is not free either and a reader should see how much of it a run used.
-*Changed meaning:* `budget_spent_usd` and the summary's `spend_usd` are now paid spend only.
-*Not changed:* a run's recorded `cost_usd` and every per-target cost column still hold whatever the
-provider or the price book says, list price included, so cost-per-quality comparisons between a
-seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
-bounds it; the seat latch stops a run once the quota is spent, not before.
-
-## D-calibration-7 — A judge model candidate is read on the train half only (2026-12-14)
-`lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's
-default for this milestone was "built last, cut first" (*default, owner to confirm*); it was built
-last and not cut. *Decisions.* (1) The
-API still calls no judge: the runner fetches the train half's items, judges them, and posts one
-verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
-no label and nothing of the stock judge, so the candidate cannot be tuned against what it is
-scored on by reading the route. (2) Sealed-half items are never served. A model candidate
-therefore has no sealed reading: its trial cannot be unsealed and cannot be accepted. The
-alternative, having the runner judge both halves and the server hold the sealed verdicts back,
-doubles the judge calls of every trial for a number that still certifies nothing, since trust for
-a new judge needs labels on *its own* run's verdicts either way. (3) A trial is all or nothing,
-and is compared with the stock judge on exactly the items it judged (`stock_on_same`); an answer
-stored clipped or a case no longer inline is excluded from both and counted. *Not built:* effort
-or prompt variants as a sweep (one `--judge` per invocation), a queued job, and any path from a
-`judge_model` trial to a benchmark's `judge_model` setting.
-## D-mcp-forge-1 — Compose with Anthropic's `build-mcp-server`; bring-your-own server is first-class (2026-12-14)
-*Default, owner to confirm* (owner decision 1 in the mcp-forge scope). The builder does not compete
-with Anthropic's server-building skill: every step after the build (catalog capture, eval suite,
-`spec check`, `try`, the gate, the connector) works on a server it did not generate, and the
-generated templates stay small (TypeScript and Python). The value is proving that models choose the
-tools correctly, not scaffolding.
-
-## D-mcp-forge-2 — `lt-mcp` stays on its current MCP revisions in this build (2026-12-14)
-*Default, owner to confirm* (owner decision 2). `lt-mcp` negotiates 2025-06-18 and earlier while the
-builder pins generated servers to 2026-07-28. Upgrading it (hand-rolled stateless core, or adopting
-`rmcp`, which reverses "no SDK") is the **first follow-up**, not part of this track.
-
-## D-mcp-forge-3 — No Anthropic tool translation in the engine before M7 (2026-12-14)
-*Default, owner to confirm* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
-targets; Claude models are reached through OpenRouter. An `anthropic` target with `tools_file` is
-refused by name, before any call.
-
-## D-mcp-forge-4 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
-*Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
-outward-facing publication from a public repository, which is the owner's call.
-
-## D-mcp-forge-5 — Tool calls never count against usage limits or cost (2026-12-14)
-*Default, owner to confirm* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
-call is not an LLM call, and counting it would change what a `calls` cap means.
-
-## D-mcp-forge-6 — OTLP stays JSON-only; Python gets a `JsonSpanExporter` (2026-12-14)
-*Default, owner to confirm* (owner decision 6). No `prost`. The Python template exports spans with
-a small JSON exporter in `clients/python/lighttrack/otel_json.py` instead of the stock protobuf one.
-
-## D-mcp-forge-7 — The skill is named `lighttrack-mcp-builder` (2026-12-14)
-*Default, owner to confirm* (owner decision 7). Namespaced so it does not collide with public skills
-of similar names.
-
-## D-mcp-forge-8 — The Python template (M7) lands before streamable HTTP and OAuth (M9) (2026-12-14)
-*Default, owner to confirm* (owner decision 8). Generated servers are stdio in the MVP: the primary
-user is a solo developer running local clients.
-
-## D-mcp-forge-9 — Generated servers pin SDK versions verified on the web, with URL and date (2026-12-14)
-`crates/mcpgen/templates/VERSIONS.toml` records each pinned package (the MCP spec revision, the
-TypeScript and Python SDKs, the Inspector) with the URL it was read from and the date. A bump is a
-reviewed diff to that file, never a floating range, so "latest" in a generated server means
-"latest as of a date someone checked".
-
-## D-mcp-forge-10 — A tool name over 64 characters is a lint error (2026-12-14)
-`MF-NAME-01` errors at 65 characters. MCP itself allows longer names, but OpenAI's function names
-are letters, digits, underscores and dashes up to 64 characters (the reference text is quoted in
-`crates/mcpgen/src/lint/name.rs`), so a longer name cannot be offered to the tool-call lane at all.
-A warning would let a suite be generated for a server no OpenAI target can call.
-
-## D-mcp-forge-11 — `try` claims `improved` on a null-variance paired test at ALPHA / attempts, and never writes to the API (2026-12-14)
-*For the stats owner (calibration) to confirm.* `lt-runner try` reports the existing paired verdict
-(`paired_z`: mean per-case delta and its 95% interval), but the *claim* `improved` uses the same
-deltas with the variance taken under the null (`z = Σd / √Σd²`) at `ALPHA / attempts`. With the
-plug-in stderr, a simulated agent making 40 tries against a model with no true change claimed
-`improved` in 10-16% of sessions on suites of 20 cases or fewer (the stderr of 0/1 deltas collapses
-exactly when a try looks best); with the null variance the rate is at most 1.45% at 6, 12, 20 and
-40 cases over 2,000 seeds (`crates/runner/tests/try_ledger.rs`). No McNemar was added. A try runs
-dev cases only and records them in a local ledger, never in the API: a dev-only run in a
-benchmark's history would become the gate's "previous comparable run".
-
-## D-mcp-forge-12 — MCP tool calls are rows of their own, never `LlmEvent`s (2026-12-14)
-A `tools/call` span becomes a `tool_calls` row (its own table and store surface), not an event with
-a sentinel model. An event carries tokens, cost and the usage counters that enforce budgets and
-caps; a tool call has none of them, so stored as an event it would either distort every cost and
-usage number or need an exception in each of them. The OTLP door classifies each span first: a
-SERVER `tools/call` span is a tool call, a CLIENT one is left unmapped (`mcp_client_span`) because
-its server reports the same call, and everything else keeps its existing path. Captured arguments
-and results go through the same redaction as an event's payloads (persistence policy, PII scrub,
-stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.
-
-## D-mcp-forge-13 — A rendered server ships a lockfile, and the template lane blocks (2026-12-14)
-*Default, owner to confirm.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
-lockfile for the pinned set, kept as `templates/typescript/package-lock.json.tmpl` with only the
-project's name and version substituted, so a rendered project installs with `npm ci` and every
-transitive package is pinned with its integrity hash (npm 11 records each platform's optional
-native packages, so one lockfile serves Linux, macOS and Windows). That makes the
-`test-mcp-templates` lane a pure function of the commit, which is what lets it be a hard pass in
-`controls.ciHardPass` like the SDK suites rather than an advisory lane whose input moves. The cost is
-one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.
-
-## D-mcp-forge-14 — The Python template publishes the plan's schemas and enforces them in middleware (2026-12-14)
-*Default, owner to confirm.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
-signature, and its argument model ignores unknown keys. The alternatives were (a) accept pydantic's
-schemas (titles, `anyOf` nulls, no `additionalProperties: false`), so the Python catalog differs from
-the plan and the TypeScript one and a misspelled argument silently takes its default; (b) drop to the
-low-level `Server` and hand-write list/call handlers, which leaves `MCPServer` that SCOPE names; or
-(c) keep `MCPServer`, build each `Tool` with `Tool.from_function`, replace its published schemas with
-the plan's, and validate every `tools/call` against them with a server middleware (`jsonschema`, a
-dependency `mcp` already has). The template takes (c): one catalog shape for both languages, unknown
-arguments answered as a correctable `isError` (which the SDK's span records as `tool_error`), and only
-public SDK surface used (`tools=`, `middleware=`, two `Tool` fields the SDK documents as read live).
-The cost: argument names must be Python identifiers, and the renderer refuses the rest by name.
-
-## D-mcp-forge-15 — Python pins direct dependencies exactly, ships no lockfile, and vendors the exporter (2026-12-14)
-*Default, owner to confirm.* pip has no standard cross-platform lockfile (a hashed
-`requirements.txt` is per-platform for wheels such as `pydantic-core`, and `uv.lock` needs a tool
-the template would then require). The rendered `pyproject.toml` pins every direct dependency and
-the build backend exactly from `VERSIONS.toml` (`versions_pinned.rs` holds them) and lets transitive
-versions resolve; the README says how to freeze a deployment. The lane therefore installs from the
-network like `npm ci` does, but its transitive set can move, which is a weaker guarantee than the
-TypeScript lane's and is written down here rather than hidden. The OTLP/JSON exporter is one stdlib
-file in the Python client (`lighttrack/otel_json.py`), which is not published on PyPI, so the
-renderer embeds that file at build time instead of depending on the client: one source, and a fix to
-the exporter reaches the next render.

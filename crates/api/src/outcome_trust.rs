@@ -1,5 +1,5 @@
 //! Whether outcome-sourced judge trust is only reported, or may stand in for a missing human one
-//! (track residue, M32; decision D-residue-4).
+//! (track residue, M32; decision D55).
 //!
 //! `LIGHTTRACK_OUTCOME_TRUST=report|gate`, default `report`. Under `report` the outcome-sourced
 //! verdict rides beside `trust` as `outcome_trust` and decides nothing. Under `gate` it becomes

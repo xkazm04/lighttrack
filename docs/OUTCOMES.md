@@ -31,7 +31,7 @@ That split is why the write door takes the **ingest** key. A label is a verdict,
 refuses ingest keys on purpose: the key embedded in a shipped app must not be able to move ground
 truth. An outcome is a report of something that happened, from the only party that saw it. The app
 can say "the user edited the reply"; it cannot say "and therefore the answer failed"
-(`D-residue-3` in [DECISIONS.md](DECISIONS.md)). An app can still report facts that did not happen
+(`D54` in [DECISIONS.md](DECISIONS.md)). An app can still report facts that did not happen
 — an outcome is as trustworthy as the application that posts it, and the row's `source` and `actor`
 say who that was.
 
@@ -267,7 +267,7 @@ outcome-sourced verdict as `trust`, and `label_source` says so.
 | `gate` | when **no** human-sourced calibration exists for the judge, rubric and dimension, `trust` is the outcome-sourced verdict and `label_source` is `outcome:<policy>@v<n>`. A human-sourced calibration, trusted or not, is never overruled. The runner prints `trusted (outcome)` and a `gate:` line naming the policy. |
 
 Any other value is logged as a warning and read as `report`. The default is `report` because no
-audit of a policy against a human sample exists yet (`D-residue-4` in
+audit of a policy against a human sample exists yet (`D55` in
 [DECISIONS.md](DECISIONS.md)).
 
 ## Status
