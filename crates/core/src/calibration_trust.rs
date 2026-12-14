@@ -97,6 +97,25 @@ pub struct CalibrationEvidence {
     /// mean(judge) − mean(human): > 0 ⇒ the judge is more generous.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bias: Option<f64>,
+    /// How often the judge disagreed with itself when re-run unchanged (`calibrate --repeat N`).
+    /// Client-reported, like the counts above. `None` = never measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeatability: Option<Repeatability>,
+}
+
+/// The judge's repeatability floor on one record's dimension (or overall verdict): every item was
+/// judged `repeats` times with everything held identical, and `flipped` items did not get the same
+/// binarized verdict every time. A κ difference smaller than this flip rate is noise.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Repeatability {
+    /// Judge runs per item (2..=10).
+    pub repeats: u32,
+    /// Items judged `repeats` times.
+    pub items: u32,
+    /// Items whose binarized verdict was not the same in every run.
+    pub flipped: u32,
+    /// `flipped / items`, in [0, 1].
+    pub flip_rate: f64,
 }
 
 impl CalibrationEvidence {

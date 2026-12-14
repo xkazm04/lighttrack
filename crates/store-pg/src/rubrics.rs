@@ -72,6 +72,7 @@ fn from_row(row: &PgRow) -> Result<Rubric> {
             .unwrap_or(1)
             .max(1) as u32,
         supersedes: row.try_get(7).map_err(pgerr)?,
+        context: None,
     })
 }
 

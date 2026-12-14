@@ -188,6 +188,7 @@ mod tests {
             version: 1,
             supersedes: None,
             created_at: chrono::Utc::now(),
+            context: None,
         }
     }
 

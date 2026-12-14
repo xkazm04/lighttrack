@@ -84,6 +84,7 @@ fn from_raw(r: RubricRaw) -> Result<Rubric> {
         // default takes, so a stored rubric and a posted one agree.
         version: r.6.unwrap_or(1).max(1) as u32,
         supersedes: r.7,
+        context: None,
     })
 }
 

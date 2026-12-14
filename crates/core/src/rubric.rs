@@ -293,9 +293,20 @@ pub struct Rubric {
     /// first version of a rubric.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<String>,
+    /// Domain knowledge the judge reads before the input: an ownership map, a style guide, the
+    /// project's conventions. Shown once per judge call as a fenced reference block shared by every
+    /// `llm` dimension, never placed in the output schema. Part of what a verdict means, so a
+    /// changed context is a new version and trust starts again at unknown. Capped at
+    /// [`MAX_RUBRIC_CONTEXT_CHARS`]; omitted from the wire when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
+
+/// Longest `Rubric::context` the API accepts, in characters. Every judge call pays for it as
+/// input tokens, so the cap is a cost guard as much as a size one.
+pub const MAX_RUBRIC_CONTEXT_CHARS: usize = 32_768;
 
 /// The pass threshold a rubric gets when none is given. One constant, read by the core default and
 /// the API's request default alike — they were two literals that happened to agree.
@@ -332,6 +343,7 @@ impl Rubric {
             version: self.version.saturating_add(1),
             supersedes: Some(self.id.clone()),
             created_at: Utc::now(),
+            context: None,
         }
     }
 }

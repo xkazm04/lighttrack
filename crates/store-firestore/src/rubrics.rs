@@ -55,5 +55,6 @@ fn rubric_from(m: &Fields) -> Result<Rubric> {
         // Absent means generation 1, the same reading `Rubric`'s serde default takes.
         version: fi64(m, "version").unwrap_or(1).max(1) as u32,
         supersedes: fstr(m, "supersedes"),
+        context: None,
     })
 }

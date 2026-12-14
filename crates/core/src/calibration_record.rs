@@ -71,7 +71,7 @@ pub struct CalibrationRecord {
 
 pub use crate::calibration_trust::{
     certifies, effective_bar, trust_blockers, CalibrationEvidence, CalibrationProvenance,
-    KAPPA_BAR_FLOOR, LOW_N_ADVISORY, MIN_CALIBRATION_N, MIN_CLASS_N, MIN_TRUST_N,
+    Repeatability, KAPPA_BAR_FLOOR, LOW_N_ADVISORY, MIN_CALIBRATION_N, MIN_CLASS_N, MIN_TRUST_N,
 };
 
 impl CalibrationRecord {
