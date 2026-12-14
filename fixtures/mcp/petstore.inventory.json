@@ -1,0 +1,610 @@
+{
+  "schema": "lighttrack-mcp-inventory/1",
+  "source": {
+    "kind": "openapi",
+    "ref": "fixtures/mcp/petstore.openapi.yaml",
+    "digest": "cde67ab848bb7b39ff3936b886274b259a41a96b39c7dfce4afeb5da8c28df0e"
+  },
+  "service": {
+    "name": "petstore",
+    "base_url": "https://petstore.example.com/v1",
+    "auth": [
+      {
+        "id": "api_key",
+        "kind": "api_key",
+        "in": "header",
+        "name": "X-API-Key",
+        "env": "PETSTORE_API_KEY"
+      }
+    ]
+  },
+  "operations": [
+    {
+      "id": "findPets",
+      "method": "GET",
+      "path": "/pets",
+      "summary": "Find pets in the store by status or tag",
+      "description": "Lists pets, newest first. Filter by sale status or by tag; both filters combine with AND.",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "status",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "description": "Only pets with this sale status."
+        },
+        {
+          "name": "tag",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Only pets carrying this tag."
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "default": 100,
+            "maximum": 200,
+            "type": "integer"
+          },
+          "description": "Maximum pets per page."
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Cursor from a previous page."
+        }
+      ],
+      "response": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The pet's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The pet's name.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Where the pet is in the sale process.",
+                  "enum": [
+                    "available",
+                    "pending",
+                    "sold"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "description": "A free-text tag, e.g. a breed.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Cursor for the next page; absent on the last.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "paging": {
+        "style": "cursor",
+        "param": "cursor",
+        "next": "next_cursor"
+      },
+      "mutating": false,
+      "destructive": false,
+      "idempotent": true,
+      "source_ref": "#/paths/~1pets/get"
+    },
+    {
+      "id": "addPet",
+      "method": "POST",
+      "path": "/pets",
+      "summary": "Add a pet to the store",
+      "tags": [
+        "pets"
+      ],
+      "body": {
+        "properties": {
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "body_required": true,
+      "response": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": true,
+      "destructive": false,
+      "idempotent": false,
+      "source_ref": "#/paths/~1pets/post"
+    },
+    {
+      "id": "getPetById",
+      "method": "GET",
+      "path": "/pets/{petId}",
+      "summary": "Get one pet by its id",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The pet's id."
+        }
+      ],
+      "response": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": false,
+      "destructive": false,
+      "idempotent": true,
+      "source_ref": "#/paths/~1pets~1{petId}/get"
+    },
+    {
+      "id": "updatePet",
+      "method": "PUT",
+      "path": "/pets/{petId}",
+      "summary": "Update a pet's name, tag or status",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The pet's id."
+        }
+      ],
+      "body": {
+        "properties": {
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "body_required": true,
+      "response": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": true,
+      "destructive": false,
+      "idempotent": true,
+      "source_ref": "#/paths/~1pets~1{petId}/put"
+    },
+    {
+      "id": "deletePet",
+      "method": "DELETE",
+      "path": "/pets/{petId}",
+      "summary": "Delete a pet from the store",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The pet's id."
+        }
+      ],
+      "auth": [
+        "api_key"
+      ],
+      "mutating": true,
+      "destructive": true,
+      "idempotent": true,
+      "source_ref": "#/paths/~1pets~1{petId}/delete"
+    },
+    {
+      "id": "getLegacyPhoto",
+      "method": "GET",
+      "path": "/pets/{petId}/legacy-photo",
+      "summary": "The pet's photo URL (old endpoint)",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "response": {
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": false,
+      "destructive": false,
+      "idempotent": true,
+      "deprecated": true,
+      "source_ref": "#/paths/~1pets~1{petId}~1legacy-photo/get"
+    },
+    {
+      "id": "getInventory",
+      "method": "GET",
+      "path": "/store/inventory",
+      "summary": "Count pets by sale status",
+      "tags": [
+        "store"
+      ],
+      "response": {
+        "properties": {
+          "available": {
+            "description": "Pets for sale.",
+            "type": "integer"
+          },
+          "pending": {
+            "description": "Pets with an open order.",
+            "type": "integer"
+          },
+          "sold": {
+            "description": "Pets sold.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": false,
+      "destructive": false,
+      "idempotent": true,
+      "source_ref": "#/paths/~1store~1inventory/get"
+    },
+    {
+      "id": "placeOrder",
+      "method": "POST",
+      "path": "/store/orders",
+      "summary": "Place an order for a pet",
+      "tags": [
+        "store"
+      ],
+      "body": {
+        "properties": {
+          "pet_id": {
+            "description": "The pet to order.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pet_id",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "body_required": true,
+      "response": {
+        "properties": {
+          "id": {
+            "description": "The order's id.",
+            "type": "string"
+          },
+          "pet_id": {
+            "description": "The pet being ordered.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "The order's state.",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pet_id",
+          "quantity",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": true,
+      "destructive": false,
+      "idempotent": false,
+      "source_ref": "#/paths/~1store~1orders/post"
+    },
+    {
+      "id": "getOrderById",
+      "method": "GET",
+      "path": "/store/orders/{orderId}",
+      "summary": "Get one order by its id",
+      "tags": [
+        "store"
+      ],
+      "params": [
+        {
+          "name": "orderId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The order's id."
+        }
+      ],
+      "response": {
+        "properties": {
+          "id": {
+            "description": "The order's id.",
+            "type": "string"
+          },
+          "pet_id": {
+            "description": "The pet being ordered.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "The order's state.",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pet_id",
+          "quantity",
+          "status"
+        ],
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": false,
+      "destructive": false,
+      "idempotent": true,
+      "source_ref": "#/paths/~1store~1orders~1{orderId}/get"
+    },
+    {
+      "id": "createApiKey",
+      "method": "POST",
+      "path": "/users/{username}/api-keys",
+      "summary": "Mint an API key for a user",
+      "description": "The new key is returned once and never again.",
+      "tags": [
+        "users"
+      ],
+      "params": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "response": {
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "auth": [
+        "api_key"
+      ],
+      "mutating": true,
+      "destructive": false,
+      "idempotent": false,
+      "source_ref": "#/paths/~1users~1{username}~1api-keys/post"
+    }
+  ]
+}

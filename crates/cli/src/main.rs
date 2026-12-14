@@ -31,6 +31,9 @@
 //!   lt margin --by product   |   lt margin trend --days 7   |   lt margin customer <id>
 //!   lt prices unpriced --project <id>   |   lt prices history openai gpt-5.5
 //!   lt events --project <id> --limit 20
+//!   lt mcp scan --openapi api.yaml   |   lt mcp scan --from-lighttrack --out mcp/inventory.json
+//!   lt mcp plan mcp/inventory.json   |   lt mcp lint mcp/plan.json
+//!   lt mcp lint --catalog raw-tools.json --write evals/mcp/tools.json
 //!
 //! Layout: `cli` (args, one module per domain), `http` (API client + output), `query` (query-string
 //! building), then one module per domain — `platform` (the deployment's own doors), `projects`
@@ -54,6 +57,7 @@ mod judges_calibrate;
 mod labels;
 mod limits;
 mod margin;
+mod mcp;
 mod platform;
 mod prices;
 mod projects;
@@ -135,5 +139,6 @@ fn main() -> Result<()> {
         } => usage::reprice(&cli, currency, project, rate, *apply),
         Cmd::Collective { action } => collective::run(&cli, action),
         Cmd::Relay { action } => relay::run(&cli, action),
+        Cmd::Mcp { action } => mcp::run(&cli, action),
     }
 }

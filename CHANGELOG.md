@@ -35,6 +35,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `lighttrack-mcp-plan/1` and `lighttrack-tool-catalog/1` (`ToolCatalog` in `lighttrack-core`), and
   `crates/mcpgen/templates/VERSIONS.toml`, the SDK versions generated servers pin, each with the URL
   it was read from and the date.
+- **`lt mcp scan | plan | lint`**: inventory an OpenAPI 3.0/3.1 document (file, URL, or
+  `--from-lighttrack` for the deployment's own `/openapi.json`), propose an MCP tool plan (credential
+  and deprecated operations excluded, cursor paging, all four annotations set), and check an
+  inventory, plan or tool catalog against the `MF-*` rules (exit 1 on any error).
+  `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and

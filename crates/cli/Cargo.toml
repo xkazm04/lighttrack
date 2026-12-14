@@ -10,11 +10,14 @@ name = "lt"
 path = "src/main.rs"
 
 [dependencies]
+serde.workspace = true
 serde_json.workspace = true
 lighttrack-render.workspace = true
 # The endpoint contract: the verb tree is held to it by test, and the paged endpoints are where
 # `--cursor` has to exist.
 lighttrack-contract.workspace = true
+# `lt mcp …`: the MCP builder's scan, plan, lint, templates and eval skeletons.
+lighttrack-mcpgen = { path = "../mcpgen" }
 clap = { version = "4", features = ["derive", "env"] }
 # Blocking client. `rustls` (already in the workspace graph via runner/engine, so no new crates) lets
 # `lt demo` fetch issue text from api.github.com and lets `lt` reach an https deployment directly.

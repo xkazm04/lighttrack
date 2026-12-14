@@ -1304,9 +1304,11 @@ dependencies = [
  "anyhow",
  "clap",
  "lighttrack-contract",
+ "lighttrack-mcpgen",
  "lighttrack-render",
  "regex",
  "reqwest",
+ "serde",
  "serde_json",
 ]
 

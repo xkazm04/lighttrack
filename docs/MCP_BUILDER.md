@@ -22,6 +22,55 @@ Design brief: [`docs/design/M33-mcp-builder.md`](design/M33-mcp-builder.md).
 
 Naming: the skill is `lighttrack-mcp-builder`, the crate `lighttrack-mcpgen`, the verbs `lt mcp …`.
 
+## Scan, plan, lint
+
+```text
+lt mcp scan --openapi api.yaml            # or a URL; or --from-lighttrack for this deployment
+lt mcp plan mcp/inventory.json            # writes mcp/plan.json, prints exclusions and findings
+lt mcp lint mcp/plan.json                 # exits 1 on any error
+lt mcp lint --catalog raw-tools.json --write evals/mcp/tools.json   # bring your own server
+```
+
+Only **OpenAPI 3.0 / 3.1** is parsed by code (JSON or YAML; local `$ref`s only; Swagger 2.0 is
+refused by name). For routes in code and client SDKs the agent reads the code and writes the same
+inventory file, which `lt mcp lint` then validates.
+
+The plan heuristics turn every operation into one tool unless a rule excludes it:
+
+- **excluded**: deprecated operations, and any mutating operation that mints, rotates or carries
+  a credential (`MF-SEC-01`). LightTrack's own `create_key` is excluded this way when it scans itself.
+- **names**: `<service prefix>_<snake operationId>`; a bare `id` argument becomes `<resource>_id`.
+- **arguments**: path and query parameters plus the fields of an object body, flattened; header and
+  cookie parameters are never arguments (credentials travel there, and the server sets them from
+  its environment). Every argument is described; `additionalProperties: false`.
+- **paging**: a list operation takes an opaque `cursor` and returns `nextCursor`; a `limit`
+  default above 50 is clamped to 50. Upstream offset or page paging is encoded into the cursor.
+- **annotations**: all four hints are set: `read_only` for GET, `destructive` for DELETE,
+  `idempotent` for GET/PUT/DELETE, `open_world: true`.
+- **output**: an object `outputSchema` always; an array response is wrapped as `{items}`.
+- **resources**: a GET-by-id is also offered as a resource template (`petstore://pets/{petId}`).
+- **prompts**: one stub per tag that still has tools.
+
+### Lint rules
+
+| Id | Rule | Severity |
+|---|---|---|
+| `MF-NAME-01` | Tool name matches `^[A-Za-z0-9_-]+$` and is at most 64 characters. MCP allows `.`; the Claude and OpenAI APIs do not, and OpenAI caps function names at 64 ("Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 64", read 2026-12-14). | error |
+| `MF-NAME-02` | Names unique (error); one shared service prefix (warn) | error / warn |
+| `MF-DESC-01` | Description present (error) and at least 3 sentences (warn) | error / warn |
+| `MF-DESC-02` | Confusable siblings: description token-Jaccard ≥ 0.6. Feeds `evals init` pair slots. | warn |
+| `MF-SCHEMA-01` | `inputSchema.type = object`; every argument described; `additionalProperties: false` on a tool with no arguments; no bare `id` | warn |
+| `MF-ANNOT-01` | All four hints stated; not both read-only and destructive; consistent with the method (GET ⇒ read-only, DELETE ⇒ destructive) | error |
+| `MF-PAGE-01` | List tools take `cursor`, return `nextCursor`, default `limit` ≤ 50 | warn |
+| `MF-OUT-01` | An object `outputSchema` is declared | warn |
+| `MF-SEC-01` | No secret-minting or credential tool; no credential argument (including one mirrored via `x-mcp-header`) | error |
+| `MF-SEC-02` | No mutating tool on a non-stdio transport without authentication | error |
+| `MF-CRUD-01` | Five or more tools on one resource: consider consolidating (plan only) | info |
+
+Each rule has a must-fail fixture under `fixtures/mcp/lint/`, and
+`crates/mcpgen/tests/lint_rules.rs` asserts every fixture trips exactly its rule while
+`clean.catalog.json` trips none.
+
 ## File formats
 
 Every file carries a `schema` field naming its format and version; readers refuse one they do not

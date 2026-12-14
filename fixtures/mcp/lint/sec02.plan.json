@@ -1,0 +1,724 @@
+{
+  "schema": "lighttrack-mcp-plan/1",
+  "inventory_digest": "cde67ab848bb7b39ff3936b886274b259a41a96b39c7dfce4afeb5da8c28df0e",
+  "server": {
+    "name": "petstore-mcp",
+    "version": "0.1.0",
+    "prefix": "petstore",
+    "transport": "streamable_http",
+    "base_url": "https://petstore.example.com/v1",
+    "auth": []
+  },
+  "tools": [
+    {
+      "name": "petstore_find_pets",
+      "title": "Find pets in the store by status or tag",
+      "description": "Find pets in the store by status or tag. Lists pets, newest first. Filter by sale status or by tag; both filters combine with AND. Read-only: it does not change anything. Returns one page; when the result has `nextCursor`, call again with it as `cursor` for the next page. No argument is required.",
+      "operation": "findPets",
+      "method": "GET",
+      "path": "/pets",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor from a previous call's `nextCursor`; omit for the first page.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum pets per page.",
+            "maximum": 200,
+            "type": "integer"
+          },
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "Only pets carrying this tag.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The pet's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The pet's name.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Where the pet is in the sale process.",
+                  "enum": [
+                    "available",
+                    "pending",
+                    "sold"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "description": "A free-text tag, e.g. a breed.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to get the next page; absent on the last page.",
+            "type": "string"
+          },
+          "next_cursor": {
+            "description": "Cursor for the next page; absent on the last.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "paging": {
+        "style": "cursor",
+        "param": "cursor",
+        "next": "next_cursor"
+      },
+      "response_format": true,
+      "bindings": [
+        {
+          "arg": "status",
+          "in": "query",
+          "name": "status"
+        },
+        {
+          "arg": "tag",
+          "in": "query",
+          "name": "tag"
+        },
+        {
+          "arg": "limit",
+          "in": "query",
+          "name": "limit"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_add_pet",
+      "title": "Add a pet to the store",
+      "description": "Add a pet to the store. It changes data on the server. Requires `name`.",
+      "operation": "addPet",
+      "method": "POST",
+      "path": "/pets",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": true
+      },
+      "bindings": [
+        {
+          "arg": "name",
+          "in": "body",
+          "name": "name"
+        },
+        {
+          "arg": "status",
+          "in": "body",
+          "name": "status"
+        },
+        {
+          "arg": "tag",
+          "in": "body",
+          "name": "tag"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_get_pet_by_id",
+      "title": "Get one pet by its id",
+      "description": "Get one pet by its id. Read-only: it does not change anything. Requires `pet_id`.",
+      "operation": "getPetById",
+      "method": "GET",
+      "path": "/pets/{petId}",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pet_id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "pet_id"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "response_format": true,
+      "bindings": [
+        {
+          "arg": "pet_id",
+          "in": "path",
+          "name": "petId"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_update_pet",
+      "title": "Update a pet's name, tag or status",
+      "description": "Update a pet's name, tag or status. It changes data on the server. Requires `name`, `pet_id`.",
+      "operation": "updatePet",
+      "method": "PUT",
+      "path": "/pets/{petId}",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "pet_id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pet_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The pet's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "A free-text tag, e.g. a breed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "bindings": [
+        {
+          "arg": "pet_id",
+          "in": "path",
+          "name": "petId"
+        },
+        {
+          "arg": "name",
+          "in": "body",
+          "name": "name"
+        },
+        {
+          "arg": "status",
+          "in": "body",
+          "name": "status"
+        },
+        {
+          "arg": "tag",
+          "in": "body",
+          "name": "tag"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_delete_pet",
+      "title": "Delete a pet from the store",
+      "description": "Delete a pet from the store. Destructive: it deletes or overwrites data and cannot be undone. Requires `pet_id`.",
+      "operation": "deletePet",
+      "method": "DELETE",
+      "path": "/pets/{petId}",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pet_id": {
+            "description": "The pet's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pet_id"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": true
+      },
+      "bindings": [
+        {
+          "arg": "pet_id",
+          "in": "path",
+          "name": "petId"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_get_inventory",
+      "title": "Count pets by sale status",
+      "description": "Count pets by sale status. Read-only: it does not change anything. No argument is required.",
+      "operation": "getInventory",
+      "method": "GET",
+      "path": "/store/inventory",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "available": {
+            "description": "Pets for sale.",
+            "type": "integer"
+          },
+          "pending": {
+            "description": "Pets with an open order.",
+            "type": "integer"
+          },
+          "sold": {
+            "description": "Pets sold.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "response_format": true,
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_place_order",
+      "title": "Place an order for a pet",
+      "description": "Place an order for a pet. It changes data on the server. Requires `pet_id`, `quantity`.",
+      "operation": "placeOrder",
+      "method": "POST",
+      "path": "/store/orders",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pet_id": {
+            "description": "The pet to order.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pet_id",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "id": {
+            "description": "The order's id.",
+            "type": "string"
+          },
+          "pet_id": {
+            "description": "The pet being ordered.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "The order's state.",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pet_id",
+          "quantity",
+          "status"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": true
+      },
+      "bindings": [
+        {
+          "arg": "pet_id",
+          "in": "body",
+          "name": "pet_id"
+        },
+        {
+          "arg": "quantity",
+          "in": "body",
+          "name": "quantity"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    },
+    {
+      "name": "petstore_get_order_by_id",
+      "title": "Get one order by its id",
+      "description": "Get one order by its id. Read-only: it does not change anything. Requires `order_id`.",
+      "operation": "getOrderById",
+      "method": "GET",
+      "path": "/store/orders/{orderId}",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "description": "The order's id.",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "id": {
+            "description": "The order's id.",
+            "type": "string"
+          },
+          "pet_id": {
+            "description": "The pet being ordered.",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "How many.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "The order's state.",
+            "enum": [
+              "placed",
+              "approved",
+              "delivered"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pet_id",
+          "quantity",
+          "status"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      },
+      "response_format": true,
+      "bindings": [
+        {
+          "arg": "order_id",
+          "in": "path",
+          "name": "orderId"
+        }
+      ],
+      "auth": [
+        "api_key"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "uri_template": "petstore://pets/{petId}",
+      "name": "petstore_get_pet_by_id",
+      "title": "Get one pet by its id",
+      "description": "Get one pet by its id.",
+      "operation": "getPetById"
+    },
+    {
+      "uri_template": "petstore://store/orders/{orderId}",
+      "name": "petstore_get_order_by_id",
+      "title": "Get one order by its id",
+      "description": "Get one order by its id.",
+      "operation": "getOrderById"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "petstore_pets_task",
+      "description": "Start a `pets` task with the petstore tools.",
+      "arguments": [
+        {
+          "name": "goal",
+          "description": "What the user wants to get done.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "petstore_store_task",
+      "description": "Start a `store` task with the petstore tools.",
+      "arguments": [
+        {
+          "name": "goal",
+          "description": "What the user wants to get done.",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "operation": "getLegacyPhoto",
+      "rule": "deprecated",
+      "reason": "the API marks this operation deprecated"
+    },
+    {
+      "operation": "createApiKey",
+      "rule": "MF-SEC-01",
+      "reason": "`POST /users/{username}/api-keys` acts on a credential (`keys`); a secret in a tool result is a secret in the agent's transcript"
+    }
+  ],
+  "findings": []
+}

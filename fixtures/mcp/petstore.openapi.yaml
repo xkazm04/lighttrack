@@ -1,0 +1,287 @@
+openapi: 3.1.0
+info:
+  title: Petstore
+  version: 1.4.0
+  description: >-
+    A small pet shop API used as the MCP builder's reference fixture. It has list paging, a
+    destructive operation, a credential-minting operation and a deprecated one, so every plan rule
+    has something to act on.
+servers:
+  - url: https://petstore.example.com/v1
+security:
+  - api_key: []
+components:
+  securitySchemes:
+    api_key:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    Pet:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+          description: The pet's id.
+        name:
+          type: string
+          description: The pet's name.
+        tag:
+          type: string
+          description: A free-text tag, e.g. a breed.
+        status:
+          $ref: '#/components/schemas/PetStatus'
+    PetStatus:
+      type: string
+      enum: [available, pending, sold]
+      description: Where the pet is in the sale process.
+    NewPet:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: The pet's name.
+        tag:
+          type: string
+          description: A free-text tag, e.g. a breed.
+        status:
+          $ref: '#/components/schemas/PetStatus'
+    Order:
+      type: object
+      required: [id, pet_id, quantity, status]
+      properties:
+        id:
+          type: string
+          description: The order's id.
+        pet_id:
+          type: string
+          description: The pet being ordered.
+        quantity:
+          type: integer
+          minimum: 1
+          description: How many.
+        status:
+          type: string
+          enum: [placed, approved, delivered]
+          description: The order's state.
+paths:
+  /pets:
+    get:
+      operationId: findPets
+      summary: Find pets in the store by status or tag
+      description: >-
+        Lists pets, newest first. Filter by sale status or by tag; both filters combine with AND.
+      tags: [pets]
+      parameters:
+        - name: status
+          in: query
+          description: Only pets with this sale status.
+          schema:
+            $ref: '#/components/schemas/PetStatus'
+        - name: tag
+          in: query
+          description: Only pets carrying this tag.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum pets per page.
+          schema:
+            type: integer
+            default: 100
+            maximum: 200
+        - name: cursor
+          in: query
+          description: Cursor from a previous page.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of pets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pet'
+                  next_cursor:
+                    type: string
+                    description: Cursor for the next page; absent on the last.
+    post:
+      operationId: addPet
+      summary: Add a pet to the store
+      tags: [pets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+      responses:
+        '201':
+          description: The created pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+  /pets/{petId}:
+    parameters:
+      - name: petId
+        in: path
+        required: true
+        description: The pet's id.
+        schema:
+          type: string
+    get:
+      operationId: getPetById
+      summary: Get one pet by its id
+      tags: [pets]
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+    put:
+      operationId: updatePet
+      summary: Update a pet's name, tag or status
+      tags: [pets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+      responses:
+        '200':
+          description: The updated pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+    delete:
+      operationId: deletePet
+      summary: Delete a pet from the store
+      tags: [pets]
+      responses:
+        '204':
+          description: Deleted.
+  /pets/{petId}/legacy-photo:
+    get:
+      operationId: getLegacyPhoto
+      summary: The pet's photo URL (old endpoint)
+      deprecated: true
+      tags: [pets]
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+  /store/orders:
+    post:
+      operationId: placeOrder
+      summary: Place an order for a pet
+      tags: [store]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pet_id, quantity]
+              properties:
+                pet_id:
+                  type: string
+                  description: The pet to order.
+                quantity:
+                  type: integer
+                  minimum: 1
+                  description: How many.
+      responses:
+        '201':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /store/orders/{orderId}:
+    get:
+      operationId: getOrderById
+      summary: Get one order by its id
+      tags: [store]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: The order's id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /store/inventory:
+    get:
+      operationId: getInventory
+      summary: Count pets by sale status
+      tags: [store]
+      responses:
+        '200':
+          description: Status to count.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: integer
+                    description: Pets for sale.
+                  pending:
+                    type: integer
+                    description: Pets with an open order.
+                  sold:
+                    type: integer
+                    description: Pets sold.
+  /users/{username}/api-keys:
+    post:
+      operationId: createApiKey
+      summary: Mint an API key for a user
+      description: The new key is returned once and never again.
+      tags: [users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: The key.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  key:
+                    type: string

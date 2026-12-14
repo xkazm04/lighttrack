@@ -9,13 +9,18 @@
 pub mod catalog;
 pub mod finding;
 pub mod inventory;
+pub mod lint;
+pub mod openapi;
 pub mod plan;
 pub mod versions;
 
 pub use finding::{Finding, Severity};
+// The catalog types live in core (a benchmark target carries them); re-exported so a caller of this
+// crate needs no second dependency to name them.
 pub use inventory::{
     AuthScheme, Inventory, OpParam, Operation, Paging, Service, Source, INVENTORY_SCHEMA,
 };
+pub use lighttrack_core::{ToolAnnotations, ToolCatalog, ToolDef, ToolServer, TOOL_CATALOG_SCHEMA};
 pub use plan::{
     ArgBinding, Exclusion, Plan, PlanServer, PlannedPrompt, PlannedResource, PlannedTool,
     PromptArg, Workflow, PLAN_SCHEMA,

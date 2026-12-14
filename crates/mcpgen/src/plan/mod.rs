@@ -5,6 +5,10 @@
 //! from an inventory with its heuristics; the agent then curates it (consolidates,
 //! renames, writes real descriptions) and `lt mcp lint` holds the result to the `MF-*` rules.
 
+mod args;
+pub mod heuristics;
+pub mod naming;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
