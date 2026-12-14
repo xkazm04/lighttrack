@@ -17,6 +17,28 @@ use std::process::Command;
 
 use lighttrack_core::RelayTask;
 
+/// Variables that locate a repository and silently override `-C`. A process started from a git hook
+/// (the pre-push gate) inherits them, so an unscrubbed spawn acts on the hook's repository instead
+/// of the workspace it names; see `lighttrack-responder`'s `git.rs` for the 2026-09-19 incident.
+const REPO_ENV: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+];
+
+/// A `git` command with the repository-locating environment removed.
+fn git_command() -> Command {
+    let mut cmd = Command::new("git");
+    for k in REPO_ENV {
+        cmd.env_remove(k);
+    }
+    cmd
+}
+
 /// Whether this lease is a repeat of an earlier run: it has failed before, or it has been leased
 /// before (a device that died mid-run re-leases with `attempts > 1` and no recorded failure).
 pub(crate) fn is_re_lease(task: &RelayTask) -> bool {
@@ -35,7 +57,7 @@ pub(crate) fn allow_edit_retry(task: &RelayTask, workspace: &Path) -> Result<(),
              workspace, then re-enqueue the task."
         )
     };
-    let out = Command::new("git")
+    let out = git_command()
         .arg("-C")
         .arg(workspace)
         .args(["status", "--porcelain"])
@@ -68,7 +90,7 @@ mod tests {
     }
 
     fn git(dir: &Path, args: &[&str]) {
-        let ok = Command::new("git")
+        let ok = git_command()
             .arg("-C")
             .arg(dir)
             .args(args)
