@@ -178,7 +178,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
     let path = a.ledger.map_or_else(|| ledger_path(&s.name), PathBuf::from);
     let history = ledger::read(&path).map_err(|e| anyhow!(e))?;
     let resets = ledger::resets(&history, &family);
-    let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
 
     let (mut lines, mut rows_out, mut facts) = (Vec::new(), Vec::new(), Vec::new());
     let (mut failing, mut cost, mut unpriced, mut errored, mut attempt) =

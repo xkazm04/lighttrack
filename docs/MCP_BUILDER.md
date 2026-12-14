@@ -330,7 +330,8 @@ operator>, "example"?, "ci"?}}}], "order"?, "extra"?}, "holdout"?: true}`. The s
 
 One line per target per try: `{schema, family, ordinal, budget, variant, tier, n, per_case{<case
 id>: 0|1}, pass_rate, delta?, ci95?, alpha_used, claim, resets, at}`. `variant` is the target label,
-`tier` is `dev`, `claim` is `exploratory`, `improved` or `refused`, `at` is RFC 3339 seconds UTC.
+`tier` is `dev`, `claim` is `exploratory`, `improved` or `refused`, `at` is fixed-width RFC 3339
+(nanoseconds, `Z`), like every stored timestamp.
 `per_case` is keyed by case `id` (else `#<position>`), so a try pairs with the previous one even
 when cases were reordered. The file is the agent's working state; commit it or ignore it as you
 prefer — nothing reads it but `try`.
