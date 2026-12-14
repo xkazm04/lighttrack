@@ -34,8 +34,9 @@ is missing, and ask how the server is started (for example `node build/index.js`
   title or description (`MF-EVAL-LEAK`, enforced by `lt mcp evals check`).
 - **No secrets in tools or cases.** Credentials travel in the server's environment, never as a
   tool argument (`MF-SEC-01`), and never in `cases.jsonl`, which is committed.
-- **Writes to the user's repository** are `mcp/` (scan and plan files) and `evals/mcp/` (the
-  suite). Server code is the user's: propose changes to it and make them only when asked.
+- **Writes to the user's repository** are `mcp/` (scan and plan files), `evals/mcp/` (the
+  suite) and, when asked to build one, the directory `lt mcp new --out` renders. Existing server
+  code is the user's: propose changes to it and make them only when asked.
 
 ## Steps
 
@@ -55,11 +56,23 @@ neighbour). `lt mcp lint mcp/plan.json` must exit 0.
 
 ### 3. Build, or bring your own server
 
-This build does not render server templates yet. Implement the plan with the official MCP SDK the
-user prefers (versions pinned in `docs/MCP_BUILDER.md`), keeping the plan's names, descriptions,
-input schemas and all four annotations exactly. An existing server skips steps 1–3.
+`lt mcp new --plan mcp/plan.json --lang ts --out <dir>` renders a TypeScript server (stdio, zod
+schemas, one file per tool, vitest, the LightTrack connector), every package pinned and locked. It
+refuses a plan with lint errors and never overwrites without `--force`. Then:
+
+```text
+cd <dir> && npm ci && npm run build && npm test
+```
+
+The tool files are pass-through stubs; make them real (pagination quirks, error wording, response
+shaping) following `references/typescript.md`, keeping the plan's names, descriptions, schemas and
+annotations exactly. Before rendering, check the pins are still current (`npm view <package>
+version` against `VERSIONS.toml`) and tell the user when one is behind; do not bump it yourself.
+For another language, implement the plan with that official SDK. An existing server skips 1–3.
 
 ### 4. Capture the catalog
+
+A rendered server has `npm run catalog`, which writes `evals/mcp/tools.json` itself. Any other:
 
 ```text
 npx -y @modelcontextprotocol/inspector@2.19.0 --cli <server command> --method tools/list > raw-tools.json
@@ -121,9 +134,21 @@ if it were the only one.
 ### 7. Connect to LightTrack
 
 Start the server with `LIGHTTRACK_URL`, `LIGHTTRACK_KEY` (an `ingest`-scope key from
-`lt keys create --project <p> --scope ingest`) and `OTEL_SERVICE_NAME`. Its OTel spans go to
-`POST /v1/traces`, and each `tools/call` becomes a row in `tool_calls`. Arguments and results stay
-uncaptured unless `LIGHTTRACK_MCP_CAPTURE=args,results`. Confirm with
-`lt mcp report --project <p>`: per tool calls, errors and p50/p95 latency. Add
-`--benchmark <id>` to put each tool's eval pass rate beside them. Without a live server, post
-`fixtures/mcp/otlp-tools-call.json` (docs/MCP_BUILDER.md, "Connecting a server to LightTrack").
+`lt keys create --project <p> --scope ingest`) and `OTEL_SERVICE_NAME`. A rendered server is
+already wired (`src/telemetry.ts`); for another server, follow `references/connector.md`. Each
+`tools/call` becomes a row in `tool_calls`. Arguments and results stay uncaptured unless the user
+asks for `LIGHTTRACK_MCP_CAPTURE=args,results`; say what that sends before turning it on. Put the
+key in the MCP client's server config or a git-ignored `.env`, never in a committed file.
+
+### 8. Smoke it, then hand over
+
+```text
+npx -y @modelcontextprotocol/inspector@2.19.0 --cli -e LIGHTTRACK_URL=<url> -e LIGHTTRACK_KEY=<key> \
+  node dist/src/index.js --method tools/call --tool-name <a read-only tool> --tool-arg <k>=<v>
+lt mcp report --project <p>          # the call appears within seconds: calls, errors, p50/p95
+```
+
+Smoke with a read-only tool, never a destructive one. Then tell the user, in this order: what was
+built or changed; the gate's verdict and held-out pass rate; the tries you ran (step 6); the
+`lt mcp report --benchmark <id>` view that puts each tool's eval pass rate beside its production
+errors; and what is still a stub or unverified.

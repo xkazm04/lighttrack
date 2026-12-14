@@ -263,6 +263,52 @@ price book; `cost.unpriced_calls` counts the rest. `errored` counts cases whose 
 are left out of `n` and the pairing). The command exits 0 whatever the verdict: a try informs, the
 gate decides.
 
+## Rendering a server: `lt mcp new`
+
+`lt mcp new --plan mcp/plan.json --lang ts --out <dir> [--force]` renders a curated plan as a
+TypeScript project. It refuses a plan with lint errors, refuses one the template cannot express (a
+binding to an argument the schema lacks, an unknown security scheme, a server name npm would
+reject), and never overwrites a file without `--force`. Python (`--lang py`) is the next template.
+
+| File | Rendered or copied | What it is |
+|---|---|---|
+| `src/config.ts` | rendered | identity, protocol revision, base URL and its env var (`<PREFIX>_BASE_URL`), auth schemes by env NAME |
+| `src/server.ts` | rendered | `createServer()`: `McpServer` with `openTelemetry: true`, tools registered in plan order |
+| `src/tools/<tool>.ts` | rendered | zod v4 schemas from the plan's JSON Schema, all four annotations, a pass-through handler |
+| `test/samples.ts` | rendered | per tool: a valid call, a valid upstream answer, an invalid call, the credentials it needs, its paging |
+| `package.json`, `package-lock.json`, `README.md`, `.env.example` | substituted | versions from `VERSIONS.toml`; the lockfile pins every transitive package with its hash |
+| `src/index.ts`, `src/upstream.ts`, `src/result.ts`, `src/telemetry.ts`, `test/tools.test.ts`, `scripts/catalog.ts`, `tsconfig.json`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, the connector, the test suite, the catalog export |
+
+What the rendered server does by construction:
+
+- **Schemas round-trip.** Every zod node ends in `.meta({...})` with the plan's description, and an
+  integer the plan left unbounded gets `minimum: undefined` there: `z.int()` alone would list zod's
+  safe-integer range (±9007199254740991) to every model as if the API had said so.
+- **Errors are results.** Invalid input, an upstream failure, a missing credential and an
+  unexpected throw all come back as `isError: true` with a message that says what to do next (the
+  SDK validates input and output; `run()` wraps the handler). Credentials are named, never echoed.
+- **`concise` unless asked.** With `response_format`, `concise` keeps only the output schema's
+  fields; `detailed` keeps everything that passes it. Cursor paging returns `nextCursor`.
+- **stdout is the protocol.** Diagnostics go to stderr; spans flush when stdin closes.
+
+`npm test` runs vitest through an in-memory client: `tools/list` answers in plan order every time,
+every tool states all four annotations, invalid input is `isError` (not a protocol error),
+`structuredContent` satisfies the output schema, an upstream 500 is an actionable `isError`, a
+missing credential is named without its value, and a cursor round-trips. `npm run catalog` writes
+`evals/mcp/tools.json` (`lighttrack-tool-catalog/1`) from the live `tools/list`.
+
+The `test-mcp-templates` CI lane (`LIGHTTRACK_TEST_MCP_TEMPLATES=1 cargo test -p lighttrack-mcpgen
+--test template_build`, blocking) renders the petstore plan and runs `npm ci`, the build, the tests
+and the catalog export, then holds the catalog to the MF-* lint with zero errors. Without the
+variable the test announces a skip, so `cargo test --workspace` stays offline. Goldens for the
+rendered files are in `crates/mcpgen/tests/golden/ts-petstore/` (`UPDATE_GOLDEN=1` rewrites them).
+
+Bumping a pin: edit `VERSIONS.toml` (version, `read_on`), render, `npm install` in the rendered
+project, copy its `package-lock.json` back over `templates/typescript/package-lock.json.tmpl` with
+the project's name and version replaced by `{{name}}` / `{{version}}`, and run the lane.
+`versions_pinned.rs` fails if `package.json`, the lockfile's root or its resolved tree disagree
+with `VERSIONS.toml`.
+
 ## Connecting a server to LightTrack
 
 A server reports its tool calls to LightTrack as OpenTelemetry spans on the existing OTLP door
@@ -297,7 +343,28 @@ The same reads are `GET /v1/tool-calls` and `GET /v1/tool-calls/stats`, the read
 first expected tool, so a tool that passes its eval and fails in production (or the reverse) is one
 row. Firestore deployments do not record tool calls (the routes answer 501; see `docs/PARITY.md`).
 
-**Smoke test (no server needed).** With a local `lt-api` and an ingest key, post the fixture export
+**Smoke test with the MCP Inspector.** With a local `lt-api`, a project and an ingest key, from a
+rendered server's directory after `npm run build`:
+
+```text
+npx -y @modelcontextprotocol/inspector@2.19.0 --cli \
+  -e LIGHTTRACK_URL=http://localhost:8787 -e LIGHTTRACK_KEY=$LIGHTTRACK_KEY -e OTEL_SERVICE_NAME=petstore-mcp \
+  -e PETSTORE_BASE_URL=http://127.0.0.1:9 -e PETSTORE_API_KEY=smoke \
+  node dist/src/index.js --method tools/call --tool-name petstore_find_pets --tool-arg status=available
+lt mcp report --project <project>        # within seconds: 1 call to petstore_find_pets, 1 error
+```
+
+The Inspector passes only the `-e` variables to the server. `PETSTORE_BASE_URL` points at a closed
+port, so the call is a real `isError` ("Could not reach the API ...") without a real upstream.
+Run on 2026-12-14 against a local `lighttrack-api`: the row appeared with `error_type: tool_error`,
+17 ms. The Inspector's `engines` is `node ^22.23.4 || ^24.22.1 || >=26.12.1`; on Node 24.14 npm
+warns `EBADENGINE` and it still ran.
+
+Over stdio the TypeScript SDK negotiates protocol `2025-11-25` with `initialize`, so an export also
+carries `initialize` and `notifications/initialized` SERVER spans; they are answered `unmapped` /
+`not_genai`, which is expected.
+
+**Smoke test (no server needed).** With a local `lt-api` and an ingest key, post the recorded export
 and read it back:
 
 ```text
@@ -306,8 +373,11 @@ curl -s -X POST http://localhost:8787/v1/traces -H "authorization: Bearer $LIGHT
 lt mcp report --project <project>        # 1 call to petstore_find_pets, 1 error
 ```
 
-The fixture's span is dated 2026-12-11; pass `--since` wide enough to include it, or omit it (no
-window reads every stored call). The reads need a `read`-scope key, not the server's ingest key.
+`fixtures/mcp/otlp-tools-call.json` is a real export, recorded 2026-12-14 from the petstore server
+`lt mcp new` renders (capture on, upstream answering 503), and `otlp-tools-call-client.json` is the
+instrumented client's export of the same call (a CLIENT span, answered `mcp_client_span`). Pass
+`--since` wide enough to include the recording, or omit it (no window reads every stored call). The
+reads need a `read`-scope key, not the server's ingest key.
 
 ## The skill
 
@@ -390,7 +460,9 @@ from and the date; a bump is a reviewed diff to that file.
 | Item | Pin | Read from (2026-12-14) |
 |---|---|---|
 | MCP specification | `2026-07-28` | https://modelcontextprotocol.io/specification/versioning |
-| TypeScript SDK | `@modelcontextprotocol/server` 2.5.0, `@modelcontextprotocol/node` 2.1.2, `zod` 4.6.7 | https://registry.npmjs.org/@modelcontextprotocol/server |
+| TypeScript SDK | `@modelcontextprotocol/server` 2.5.0, `@modelcontextprotocol/client` 2.5.0 (tests, catalog), `zod` 4.6.7; `@modelcontextprotocol/node` 2.1.2 reserved for HTTP | https://registry.npmjs.org/@modelcontextprotocol/server |
+| OpenTelemetry JS | `@opentelemetry/api` 1.9.1, `sdk-trace-node` 2.12.1, `resources` 2.12.1, `exporter-trace-otlp-http` 0.223.2 (the 2.x line: the MCP SDK pins api ~1.9.0, and the 0.30x exporters need ^1.10) | https://registry.npmjs.org/@opentelemetry/sdk-trace-node |
+| TypeScript toolchain | `typescript` 7.0.2, `vitest` 5.1.2, `@types/node` 24.19.5 | https://registry.npmjs.org/typescript |
 | Python SDK | `mcp` 2.3.0 (`from mcp.server import MCPServer`) | https://pypi.org/pypi/mcp/json |
 | Inspector | `@modelcontextprotocol/inspector` 2.19.0 | https://registry.npmjs.org/@modelcontextprotocol/inspector |
 | OTel MCP semconv | v0.1.0, status Development | https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md |

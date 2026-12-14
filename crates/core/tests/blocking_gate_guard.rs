@@ -57,6 +57,7 @@ const JOB_FOR: &[(&str, &str)] = &[
     ("test-client-rust", "cargo test (rust sdk)"),
     ("test-client-python", "python suite (python sdk)"),
     ("test-client-typescript", "npm test (typescript sdk)"),
+    ("test-mcp-templates", "mcp templates (rendered servers)"),
     ("audit-advisories", "cargo deny (advisories, advisory)"),
     (
         "audit-secrets-latest-rules",
@@ -75,6 +76,7 @@ const RUNS_VERBATIM: &[&str] = &[
     "format-check",
     "audit-secrets",
     "test-client-rust",
+    "test-mcp-templates",
 ];
 
 /// One CI job: is it blocking, and what is its body?

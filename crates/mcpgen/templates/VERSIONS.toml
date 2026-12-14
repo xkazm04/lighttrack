@@ -34,6 +34,7 @@ version = "2.1.2"
 role = "runtime"
 url = "https://registry.npmjs.org/@modelcontextprotocol/node"
 read_on = "2026-12-14"
+note = "Node adapters for streamable HTTP. Not used by the stdio template; reserved for the HTTP template (M9)."
 
 [[pin]]
 name = "zod"
@@ -44,13 +45,81 @@ url = "https://registry.npmjs.org/zod"
 read_on = "2026-12-14"
 
 [[pin]]
+name = "@opentelemetry/api"
+ecosystem = "npm"
+version = "1.9.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/api"
+read_on = "2026-12-14"
+note = "1.9.x, not 1.10: @modelcontextprotocol/server 2.5.0 depends on ~1.9.0 and sdk-trace-node 2.12.x peers <1.10.0, so npm installs one copy."
+
+[[pin]]
+name = "@opentelemetry/sdk-trace-node"
+ecosystem = "npm"
+version = "2.12.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/sdk-trace-node"
+read_on = "2026-12-14"
+note = "The 2.x SDK line. Published 2026-11-09."
+
+[[pin]]
+name = "@opentelemetry/resources"
+ecosystem = "npm"
+version = "2.12.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/resources"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@opentelemetry/exporter-trace-otlp-http"
+ecosystem = "npm"
+version = "0.223.2"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/exporter-trace-otlp-http"
+read_on = "2026-12-14"
+note = "OTLP/HTTP JSON, which LightTrack accepts. 0.223.x is the last line on the 2.x SDK; 0.30x needs @opentelemetry/api ^1.10."
+
+[[pin]]
+name = "@modelcontextprotocol/client"
+ecosystem = "npm"
+version = "2.5.0"
+role = "dev"
+url = "https://registry.npmjs.org/@modelcontextprotocol/client"
+read_on = "2026-12-14"
+note = "The in-memory client the rendered tests and the catalog script use."
+
+[[pin]]
+name = "typescript"
+ecosystem = "npm"
+version = "7.0.2"
+role = "dev"
+url = "https://registry.npmjs.org/typescript"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "vitest"
+ecosystem = "npm"
+version = "5.1.2"
+role = "dev"
+url = "https://registry.npmjs.org/vitest"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@types/node"
+ecosystem = "npm"
+version = "24.19.5"
+role = "dev"
+url = "https://registry.npmjs.org/@types/node"
+read_on = "2026-12-14"
+
+[[pin]]
 name = "@modelcontextprotocol/inspector"
 ecosystem = "npm"
 version = "2.19.0"
 role = "tool"
 url = "https://registry.npmjs.org/@modelcontextprotocol/inspector"
 read_on = "2026-12-14"
-note = "Catalog export and smoke calls (--cli). Needs Node >= 22.23.4."
+note = "Catalog export and smoke calls (--cli). engines: node ^22.23.4 || ^24.22.1 || >=26.12.1."
 
 [[pin]]
 name = "mcp"

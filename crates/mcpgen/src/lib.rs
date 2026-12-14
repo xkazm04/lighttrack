@@ -13,6 +13,7 @@ pub mod inventory;
 pub mod lint;
 pub mod openapi;
 pub mod plan;
+pub mod render;
 pub mod versions;
 
 pub use finding::{Finding, Severity};

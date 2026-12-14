@@ -4,6 +4,7 @@
 mod calls;
 mod evals;
 mod lint;
+mod new;
 mod plan;
 mod scan;
 mod skill;
@@ -23,6 +24,12 @@ pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
             out,
         } => scan::run(cli, openapi.as_deref(), *from_lighttrack, out),
         McpCmd::Plan { inventory, out } => plan::run(inventory, out),
+        McpCmd::New {
+            plan,
+            lang,
+            out,
+            force,
+        } => new::run(plan, lang, out, *force),
         McpCmd::Lint {
             file,
             catalog,

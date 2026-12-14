@@ -881,3 +881,13 @@ SERVER `tools/call` span is a tool call, a CLIENT one is left unmapped (`mcp_cli
 its server reports the same call, and everything else keeps its existing path. Captured arguments
 and results go through the same redaction as an event's payloads (persistence policy, PII scrub,
 stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.
+
+## D-mcp-forge-13 — A rendered server ships a lockfile, and the template lane blocks (2026-12-14)
+*Default, owner to confirm.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
+lockfile for the pinned set, kept as `templates/typescript/package-lock.json.tmpl` with only the
+project's name and version substituted, so a rendered project installs with `npm ci` and every
+transitive package is pinned with its integrity hash (npm 11 records each platform's optional
+native packages, so one lockfile serves Linux, macOS and Windows). That makes the
+`test-mcp-templates` lane a pure function of the commit, which is what lets it be a hard pass in
+`controls.ciHardPass` like the SDK suites rather than an advisory lane whose input moves. The cost is
+one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.

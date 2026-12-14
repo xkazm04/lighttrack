@@ -1,0 +1,60 @@
+# {{name}}
+
+{{title_line}}An MCP server (stdio, MCP spec {{spec}}) rendered by `lt mcp new` from `mcp/plan.json`.
+Every file is yours to edit; the tool files under `src/tools/` are pass-through stubs to the
+upstream API, ready to be made smarter.
+
+## Run it
+
+```text
+npm ci              # exact versions from package-lock.json
+npm run build
+npm test            # in-memory client: tools/list, annotations, isError, output schemas, paging
+npm start           # stdio; diagnostics go to stderr, stdout is the protocol
+```
+
+Register it with an MCP client as the command `node dist/src/index.js` (absolute path) with the
+environment below.
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+{{env_rows}}
+| `LIGHTTRACK_URL` | LightTrack API base URL; set it to report every `tools/call` |
+| `LIGHTTRACK_KEY` | An ingest-scope LightTrack key (`lt keys create --project <p> --scope ingest`) |
+| `OTEL_SERVICE_NAME` | The server name tool calls are recorded under (default `{{name}}`) |
+| `LIGHTTRACK_MCP_CAPTURE` | `off` (default), `args`, `results` or `args,results` |
+
+Credentials are read from the environment at call time. They are never logged, never put in an
+error message and never appear in a tool description.
+
+## Tools
+
+{{tools_list}}
+{{not_rendered}}
+## Prove the tools are chosen correctly
+
+```text
+npm run catalog     # evals/mcp/tools.json, the catalog LightTrack's tools read
+```
+
+Then follow `evals/mcp/README.md`: `lt mcp evals init`, write the cases, `lt mcp evals check`,
+`lt-runner spec check`, and gate pull requests with `lt-runner bench --spec ... --gate`.
+
+## Smoke test with the MCP Inspector
+
+```text
+npm run build
+npx -y @modelcontextprotocol/inspector@{{pin:@modelcontextprotocol/inspector}} --cli node dist/src/index.js --method tools/list
+npx -y @modelcontextprotocol/inspector@{{pin:@modelcontextprotocol/inspector}} --cli node dist/src/index.js --method tools/call --tool-name {{first_tool}}
+```
+
+The Inspector needs Node {{inspector_node}}. With `LIGHTTRACK_URL` and `LIGHTTRACK_KEY` set, the call
+shows up within seconds in `lt mcp report --project <p>`.
+
+## Versions
+
+Pinned on {{read_on}} from LightTrack's `VERSIONS.toml`, and the lockfile pins every transitive
+package with its integrity hash: a bump is a reviewed diff, not a floating range. Check for newer
+releases with `npm outdated` before you ship.

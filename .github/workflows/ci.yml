@@ -24,6 +24,8 @@ name: ci
 #   clients/rust  (detached cargo workspace)   `clients-rust`
 #   clients/python (pip package)               `clients-python`
 #   clients/typescript (npm package)           `clients-typescript`
+#   servers `lt mcp new` renders               `mcp-templates`
+#     (crates/mcpgen/templates/)
 #   the container image                        docker.yml (build only — not a suite)
 #   release binaries                           release.yml (tag-triggered build)
 #   deploy/helm/lighttrack (the Helm chart)    `chart-policy`
@@ -322,6 +324,29 @@ jobs:
       # slip or an exports-map typo that leaves `dist` unloadable passes every step above.
       - name: Smoke the published entry point
         run: node -e "import('./dist/index.js').then(m => { if (typeof m.LightTrack !== 'function') throw new Error('dist/index.js does not export LightTrack'); console.log('dist entry point loads'); })"
+
+  # The MCP server templates. `lt mcp new` writes a project that people build and run, so a template
+  # that no longer compiles, or whose catalog fails LightTrack's own MF-* lint, is a broken artifact
+  # shipped from here. This renders the petstore plan and runs the project's own toolchain: `npm ci`
+  # from the rendered lockfile (every transitive package pinned with its hash), tsc, vitest through an
+  # in-memory client, the catalog export, then the lint. Blocking, like the SDK suites.
+  mcp-templates:
+    name: mcp templates (rendered servers)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The rendered package.json says `engines: node >=22.15`.
+          node-version: "22"
+      - name: Install build deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
+      - run: cargo --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+      - run: LIGHTTRACK_TEST_MCP_TEMPLATES=1 cargo test -p lighttrack-mcpgen --test template_build
 
   # The three jobs above prove each SDK against ITSELF. None of them can see the thing that actually
   # went wrong: the clients are three hand-synchronised implementations of ONE contract, and they had

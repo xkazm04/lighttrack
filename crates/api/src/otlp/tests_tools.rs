@@ -1,6 +1,8 @@
-//! MCP tool spans through the wired router: the fixture becomes one `tool_calls` row and no event,
-//! a client's span of the same call is not a second row, a trace shows its tool calls, and the
-//! stats route answers a golden over seeded rows.
+//! MCP tool spans through the wired router, on exports RECORDED from a server rendered by
+//! `lt mcp new` (TypeScript SDK 2.5.0, `isError` answer from a failing upstream, capture on) and
+//! from the instrumented client that called it: the server's export becomes one `tool_calls` row
+//! and no event, the client's span of the same call is not a second row, a trace shows its tool
+//! calls, and the stats route answers a golden over seeded rows.
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -15,19 +17,43 @@ use lighttrack_store::{Scope, Store, ToolCallFilter};
 use crate::redact::Redactor;
 use crate::tests_ingest::{make_key, setup};
 
-const FIXTURE: &str = include_str!("../../../../fixtures/mcp/otlp-tools-call.json");
+const SERVER_EXPORT: &str = include_str!("../../../../fixtures/mcp/otlp-tools-call.json");
+const CLIENT_EXPORT: &str = include_str!("../../../../fixtures/mcp/otlp-tools-call-client.json");
+/// The recorded `tools/call petstore_find_pets` span, and the client span it is a child of.
+const TRACE: &str = "052e5623347c2a941b294454e3e73599";
+const SPAN: &str = "b6a081d0fae2942d";
+const PARENT: &str = "6f887e3c7b569c90";
 
-/// The fixture with its span moved to a minute ago (42 ms long), so the test does not depend on
-/// the calendar.
-fn fixture() -> Value {
-    let mut v: Value = serde_json::from_str(FIXTURE).expect("fixture is JSON");
-    let start = (Utc::now() - Duration::seconds(60))
+/// An export with every span moved so the earliest starts a minute ago, durations and offsets
+/// kept, so the test does not depend on the calendar.
+fn recorded(export: &str) -> Value {
+    let mut v: Value = serde_json::from_str(export).expect("fixture is JSON");
+    let nanos = |x: &Value| x.as_str().and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
+    let spans = v["resourceSpans"][0]["scopeSpans"][0]["spans"]
+        .as_array_mut()
+        .expect("spans");
+    let earliest = spans
+        .iter()
+        .map(|s| nanos(&s["startTimeUnixNano"]))
+        .min()
+        .unwrap_or(0);
+    let now = (Utc::now() - Duration::seconds(60))
         .timestamp_nanos_opt()
         .expect("representable");
-    let span = &mut v["resourceSpans"][0]["scopeSpans"][0]["spans"][0];
-    span["startTimeUnixNano"] = json!(start.to_string());
-    span["endTimeUnixNano"] = json!((start + 42_000_000).to_string());
+    for s in spans.iter_mut() {
+        for k in ["startTimeUnixNano", "endTimeUnixNano"] {
+            let t = nanos(&s[k]) - earliest + now;
+            s[k] = json!(t.to_string());
+        }
+    }
     v
+}
+
+fn result_for<'a>(body: &'a Value, span_id: &str) -> &'a Value {
+    body["lighttrack"]["results"]
+        .as_array()
+        .and_then(|r| r.iter().find(|x| x["spanId"] == span_id))
+        .unwrap_or(&Value::Null)
 }
 
 async fn send(
@@ -52,14 +78,21 @@ async fn send(
 }
 
 #[tokio::test]
-async fn the_tools_call_fixture_is_one_tool_call_and_no_event() {
+async fn the_recorded_server_export_is_one_tool_call_and_no_event() {
     // The default posture (scrub on), as an operator who configured nothing runs it.
     let (state, store) = setup(Redactor::defaulted());
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
     let costs_before = store.cost_summary(Scope::Project("proj-a")).unwrap();
 
-    let (status, body) = send(&app, "POST", "/v1/traces", &key, Some(fixture())).await;
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/v1/traces",
+        &key,
+        Some(recorded(SERVER_EXPORT)),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let lt = &body["lighttrack"];
     assert_eq!(
@@ -67,40 +100,55 @@ async fn the_tools_call_fixture_is_one_tool_call_and_no_event() {
         (Some(0), Some(1)),
         "{body}"
     );
-    assert_eq!(lt["results"][0]["kind"], "tool_call");
-    assert_eq!(lt["results"][0]["status"], "accepted");
-    assert!(
-        body.get("partialSuccess").is_none(),
-        "a clean export: {body}"
+    let tool = result_for(&body, SPAN);
+    assert_eq!(
+        (&tool["kind"], &tool["status"]),
+        (&json!("tool_call"), &json!("accepted"))
     );
+    // The SDK's `initialize` and `notifications/initialized` spans are protocol, not calls.
+    assert_eq!(lt["unmapped"], 2, "{body}");
+    for r in lt["results"].as_array().unwrap() {
+        if r["spanId"] != SPAN {
+            assert_eq!(r["code"], "not_genai", "{r}");
+        }
+    }
 
     let page = store
         .list_tool_calls(Scope::Project("proj-a"), &ToolCallFilter::default(), 10)
         .unwrap();
     assert_eq!(page.calls.len(), 1);
     let c = &page.calls[0];
-    assert_eq!(c.id, "4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7");
+    assert_eq!(c.id, format!("{TRACE}-{SPAN}"));
+    // The TypeScript SDK's own word for an `isError` result.
     assert_eq!(
         (c.status, c.error_type.as_deref()),
-        (ToolCallStatus::Error, Some("_OTHER"))
+        (ToolCallStatus::Error, Some("tool_error"))
     );
     assert_eq!(
         (c.server.as_str(), c.tool.as_str()),
         ("petstore-mcp", "petstore_find_pets")
     );
-    assert_eq!(c.latency_ms, Some(42));
+    assert_eq!(c.latency_ms, Some(31), "31.85 ms recorded, truncated");
     assert_eq!(
         c.parent_span_id.as_deref(),
-        Some("a3ce929d0e0e4736"),
+        Some(PARENT),
         "never reparented"
     );
     assert_eq!(c.mcp_method.as_deref(), Some("tools/call"));
+    assert_eq!(c.protocol_version.as_deref(), Some("2025-11-25"));
+    assert_eq!(c.metadata["otel"]["scope"], "@modelcontextprotocol/server");
     assert!(c.api_key_id.is_some(), "stamped from the key");
-    // Captured arguments: structured, scrubbed, and stamped.
+    // Captured arguments: structured, scrubbed, and stamped. The result is the isError text.
     let args = c.arguments.as_ref().expect("captured");
     assert_eq!(args["status"], "available");
     assert!(!args.to_string().contains("jane@example.com"), "{args}");
     assert_eq!(c.metadata["redaction"]["scrub"], true, "{}", c.metadata);
+    assert!(c
+        .result
+        .as_ref()
+        .expect("captured")
+        .to_string()
+        .contains("503"));
 
     // Not an event, so nothing in cost, usage or the event list.
     assert!(store
@@ -116,7 +164,14 @@ async fn the_tools_call_fixture_is_one_tool_call_and_no_event() {
     );
 
     // A retried export is the same row, acknowledged.
-    let (_, again) = send(&app, "POST", "/v1/traces", &key, Some(fixture())).await;
+    let (_, again) = send(
+        &app,
+        "POST",
+        "/v1/traces",
+        &key,
+        Some(recorded(SERVER_EXPORT)),
+    )
+    .await;
     assert_eq!(again["lighttrack"]["tool_calls_accepted"], 1, "{again}");
     let n = store
         .list_tool_calls(Scope::Project("proj-a"), &ToolCallFilter::default(), 10)
@@ -127,16 +182,22 @@ async fn the_tools_call_fixture_is_one_tool_call_and_no_event() {
 }
 
 #[tokio::test]
-async fn a_clients_tools_call_span_is_not_a_second_row() {
+async fn the_recorded_client_export_is_not_a_second_row() {
     let (state, store) = setup(Redactor::off());
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
-    let mut v = fixture();
-    v["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["kind"] = json!("SPAN_KIND_CLIENT");
-    let (status, body) = send(&app, "POST", "/v1/traces", &key, Some(v)).await;
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/v1/traces",
+        &key,
+        Some(recorded(CLIENT_EXPORT)),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["lighttrack"]["results"][0]["code"], "mcp_client_span",
+        result_for(&body, PARENT)["code"],
+        "mcp_client_span",
         "{body}"
     );
     assert_eq!(body["lighttrack"]["tool_calls_accepted"], 0);
@@ -151,11 +212,18 @@ async fn a_trace_lists_its_tool_calls_and_the_routes_read_them() {
     let (state, store) = setup(Redactor::off());
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
-    // The tool span plus an LLM span in the same trace, so the trace exists as a trace.
-    let mut v = fixture();
-    let start = v["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["startTimeUnixNano"].clone();
-    let llm = json!({
-        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736", "spanId": "1111222233334444",
+    // The recorded tool span plus an LLM call made inside it, so the trace exists as a trace.
+    let mut v = recorded(SERVER_EXPORT);
+    let spans = v["resourceSpans"][0]["scopeSpans"][0]["spans"]
+        .as_array_mut()
+        .unwrap();
+    let start = spans
+        .iter()
+        .find(|s| s["spanId"] == SPAN)
+        .map(|s| s["startTimeUnixNano"].clone())
+        .unwrap();
+    spans.push(json!({
+        "traceId": TRACE, "spanId": "1111222233334444", "parentSpanId": SPAN,
         "name": "chat claude-haiku-4-5", "startTimeUnixNano": start, "endTimeUnixNano": start,
         "attributes": [
             { "key": "gen_ai.system", "value": { "stringValue": "anthropic" } },
@@ -163,23 +231,12 @@ async fn a_trace_lists_its_tool_calls_and_the_routes_read_them() {
             { "key": "gen_ai.usage.input_tokens", "value": { "intValue": "10" } },
             { "key": "gen_ai.usage.output_tokens", "value": { "intValue": "5" } }
         ]
-    });
-    v["resourceSpans"][0]["scopeSpans"][0]["spans"]
-        .as_array_mut()
-        .unwrap()
-        .push(llm);
+    }));
     let (_, body) = send(&app, "POST", "/v1/traces", &key, Some(v)).await;
     assert_eq!(body["lighttrack"]["accepted"], 1, "{body}");
     assert_eq!(body["lighttrack"]["tool_calls_accepted"], 1, "{body}");
 
-    let (status, trace) = send(
-        &app,
-        "GET",
-        "/v1/traces/4bf92f3577b34da6a3ce929d0e0e4736",
-        &key,
-        None,
-    )
-    .await;
+    let (status, trace) = send(&app, "GET", &format!("/v1/traces/{TRACE}"), &key, None).await;
     assert_eq!(status, StatusCode::OK, "{trace}");
     assert_eq!(
         trace["tool_calls"][0]["tool"], "petstore_find_pets",
@@ -190,14 +247,8 @@ async fn a_trace_lists_its_tool_calls_and_the_routes_read_them() {
         "a tool call is not a span of the event tree"
     );
 
-    let (status, list) = send(
-        &app,
-        "GET",
-        "/v1/tool-calls?trace_id=4bf92f3577b34da6a3ce929d0e0e4736&status=error",
-        &key,
-        None,
-    )
-    .await;
+    let uri = format!("/v1/tool-calls?trace_id={TRACE}&status=error");
+    let (status, list) = send(&app, "GET", &uri, &key, None).await;
     assert_eq!(status, StatusCode::OK, "{list}");
     assert_eq!(list.as_array().map(Vec::len), Some(1), "{list}");
     let (status, _) = send(&app, "GET", "/v1/tool-calls?status=broken", &key, None).await;
@@ -229,7 +280,7 @@ async fn stats_answer_a_golden_over_seeded_rows() {
         } else {
             ToolCallStatus::Error
         },
-        error_type: (!ok).then(|| "_OTHER".into()),
+        error_type: (!ok).then(|| "tool_error".into()),
         arguments: None,
         result: None,
         source: "otlp".into(),

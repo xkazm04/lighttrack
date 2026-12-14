@@ -234,7 +234,8 @@ Build an MCP server and prove models pick its tools, with no human labels.
 - [x] M3 `lt mcp evals init | check`, `lt-runner spec check` (mutation testing), the agent skill
 - [x] M4 `lt-runner try` with an attempt ledger; the gate report's `tools` block
 - [x] M5 connector: MCP `tools/call` spans to a `tool_calls` table, `lt mcp calls | report`
-- [ ] M6 TypeScript template, `lt mcp new --lang ts`, Inspector smoke
+      (`report --benchmark`, an M10 item, landed with it)
+- [x] M6 TypeScript template, `lt mcp new --lang ts`, recorded OTLP fixtures, Inspector smoke
 - [ ] M7 Python template and a JSON span exporter for the Python client
 - [ ] M8-M10: sandboxed result checks, streamable HTTP + OAuth, a `/ui/tools` page
 

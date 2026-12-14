@@ -3,37 +3,164 @@
     {
       "resource": {
         "attributes": [
-          { "key": "service.name", "value": { "stringValue": "petstore-mcp" } },
-          { "key": "service.version", "value": { "stringValue": "0.1.0" } },
-          { "key": "telemetry.sdk.language", "value": { "stringValue": "nodejs" } }
-        ]
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "petstore-mcp"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "0.1.0"
+            }
+          }
+        ],
+        "droppedAttributesCount": 0
       },
       "scopeSpans": [
         {
-          "scope": { "name": "@modelcontextprotocol/server", "version": "2.5.0" },
+          "scope": {
+            "name": "@modelcontextprotocol/server"
+          },
           "spans": [
             {
-              "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
-              "spanId": "00f067aa0ba902b7",
-              "parentSpanId": "a3ce929d0e0e4736",
-              "name": "tools/call petstore_find_pets",
+              "traceId": "00f33875c2c2dc1eec4bd25caee90500",
+              "spanId": "78afd2096ead7f66",
+              "parentSpanId": "f723fbb5cd63bcb9",
+              "name": "initialize",
               "kind": 2,
-              "startTimeUnixNano": "1797000000000000000",
-              "endTimeUnixNano": "1797000000042000000",
+              "startTimeUnixNano": "1797260504439000000",
+              "endTimeUnixNano": "1797260504448132600",
               "attributes": [
-                { "key": "mcp.method.name", "value": { "stringValue": "tools/call" } },
-                { "key": "gen_ai.operation.name", "value": { "stringValue": "execute_tool" } },
-                { "key": "gen_ai.tool.name", "value": { "stringValue": "petstore_find_pets" } },
-                { "key": "mcp.protocol.version", "value": { "stringValue": "2026-07-28" } },
-                { "key": "network.transport", "value": { "stringValue": "pipe" } },
-                { "key": "jsonrpc.request.id", "value": { "stringValue": "7" } },
-                { "key": "error.type", "value": { "stringValue": "_OTHER" } },
                 {
-                  "key": "gen_ai.tool.call.arguments",
-                  "value": { "stringValue": "{\"status\":\"available\",\"owner\":\"jane@example.com\"}" }
+                  "key": "mcp.method.name",
+                  "value": {
+                    "stringValue": "initialize"
+                  }
+                },
+                {
+                  "key": "jsonrpc.request.id",
+                  "value": {
+                    "stringValue": "0"
+                  }
+                },
+                {
+                  "key": "mcp.protocol.version",
+                  "value": {
+                    "stringValue": "2025-11-25"
+                  }
                 }
               ],
-              "status": { "code": 2, "message": "tool returned isError" }
+              "droppedAttributesCount": 0,
+              "events": [],
+              "droppedEventsCount": 0,
+              "status": {
+                "code": 0
+              },
+              "links": [],
+              "droppedLinksCount": 0,
+              "flags": 769
+            },
+            {
+              "traceId": "631946f5b5eb01022d14e7f75cb17388",
+              "spanId": "043e54245ad2fe60",
+              "parentSpanId": "4e49d41957d5b36e",
+              "name": "notifications/initialized",
+              "kind": 2,
+              "startTimeUnixNano": "1797260504455000000",
+              "endTimeUnixNano": "1797260504455322300",
+              "attributes": [
+                {
+                  "key": "mcp.method.name",
+                  "value": {
+                    "stringValue": "notifications/initialized"
+                  }
+                },
+                {
+                  "key": "mcp.protocol.version",
+                  "value": {
+                    "stringValue": "2025-11-25"
+                  }
+                }
+              ],
+              "droppedAttributesCount": 0,
+              "events": [],
+              "droppedEventsCount": 0,
+              "status": {
+                "code": 0
+              },
+              "links": [],
+              "droppedLinksCount": 0,
+              "flags": 769
+            },
+            {
+              "traceId": "052e5623347c2a941b294454e3e73599",
+              "spanId": "b6a081d0fae2942d",
+              "parentSpanId": "6f887e3c7b569c90",
+              "name": "tools/call petstore_find_pets",
+              "kind": 2,
+              "startTimeUnixNano": "1797260504456000000",
+              "endTimeUnixNano": "1797260504487849300",
+              "attributes": [
+                {
+                  "key": "mcp.method.name",
+                  "value": {
+                    "stringValue": "tools/call"
+                  }
+                },
+                {
+                  "key": "jsonrpc.request.id",
+                  "value": {
+                    "stringValue": "1"
+                  }
+                },
+                {
+                  "key": "mcp.protocol.version",
+                  "value": {
+                    "stringValue": "2025-11-25"
+                  }
+                },
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "petstore_find_pets"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "stringValue": "{\"limit\":50,\"response_format\":\"concise\",\"status\":\"available\",\"tag\":\"jane@example.com\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "[{\"type\":\"text\",\"text\":\"GET /pets answered 503 Service Unavailable. The API failed; retry later.\"}]"
+                  }
+                },
+                {
+                  "key": "error.type",
+                  "value": {
+                    "stringValue": "tool_error"
+                  }
+                }
+              ],
+              "droppedAttributesCount": 0,
+              "events": [],
+              "droppedEventsCount": 0,
+              "status": {
+                "code": 2
+              },
+              "links": [],
+              "droppedLinksCount": 0,
+              "flags": 769
             }
           ]
         }

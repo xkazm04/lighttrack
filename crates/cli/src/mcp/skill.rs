@@ -28,9 +28,11 @@ macro_rules! skill_file {
 /// `(path under the skill directory, contents)`.
 pub(crate) const FILES: &[(&str, &str)] = &[
     skill_file!("SKILL.md"),
+    skill_file!("references/connector.md"),
     skill_file!("references/design-rules.md"),
     skill_file!("references/evals.md"),
     skill_file!("references/inventory.md"),
+    skill_file!("references/typescript.md"),
 ];
 
 pub(super) fn install(dir: &str, force: bool) -> Result<()> {

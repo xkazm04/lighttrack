@@ -63,6 +63,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   calls, errors, p50/p95), the read-only MCP tools `list_tool_calls` and `get_tool_call_stats`, and
   `lt mcp calls | report` (`report --benchmark` puts each tool's eval pass rate beside them).
   Captured arguments and results take the project's persistence policy and PII scrub.
+- **`lt mcp new --lang ts`**: render a curated plan as a TypeScript MCP server (stdio,
+  `@modelcontextprotocol/server` 2.5.0, zod v4 schemas that round-trip to the plan's JSON Schema,
+  one file per tool, actionable `isError` results, the LightTrack connector with opt-in argument
+  capture, a vitest suite through an in-memory client, `npm run catalog`), pinned from
+  `VERSIONS.toml` and locked. New blocking CI lane `mcp templates (rendered servers)`
+  (`test-mcp-templates`). The tool-call OTLP fixtures are now recorded from the rendered server and
+  its client (`error_type: tool_error`, as the SDK writes it). The agent skill gains steps 3, 7 and 8
+  and the `typescript` and `connector` references.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
