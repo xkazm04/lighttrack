@@ -88,6 +88,10 @@
     {
       "path": "docs/design/M32-residue.md",
       "note": "written 2026-12-14 by the residue track (M32) as its build brief, before the code: the five features, the milestone order R0-R9 and the exact names the sibling tracks are diffed against. A design brief is a record of intent, so a catch-up pass reads it against docs/DECISIONS.md D-residue-* rather than rewriting it."
+    },
+    {
+      "path": "docs/OUTCOMES.md",
+      "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D-residue-3), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Its last section says the policy/derive half is not built; the milestone that builds it must replace that section."
     }
   ],
   "skipped": [

@@ -62,7 +62,7 @@ async fn every_guarded_row_refuses_a_missing_credential() {
             bad.push(note(e, status, code(&body)));
         }
     }
-    floor(n, 127, "guarded");
+    floor(n, 129, "guarded");
     assert!(
         bad.is_empty(),
         "rows answering something other than 401 with no credential:\n{}",
@@ -89,7 +89,7 @@ async fn a_read_row_names_the_scope_the_key_lacks() {
             bad.push(note(e, status, msg));
         }
     }
-    floor(n, 45, "Key(Read)");
+    floor(n, 46, "Key(Read)");
     assert!(
         bad.is_empty(),
         "read rows served to an ingest-only key:\n{}",
@@ -156,7 +156,7 @@ async fn every_declared_row_is_wired_with_its_declared_method() {
             bad.push(format!("{} {} -> {status}", e.method.as_str(), e.path));
         }
     }
-    floor(n, 130, "contract");
+    floor(n, 132, "contract");
     assert!(
         bad.is_empty(),
         "declared rows the router does not serve with that method:\n{}",
@@ -237,7 +237,7 @@ async fn every_ground_truth_row_refuses_an_operate_key() {
             }
         }
     }
-    floor(n, 15, "ground_truth");
+    floor(n, 16, "ground_truth");
     assert!(
         bad.is_empty(),
         "ground-truth rows an operate key was not refused on:\n{}",

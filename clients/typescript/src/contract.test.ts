@@ -29,6 +29,7 @@ import {
 import { parseLimitView } from "./limits.ts";
 import { AdmissionCache, shedTicket } from "./admission.ts";
 import { startedMs, unsettled } from "./journal.ts";
+import { OutcomeError, outcomeBody } from "./outcome.ts";
 import { PII_RULES, type PiiRule } from "./pii.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -247,6 +248,35 @@ test("contract: pre-spend admission verdicts", { skip: !supports("admit") }, () 
 });
 
 // ---- diagnostics ------------------------------------------------------------
+
+test("contract: outcome bodies", { skip: !supports("outcome") }, () => {
+  for (const c of fixture("outcomes").outcomes) {
+    const a = c.args;
+    const opts = {
+      eventId: a.event_id,
+      traceId: a.trace_id,
+      value: a.value,
+      actor: a.actor,
+      observedAt: a.observed_at,
+      id: a.id,
+      project: a.project ?? c.client?.project,
+    };
+    if (c.expect.error) {
+      assert.throws(
+        () => outcomeBody(a.signal, opts, () => "minted"),
+        (e: unknown) => e instanceof OutcomeError && e.key === c.expect.error,
+        `${c.name}: expected ${c.expect.error}`,
+      );
+      continue;
+    }
+    const body = outcomeBody(a.signal, opts, () => "minted");
+    if (c.expect.mints_id) {
+      assert.equal(body.id, "minted", `${c.name}: a client-minted id`);
+      delete body.id;
+    }
+    assert.deepEqual(body, c.expect.body, `${c.name}: ${c.why ?? ""}`);
+  }
+});
 
 test("contract: failure diagnostics", () => {
   for (const c of fixture("diagnostics").diagnostics) {

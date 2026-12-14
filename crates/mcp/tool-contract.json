@@ -512,6 +512,19 @@
       "project"
     ]
   },
+  "list_outcomes": {
+    "properties": {
+      "cursor": "string",
+      "limit": "integer",
+      "project": "string",
+      "signal": "string",
+      "since": "string",
+      "subject": "string",
+      "until": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
   "list_price_history": {
     "properties": {
       "model": "string",

@@ -21,6 +21,7 @@ mod admission;
 mod diagnostics;
 mod extract;
 mod limits;
+mod outcome;
 mod pii;
 
 pub use admission::{
@@ -31,6 +32,7 @@ pub use diagnostics::{diagnostic_kind, no_project_message, send_failure_message,
 pub use extract::{extract_anthropic, extract_gemini, extract_openai, Extracted};
 pub use lighttrack_core::shed_ticket;
 pub use limits::{parse_limit_view, BindingScope, LimitView};
+pub use outcome::{OutcomeError, OutcomeReport};
 pub use pii::{pii_kinds, PiiRule};
 
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -325,6 +327,29 @@ impl Client {
             "/v1/events",
             serde_json::to_value(&ev).unwrap_or(Value::Null),
         );
+    }
+
+    /// Report what happened to an answer after it was served (best-effort, non-blocking; see
+    /// `docs/OUTCOMES.md`): `client.outcome(OutcomeReport::event(id, "merged"))`.
+    ///
+    /// The signal is a fact in the application's own vocabulary, not a verdict - a policy on the
+    /// server decides what it counts as. Returns the outcome's id, or `None` when the report was
+    /// malformed (said on stderr, rate-limited, never a panic) and nothing was sent.
+    pub fn outcome(&self, report: OutcomeReport) -> Option<String> {
+        match report.body(self.project.as_deref()) {
+            Ok(body) => {
+                let id = body["id"].as_str().map(str::to_string);
+                self.send_raw("/v1/outcomes", body);
+                id
+            }
+            Err(e) => {
+                self.diag.warn(
+                    "outcome-invalid",
+                    &format!("outcome not sent ({}): {e}", e.key()),
+                );
+                None
+            }
+        }
     }
 
     /// Enqueue a pre-serialized body to an API path (best-effort, non-blocking).

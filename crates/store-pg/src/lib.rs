@@ -60,6 +60,8 @@ mod unscored;
 mod use_case_evidence;
 mod use_cases;
 mod util;
+// Track residue (M32): appended as one block.
+mod outcomes;
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -178,6 +180,9 @@ impl PgStore {
         // production traffic: a 501 on the registry would mean the declared-vs-observed report
         // exists only on the laptop backend.
         Surface::UseCases,
+        // Track residue (M32): the outcome ledger. Served here because this is the backend with
+        // real users behind the answers, which is the only place an outcome comes from.
+        Surface::Outcomes,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1098,5 +1103,24 @@ impl Store for PgStore {
     fn list_dataset_versions(&self, scope: Scope<'_>, name: &str) -> Result<Vec<Dataset>> {
         self.rt
             .block_on(dataset_lineage::versions(&self.pool, scope.project(), name))
+    }
+
+    // --- the outcome ledger (track residue, M32) ---
+    fn insert_outcome(&self, o: &lighttrack_core::Outcome) -> Result<()> {
+        self.rt.block_on(outcomes::insert(&self.pool, o))
+    }
+    fn list_outcomes(
+        &self,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::Outcome>> {
+        self.rt.block_on(outcomes::list(&self.pool, f))
+    }
+    fn count_outcomes_by_signal(
+        &self,
+        scope: Scope<'_>,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::OutcomeSignalCount>> {
+        self.rt
+            .block_on(outcomes::count_by_signal(&self.pool, scope.project(), f))
     }
 }

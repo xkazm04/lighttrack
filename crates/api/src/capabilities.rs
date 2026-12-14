@@ -198,6 +198,11 @@ fn consequence(s: Surface) -> &'static str {
              deployment cannot say whether the judge behind a green badge has ever been checked \
              against a human."
         }
+        Surface::Outcomes => {
+            "POST/GET /v1/outcomes are unavailable — this deployment cannot record what happened \
+             to a served answer, so a judge here can only be checked against labels somebody \
+             entered by hand."
+        }
         Surface::DatasetLineage => {
             "POST /v1/datasets/{id}/fork, POST /v1/datasets/{id}/items/import and the version walk \
              are unavailable — a frozen dataset is terminal here, `version` stays 1 forever, and \

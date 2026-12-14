@@ -167,6 +167,8 @@ mod trait_signature {
         Surface::Calibrations,
         // M24's lineage reads are project-bearing like the flat dataset CRUD they extend.
         Surface::DatasetLineage,
+        // Track residue (M32): an outcome is about one project's answer.
+        Surface::Outcomes,
     ];
 
     /// Methods on a tenant surface that legitimately take no scope, each for a stated reason.
@@ -220,6 +222,8 @@ mod trait_signature {
         ("insert_alert_dedup", "the alert carries its project"),
         ("create_alert_channel", "the channel carries its project"),
         ("insert_label", "the label carries its project"),
+        ("insert_outcome", "the outcome carries its project"),
+        ("list_outcomes", "OutcomeFilter::project"),
         ("insert_calibration", "the record carries its project"),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),

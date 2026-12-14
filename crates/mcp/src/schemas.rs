@@ -50,6 +50,8 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "list_prompts" => list_of(prompt_entry()),
         "get_prompt" => resolved_prompt(),
         "get_prompt_quality" => list_of(prompt_quality_row()),
+        // Track residue (M32): appended as one block.
+        "list_outcomes" => outcomes_resp(),
         _ => return None,
     };
     Some(s)
@@ -569,6 +571,29 @@ fn collective_row() -> Value {
         "mixed_rigor": {"type":"boolean"},
         "n_contributors": {"type":"integer"}, "n_runs": {"type":"integer"}, "n_cases": {"type":"integer"}
     }))
+}
+
+// Track residue (M32): appended as one block.
+/// The outcome ledger page. An outcome is a neutral fact (`signal` + `value`) about an event or a
+/// trace; no field here says whether it was good — a policy decides that, not the ledger.
+fn outcomes_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["outcomes"],
+        "properties": {
+            "next_cursor": {"type":["string","null"]},
+            "outcomes": { "type":"array", "items": obj(json!({
+                "id": {"type":"string"}, "project_id": {"type":"string"},
+                "subject": {"type":"string","description":"'event:<id>' or 'trace:<id>'"},
+                "signal": {"type":"string"},
+                "value": {"description":"any JSON the signal carries; absent when it carries none"},
+                "actor": {"type":["string","null"]},
+                "source": {"type":"string","description":"`sdk`, `cli` or `connector:<name>`"},
+                "observed_at": {"type":"string"}, "created_at": {"type":"string"}
+            })) }
+        }
+    })
 }
 
 #[cfg(test)]

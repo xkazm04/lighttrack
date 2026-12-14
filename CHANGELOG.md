@@ -54,6 +54,17 @@ One section per track so three parallel branches merge without interleaving. Dec
   `min(--max-cost, max_cost_usd)`. MCP tool `enqueue_benchmark` gains the argument.
 - `lt-mcp`: `LIGHTTRACK_MCP_ALLOW_WRITES=operate` lists and runs only the tools an operate key may
   call. `1|true|yes|on` behave as before.
+- **Outcome ledger** (track residue, D-residue-3, `docs/OUTCOMES.md`): `POST /v1/outcomes` records
+  what happened to an answer after it was served — `{ subject: "event:<id>" | "trace:<id>", signal,
+  value?, actor?, observed_at?, id? }` — with an **ingest** key; `GET /v1/outcomes` lists them
+  (`subject`, `signal`, `since`, `until`, `limit`, `cursor`). A client `id` makes the write
+  replay-safe (identical 200, changed 409). A key carrying `operate` is refused 403 `ground_truth`.
+  Subject kind `tool_call:` is reserved and answers 400.
+- `lt outcomes add` and `lt outcomes list`; MCP read tool `list_outcomes`.
+- SDKs: `outcome()` in the Python, TypeScript and Rust clients (fire-and-forget, returns the
+  outcome's id), pinned by the shared fixture `clients/contract/fixtures/outcomes.json`.
+- Store surface `outcomes` (table `outcomes`): SQLite and Postgres serve it; Firestore refuses it
+  and both routes answer 501 there. Existing databases gain the table on start; no data changes.
 
 **Changed**
 

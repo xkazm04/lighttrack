@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.693253100Z",
+            "default": "2026-12-14T13:46:35.963401200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "7981d299-4f01-4689-a90d-2c1a4a62c133",
+            "default": "a55786e7-09b1-469a-86a4-559a71354c35",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.693359600Z",
+            "default": "2026-12-14T13:46:35.963530500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "6147b4e4-ec0a-441b-ab30-e866a615d9b6",
+            "default": "8b1e7bbe-e1d9-4ab1-9b9d-6644a6f45b49",
             "type": "string"
           },
           "judge_model": {
@@ -305,7 +305,7 @@
             ]
           },
           "id": {
-            "default": "d3500e32-428a-43ed-93e8-1d399c40194d",
+            "default": "a6e855ed-2ac1-47a3-b916-e18d0fd68ef9",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +348,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T13:28:27.693411200Z",
+            "default": "2026-12-14T13:46:35.963580700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +452,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.693518600Z",
+            "default": "2026-12-14T13:46:35.963684800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +491,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "3b2dc4b5-e541-43ad-9374-fb0fd031d8ce",
+            "default": "d951fea4-598d-40bf-8c45-0227cdf7ae6d",
             "type": "string"
           },
           "judge": {
@@ -710,7 +710,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T13:28:27.693599200Z",
+            "default": "2026-12-14T13:46:35.963772200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -781,7 +781,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.693741400Z",
+            "default": "2026-12-14T13:46:35.963909500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -804,7 +804,7 @@
             "type": "string"
           },
           "id": {
-            "default": "c623d20e-f8d5-40d3-8573-dadbfd7dcc86",
+            "default": "5a79346c-9671-4514-9405-0ad21efdeb03",
             "type": "string"
           },
           "projects_excluded": {
@@ -878,7 +878,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.693814600Z",
+            "default": "2026-12-14T13:46:35.963979100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -887,7 +887,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "9a03384b-0b25-47e1-8130-54fed467a0a2",
+            "default": "dc1e501a-300a-4a0a-942f-640b24e82167",
             "type": "string"
           },
           "name": {
@@ -970,7 +970,7 @@
             ]
           },
           "id": {
-            "default": "62606217-ee25-4bea-916b-43a420e8699c",
+            "default": "cb332bb5-6cc1-40dc-bf4e-9f01dbccd5ed",
             "type": "string"
           },
           "input": {
@@ -1029,12 +1029,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.693918300Z",
+            "default": "2026-12-14T13:46:35.964091800Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "e9972b5d-9ea8-4c8b-8453-ab82008aa3ce",
+            "default": "ffc4ab87-52b4-481e-ab5f-564aaac698e8",
             "type": "string"
           },
           "key_hash": {
@@ -1096,7 +1096,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.693972500Z",
+            "default": "2026-12-14T13:46:35.964144200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1114,7 +1114,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "02795bfb-5aef-459a-8150-e2fe89033c34",
+            "default": "02c6295a-c7c5-4c8a-ae4a-1b0f891ed01f",
             "type": "string"
           },
           "max_attempts": {
@@ -1155,7 +1155,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:28:27.693974700Z",
+            "default": "2026-12-14T13:46:35.964146300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1390,7 +1390,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.694103800Z",
+            "default": "2026-12-14T13:46:35.964272800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1402,7 +1402,7 @@
             "type": "array"
           },
           "id": {
-            "default": "c93c6bae-3bf7-46dd-a714-cca433de41a1",
+            "default": "b74e6321-ec0f-4174-9c3f-7484b106cf36",
             "type": "string"
           },
           "labeler": {
@@ -1858,7 +1858,7 @@
             ]
           },
           "id": {
-            "default": "5304f632-5853-4d91-b060-66ad757eaaba",
+            "default": "02e5819f-803a-4c7f-b1e6-a0e457a09074",
             "type": "string"
           },
           "input": {
@@ -1932,7 +1932,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T13:28:27.694438400Z",
+            "default": "2026-12-14T13:46:35.964597400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2094,7 +2094,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T13:28:27.694678200Z",
+            "default": "2026-12-14T13:46:35.964821700Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2142,6 +2142,67 @@
           "output_per_mtok"
         ],
         "title": "ModelPriceRow",
+        "type": "object"
+      },
+      "Outcome": {
+        "$defs": {
+          "OutcomeSubject": {
+            "description": "'event:<id>' or 'trace:<id>'",
+            "pattern": "^(event|trace):\\S+$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One recorded fact about what happened to a served answer.",
+        "properties": {
+          "actor": {
+            "description": "Who did it, when the application knows. Provenance only; never used to decide anything.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "default": "2026-12-14T13:46:35.964870Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "default": "fb92b528-4fe4-4a18-ab97-6083226df1d2",
+            "type": "string"
+          },
+          "observed_at": {
+            "default": "2026-12-14T13:46:35.964867800Z",
+            "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "project_id": {
+            "default": "",
+            "description": "Defaulted so a keyed poster can omit it (the API derives it from the API key).",
+            "type": "string"
+          },
+          "signal": {
+            "description": "What happened, in the application's own vocabulary: `labels_applied`, `sent_edited`,\n`merged`, `reverted`, `thumb`. Free on purpose — the policy names the signals it reads.",
+            "type": "string"
+          },
+          "source": {
+            "default": "sdk",
+            "description": "Which door it came through: `sdk`, `cli` or `connector:<name>`.",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/$defs/OutcomeSubject"
+          },
+          "value": {
+            "description": "The detail of the signal. For a signal a policy treats as a *reference* this is the correct\nanswer as the world recorded it (the labels a maintainer applied, the text that was sent)."
+          }
+        },
+        "required": [
+          "subject",
+          "signal"
+        ],
+        "title": "Outcome",
         "type": "object"
       },
       "Project": {
@@ -2262,7 +2323,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T13:28:27.694795700Z",
+                "default": "2026-12-14T13:46:35.964978300Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2310,12 +2371,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.694803500Z",
+            "default": "2026-12-14T13:46:35.964985700Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "91b5e8ee-63fa-409f-b943-2871dd4bab41",
+            "default": "7ea46410-2b3f-40fb-ba49-d476a445e830",
             "type": "string"
           },
           "label_history": {
@@ -2344,7 +2405,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:28:27.694805900Z",
+            "default": "2026-12-14T13:46:35.964987800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2367,12 +2428,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.694877900Z",
+            "default": "2026-12-14T13:46:35.965066400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "6c9cf6fb-b069-4ba4-aa60-7b6fea2f7690",
+            "default": "3a096861-5ead-4927-b6d1-87ca7226c9db",
             "type": "string"
           },
           "note": {
@@ -2465,7 +2526,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.694959700Z",
+            "default": "2026-12-14T13:46:35.965148300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2490,7 +2551,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "95ffc955-5b95-4c36-a9f4-7b992d47720f",
+            "default": "167e7df1-aa71-40cd-a7b1-b39c1b39d9f4",
             "type": "string"
           },
           "idempotency_key": {
@@ -2523,7 +2584,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T13:28:27.694954600Z",
+            "default": "2026-12-14T13:46:35.965142900Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2567,7 +2628,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:28:27.694962300Z",
+            "default": "2026-12-14T13:46:35.965150800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2664,7 +2725,7 @@
             ]
           },
           "id": {
-            "default": "3fd6644c-24d8-44b0-aea7-4bba15d0519d",
+            "default": "a5fbd26a-58cf-401d-96bf-845fddadb7a7",
             "type": "string"
           },
           "kind": {
@@ -2703,7 +2764,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T13:28:27.695056200Z",
+            "default": "2026-12-14T13:46:35.965240Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2899,7 +2960,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.695178400Z",
+            "default": "2026-12-14T13:46:35.965359600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2910,7 +2971,7 @@
             "type": "array"
           },
           "id": {
-            "default": "1aeee738-90a3-49bc-8b09-5237660137c5",
+            "default": "d7f37cf6-b5a4-479b-b282-2ade13708928",
             "type": "string"
           },
           "name": {
@@ -2952,7 +3013,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:28:27.695290200Z",
+            "default": "2026-12-14T13:46:35.965462100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2961,7 +3022,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "285488b6-18f3-4322-ac3d-bbfeefe34e7f",
+            "default": "3f7cc378-6736-48f2-a2de-1e0f7d9e7f01",
             "type": "string"
           },
           "interval_secs": {
@@ -3449,7 +3510,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.695485400Z",
+            "default": "2026-12-14T13:46:35.965653700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3471,7 +3532,7 @@
             ]
           },
           "id": {
-            "default": "f642c91c-368e-48dd-ad70-f0845502ec33",
+            "default": "899546f6-50ec-494e-b9b9-3a840dcaa78a",
             "type": "string"
           },
           "kind": {
@@ -3620,7 +3681,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:28:27.695721500Z",
+            "default": "2026-12-14T13:46:35.965887900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3639,7 +3700,7 @@
             "type": "array"
           },
           "id": {
-            "default": "c38b7aca-7821-47ce-9408-4c12e0c36ca3",
+            "default": "bcb254a0-f5e8-4171-922e-842041d7c118",
             "type": "string"
           },
           "key": {
@@ -3670,7 +3731,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T13:28:27.695723700Z",
+            "default": "2026-12-14T13:46:35.965890100Z",
             "format": "date-time",
             "type": "string"
           }
@@ -7715,6 +7776,146 @@
           }
         },
         "summary": "Per-day revenue/cost/margin series for the top keys of a dimension."
+      }
+    },
+    "/v1/outcomes": {
+      "get": {
+        "description": "The outcome ledger, newest observed first.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
+        "operationId": "list_outcomes",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'event:<id>' or 'trace:<id>'",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "description": "'event:<id>' or 'trace:<id>'",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only outcomes carrying exactly this signal",
+            "in": "query",
+            "name": "signal",
+            "required": false,
+            "schema": {
+              "description": "only outcomes carrying exactly this signal",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 `observed_at` lower bound (inclusive)",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 `observed_at` lower bound (inclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 `observed_at` upper bound (exclusive)",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 `observed_at` upper bound (exclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "opaque keyset cursor from a previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "opaque keyset cursor from a previous page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ outcomes: [Outcome], next_cursor } — the cursor rides in the body here, not a header.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "The outcome ledger, newest observed first."
+      },
+      "post": {
+        "description": "Report one outcome — what happened to an answer after it was served. The signal is a neutral fact; a policy, not the reporter, decides what it means.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by `id`, when the client sends one: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "post_outcome",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Outcome"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "409": {
+            "description": "A different body under a key that is already stored (see the replay rule)."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Report one outcome — what happened to an answer after it was served. The signal is a neutral fact; a policy, not the reporter, decides what it means.",
+        "x-ground-truth": true
       }
     },
     "/v1/prices": {

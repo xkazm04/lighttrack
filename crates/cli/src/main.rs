@@ -31,6 +31,7 @@
 //!   lt margin --by product   |   lt margin trend --days 7   |   lt margin customer <id>
 //!   lt prices unpriced --project <id>   |   lt prices history openai gpt-5.5
 //!   lt events --project <id> --limit 20
+//!   lt outcomes add --subject event:<id> --signal merged   |   lt outcomes list --signal merged
 //!
 //! Layout: `cli` (args, one module per domain), `http` (API client + output), `query` (query-string
 //! building), then one module per domain — `platform` (the deployment's own doors), `projects`
@@ -66,6 +67,8 @@ mod schedules;
 mod ui;
 mod usage;
 mod use_cases;
+// Track residue (M32): appended as one block.
+mod outcomes;
 
 use anyhow::Result;
 use clap::Parser;
@@ -135,5 +138,7 @@ fn main() -> Result<()> {
         } => usage::reprice(&cli, currency, project, rate, *apply),
         Cmd::Collective { action } => collective::run(&cli, action),
         Cmd::Relay { action } => relay::run(&cli, action),
+        // Track residue (M32): appended as one block.
+        Cmd::Outcomes { action } => outcomes::run(&cli, action),
     }
 }

@@ -846,3 +846,22 @@ ceiling and never raise it. A run that reaches it is recorded `partial`, as a bu
 A `manage` key does **not** gain the route: configuring a project and spending its budget are
 different capabilities, and before this change neither could do it. *Not done, and said so:* a
 per-key limit on the number of runs. Until it exists, revoking the key is the control.
+
+## D-residue-3 — Outcomes are posted with an **ingest** key; a `manage` policy decides what they mean (2026-12-14)
+*Default, owner to confirm (contract §2, O4). The host numbers this entry at the merge.*
+The label door refuses ingest keys on purpose: a key embedded in a shipped app that could quietly
+move ground truth would let the thing being measured edit the measurement. Outcomes are the
+ground truth that only the application sees — the label a maintainer applied, the reply as sent, the
+merge — so a door the application's own key cannot open collects nothing. *Decision:* `POST
+/v1/outcomes` is `Key(Ingest)`, and the ledger is built so that is safe to say: an outcome row holds
+a **fact** (`signal`, `value`, `actor`, `source`, `observed_at`) and no verdict — there is no `pass`
+column to forge. What a signal counts as is a separate, `manage`-scoped artifact (the outcome
+policy), so the principal that may report "the user edited the reply" is not the principal that may
+decide "and that is a fail". The row is still `ground_truth` on the contract: a key carrying
+`operate` is refused 403 `ground_truth`, because the agent under evaluation is exactly the party
+that must not report its own results. `tool_call:` is reserved as a subject kind and refused by
+name (contract §1.9). *Accepted, and said so:* an application can post facts that did not happen.
+An outcome is as trustworthy as the app that reports it; `source` and `actor` record who that was,
+and a number derived from outcomes names its label source so it is never read as a human-labelled
+one. *The alternative* — require `manage` — keeps forged facts out and also keeps every client app
+out, which leaves the ledger empty for the users it was built for.

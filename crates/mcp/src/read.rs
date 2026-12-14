@@ -101,6 +101,16 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         }),
         "get_collective_leaderboard" => c.get(&collective_path(args)),
         "get_collective_digest" => c.get(&collective_digest_path(args)),
+        // Track residue (M32): appended as one block.
+        "list_outcomes" => {
+            let mut p = list_path("/v1/outcomes", args);
+            push_str_params(
+                &mut p,
+                args,
+                &["subject", "signal", "since", "until", "cursor"],
+            );
+            c.get(&p)
+        }
         _ => return None,
     };
     Some(r)

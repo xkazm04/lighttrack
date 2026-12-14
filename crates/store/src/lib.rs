@@ -39,6 +39,8 @@ use lighttrack_core::{
     RollupQuery, RollupRow, Rubric, Schedule, Score, ThresholdBasis, TokensByDimension, Trace,
     TraceSummary, UnpricedRow, UseCase,
 };
+// Track residue (M32): appended as one block.
+use lighttrack_core::{Outcome, OutcomeFilter, OutcomeSignalCount};
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
@@ -2293,6 +2295,33 @@ pub trait Store: Send + Sync {
     /// reads to find which corpus a past run was actually scored against.
     fn list_dataset_versions(&self, _scope: Scope<'_>, _name: &str) -> Result<Vec<Dataset>> {
         Err(StoreError::Unsupported("dataset lineage"))
+    }
+
+    // --- the outcome ledger (track residue, M32) ---
+    //
+    // Every method refuses by default, for the reason the label ledger's do: an empty
+    // `list_outcomes` would read as "nothing ever happened to these answers", and a policy derived
+    // over that settles every event as having no outcome — a coverage of zero that looks measured.
+
+    /// Record one observation. `id` is the caller's; a duplicate is a [`StoreError::Conflict`],
+    /// which is what makes a re-delivered webhook a replay rather than a second vote.
+    fn insert_outcome(&self, _o: &Outcome) -> Result<()> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Outcomes newest-first by `observed_at`, narrowed by [`OutcomeFilter`] and keyset-paged on
+    /// `(observed_at, id)`.
+    fn list_outcomes(&self, _f: &OutcomeFilter) -> Result<Vec<Outcome>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// How many outcomes carry each signal, largest first — the coverage read. `scope` confines
+    /// it; the filter narrows by subject, signal and the observed window (its `project`, `limit`
+    /// and `cursor` are not consulted: this is a total, not a page).
+    fn count_outcomes_by_signal(
+        &self,
+        _scope: Scope<'_>,
+        _f: &OutcomeFilter,
+    ) -> Result<Vec<OutcomeSignalCount>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
     }
 }
 

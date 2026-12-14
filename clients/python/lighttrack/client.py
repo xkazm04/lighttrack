@@ -35,6 +35,7 @@ from .journal import RECOVERED_TAG, SpanJournal, unsettled_error
 from .limits import parse_limit_view
 from .normalize import (META_ERROR_STATUS, META_ERROR_TYPE, META_PROVIDER, META_USAGE_UNREPORTED,
                         error_facts, norm_provider, original_provider, usage_block)
+from .outcome import OutcomeError, outcome_body
 from .pii import PII_RULES
 
 _DEFAULT_URL = "http://127.0.0.1:8787"
@@ -402,6 +403,32 @@ class LightTrack:
                 score["project_id"] = pid
             self._emit(score, "/v1/scores")
         return result
+
+    def outcome(self, signal: str, *, event_id: Optional[str] = None,
+                trace_id: Optional[str] = None, value: Any = None, actor: Optional[str] = None,
+                observed_at: Any = None, id: Optional[str] = None,
+                project: Optional[str] = None) -> Optional[str]:
+        """Report what happened to an answer after it was served (fire-and-forget; docs/OUTCOMES.md).
+
+        `signal` is a fact in your own vocabulary (`merged`, `sent_edited`, `thumb`), about the
+        event (`event_id=` - the id you passed to `track(event_id=...)`) or the whole trace
+        (`trace_id=`). `value` is any JSON detail. It is not a verdict: a policy on the server
+        decides what a signal counts as.
+
+        Returns the outcome's id (pass your own `id` to make a re-sent batch a replay), or `None`
+        when nothing was sent - the client is disabled, or the call was malformed, which is
+        reported on stderr rather than raised. Never blocks or raises."""
+        if not self.enabled:
+            return None
+        try:
+            body = outcome_body(signal, event_id=event_id, trace_id=trace_id, value=value,
+                                actor=actor, observed_at=observed_at, id=id,
+                                project=project or self.project)
+        except OutcomeError as e:
+            self.diag.warn("outcome-invalid", f"outcome not sent ({e.key}): {e}")
+            return None
+        self._emit(body, "/v1/outcomes")
+        return body["id"]
 
     # ---- relay (cloud→device tasks; docs/RELAY.md) ----
     def relay_task(self, action_type: str, payload: Any = None, *,

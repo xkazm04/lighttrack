@@ -12,7 +12,8 @@
     "relay": "supported",
     "admit": "supported",
     "batch": "not_supported",
-    "normalization": "supported"
+    "normalization": "supported",
+    "outcome": "supported"
   },
   "notes": {
     "admit": "Pre-spend admission: `enforce: \"block\" | \"warn\" | \"off\"` (default off) on the client, gated inside wrapOpenAI/wrapAnthropic/wrapGemini; `lt.admit()` for the raw verdict. The client mints the event id and the wrappers draw the shed ticket with that same id, so local shedding matches the server's exact set; hard caps and the advertised 429 wait are exact. A verdict carries `checked`: ok with checked=false is fail-open (no current evidence), not checked-and-clean. Name a call's use-case with `wrapOpenAI(client, lt, { name })`, `withUseCase(...)` or `lt_name` per call.",

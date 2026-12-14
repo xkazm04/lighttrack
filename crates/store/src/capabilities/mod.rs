@@ -160,6 +160,14 @@ pub enum Surface {
     /// The declared inventory of a project's LLM call sites, and the observed-name read that makes
     /// the declared-vs-actual difference reportable.
     UseCases,
+    /// The outcome ledger (track residue, M32): what somebody did with a served answer, and the
+    /// versioned policies that turn those observations into labels.
+    ///
+    /// Its own surface rather than part of [`Surface::Labels`], because a backend can store human
+    /// verdicts and have nowhere to put the raw observations they are derived from. The answer
+    /// that must never be accidental is the empty one: a coverage of "no outcomes" on a backend
+    /// that simply dropped them reads as "nobody ever did anything with these answers".
+    Outcomes,
 }
 
 impl Surface {
@@ -195,6 +203,8 @@ impl Surface {
         Surface::Calibrations,
         Surface::DatasetLineage,
         Surface::UseCases,
+        // Track residue (M32): appended as one block.
+        Surface::Outcomes,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -230,6 +240,7 @@ impl Surface {
             Surface::Labels => "labels",
             Surface::Calibrations => "calibrations",
             Surface::DatasetLineage => "dataset_lineage",
+            Surface::Outcomes => "outcomes",
         }
     }
 
@@ -536,6 +547,15 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "observed_use_case_names",
             "list_benchmarks_for_use_case",
             "use_case_evidence",
+        ],
+    ),
+    // Track residue (M32): appended as one block.
+    (
+        Surface::Outcomes,
+        &[
+            "insert_outcome",
+            "list_outcomes",
+            "count_outcomes_by_signal",
         ],
     ),
 ];

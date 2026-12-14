@@ -34,6 +34,10 @@ pub(crate) use usage::{
 pub(crate) use use_cases::UseCasesCmd;
 pub(crate) use work::{JobsCmd, SchedulesCmd};
 
+// Track residue (M32): appended as one block.
+mod outcomes;
+pub(crate) use outcomes::OutcomesCmd;
+
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
@@ -261,6 +265,12 @@ pub(crate) enum Cmd {
     Relay {
         #[command(subcommand)]
         action: RelayCmd,
+    },
+    // Track residue (M32): appended as one block.
+    /// Outcomes (M32) — what happened to an answer after it was served.
+    Outcomes {
+        #[command(subcommand)]
+        action: OutcomesCmd,
     },
 }
 

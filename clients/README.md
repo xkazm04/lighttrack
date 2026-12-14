@@ -29,6 +29,7 @@ inferred from the silence of a README. CI regenerates it and fails if it has gon
 | Relay tasks (cloud -> device) | yes | yes | no |
 | Pre-spend admission on limits | yes | yes | yes |
 | Client-side batching | no | no | no |
+| Report what happened next (`outcome`) | yes | yes | yes |
 
 Where a cell is not `yes`, the SDK says why:
 
@@ -42,7 +43,7 @@ Where a cell is not `yes`, the SDK says why:
 <!-- END GENERATED: sdk-capability-matrix -->
 
 They *do* share one contract. Provider extraction, `guard` verdicts, the journal format, the limit
-signals on an ingest response, and the failure diagnostics are pinned by shared fixtures in
+signals on an ingest response, the `outcome` body, and the failure diagnostics are pinned by shared fixtures in
 [`clients/contract/`](contract/) and asserted by all three suites, so a behaviour that exists in two
 languages cannot quietly mean something different in the third. `guard`'s PII rules are exported from
 the server's own scrubber (`crates/anon`), so a client-side check can no longer contradict what the
@@ -164,6 +165,34 @@ Three properties worth knowing:
 The refusal is typed (`LightTrackBudgetExceeded` / `BudgetExceeded`) so your app can tell "the budget
 said no" — degrade to a smaller model, a cached answer, a queue — from a provider outage, which is a
 retry. Scoped caps stay scoped: a cap on the `summarize` use-case stops `summarize` and nothing else.
+
+## Reporting what happened next (`outcome`)
+
+A judge scores an answer when it is produced; what the world did with it arrives later — the label
+a maintainer applied instead, the reply as it was actually sent, a merge, a thumbs-down. `outcome`
+reports that fact against the event (the id you tracked it with) or the whole trace, with the same
+client and the same key, fire-and-forget:
+
+```python
+lt.track("openai", "gpt-4o", event_id=eid, input_tokens=812, output_tokens=96)
+lt.outcome("labels_applied", event_id=eid, value=["bug", "p1"], actor="maintainer-7")
+```
+
+```ts
+lt.outcome("sent_edited", { traceId, value: finalText });
+```
+
+```rust
+client.outcome(OutcomeReport::event(&event_id, "merged"));
+```
+
+The signal is a name in your own vocabulary and it is **not a verdict**: a policy on the server
+decides what a signal counts as, which is why an ingest key may send one. Each call returns the
+outcome's id; the client always sends one (yours, or a minted one), so a retried POST is a replay
+and never a second row. A malformed call — no subject, both subjects, a signal that is not one
+token — is reported through the diagnostics below and sends nothing; it never throws. The wire body
+and those three error keys are pinned by `contract/fixtures/outcomes.json`. Full reference:
+[`docs/OUTCOMES.md`](../docs/OUTCOMES.md).
 
 ## Why don't I see my events? (SDK diagnostics)
 

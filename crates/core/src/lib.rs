@@ -67,6 +67,10 @@ pub mod use_case_evidence;
 #[cfg(test)]
 mod vocab_check;
 
+// Track residue (M32): appended as one block.
+pub mod outcome;
+mod outcome_subject;
+
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
 
@@ -183,6 +187,12 @@ pub use usage_split::SubcountOverflow;
 pub use use_case::{UseCase, UseCaseKind, UseCaseStatus};
 pub use use_case_evidence::{
     age_days, assess_models, is_stale, ModelAgreement, DEFAULT_EVIDENCE_MAX_AGE_DAYS,
+};
+
+// Track residue (M32): appended as one block.
+pub use outcome::{
+    Outcome, OutcomeFilter, OutcomeSignalCount, OutcomeSubject, MAX_OUTCOME_TEXT,
+    MAX_OUTCOME_VALUE_BYTES, RESERVED_SUBJECT_KIND,
 };
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).

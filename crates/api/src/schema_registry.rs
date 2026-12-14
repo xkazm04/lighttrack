@@ -43,6 +43,7 @@ pub(crate) fn schema_for_name(name: &str) -> Option<Value> {
         "LlmEvent" => core::LlmEvent,
         "MarginPolicy" => core::MarginPolicy,
         "ModelPriceRow" => core::ModelPriceRow,
+        "Outcome" => core::Outcome,
         "Project" => core::Project,
         "Prompt" => core::Prompt,
         "PromptVersion" => core::PromptVersion,

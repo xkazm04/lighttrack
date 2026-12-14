@@ -35,6 +35,7 @@ const CAPABILITIES = [
   ["relay", "Relay tasks (cloud -> device)"],
   ["admit", "Pre-spend admission on limits"],
   ["batch", "Client-side batching"],
+  ["outcome", "Report what happened next (`outcome`)"],
 ];
 
 const MARK = {

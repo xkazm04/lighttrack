@@ -250,6 +250,16 @@ under materially different criteria must not merge into one leaderboard bucket.
 | `baseline_score` | float? | | `cost_usd` | float |
 | `created_at` | timestamp | | `status` | string |
 
+## `outcomes` — what happened to an answer afterwards
+One row per reported fact (`docs/OUTCOMES.md`): `subject_kind` + `subject_id` name the event or the
+trace it is about (`event` | `trace`; `tool_call` is reserved and never stored), `signal` is the
+application's own name for what happened, `value` is any JSON detail. `source` is the door it came
+through (`sdk`, `cli`, `connector:<name>`) and `actor` is provenance only. `observed_at` is when it
+happened as the application saw it and is what the ledger is ordered and windowed by; `created_at`
+is arrival. The row carries no verdict — nothing here says pass or fail. `id` may be chosen by the
+client, which is what makes a re-sent outcome a replay rather than a second row. Not a foreign key
+to `events`: an outcome may arrive before the event it names.
+
 ## Judge structured output (`--json-schema`)
 `claude -p` returns this in `structured_output` (see `core::score::judge_verdict_schema`):
 ```json
@@ -293,7 +303,8 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `calibrations` | 17 | 3 | 1 | `id` |
 | `use_cases` | 12 | 0 | 1 | `id` |
 | `benchmark_matrices` | 8 | 0 | 1 | `id` |
+| `outcomes` | 10 | 0 | 2 | `id` |
 
-Totals: **27 tables**, **329 columns**, of which **49** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-9366dd4c936d2f24` — the same value `GET /v1/capabilities` reports.
+Totals: **28 tables**, **339 columns**, of which **49** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-2f821e756c0c113c` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

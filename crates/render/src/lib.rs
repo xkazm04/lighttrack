@@ -39,6 +39,8 @@ mod schedules;
 mod scores;
 mod traces;
 mod unpriced;
+// Track residue (M32): appended as one block.
+mod outcomes;
 
 /// One renderer: the logical kind it answers to, and the function that renders it.
 type Renderer = (&'static str, fn(&Value) -> Option<String>);
@@ -91,6 +93,8 @@ const RENDERERS: &[Renderer] = &[
     ("get_collective_leaderboard", collective::leaderboard),
     ("get_collective_digest", collective::digest),
     ("get_collective_contributions", collective::contributions),
+    // Track residue (M32): appended as one block.
+    ("list_outcomes", outcomes::list),
 ];
 
 #[cfg(test)]

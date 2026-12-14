@@ -27,6 +27,8 @@ import {
 } from "./normalize.ts";
 import { warnIfBrowserKey } from "./browser_key.ts";
 import { PII_RULES } from "./pii.ts";
+import { OutcomeError, outcomeBody } from "./outcome.ts";
+import type { OutcomeOptions } from "./outcome.ts";
 
 export type ProviderName = "openai" | "anthropic" | "google" | (string & {});
 
@@ -573,6 +575,31 @@ export class LightTrack {
     return result;
   }
 
+  /**
+   * Report what happened to an answer after it was served (fire-and-forget; docs/OUTCOMES.md).
+   *
+   * `signal` is a fact in your own vocabulary (`merged`, `sent_edited`, `thumb`), about the event
+   * (`eventId` - the id you passed to `track(..., { eventId })`) or the whole trace (`traceId`).
+   * It is not a verdict: a policy on the server decides what a signal counts as.
+   *
+   * Returns the outcome's id (pass your own `id` to make a re-sent batch a replay), or `undefined`
+   * when nothing was sent - the client is disabled, or the call was malformed, which is reported
+   * through the diagnostics rather than thrown. Never blocks or throws.
+   */
+  outcome(signal: string, opts: OutcomeOptions = {}): string | undefined {
+    if (!this.enabled) return undefined;
+    let body: Record<string, unknown>;
+    try {
+      body = outcomeBody(signal, { ...opts, project: opts.project ?? this.project }, newEventId);
+    } catch (e) {
+      if (!(e instanceof OutcomeError)) throw e;
+      this.diag.warn("outcome-invalid", `outcome not sent (${e.key}): ${e.message}`);
+      return undefined;
+    }
+    this.post("/v1/outcomes", body);
+    return body.id as string;
+  }
+
   /** Time a call and track on `end()`: `const s = lt.span("openai","gpt-4o"); ...; s.endOpenAI(resp)`. */
   span(provider: ProviderName, model?: string, opts: TrackOptions = {}): Span {
     return new Span(this, provider, model, opts);
@@ -921,6 +948,10 @@ export { BROWSER_KEY_MESSAGE, isBrowserContext, warnIfBrowserKey } from "./brows
 
 // Rate-limited failure reporting (see diagnostics.ts) — exported so a host app can inspect or reuse it.
 export { Diagnostics, diagnosticKind, noProjectMessage, sendFailureMessage } from "./diagnostics.ts";
+
+// The outcome wire body (see outcome.ts).
+export { OutcomeError, outcomeBody } from "./outcome.ts";
+export type { OutcomeErrorKey, OutcomeOptions } from "./outcome.ts";
 
 // The server's PII rule set, generated from crates/anon (see pii.ts).
 export { PII_RULES } from "./pii.ts";

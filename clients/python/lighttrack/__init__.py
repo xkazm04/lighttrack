@@ -27,6 +27,7 @@ from .admission import (Admit, AdmissionCache, BudgetExceeded, DEFAULT_ADMISSION
 from .client import BLOCKED_TAG, GuardResult, LightTrack, RelayError, Span, guard, pii_kinds
 from .journal import unsettled
 from .limits import BindingScope, LimitView, parse_limit_view
+from .outcome import OutcomeError, outcome_body
 from .pii import PII_RULES
 from .instrument import (
     current_span_id,
@@ -66,5 +67,7 @@ __all__ = [
     "use_case",
     "current_trace_id",
     "current_span_id",
+    "OutcomeError",
+    "outcome_body",
 ]
 __version__ = "0.1.0"

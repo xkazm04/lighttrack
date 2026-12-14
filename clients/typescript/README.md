@@ -84,6 +84,19 @@ await lt.flush();                                   // await in-flight sends bef
 `lt.span(provider, model)` returns a span; call `span.setOpenAI(resp); span.end()` to record latency
 automatically. See `example.ts` and the repo's `clients/README.md`.
 
+### Report what happened next
+
+```ts
+lt.track("openai", "gpt-4o", { eventId, inputTokens: 812, outputTokens: 96 });
+lt.outcome("labels_applied", { eventId, value: ["bug", "p1"] });   // or { traceId }
+```
+
+`outcome(signal, opts)` reports a fact about an answer already served — a merge, an edit, a
+thumbs-down — against the event or the trace. It is not a verdict (a server-side policy decides what
+a signal counts as), it returns the outcome's id, and like `track` it never blocks or throws: a
+malformed call is reported through the diagnostics and sends nothing. See `docs/OUTCOMES.md` in the
+repo.
+
 ### Calls that die mid-flight
 
 An event carries usage and an outcome, so it is sent when the call *finishes*. That alone would mean

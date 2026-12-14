@@ -199,7 +199,7 @@ mod tests {
             resolved += 1;
         }
         assert!(
-            resolved >= 130,
+            resolved >= 132,
             "only {resolved} rows resolved to a surface — the mapping is empty or the table shrank"
         );
     }
@@ -221,7 +221,7 @@ mod tests {
                 e.id, e.surface
             );
         }
-        assert!(n >= 4, "only {n} ground-truth-surface writes found");
+        assert!(n >= 5, "only {n} ground-truth-surface writes found");
     }
 
     /// The number the operator loop exists for: zero ground-truth rows an operate key can reach.

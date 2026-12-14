@@ -642,3 +642,26 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.benchmark_matrices` (
   summary STRING NOT NULL,
   created_at STRING NOT NULL
 );
+
+-- One observation about what happened to a served answer (M32). An observation, not a verdict:
+-- nothing here is a pass or a fail until an outcome policy says which signals mean which. The
+-- subject is two columns for the reason `labels` splits its own, and may be a trace id because
+-- that is the only id a gateway caller is handed.
+CREATE TABLE IF NOT EXISTS `${DATASET}.outcomes` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  -- event | trace
+  subject_kind STRING NOT NULL,
+  subject_id STRING NOT NULL,
+  -- free vocabulary: labels_applied, sent_edited, merged, reverted, thumb, ...; an outcome
+  -- policy names the signals it reads
+  signal STRING NOT NULL,
+  -- the reference when there is one; read whole, never filtered
+  value STRING,
+  actor STRING,
+  -- sdk | cli | connector:<name>
+  source STRING NOT NULL,
+  -- when it happened, as the application saw it; a policy settles on this
+  observed_at STRING NOT NULL,
+  created_at STRING NOT NULL
+);

@@ -47,6 +47,8 @@ mod unscored;
 mod usage_cache;
 mod use_case_evidence;
 mod use_cases;
+// Track residue (M32): appended as one block.
+mod outcomes;
 
 #[cfg(test)]
 mod bench;
@@ -1267,6 +1269,26 @@ impl Store for SqliteStore {
     }
     fn list_dataset_versions(&self, scope: Scope<'_>, name: &str) -> Result<Vec<Dataset>> {
         self.read(|c| dataset_fork::versions(c, scope.project(), name))
+    }
+
+    // --- the outcome ledger (track residue, M32) ---
+    fn insert_outcome(&self, o: &lighttrack_core::Outcome) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| outcomes::insert(c, o))
+    }
+    fn list_outcomes(
+        &self,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::Outcome>> {
+        self.read_op(DbOp::ScoresRead, |c| outcomes::list(c, f))
+    }
+    fn count_outcomes_by_signal(
+        &self,
+        scope: Scope<'_>,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::OutcomeSignalCount>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            outcomes::count_by_signal(c, scope.project(), f)
+        })
     }
 }
 

@@ -599,6 +599,33 @@ CREATE TABLE IF NOT EXISTS benchmark_matrices (
 );
 CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);
 
+-- One observation about what happened to a served answer (M32). An observation, not a verdict:
+-- nothing here is a pass or a fail until an outcome policy says which signals mean which. The
+-- subject is two columns for the reason `labels` splits its own, and may be a trace id because
+-- that is the only id a gateway caller is handed.
+CREATE TABLE IF NOT EXISTS outcomes (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  -- event | trace
+  subject_kind TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  -- free vocabulary: labels_applied, sent_edited, merged, reverted, thumb, ...; an outcome
+  -- policy names the signals it reads
+  signal TEXT NOT NULL,
+  -- the reference when there is one; read whole, never filtered
+  value TEXT,
+  actor TEXT,
+  -- sdk | cli | connector:<name>
+  source TEXT NOT NULL,
+  -- when it happened, as the application saw it; a policy settles on this
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+-- Deriving labels reads every outcome on one event or trace.
+CREATE INDEX IF NOT EXISTS idx_outcomes_subject ON outcomes(subject_kind, subject_id);
+-- The ledger listing and the coverage counts: one project, newest first.
+CREATE INDEX IF NOT EXISTS idx_outcomes_project ON outcomes(project_id, observed_at);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT

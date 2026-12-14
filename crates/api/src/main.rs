@@ -344,8 +344,11 @@ mod tests_use_case_evidence;
 mod tests_verdict_identity;
 
 // Track residue (M32): appended as one block, per docs/design/README.md.
+mod outcomes;
 #[cfg(test)]
 mod tests_operate;
+#[cfg(test)]
+mod tests_outcomes;
 
 use std::sync::{Arc, RwLock};
 
@@ -936,6 +939,11 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/alert-channels/{id}/rotate-secret",
             post(alerts::rotation::rotate_secret),
+        )
+        // Track residue (M32): appended as one block.
+        .route(
+            "/v1/outcomes",
+            post(outcomes::create_outcome).get(outcomes::list_outcomes),
         )
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule
