@@ -40,6 +40,8 @@ mod tests_outcome;
 mod tests_select;
 #[cfg(test)]
 mod tests_side_by_side;
+#[cfg(test)]
+mod tests_world;
 mod window;
 
 use anyhow::{bail, Context, Result};
