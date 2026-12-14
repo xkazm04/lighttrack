@@ -521,8 +521,39 @@ On the recorded issue-triage run with every cell labelled, the overall verdict r
 the rubric's 0.8, 0.677 at 0.85, 0.697 at 0.9 and 0.611 at 0.95 over all 144 pairs. That curve is
 what a search over thresholds sees, and the reason the answer is checked on the half it did not.
 
+### Another judge as the candidate
+
+A pass line can only re-read the scores a judge already gave. `lt-runner judge-forge --split <id>
+--judge <provider/model[@effort]>` asks the other question: would a different judge agree with
+these labels? Its output has this shape (the candidate's numbers here are illustrative):
+
+```text
+judge-forge: re-judging 60 train-half answer(s) of split b68cb0cb-… with openai/gpt-x (stock judge: anthropic/claude-fable-5-2)
+train half, pass line 0.80:
+  stock     anthropic/claude-fable-5-2: kappa 0.370 (95% 0.04 to 0.70)
+  candidate openai/gpt-x: kappa 0.512 (95% 0.21 to 0.80)  (+0.142 vs stock)
+  on 60 item(s), the same for both. trial 37987b8c-…
+```
+
+- The runner reads `GET /v1/label-splits/{id}/items`: each train-half case and the answer the
+  stock judge scored, **and nothing else**. No label, no stock verdict or reasoning. The labels
+  never leave the API.
+- It judges every answer with the candidate under the split's rubric, directly and unbudgeted
+  like every judge call (never through `lt-gateway`), and posts one verdict per item to
+  `POST /v1/judge-trials` (`judge` + `verdicts`). The API computes κ against the labels and stores
+  one `judge_model` trial. All or nothing: if one item cannot be judged, nothing is posted, and
+  the API refuses a set that is not exactly one verdict per item.
+- `stock_on_same` is the stock judge re-read on exactly the items the candidate judged. An answer
+  that was stored clipped, or whose case is no longer in the benchmark's inline dataset, cannot be
+  shown to a judge; it is left out of both and counted in `unservable`.
+- **It is a train-half reading and stays one.** Sealed-half answers are never served, so a
+  `judge_model` trial cannot be unsealed (409) and `--accept` has nothing to mint. One judge tried
+  once is a fair reading; the best of several flatters itself, and the record keeps every trial.
+  To earn trust for the new judge: set it as the benchmark's `judge_model`, rerun, and run a label
+  sprint on that run.
+
 Rows land in `label_splits` and `judge_trials` (surface `judge_forge`: full on SQLite and Postgres,
-501 on Firestore). Trying another judge model as a candidate is not in this build.
+501 on Firestore).
 
 ## Alerting: riding the existing `score_drop` channel
 

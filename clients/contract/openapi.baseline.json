@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.736402100Z",
+            "default": "2026-12-14T15:25:21.583469Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "f27c4178-7839-4ea0-b9d0-94a932ee81dd",
+            "default": "131a4974-b5c1-4bea-bd6a-ef27bb2c9747",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.736514Z",
+            "default": "2026-12-14T15:25:21.583573600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "07de09d6-a376-4fa8-b2b0-0be37a88d3d7",
+            "default": "3cd9683e-9c0f-474a-8d24-a8619d051fb1",
             "type": "string"
           },
           "judge_model": {
@@ -305,7 +305,7 @@
             ]
           },
           "id": {
-            "default": "027c1bf9-b1c0-4610-a9bb-27b813321361",
+            "default": "bd10eb4d-dfd8-471f-8df4-af5e33312eb9",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +348,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T14:49:29.736564300Z",
+            "default": "2026-12-14T15:25:21.583623200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +452,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.736677900Z",
+            "default": "2026-12-14T15:25:21.583759900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +491,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "db340378-1253-40bc-851a-10d03a3742f5",
+            "default": "f7229277-691d-4587-889b-adf66abba01e",
             "type": "string"
           },
           "judge": {
@@ -732,7 +732,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T14:49:29.736759600Z",
+            "default": "2026-12-14T15:25:21.583847Z",
             "format": "date-time",
             "type": "string"
           },
@@ -803,7 +803,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.736900100Z",
+            "default": "2026-12-14T15:25:21.583986400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -826,7 +826,7 @@
             "type": "string"
           },
           "id": {
-            "default": "d661701b-d4fa-4658-a2e8-a59b1a01eaf2",
+            "default": "793e0cc2-71d1-452c-bf6a-1c86ffa34d57",
             "type": "string"
           },
           "projects_excluded": {
@@ -900,7 +900,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.736971300Z",
+            "default": "2026-12-14T15:25:21.584056Z",
             "format": "date-time",
             "type": "string"
           },
@@ -909,7 +909,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "021fb1bb-9d83-4dc1-8d0d-9a65c0400c71",
+            "default": "dc98c46a-5ddd-40d5-b568-56383c39a68c",
             "type": "string"
           },
           "name": {
@@ -992,7 +992,7 @@
             ]
           },
           "id": {
-            "default": "c1f251ad-fb3c-4ad5-a6ea-9a4e77d112c5",
+            "default": "8815f8d2-3884-4ca6-9c5e-ec0f22b81405",
             "type": "string"
           },
           "input": {
@@ -1051,12 +1051,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.737066100Z",
+            "default": "2026-12-14T15:25:21.584162Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "85ad8ae5-d4e5-4574-b8de-fc8b8fad5746",
+            "default": "1f43bcb5-fbd8-44ce-bfa3-eae73a33d3e7",
             "type": "string"
           },
           "key_hash": {
@@ -1118,7 +1118,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.737118900Z",
+            "default": "2026-12-14T15:25:21.584228600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1136,7 +1136,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "15a6d141-4870-4288-a1ce-4f1978679aca",
+            "default": "2aa7cad8-b951-4c21-8d80-bc06a486c0fc",
             "type": "string"
           },
           "max_attempts": {
@@ -1177,7 +1177,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:49:29.737121200Z",
+            "default": "2026-12-14T15:25:21.584231200Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1412,7 +1412,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.737305Z",
+            "default": "2026-12-14T15:25:21.584409Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1424,7 +1424,7 @@
             "type": "array"
           },
           "id": {
-            "default": "db28e4e8-2296-4ca1-98f8-b2eb64143696",
+            "default": "e4fa5625-6d3e-43a0-afaf-3745bfc6a5be",
             "type": "string"
           },
           "labeler": {
@@ -1582,7 +1582,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.737469900Z",
+            "default": "2026-12-14T15:25:21.584598900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1604,7 +1604,7 @@
             ]
           },
           "id": {
-            "default": "acc31305-1b6e-4801-963e-1a06ac5c4d8f",
+            "default": "98eb95e4-c514-40a7-9b50-a67230dc85a8",
             "type": "string"
           },
           "judge": {
@@ -2085,7 +2085,7 @@
             ]
           },
           "id": {
-            "default": "b682b257-8213-485c-a260-aeeb29ddc9b5",
+            "default": "dd774d93-0138-42f1-83ed-81f09a3f0981",
             "type": "string"
           },
           "input": {
@@ -2159,7 +2159,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T14:49:29.737763500Z",
+            "default": "2026-12-14T15:25:21.584903700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2321,7 +2321,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T14:49:29.737956600Z",
+            "default": "2026-12-14T15:25:21.585122200Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2489,7 +2489,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T14:49:29.738067400Z",
+                "default": "2026-12-14T15:25:21.585247400Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2537,12 +2537,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.738075Z",
+            "default": "2026-12-14T15:25:21.585258600Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "d37b10da-de0e-4167-bddc-8cabd75fc169",
+            "default": "0b7d6277-2d5d-43e3-b620-ad8f65a3d0cc",
             "type": "string"
           },
           "label_history": {
@@ -2571,7 +2571,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:49:29.738077300Z",
+            "default": "2026-12-14T15:25:21.585262Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2594,12 +2594,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.738148600Z",
+            "default": "2026-12-14T15:25:21.585348300Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "6863aa3d-9117-4f62-b757-ea556539eb81",
+            "default": "c26bae3f-7c70-4843-8b43-0568169f3ad5",
             "type": "string"
           },
           "note": {
@@ -2692,7 +2692,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.738232200Z",
+            "default": "2026-12-14T15:25:21.585436100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2717,7 +2717,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "1233669e-cc24-416e-b0c3-33ab9cb3b6c4",
+            "default": "4b6f2de5-9612-46e9-8a8a-e7ed877c43a5",
             "type": "string"
           },
           "idempotency_key": {
@@ -2750,7 +2750,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T14:49:29.738226800Z",
+            "default": "2026-12-14T15:25:21.585431100Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2794,7 +2794,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:49:29.738234800Z",
+            "default": "2026-12-14T15:25:21.585451300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2891,7 +2891,7 @@
             ]
           },
           "id": {
-            "default": "e2cfd975-4511-432d-9550-3e4efc1a21f8",
+            "default": "3d44252d-8d04-44ec-855b-32fa66e5abed",
             "type": "string"
           },
           "kind": {
@@ -2930,7 +2930,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T14:49:29.738325900Z",
+            "default": "2026-12-14T15:25:21.585542Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3126,7 +3126,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.738460100Z",
+            "default": "2026-12-14T15:25:21.585670700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3137,7 +3137,7 @@
             "type": "array"
           },
           "id": {
-            "default": "832119fc-728a-4484-90e8-954ec040eee0",
+            "default": "935bf4dc-ed26-4297-a249-a443e6052897",
             "type": "string"
           },
           "name": {
@@ -3179,7 +3179,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:49:29.738614300Z",
+            "default": "2026-12-14T15:25:21.585842200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3188,7 +3188,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "ecaaa263-dd2f-4b41-8bfb-283e5aca2fc6",
+            "default": "8d4fa0bc-6c74-4f0e-bc06-e6bb2f05a98a",
             "type": "string"
           },
           "interval_secs": {
@@ -3676,7 +3676,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.738815Z",
+            "default": "2026-12-14T15:25:21.586046900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3698,7 +3698,7 @@
             ]
           },
           "id": {
-            "default": "cabe74e6-87ae-4139-96da-a0f48aa9f8ac",
+            "default": "abd2760d-fb82-4f69-9f10-41ee26ee86b4",
             "type": "string"
           },
           "kind": {
@@ -3847,7 +3847,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:49:29.739061100Z",
+            "default": "2026-12-14T15:25:21.586314100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3866,7 +3866,7 @@
             "type": "array"
           },
           "id": {
-            "default": "d37a2025-f441-4c6b-91d1-e9e1854bbcf2",
+            "default": "f282faac-cc0e-4629-8815-608d15889400",
             "type": "string"
           },
           "key": {
@@ -3897,7 +3897,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T14:49:29.739063500Z",
+            "default": "2026-12-14T15:25:21.586316700Z",
             "format": "date-time",
             "type": "string"
           }
@@ -7083,13 +7083,21 @@
         "summary": "Every trial tried against a split, oldest first."
       },
       "post": {
-        "description": "Try pass thresholds on a split's train half; one stored trial per threshold.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half.\n\nAn admin, or a project key carrying the `manage` capability.",
         "operationId": "create_judge_trials",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "properties": {
+                  "cost_usd": {
+                    "description": "with `judge`: what its calls cost, as the caller measured it",
+                    "type": "number"
+                  },
+                  "judge": {
+                    "description": "a candidate judge `[provider/]model[@effort]`; makes this a `judge_model` trial scored from `verdicts` (not with `thresholds`)",
+                    "type": "string"
+                  },
                   "project_id": {
                     "description": "project id (an admin key may omit it)",
                     "type": "string"
@@ -7100,6 +7108,10 @@
                   },
                   "thresholds": {
                     "description": "pass lines to try, each within (0, 1] (default 0.50 to 0.95 in steps of 0.05; at most 50)",
+                    "type": "array"
+                  },
+                  "verdicts": {
+                    "description": "with `judge`: `[{ score_id, value }]`, the candidate judge's overall value in [0, 1] on every item of GET /v1/label-splits/{id}/items",
                     "type": "array"
                   }
                 },
@@ -7118,7 +7130,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ split_id, half: train, rubric_threshold, stock, trials: [{ id, split_id, kind, candidate: { threshold }, half, kappa, kappa_lo?, kappa_hi?, n, evidence, cost_usd, created_at }] best first, skipped: [{ threshold, reason }], unsealed }. One stored row per pass line. No judge is called.",
+                  "description": "{ split_id, half: train, rubric_threshold, stock, trials: [{ id, split_id, kind, candidate: { threshold } | { judge, spec }, half, kappa, kappa_lo?, kappa_hi?, n, evidence, cost_usd, created_at }] best first, skipped: [{ threshold | judge, reason }], unsealed }. Thresholds: one stored row per pass line. A judge: one row, plus `stock_on_same` (the stock judge on exactly the items the candidate judged) and `unservable`; 400 unless there is one verdict per item. This API calls no judge either way.",
                   "type": "object"
                 }
               }
@@ -7135,7 +7147,7 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Try pass thresholds on a split's train half; one stored trial per threshold."
+        "summary": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half."
       }
     },
     "/v1/judges/trust": {
@@ -7673,6 +7685,57 @@
           }
         },
         "summary": "Mint the rubric version a better threshold earned on the sealed half."
+      }
+    },
+    "/v1/label-splits/{id}/items": {
+      "get": {
+        "description": "A split's train half as a candidate judge may see it: each case and the stored answer.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_label_split_items",
+        "parameters": [
+          {
+            "description": "label split id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "label split id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split_id, half: train, rubric_id, items: [{ score_id, case_key, input, expected?, candidate }], unservable: { no_candidate, no_case } }. The train half only, and blind: no label, no stock verdict. Sealed-half items are never served.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "A split's train half as a candidate judge may see it: each case and the stored answer."
       }
     },
     "/v1/label-splits/{id}/unseal": {

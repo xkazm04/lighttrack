@@ -86,6 +86,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `label_splits` and `judge_trials`, arriving with the schema batch, no migration step. New store
   surface `judge_forge`: full on SQLite and Postgres, refused (501) on Firestore. See
   [docs/CALIBRATION.md](docs/CALIBRATION.md), "Judge forge".
+- **Judge forge, another judge as the candidate.** `lt-runner judge-forge --split <id> --judge
+  <provider/model[@effort]>` re-judges a label split's train-half answers with another judge and
+  posts one verdict per item; the API scores them against labels the runner never sees and stores
+  a `judge_model` trial beside the stock judge's κ on the same items. New route
+  `GET /v1/label-splits/{id}/items` (read key; the train half only, no label and no stock
+  verdict); `POST /v1/judge-trials` also takes `judge` + `verdicts` (+ `cost_usd`). A judge model
+  is never read on the sealed half and certifies nothing. See
+  [docs/CALIBRATION.md](docs/CALIBRATION.md), "Another judge as the candidate".
 - **`lt-runner bench --plan`.** Prints, per target, the generation and judge calls a run would
   make, the estimated cost, and the smallest drop its verdict could detect (predicted from the
   `sd_paired` of the run the target would pair against, at the planned case count and the verdict's

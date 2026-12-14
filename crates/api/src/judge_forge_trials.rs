@@ -3,6 +3,9 @@
 //! A threshold candidate reads the judge's stored scores at another pass line. No judge is
 //! called, so a trial costs nothing and any number may be tried: that is what the train half is
 //! for. Every trial is a stored row, so "we tried ten and kept the best" stays on the record.
+//!
+//! A judge model candidate arrives as verdicts a runner already made
+//! ([`crate::judge_forge_model`]); the same route stores it, and this API still calls no judge.
 
 use axum::{
     extract::{Query, State},
@@ -19,6 +22,7 @@ use lighttrack_core::{kappa_at, new_id, JudgeTrial, JudgeTrialKind, SplitHalf};
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project};
 use crate::judge_forge::{load, pairs_of, trials_of};
+use crate::judge_forge_model::{create_model_trial, VerdictIn};
 use crate::label_sessions::write_scope;
 use crate::state::{spawn_db, AppState};
 
@@ -30,6 +34,16 @@ pub(crate) struct CreateReq {
     /// Pass lines to try, each within (0, 1]. Omitted = 0.50 to 0.95 in steps of 0.05.
     #[serde(default)]
     thresholds: Option<Vec<f64>>,
+    /// A candidate judge (`[provider/]model[@effort]`). Its presence makes this a `judge_model`
+    /// trial, scored from `verdicts`.
+    #[serde(default)]
+    judge: Option<String>,
+    /// The candidate judge's verdict on each train-half item.
+    #[serde(default)]
+    verdicts: Option<Vec<VerdictIn>>,
+    /// What the candidate judge's calls cost, as the runner measured it.
+    #[serde(default)]
+    cost_usd: Option<f64>,
 }
 
 /// The lines to try: validated, rounded to four places, and each once.
@@ -68,6 +82,24 @@ pub(crate) async fn create_trials(
         &req.split_id,
     )
     .await?;
+    match (req.judge, req.verdicts) {
+        (Some(_), _) if req.thresholds.is_some() => {
+            return Err(ApiError::bad_request(
+                "a trial tries pass lines (`thresholds`) or a judge (`judge` with `verdicts`), \
+                 not both",
+            ))
+        }
+        (Some(judge), verdicts) => {
+            let verdicts = verdicts.unwrap_or_default();
+            return create_model_trial(&st, &s, &judge, verdicts, req.cost_usd).await;
+        }
+        (None, Some(_)) => {
+            return Err(ApiError::bad_request(
+                "`verdicts` need the `judge` that gave them",
+            ))
+        }
+        (None, None) => {}
+    }
     let lines = candidates(req.thresholds)?;
     let g = pairs_of(&st, &s).await?;
     let (line, train) = (g.rubric.threshold, g.half(SplitHalf::Train));

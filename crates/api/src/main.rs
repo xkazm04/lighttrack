@@ -45,6 +45,7 @@
 //!   GET  /v1/judges/trust?project=&rubric_id=&judge=         trusted | untrusted | unknown
 //!   POST|GET /v1/label-sessions  GET .../{id}  GET .../{id}/next  POST .../{id}/finish   a label sprint's queue
 //!   POST /v1/label-splits  GET .../{id}  POST .../{id}/unseal  POST .../{id}/accept   a judge's labels cut in two; the sealed half read once
+//!   GET  /v1/label-splits/{id}/items   the train half as a candidate judge may see it (no labels, no verdicts)
 //!   POST|GET /v1/judge-trials          candidates tried on a split's train half
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
@@ -227,6 +228,7 @@ mod jobs_enqueue;
 mod json_envelope;
 mod judge_forge;
 mod judge_forge_accept;
+mod judge_forge_model;
 mod judge_forge_pairs;
 mod judge_forge_trials;
 mod judges;
@@ -739,6 +741,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/label-splits/{id}/accept",
             post(judge_forge_accept::accept_split),
+        )
+        .route(
+            "/v1/label-splits/{id}/items",
+            get(judge_forge_model::list_items),
         )
         .route(
             "/v1/judge-trials",

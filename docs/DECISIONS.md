@@ -897,3 +897,18 @@ allowance is not free either and a reader should see how much of it a run used.
 provider or the price book says, list price included, so cost-per-quality comparisons between a
 seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
 bounds it; the seat latch stops a run once the quota is spent, not before.
+
+## D-calibration-7 — A judge model candidate is read on the train half only (2026-12-14)
+`lt-runner judge-forge` re-judges a split's stored answers with another judge. *Decisions.* (1) The
+API still calls no judge: the runner fetches the train half's items, judges them, and posts one
+verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
+no label and nothing of the stock judge, so the candidate cannot be tuned against what it is
+scored on by reading the route. (2) Sealed-half items are never served. A model candidate
+therefore has no sealed reading: its trial cannot be unsealed and cannot be accepted. The
+alternative, having the runner judge both halves and the server hold the sealed verdicts back,
+doubles the judge calls of every trial for a number that still certifies nothing, since trust for
+a new judge needs labels on *its own* run's verdicts either way. (3) A trial is all or nothing,
+and is compared with the stock judge on exactly the items it judged (`stock_on_same`); an answer
+stored clipped or a case no longer inline is excluded from both and counted. *Not built:* effort
+or prompt variants as a sweep (one `--judge` per invocation), a queued job, and any path from a
+`judge_model` trial to a benchmark's `judge_model` setting.

@@ -35,6 +35,7 @@ mod gate;
 mod gen_report;
 mod history;
 mod http;
+mod judge_forge;
 mod judge_spec;
 mod labels;
 mod pairwise;
@@ -352,6 +353,22 @@ fn main() -> Result<()> {
             };
             serve::serve(&cli, &http, &engine, &params)
         }
+        Cmd::JudgeForge {
+            split,
+            judge,
+            project,
+            samples,
+        } => judge_forge::run(
+            &cli,
+            &http,
+            &engine,
+            &judge_forge::ForgeArgs {
+                split,
+                judge,
+                project: project.as_deref(),
+                samples: *samples,
+            },
+        ),
         Cmd::Calibrate {
             file,
             dataset,

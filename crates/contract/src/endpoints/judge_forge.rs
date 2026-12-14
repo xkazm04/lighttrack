@@ -102,15 +102,38 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         params: &[
             br("split_id", JsonTy::String, "the split whose train half the candidates are tried on"),
             b("thresholds", JsonTy::Array, "pass lines to try, each within (0, 1] (default 0.50 to 0.95 in steps of 0.05; at most 50)"),
+            b("judge", JsonTy::String, "a candidate judge `[provider/]model[@effort]`; makes this a `judge_model` trial scored from `verdicts` (not with `thresholds`)"),
+            b("verdicts", JsonTy::Array, "with `judge`: `[{ score_id, value }]`, the candidate judge's overall value in [0, 1] on every item of GET /v1/label-splits/{id}/items"),
+            b("cost_usd", JsonTy::Number, "with `judge`: what its calls cost, as the caller measured it"),
             b("project_id", JsonTy::String, "project id (an admin key may omit it)"),
         ],
         response: TypeRef::Untyped(
             "{ split_id, half: train, rubric_threshold, stock, trials: [{ id, split_id, kind, \
-             candidate: { threshold }, half, kappa, kappa_lo?, kappa_hi?, n, evidence, cost_usd, \
-             created_at }] best first, skipped: [{ threshold, reason }], unsealed }. One stored \
-             row per pass line. No judge is called.",
+             candidate: { threshold } | { judge, spec }, half, kappa, kappa_lo?, kappa_hi?, n, \
+             evidence, cost_usd, created_at }] best first, skipped: [{ threshold | judge, reason \
+             }], unsealed }. Thresholds: one stored row per pass line. A judge: one row, plus \
+             `stock_on_same` (the stock judge on exactly the items the candidate judged) and \
+             `unservable`; 400 unless there is one verdict per item. This API calls no judge \
+             either way.",
         ),
-        doc: "Try pass thresholds on a split's train half; one stored trial per threshold.",
+        doc: "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half.",
+        surface: "judge_forge",
+        ..Endpoint::DEFAULT
+    },
+    Endpoint {
+        id: "list_label_split_items",
+        method: Method::Get,
+        path: "/v1/label-splits/{id}/items",
+        access: Key(Read),
+        // Read by `lt-runner judge-forge`, which re-judges the items; nobody browses them.
+        machine: true,
+        params: &[p("id", "label split id"), q("project", "")],
+        response: TypeRef::Untyped(
+            "{ split_id, half: train, rubric_id, items: [{ score_id, case_key, input, expected?, \
+             candidate }], unservable: { no_candidate, no_case } }. The train half only, and \
+             blind: no label, no stock verdict. Sealed-half items are never served.",
+        ),
+        doc: "A split's train half as a candidate judge may see it: each case and the stored answer.",
         surface: "judge_forge",
         ..Endpoint::DEFAULT
     },

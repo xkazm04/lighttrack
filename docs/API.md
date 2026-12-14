@@ -10,12 +10,12 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 152 |
-| Distinct `/v1` routes | 119 |
+| Endpoints (method × path) | 153 |
+| Distinct `/v1` routes | 120 |
 | MCP tools | 73 (51 read, 22 write) |
 | CLI verbs | 111 |
 | Endpoints with a Markdown renderer | 47 |
-| Machine doors (SDK / device / provider) | 18 |
+| Machine doors (SDK / device / provider) | 19 |
 | Paged reads | 6 |
 | Reachable from neither MCP nor CLI | 0 |
 
@@ -83,6 +83,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/label-splits/{id}/unseal` | `manage` |  | `lt judges forge` |  |
 | POST | `/v1/label-splits/{id}/accept` | admin |  | `lt judges forge` |  |
 | POST | `/v1/judge-trials` | `manage` |  | `lt judges forge` |  |
+| GET | `/v1/label-splits/{id}/items` | `read` | 🔒 |  |  |
 | GET | `/v1/judge-trials` | `read` |  | `lt judges forge` |  |
 | POST | `/v1/projects/{id}/rubrics` | admin | `create_rubric` | `lt rubrics create` |  |
 | GET | `/v1/projects/{id}/rubrics` | `read` | `list_rubrics` | `lt rubrics list` | `list_rubrics` |
@@ -198,8 +199,8 @@ acknowledged, never double-counted.
 
 ## Response types
 
-66 of 152 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 85 build their body with
+66 of 153 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 86 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

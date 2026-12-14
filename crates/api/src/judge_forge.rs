@@ -155,7 +155,7 @@ pub(crate) async fn pairs_of(st: &AppState, s: &LabelSplit) -> Result<Gathered, 
 
 #[derive(Deserialize)]
 pub(crate) struct ReadQuery {
-    project: Option<String>,
+    pub(crate) project: Option<String>,
 }
 
 pub(crate) async fn get_split(
@@ -220,8 +220,9 @@ pub(crate) async fn unseal_split(
             .ok_or_else(|| ApiError::internal("a threshold trial without a threshold"))?,
         JudgeTrialKind::JudgeModel => {
             return Err(ApiError::conflict(
-                "a judge_model trial is unsealed by the runner that can call the judge \
-                 (`lt-runner judge-forge`), not here",
+                "a judge_model trial is a train-half reading only: the sealed half's answers are \
+                 never handed to a judge, so there is nothing to read it against here. To earn \
+                 trust for that judge, set it on the benchmark, rerun, and label the run",
             ))
         }
     };

@@ -28,13 +28,33 @@ pub(crate) struct Excluded {
     pub(crate) other_benchmark: u32,
 }
 
+/// Where a pair's verdict came from: enough to fetch the answer it judged and the case it was on.
+#[derive(Debug, Clone)]
+pub(crate) struct Source {
+    pub(crate) score_id: String,
+    pub(crate) benchmark_id: String,
+    /// 1-based, as a run report numbers its cases.
+    pub(crate) case_index: u32,
+}
+
 pub(crate) struct Gathered {
     pub(crate) rubric: Rubric,
     pub(crate) pairs: Vec<ForgePair>,
+    /// The verdict behind each pair, in `pairs` order.
+    pub(crate) sources: Vec<Source>,
     pub(crate) excluded: Excluded,
 }
 
 impl Gathered {
+    /// The pairs of one half with the verdict behind each.
+    pub(crate) fn half_sources(&self, half: SplitHalf) -> Vec<(&ForgePair, &Source)> {
+        self.pairs
+            .iter()
+            .zip(&self.sources)
+            .filter(|(p, _)| half_of(&self.rubric.id, &p.case_key) == half)
+            .collect()
+    }
+
     /// The pairs of one half.
     pub(crate) fn half(&self, half: SplitHalf) -> Vec<ForgePair> {
         self.pairs
@@ -114,6 +134,7 @@ pub(crate) async fn gather(
     let mut out = Gathered {
         rubric,
         pairs: Vec::new(),
+        sources: Vec::new(),
         excluded: Excluded::default(),
     };
     for ((&(human, judge), subject), anchor) in paired
@@ -127,12 +148,19 @@ pub(crate) async fn gather(
             (Some(bench), Some(_)) if benchmark.is_some_and(|b| b != bench) => {
                 out.excluded.other_benchmark += 1;
             }
-            (Some(bench), Some(case)) => out.pairs.push(ForgePair {
-                subject: subject.clone(),
-                case_key: case_key(bench, case),
-                human,
-                judge,
-            }),
+            (Some(bench), Some(case)) => {
+                out.pairs.push(ForgePair {
+                    subject: subject.clone(),
+                    case_key: case_key(bench, case),
+                    human,
+                    judge,
+                });
+                out.sources.push(Source {
+                    score_id: anchor.score_id.clone(),
+                    benchmark_id: bench.clone(),
+                    case_index: case,
+                });
+            }
             _ => out.excluded.no_case += 1,
         }
     }

@@ -166,11 +166,16 @@ pub(super) fn ledger(out: &mut dyn Write, v: &Value) -> Result<()> {
     let rows = v["trials"].as_array().cloned().unwrap_or_default();
     writeln!(out, "\n{} trial(s) on record:", rows.len())?;
     for t in &rows {
+        // A judge model candidate (`lt-runner judge-forge`) has a judge where a threshold
+        // candidate has a pass line.
+        let candidate = match t["candidate"]["judge"].as_str() {
+            Some(j) => format!("judge {j}"),
+            None => format!("pass line {}", line_of(&t["candidate"]["threshold"])),
+        };
         writeln!(
             out,
-            "  {:<6} pass line {}  kappa {:.3}  {}",
+            "  {:<6} {candidate}  kappa {:.3}  {}",
             t["half"].as_str().unwrap_or("?"),
-            line_of(&t["candidate"]["threshold"]),
             t["kappa"].as_f64().unwrap_or(f64::NAN),
             t["id"].as_str().unwrap_or("?"),
         )?;
@@ -180,4 +185,30 @@ pub(super) fn ledger(out: &mut dyn Write, v: &Value) -> Result<()> {
         sealed(out, v["split"]["id"].as_str().unwrap_or("?"), r)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_ledger_names_a_judge_candidate_by_its_judge() {
+        let v = json!({ "split": { "id": "sp1" }, "trials": [
+            { "id": "t1", "half": "train", "kappa": 0.4, "candidate": { "threshold": 0.9 } },
+            { "id": "t2", "half": "train", "kappa": 0.5,
+              "candidate": { "judge": "openai/gpt-x", "spec": "openai/gpt-x@high" } },
+        ]});
+        let mut out = Vec::new();
+        ledger(&mut out, &v).expect("write");
+        let text = String::from_utf8(out).expect("utf8");
+        assert!(
+            text.contains("train  pass line 0.90  kappa 0.400  t1"),
+            "{text}"
+        );
+        assert!(
+            text.contains("train  judge openai/gpt-x  kappa 0.500  t2"),
+            "{text}"
+        );
+    }
 }

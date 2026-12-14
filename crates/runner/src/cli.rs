@@ -247,6 +247,28 @@ pub(crate) enum Cmd {
         #[command(subcommand)]
         action: BillingCmd,
     },
+    /// Judge Forge, model candidates: re-judge a label split's train half with another judge and
+    /// let the API score it against labels this command never sees.
+    ///
+    /// Reads `GET /v1/label-splits/{id}/items` (each case and its stored answer; no label, no
+    /// stock verdict), judges every answer with `--judge` under the split's rubric, and posts one
+    /// verdict per item to `POST /v1/judge-trials`. Prints the candidate's κ beside the stock
+    /// judge's on the same items. Certifies nothing, and a judge model is never read on the sealed
+    /// half. The judge is called directly and is unbudgeted.
+    JudgeForge {
+        /// The label split (`lt judges forge` prints its id).
+        #[arg(long)]
+        split: String,
+        /// The candidate judge, `[provider/]model[@effort]`.
+        #[arg(long)]
+        judge: String,
+        /// The split's project (needed with an admin key).
+        #[arg(long)]
+        project: Option<String>,
+        /// Judge each answer this many times and average.
+        #[arg(long, default_value_t = 1)]
+        samples: u32,
+    },
     /// Measure judge↔human agreement on a labeled set (Cohen's κ, correlation) to validate a rubric.
     Calibrate {
         /// JSONL (one object per line) or JSON-array file of {input, output, human_score, ...}.
