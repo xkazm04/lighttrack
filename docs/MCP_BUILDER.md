@@ -87,7 +87,7 @@ rubric:
     - { key: tool_args,      kind: tool_call, weight: 1, check: { part: args } }
     - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
 targets:
-  - { provider: openai, model: gpt-5-mini, system_prompt: "…", tools_file: tools.json }
+  - { provider: openai, model: gpt-5.4-mini, system_prompt: "…", tools_file: tools.json }
 cases_file: cases.jsonl
 ```
 
@@ -132,6 +132,80 @@ loopback stub that plays the API and an OpenAI-shaped model: a model calling the
 passes, one that picks the wrong tool exits 3. The fixture suite is
 `fixtures/mcp/lighttrack.petstore.yml` (12 cases, 3 held out, 2 negative).
 
+## Eval suites: init, check, spec check
+
+```text
+lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp   # slots, never overwrites
+lt mcp evals check evals/mcp/lighttrack.yml                        # exit 1 on any error
+lt-runner spec check --spec evals/mcp/lighttrack.yml               # exit 0 / 4 / 1
+```
+
+`evals init` lays out the slots; the skill writes each request. Per tool three slots (`direct`,
+`paraphrase`, `indirect`); one `confusable` slot per `MF-DESC-02` pair, expecting the first tool;
+one `multi` slot (`order: exact`) per workflow when `--plan` is given; then enough `negative` slots
+(`"calls": []`) that at least 10% of the suite expects no call. A seeded draw (`--seed`, default 1)
+marks `ceil(n × --holdout)` cases `holdout: true` (default 0.25). Every input, and every required
+argument's value, is a `TODO` placeholder. It writes `cases.jsonl`, `lighttrack.yml` (the
+deterministic `tool_call` rubric, an `openai/gpt-5.4-mini` target with `tools_file`, `attempts: 20`,
+`mutants:`) and a `README.md` with the rules for writing requests.
+
+`evals check` decides whether a suite can be trusted before it runs:
+
+| Rule | Severity | Fires when |
+|---|---|---|
+| `MF-EVAL-ID` | error | a case has no `id`, or two share one |
+| `MF-EVAL-TODO` | error | an input or an expected value still carries the skeleton's `TODO` |
+| `MF-EVAL-ARGS` | error · warn | an expectation names a tool or argument the catalog does not declare, a value it names violates the tool's input schema (`type`, `enum`, closed `properties`, `items`), or no known-good call can be built (a `regex` without `example`) · warn: a required argument is not constrained |
+| `MF-EVAL-COVER` | error · warn | a catalog tool no case expects (the message names its confusable partner) · fewer than 3 cases for a tool |
+| `MF-EVAL-NEG` | error | fewer than `floor(10% × n)` negative cases |
+| `MF-EVAL-HOLDOUT` | error | fewer than `floor(share × n)` cases are `holdout: true`, or `holdout` is written as anything but `true` |
+| `MF-EVAL-LEAK` | error | 8 consecutive words of a case's input (the whole input when shorter, from 4 words) appear in a tool's title or description; or a case-specific expected value does (named by one case only, not an enum value, and specific: a digit, punctuation, several words, or a capitalised name in the request) |
+
+Schema validity is a structural subset of JSON Schema with no new dependency; a keyword it does not
+know is skipped, never guessed. `fixtures/mcp/evals/leak/` must fail with two `MF-EVAL-LEAK` errors.
+
+**`lt-runner spec check`** proves the rubric catches the mistakes it exists for, with **zero model
+calls and no API**. For every tool-call or JSON case it synthesises the known-good answer from the
+case's constraints (an operator's value, else the constraint's `example`, else a type default for
+`present` / `any`), confirms it passes, then breaks it one way at a time and scores each mutant with
+the spec's deterministic dimensions (the scorers a run uses). A mutant is **killed** when it scores
+below the known-good answer.
+
+| Operator | Mutant |
+|---|---|
+| `tool_swap` | the right arguments sent to the most similar other tool (word overlap of name, title, description) |
+| `arg_drop` | one constrained argument left out |
+| `arg_perturb` | one listed argument with another value (out of the set for `in`, past the bound for `range`); arguments declared `{"any": true}` are perturbed too, so a declared lack of constraint is reported |
+| `extra_call` | an extra call to the last call's sibling (only under `extra: forbid`) |
+| `no_call` | prose, no call |
+| `spurious_call` | on a negative case, a call to the tool the request reads most like |
+| `json/field_drop` | one leaf of a JSON `expected` removed |
+| `json/label_swap` | one scalar leaf replaced by another case's value at the same pointer (else a sentinel) |
+
+`mutants: {operators, per_case, must_kill}` picks the operators (default all), caps mutants per case
+per operator (default 4) and sets the kill rate each must reach (default 1.0). Exit **0** when every
+operator with mutants reaches `must_kill`; **4** (unverified, the gate's meaning) when one is
+**blind**, when the rubric has no deterministic dimension, or when no case could be mutated; **1**
+when a case cannot be satisfied as written. `--report <file>` writes `lighttrack-spec-check/1`:
+`{schema, spec, spec_digest, exit, mutation}`, where `mutation` is
+`{by_operator{op:{n, killed, survivors[{case, mutant}]}}, blind[], unsynthesizable[{case, reason}],
+must_kill, text_cases}`. `lt-runner bench --spec … --report` adds the same `mutation` block to the
+gate report (and a line to the PR comment) whenever the spec has a case to mutate, recomputed for
+free beside the run. Text `expected` cases are not mutated in this build.
+
+## The skill
+
+`lt mcp skill install [--dir <repo>] [--force]` writes the `lighttrack-mcp-builder` skill into
+`<repo>/.claude/skills/lighttrack-mcp-builder/` (`SKILL.md` and `references/`). The files are
+compiled into `lt` from this repository's `.claude/skills/lighttrack-mcp-builder/`, so there is no
+second copy to drift, and a test fails when a file there is not embedded. Agent Skills format:
+`name` equals the directory, the description stays under 1,024 characters, `SKILL.md` under 500
+lines. Nothing is overwritten without `--force`.
+
+The skill's path for a server you already have: capture `tools/list` with the MCP Inspector, lint it
+into a catalog, `evals init`, write the requests, `evals check`, `spec check`, then
+`bench --spec … --gate` in CI.
+
 ## File formats
 
 Every file carries a `schema` field naming its format and version; readers refuse one they do not
@@ -175,6 +249,12 @@ tools[], resources[], prompts[], workflows[], excluded[], findings[]}`. A planne
 input_schema, output_schema?, annotations}]}`. The snake_case form of a `tools/list` answer. A raw
 `tools/list` (or a JSON-RPC envelope around one) converts with
 `lt mcp lint --catalog raw.json --write evals/mcp/tools.json`.
+
+### `evals/mcp/cases.jsonl` and `lighttrack.yml`
+
+One case per line: `{"id", "input", "expected": {"calls": [{"name", "args": {"<arg>": {<one
+operator>, "example"?, "ci"?}}}], "order"?, "extra"?}, "holdout"?: true}`. The spec is an ordinary
+`bench --spec` file (see [the tool-call lane](#the-tool-call-lane)).
 
 ## Pinned versions
 

@@ -2,16 +2,18 @@
 //! API (`scan --from-lighttrack`, and later `calls` / `report`) go through the same client as every
 //! other verb.
 
+mod evals;
 mod lint;
 mod plan;
 mod scan;
+mod skill;
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use serde::Serialize;
 
-use crate::cli::{Cli, McpCmd};
+use crate::cli::{Cli, EvalsCmd, McpCmd, SkillCmd};
 
 pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
     match action {
@@ -32,6 +34,27 @@ pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
             write.as_deref(),
             server.as_deref(),
         ),
+        McpCmd::Evals { action } => match action {
+            EvalsCmd::Init {
+                catalog,
+                out,
+                seed,
+                holdout,
+                plan,
+                force,
+            } => evals::init(&evals::InitArgs {
+                catalog,
+                out,
+                seed: *seed,
+                holdout: *holdout,
+                plan: plan.as_deref(),
+                force: *force,
+            }),
+            EvalsCmd::Check { spec, holdout } => evals::check(spec, *holdout),
+        },
+        McpCmd::Skill { action } => match action {
+            SkillCmd::Install { dir, force } => skill::install(dir, *force),
+        },
     }
 }
 

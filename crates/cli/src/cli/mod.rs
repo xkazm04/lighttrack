@@ -23,7 +23,7 @@ pub(crate) use benchmarks::BenchmarksCmd;
 pub(crate) use collective::CollectiveCmd;
 pub(crate) use evals::{DatasetsCmd, JudgesCmd, LabelsCmd, RubricsCmd};
 pub(crate) use limits::{LimitsCmd, MarginPoliciesCmd};
-pub(crate) use mcp::McpCmd;
+pub(crate) use mcp::{EvalsCmd, McpCmd, SkillCmd};
 pub(crate) use onboarding::{DemoArgs, DoctorArgs, InitArgs, UiArgs};
 pub(crate) use projects::{KeysCmd, ProjectsCmd};
 pub(crate) use prompts::PromptsCmd;

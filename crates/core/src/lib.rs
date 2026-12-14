@@ -59,6 +59,7 @@ pub mod score;
 pub mod stats;
 pub mod tool_catalog;
 pub mod tool_expect;
+pub mod tool_synth;
 pub mod trace;
 pub mod trace_ref;
 pub mod unpriced;
@@ -180,6 +181,7 @@ pub use tool_expect::{
     ArgConstraint, ArgOp, ArgRange, CallOrder, CandidateCall, CandidateCalls, ExpectedCall,
     ExpectedCalls, ExtraPolicy,
 };
+pub use tool_synth::{arg_type, known_good, known_good_value, type_default};
 pub use trace::{
     normalize_trace_ref, trace_ref_within_bound, Trace, TraceCoverage, TraceDrift, TraceShape,
     TraceSpan, TraceSummary, TraceTotals, MAX_TRACE_REF_LEN,

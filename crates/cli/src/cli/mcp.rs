@@ -38,4 +38,62 @@ pub(crate) enum McpCmd {
         #[arg(long)]
         server: Option<String>,
     },
+    /// Tool-use eval suites: `init` lays out the case slots, `check` decides whether a suite can be
+    /// trusted to gate anything.
+    Evals {
+        #[command(subcommand)]
+        action: EvalsCmd,
+    },
+    /// The `lighttrack-mcp-builder` agent skill, embedded in this binary.
+    Skill {
+        #[command(subcommand)]
+        action: SkillCmd,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum EvalsCmd {
+    /// Write a suite skeleton from a tool catalog: cases.jsonl (slots per tool, per confusable pair,
+    /// negatives, a seeded holdout share), lighttrack.yml and a README. Never overwrites without
+    /// --force.
+    Init {
+        /// The tool catalog (`lighttrack-tool-catalog/1`, or a raw tools/list answer).
+        #[arg(long)]
+        catalog: String,
+        #[arg(long, default_value = "evals/mcp")]
+        out: String,
+        /// Seeds the holdout draw.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// The share of cases marked `holdout: true`.
+        #[arg(long, default_value_t = 0.25)]
+        holdout: f64,
+        /// A plan whose `workflows` become multi-call slots.
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        force: bool,
+    },
+    /// Check a suite: ids, placeholders, schema validity, coverage, negatives, holdout share and
+    /// MF-EVAL-LEAK. Exits 1 on any error.
+    Check {
+        /// The suite's spec file (lighttrack.yml).
+        spec: String,
+        /// The holdout share the suite must reach.
+        #[arg(long, default_value_t = 0.25)]
+        holdout: f64,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum SkillCmd {
+    /// Write the skill into <dir>/.claude/skills/lighttrack-mcp-builder/. Never overwrites without
+    /// --force.
+    Install {
+        /// The repository to install into.
+        #[arg(long, default_value = ".")]
+        dir: String,
+        #[arg(long)]
+        force: bool,
+    },
 }

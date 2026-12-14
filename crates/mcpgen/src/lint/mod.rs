@@ -7,6 +7,7 @@
 
 mod annot;
 mod desc;
+pub mod eval_leak;
 mod name;
 mod schema;
 pub mod sec;
@@ -20,6 +21,7 @@ use crate::inventory::{Inventory, Paging, INVENTORY_SCHEMA};
 use crate::plan::{Plan, PLAN_SCHEMA};
 
 pub use desc::{confusable_pairs, CONFUSABLE_JACCARD};
+pub use eval_leak::eval_leak;
 
 /// One tool, as every rule sees it.
 pub(crate) struct ToolView<'a> {

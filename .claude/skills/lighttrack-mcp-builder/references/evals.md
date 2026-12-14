@@ -1,0 +1,56 @@
+# Writing a tool-use eval suite
+
+A case is one user request and the tool calls a correct answer makes:
+
+```json
+{"id":"pet-005","input":"A customer wants to buy two of pet 4410.",
+ "expected":{"calls":[{"name":"petstore_place_order",
+   "args":{"pet_id":{"eq":"4410"},"quantity":{"eq":2}}}]}}
+```
+
+## The request (`input`)
+
+- Write what a user of the service would actually type, with the details they would give.
+- Never name the tool, never paste its description, never reuse a sentence from it. A request
+  whose 8-word run appears in a description is refused (`MF-EVAL-LEAK`).
+- `direct`: the plain ask. `paraphrase`: the same need in other words. `indirect`: the need is
+  implied ("pet 77 was entered by mistake" means delete). `confusable`: a request for one tool of a
+  look-alike pair, worded so only the right one fits. `negative`: near the domain, but no tool
+  serves it (the weather, a poem, a question the API cannot answer).
+- Held-out cases (`holdout: true`) are written with the same care. They are never shown to the
+  agent tuning descriptions and always run in the gate, which is how over-fitting shows up.
+
+## The expectation (`expected`)
+
+`{"calls": [...], "order": "any" | "exact", "extra": "forbid" | "allow"}` — defaults `any` and
+`forbid`. `"calls": []` is a negative case. Each listed argument takes exactly one operator:
+
+| Operator | Use for |
+|---|---|
+| `eq` | a value the request states (`"4410"`, `2`); add `"ci": true` for names |
+| `in` | several acceptable values (`{"in": ["available", "pending"]}`) |
+| `regex` | a format, with an `example` that matches it (`{"regex": "^ord-\\d+$", "example": "ord-551"}`) |
+| `range` | a number within bounds (`{"range": {"min": 1, "max": 50}}`) |
+| `contains` | free text that must mention something |
+| `present` | the argument must be sent, any value |
+| `any` | documents an argument without checking it |
+
+Arguments you do not list are not checked. `present` and `any` let a wrong value through, and
+`lt-runner spec check` will say so (`arg_perturb` blind): prefer a value-naming operator whenever
+the request names the value.
+
+## Reading `lt-runner spec check`
+
+Each operator breaks the known-good answer one way. A row is `ok` when the rubric catches every
+mutant; `BLIND` lists the cases where it does not.
+
+| Operator | The mistake | Usual fix when blind |
+|---|---|---|
+| `tool_swap` | the right arguments sent to the most similar other tool | the rubric needs a `part: name` dimension |
+| `arg_drop` | a constrained argument left out | a `part: args` dimension |
+| `arg_perturb` | an argument sent with a different value | constrain it with `eq` / `in` / `regex` / `range` |
+| `extra_call` | an extra call beyond the expected ones | a `part: extra` dimension, or say `extra: allow` on purpose |
+| `no_call` | prose instead of the call | a `part: name` dimension |
+| `spurious_call` | a call on a negative case | a `part: name` dimension |
+
+Exit 1 means a case cannot be satisfied as written — typically a `regex` without an `example`.

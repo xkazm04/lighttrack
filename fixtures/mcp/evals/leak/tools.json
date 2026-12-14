@@ -1,0 +1,22 @@
+{
+  "schema": "lighttrack-tool-catalog/1",
+  "server": { "name": "petstore-mcp" },
+  "tools": [
+    {
+      "name": "petstore_find_pets",
+      "title": "Find pets",
+      "description": "Find pets in the store by status. Use this when a user says: show me every pet that is still available for sale. Read-only: it does not change anything.",
+      "input_schema": { "type": "object", "additionalProperties": false,
+        "properties": { "status": { "type": "string", "description": "Sale status." } } },
+      "annotations": { "read_only": true, "destructive": false, "idempotent": true, "open_world": true }
+    },
+    {
+      "name": "petstore_get_order_by_id",
+      "title": "Get one order",
+      "description": "Get one order by its id, for example ord-551. Read-only: it does not change anything. Requires `order_id`.",
+      "input_schema": { "type": "object", "additionalProperties": false, "required": ["order_id"],
+        "properties": { "order_id": { "type": "string", "description": "The order's id." } } },
+      "annotations": { "read_only": true, "destructive": false, "idempotent": true, "open_world": true }
+    }
+  ]
+}

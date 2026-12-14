@@ -91,6 +91,7 @@ pub(super) fn holdout(c: &Value, at: &str) -> Result<bool> {
 /// The agent loop's budget (`attempts:`) and the mutation check's settings (`mutants:`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LoopSettings {
+    #[allow(dead_code)] // read by `lt-runner try` (M4)
     pub(crate) attempts: u32,
     pub(crate) mutants: MutantSettings,
 }
@@ -132,6 +133,18 @@ pub(super) fn loop_settings(doc: &Value) -> Result<LoopSettings> {
         if let Some(ops) = m.get("operators") {
             mutants.operators = serde_json::from_value(ops.clone())
                 .context("`mutants.operators` must be a list of operator names")?;
+            if let Some(bad) = mutants
+                .operators
+                .iter()
+                .find(|o| !crate::mutate::all_operators().any(|k| k == o.as_str()))
+            {
+                bail!(
+                    "`mutants.operators`: unknown operator '{bad}' (known: {})",
+                    crate::mutate::all_operators()
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+            }
         }
         if let Some(n) = m.get("per_case") {
             mutants.per_case = n

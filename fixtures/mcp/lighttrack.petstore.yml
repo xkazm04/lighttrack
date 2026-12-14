@@ -12,9 +12,9 @@ rubric:
     - { key: tool_args, kind: tool_call, weight: 1, check: { part: args } }
     - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
 targets:
-  - label: gpt-5-mini
+  - label: gpt-5.4-mini
     provider: openai
-    model: gpt-5-mini
+    model: gpt-5.4-mini
     system_prompt: >-
       You help staff run a pet shop through the petstore tools. Call a tool when one fits the
       request; when none does, answer without calling any.

@@ -1,0 +1,11 @@
+# Must fail `lt mcp evals check` with MF-EVAL-LEAK twice: petstore_find_pets's description quotes
+# leak-001's request word for word, and petstore_get_order_by_id's names leak-003's expected id.
+name: petstore-leak
+rubric:
+  threshold: 1.0
+  dimensions:
+    - { key: tool_name, kind: tool_call, weight: 2, floor: 1, check: { part: name } }
+    - { key: tool_args, kind: tool_call, weight: 1, check: { part: args } }
+targets:
+  - { provider: openai, model: gpt-5.4-mini, tools_file: tools.json }
+cases_file: cases.jsonl

@@ -1,0 +1,14 @@
+# A suite `lt-runner spec check` must call blind: pet-101 declares `limit` as {"any": true}, so a
+# model that sends any page size passes, and the arg_perturb mutant on it survives (exit 4).
+name: petstore-blind
+rubric:
+  threshold: 1.0
+  dimensions:
+    - { key: tool_name, kind: tool_call, weight: 2, floor: 1, check: { part: name } }
+    - { key: tool_args, kind: tool_call, weight: 1, check: { part: args } }
+    - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
+targets:
+  - provider: openai
+    model: gpt-5.4-mini
+    tools_file: ../catalog.petstore.json
+cases_file: blind.cases.jsonl

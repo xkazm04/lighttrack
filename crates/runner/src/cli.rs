@@ -373,6 +373,11 @@ pub(crate) enum Cmd {
         #[arg(long, value_delimiter = ',')]
         providers: Vec<String>,
     },
+    /// Work on a spec file without running it: `check` proves its checks catch real mistakes.
+    Spec {
+        #[command(subcommand)]
+        action: SpecCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -477,5 +482,20 @@ pub(crate) enum BillingCmd {
         /// Look back this many days.
         #[arg(long, default_value_t = 30)]
         days: i64,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum SpecCmd {
+    /// Mutation-test a spec with zero model calls: build each case's known-good answer from its
+    /// constraints, break it one way at a time, and count which mistakes the deterministic rubric
+    /// catches. Exit 0 when every operator reaches `mutants.must_kill`, 4 (unverified) when one is
+    /// blind, 1 when a case cannot be satisfied as written.
+    Check {
+        #[arg(long)]
+        spec: String,
+        /// Write the `lighttrack-spec-check/1` report (its `mutation` block) here.
+        #[arg(long)]
+        report: Option<String>,
     },
 }

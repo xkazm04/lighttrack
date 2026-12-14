@@ -7,6 +7,7 @@
 //! See `docs/MCP_BUILDER.md`.
 
 pub mod catalog;
+pub mod evals;
 pub mod finding;
 pub mod inventory;
 pub mod lint;

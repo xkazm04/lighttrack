@@ -1,0 +1,107 @@
+---
+name: lighttrack-mcp-builder
+description: >-
+  Build or harden an MCP server and prove that models choose its tools correctly. Scan an API
+  (OpenAPI, or routes read from code) into an inventory, plan tools whose names, descriptions and
+  annotations pass the MF-* lint, then turn the server's tools/list into a deterministic tool-use
+  eval suite, prove the suite's checks are sensitive with `lt-runner spec check` (mutation testing,
+  zero model calls), and gate pull requests with `lt-runner bench --spec ... --gate`, which fails a
+  regression with no human labels. Works on a server this skill did not generate. Use when the
+  user wants to "build an MCP server for <API>", "write evals for my MCP server", "test which tool
+  the model picks", or "gate my MCP server in CI".
+argument-hint: "<openapi file or URL | path to an existing MCP server>"
+---
+
+# MCP builder: a server whose tool choice is measured
+
+You are building (or taking over) an MCP server and the evidence that its tools are chosen
+correctly. The deterministic work — scanning, linting, slot layout, holdout draw, mutation
+verdicts, the gate — is done by `lt` and `lt-runner`; your judgment goes into names, descriptions,
+and the user requests in each test case. Read `docs/MCP_BUILDER.md` in the LightTrack repository
+for the file formats and every rule id.
+
+Argument: an OpenAPI document (path or URL), or the path of an existing server. Ask for it when it
+is missing, and ask how the server is started (for example `node build/index.js`).
+
+## Guardrails
+
+- **The tools decide, you write.** Never hand-edit a file a verb generated to make its own check
+  pass. Change the input (a description, a case's request) and re-run the verb.
+- **Never game a red check.** Do not loosen a constraint, delete a case, add or remove a
+  `holdout` marker, or lower `threshold` / `must_kill` to turn a check green. Fix the tool's
+  description, or tell the user which case you believe is wrong and why, and let them decide.
+- **Descriptions never quote the test.** No case input or case-specific value may appear in a tool
+  title or description (`MF-EVAL-LEAK`, enforced by `lt mcp evals check`).
+- **No secrets in tools or cases.** Credentials travel in the server's environment, never as a
+  tool argument (`MF-SEC-01`), and never in `cases.jsonl`, which is committed.
+- **Writes to the user's repository** are `mcp/` (scan and plan files) and `evals/mcp/` (the
+  suite). Server code is the user's: propose changes to it and make them only when asked.
+
+## Steps
+
+### 1. Scan (when wrapping an API)
+
+`lt mcp scan --openapi <file-or-url>` writes `mcp/inventory.json` (OpenAPI 3.0/3.1 only). Without
+an OpenAPI document, read the routes and handlers yourself and write the same file by hand, in the
+shape `references/inventory.md` gives; then `lt mcp lint mcp/inventory.json`.
+
+### 2. Plan
+
+`lt mcp plan mcp/inventory.json` writes `mcp/plan.json`: one proposed tool per operation, with
+credential-minting and deprecated operations already excluded. Curate it with
+`references/design-rules.md` — consolidate near-duplicates, rename, and rewrite every description
+in three or four sentences (what it does, what it returns, when to use it instead of its nearest
+neighbour). `lt mcp lint mcp/plan.json` must exit 0.
+
+### 3. Build, or bring your own server
+
+This build does not render server templates yet. Implement the plan with the official MCP SDK the
+user prefers (versions pinned in `docs/MCP_BUILDER.md`), keeping the plan's names, descriptions,
+input schemas and all four annotations exactly. An existing server skips steps 1–3.
+
+### 4. Capture the catalog
+
+```text
+npx -y @modelcontextprotocol/inspector@2.19.0 --cli <server command> --method tools/list > raw-tools.json
+lt mcp lint --catalog raw-tools.json --write evals/mcp/tools.json --server <server-name>
+```
+
+The Inspector needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`. Fix every `error` in the server,
+re-capture, and repeat until the lint exits 0. `evals/mcp/tools.json` is what the model is shown in
+every eval, so it must be the live server's answer, never a hand-edited copy.
+
+### 5. Build the eval suite and gate on it
+
+```text
+lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp
+```
+
+writes `cases.jsonl` (slots), `lighttrack.yml` (a deterministic `tool_call` rubric) and a README.
+Write every `TODO` input as a real user request, and replace every `TODO` value with the value
+that request names — rules in `references/evals.md`. Then:
+
+1. `lt mcp evals check evals/mcp/lighttrack.yml` must exit 0 (ids, placeholders, schema validity,
+   coverage, negatives, holdout share, leaks).
+2. `lt-runner spec check --spec evals/mcp/lighttrack.yml` must exit 0. Exit 4 names a **blind**
+   operator and the surviving cases: the suite would pass that mistake. Constrain the argument the
+   survivors name (an `eq` or `in` instead of `any` / `present`), or add the missing rubric part.
+   Exit 1 is a case that cannot be satisfied as written: fix the case.
+3. `lt-runner bench --spec evals/mcp/lighttrack.yml --gate` runs every case, held-out ones
+   included, against the targets in `lighttrack.yml` (an `openai` or `openrouter` key is needed;
+   Claude models are reached through OpenRouter). Because the rubric has no judge model, a
+   regression exits 3 with no calibration and no labels. Wire it into CI with the GitHub Action in
+   `docs/CI_GATE.md`, and commit a baseline (`--write-baseline .lighttrack/baseline.json`).
+
+Report to the user: the pass rate per target, the cases that failed and which tool was chosen
+instead, and the spec-check kill table.
+
+### 6. Improve descriptions
+
+When cases fail, the fix is almost always a description: say what the tool is for, what it is
+*not* for, and how it differs from the tool it was confused with. Change one thing at a time,
+re-capture the catalog (step 4), and re-run the gate. Never change a case to match the model.
+
+### 7. Connect to LightTrack
+
+Not in this build: production tool-call telemetry arrives with the connector. Until then the eval
+gate is the whole signal.

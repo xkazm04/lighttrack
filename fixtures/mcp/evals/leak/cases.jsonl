@@ -1,0 +1,4 @@
+{"id":"leak-001","input":"Show me every pet that is still available for sale.","expected":{"calls":[{"name":"petstore_find_pets","args":{"status":{"eq":"available"}}}]}}
+{"id":"leak-002","input":"Which pets are sold already?","expected":{"calls":[{"name":"petstore_find_pets","args":{"status":{"eq":"sold"}}}]}}
+{"id":"leak-003","holdout":true,"input":"Where is order ord-551 at?","expected":{"calls":[{"name":"petstore_get_order_by_id","args":{"order_id":{"eq":"ord-551"}}}]}}
+{"id":"leak-004","input":"Write me a haiku about goldfish.","expected":{"calls":[]}}

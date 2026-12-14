@@ -34,6 +34,8 @@
 //!   lt mcp scan --openapi api.yaml   |   lt mcp scan --from-lighttrack --out mcp/inventory.json
 //!   lt mcp plan mcp/inventory.json   |   lt mcp lint mcp/plan.json
 //!   lt mcp lint --catalog raw-tools.json --write evals/mcp/tools.json
+//!   lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp   |   lt mcp evals check evals/mcp/lighttrack.yml
+//!   lt mcp skill install --dir .
 //!
 //! Layout: `cli` (args, one module per domain), `http` (API client + output), `query` (query-string
 //! building), then one module per domain — `platform` (the deployment's own doors), `projects`

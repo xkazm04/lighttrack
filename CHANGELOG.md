@@ -44,6 +44,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   object of expected `calls` with per-argument constraints (`eq`, `in`, `regex`, `range`,
   `contains`, `present`, `any`), and the mechanical `tool_call` rubric kind grades `name`, `args`
   and `extra`. Cases may carry `id` and `holdout: true`; specs may carry `attempts` and `mutants`.
+- **`lt mcp evals init | check`** and **`lt-runner spec check`**: lay out a tool-use suite from a
+  catalog (slots per tool and confusable pair, negatives, a seeded holdout share), refuse one that
+  is not ready (`MF-EVAL-*`, including `MF-EVAL-LEAK` for descriptions that quote the test), and
+  mutation-test any spec with zero model calls (tool and JSON operators, a kill table, exit
+  0 / 4 / 1, a `mutation` block in the gate report).
+- **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
+  `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,

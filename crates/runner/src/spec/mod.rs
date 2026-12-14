@@ -50,7 +50,6 @@ pub(crate) struct ResolvedSpec {
     pub(crate) baseline_score: Option<f64>,
     /// `attempts:` and `mutants:` — read by `try` and `spec check`, never part of the digest:
     /// neither changes what a run measures.
-    #[allow(dead_code)] // read by `spec check` and `try` (the next milestones)
     pub(crate) loop_settings: LoopSettings,
 }
 

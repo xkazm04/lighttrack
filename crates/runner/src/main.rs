@@ -37,6 +37,7 @@ mod history;
 mod http;
 mod judge_spec;
 mod labels;
+mod mutate;
 mod pairwise;
 mod provenance;
 mod regression;
@@ -53,6 +54,7 @@ mod serve_job;
 #[cfg(test)]
 mod simple_tests;
 mod spec;
+mod spec_check;
 mod stats;
 mod targets;
 mod util;
@@ -437,5 +439,14 @@ fn main() -> Result<()> {
                 )
             }
         }
+        Cmd::Spec { action } => match action {
+            cli::SpecCmd::Check { spec, report } => {
+                let code = spec_check::run(&cli, spec, report.as_deref())?;
+                if code != 0 {
+                    std::process::exit(code);
+                }
+                Ok(())
+            }
+        },
     }
 }

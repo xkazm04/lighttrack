@@ -47,6 +47,8 @@ pub(crate) fn run(
     let mut notes: Vec<String> = Vec::new();
     // An explicitly named baseline that was not used forces the decision (see `gate::unused_baseline`).
     let mut unused: Option<String> = None;
+    // Kept for the report's spec-derived blocks (`mutation`), which cost no call.
+    let mut loaded: Option<spec::ResolvedSpec> = None;
     let (bench, project, digest) = match (a.spec, a.benchmark) {
         (Some(path), _) => {
             let s = spec::load(path)?;
@@ -65,6 +67,7 @@ pub(crate) fn run(
                 unused = out.forced_reason(f);
                 notes.extend(out.caveat(f));
             }
+            loaded = Some(s);
             (up.benchmark, up.project, Some(digest))
         }
         (None, Some(id)) => {
@@ -115,7 +118,7 @@ pub(crate) fn run(
     if a.report.is_some() || a.report_md.is_some() {
         let runs = typed(&mine)?;
         let history = typed(&others)?;
-        let r = report::build(&report::ReportInput {
+        let mut r = report::build(&report::ReportInput {
             bench: &bench,
             project: &project,
             spec_digest: digest.as_deref(),
@@ -126,6 +129,9 @@ pub(crate) fn run(
             history: &history,
             notes: &notes,
         });
+        if let Some(s) = &loaded {
+            report::mcp::attach(&mut r, s);
+        }
         if let Some(f) = a.report {
             std::fs::write(f, serde_json::to_string_pretty(&r)? + "\n")
                 .with_context(|| format!("writing report {f}"))?;

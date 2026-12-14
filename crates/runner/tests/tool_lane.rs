@@ -198,8 +198,9 @@ fn serve(state: Shared) -> String {
     base
 }
 
-/// Run the petstore spec against a stub model; returns the exit code and the stub's state.
-fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State) {
+/// Run the petstore spec against a stub model; returns the exit code, the stub's state, and the
+/// gate report.
+fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State, Value) {
     let mut st = State {
         wrong_tool,
         ..State::default()
@@ -244,6 +245,10 @@ fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State) {
         .arg(dir.join("report.json"))
         .output()
         .expect("spawn lt-runner");
+    let report: Value = std::fs::read_to_string(dir.join("report.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null);
     let _ = std::fs::remove_dir_all(&dir);
     let code = out.status.code().unwrap_or(-1);
     if code != 0 && code != 3 {
@@ -254,12 +259,12 @@ fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State) {
         );
     }
     let st = std::mem::take(&mut *state.lock().unwrap());
-    (code, st)
+    (code, st, report)
 }
 
 #[test]
 fn tools_reach_the_model_and_tool_calls_are_graded_without_a_judge() {
-    let (code, st) = run(false, Some(0.9));
+    let (code, st, report) = run(false, Some(0.9));
     assert_eq!(
         code, 0,
         "a model calling the expected tools passes the gate"
@@ -272,11 +277,15 @@ fn tools_reach_the_model_and_tool_calls_are_graded_without_a_judge() {
     }
     let run = st.runs.last().expect("a run was recorded");
     assert_eq!(run["mean_score"].as_f64(), Some(1.0), "{run}");
+    // The gate report carries the suite's mutation check, computed beside the run for free.
+    assert_eq!(report["judge"]["trust"], "not_applicable");
+    assert_eq!(report["mutation"]["blind"], json!([]), "{report}");
+    assert!(report["mutation"]["by_operator"]["tool_swap"]["n"].as_u64() > Some(0));
 }
 
 #[test]
 fn a_model_that_picks_the_wrong_tool_fails_the_gate() {
-    let (code, st) = run(true, Some(0.9));
+    let (code, st, _) = run(true, Some(0.9));
     assert_eq!(
         code, 3,
         "deterministic rubric: a regression fails the build"
