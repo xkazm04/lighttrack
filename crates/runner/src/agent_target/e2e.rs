@@ -27,10 +27,11 @@ pub(super) fn rubric() -> Value {
     })
 }
 
-/// A loopback API that serves `rubric` and records every POST.
-pub(super) fn api(posts: Posts, rubric: Value) -> String {
+/// A loopback API that serves `rubric` and the benchmark's earlier runs, and records every POST.
+pub(super) fn api(posts: Posts, rubric: Value, history: Vec<Value>) -> String {
     serve_with(Arc::new(move |method, path, body| match (method, path) {
         ("GET", "/v1/rubrics/rub") => (200, rubric.clone()),
+        ("GET", "/v1/benchmarks/bid/runs") => (200, json!(history)),
         ("GET", _) => (200, json!([])),
         ("POST", p) => {
             posts.lock().unwrap().push((p.to_string(), body.clone()));
@@ -81,8 +82,20 @@ pub(super) fn run(
     gen_samples: u32,
     jobs: usize,
 ) -> Ran {
+    run_after(fx, targets, cases, gen_samples, jobs, Vec::new())
+}
+
+/// [`run`], against an API that already holds `history` — the runs an earlier `run` posted.
+pub(super) fn run_after(
+    fx: &Fixture,
+    targets: &[ResolvedTarget],
+    cases: &[BenchmarkCase],
+    gen_samples: u32,
+    jobs: usize,
+    history: Vec<Value>,
+) -> Ran {
     let posts: Posts = Arc::default();
-    let base = api(posts.clone(), rubric());
+    let base = api(posts.clone(), rubric(), history);
     let repo = fx.repo().to_string_lossy().into_owned();
     let cli = Cli::parse_from(["lt-runner", "--base", &base, "--agent-repo", &repo, "serve"]);
     let http = crate::http::client().expect("client");

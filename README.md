@@ -318,6 +318,27 @@ prompt.
 - In `enforced` auth mode, add `"LIGHTTRACK_KEY": "<admin-or-project-key>"` to the server's `env`.
 - Equivalent manual registration: `claude mcp add lighttrack -- <abs-path-to>/lt-mcp.exe`.
 
+## What the traffic already knows (track residue)
+
+Five features that use what a running application has already recorded, instead of a hand-built
+dataset:
+
+- **Outcome ledger.** Post what happened to an answer after it was served (accepted, edited,
+  escalated); a policy turns outcomes into labels, and the judge is checked against them.
+  [`docs/OUTCOMES.md`](docs/OUTCOMES.md)
+- **Traffic replay.** Re-ask recorded requests of a candidate model or prompt and compare it with
+  what production served, scored by outcomes where they exist and by the judge where they do not.
+  [`docs/REPLAY.md`](docs/REPLAY.md)
+- **Mined cases.** Case statistics say which cases still tell targets apart; `lt-runner spec
+  propose` drafts cases from outcome disagreements and replay losses as a file you review.
+  [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md)
+- **The operate key.** A key scope for an agent: it can start a run or a replay under a stated
+  spend ceiling and cannot write a label, a calibration, a policy or a baseline.
+  [`docs/API.md`](docs/API.md)
+- **Harness Bench.** Run a coding harness on your tasks under two versions of its instruction
+  files and check each patch in a sandbox; a target is keyed by a digest of its config, so an
+  edited `CLAUDE.md` is a new target. [`docs/HARNESS_BENCH.md`](docs/HARNESS_BENCH.md)
+
 ## Key facts to remember
 - **Claude Code billing changes 2026-06-15:** headless `claude -p` no longer draws on the normal
   subscription — it meters against a separate monthly **Agent SDK credit** (Max 20x = $200/mo, no rollover)

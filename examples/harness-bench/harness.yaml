@@ -2,17 +2,23 @@
 #
 # Two `agent` targets run Claude Code on three small tasks in `fixture/`. They differ only in where
 # `fixture/CLAUDE.md` is read from: `working-tree` uses the file as it is on disk right now,
-# `committed` uses the one at HEAD. Untouched, the two are the same config and this run is an A/A;
-# edit `fixture/CLAUDE.md` and re-run to see whether your edit moves a task.
+# `committed` uses the one at HEAD.
+#
+# A target is keyed by what it is, not by its label: `agent:claude-code@<digest>/sonnet`, where the
+# digest is over the config files. Untouched, the two targets have one digest — the run says `A/A`,
+# and any difference between the rows is the harness disagreeing with itself. Edit
+# `fixture/CLAUDE.md` and re-run: `working-tree` is now a new target (a new digest, no inherited
+# baseline) and the run is an A/B of your edit against the committed file.
 #
 # Each task's candidate is the patch the harness leaves in a throwaway worktree. One `exec`
 # dimension (rubric.yaml) applies that patch in the sandbox and runs the task's check, chosen by the
 # case's `env`. Run from the repository root, with a sandbox (docs/HARNESS_BENCH.md):
 #
 #   docker build -t lt-harness-bench-fixture:v1 examples/harness-bench/fixture
-#   lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml
+#   lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml --gate
 #
-# This spends seat time: 2 targets x 3 tasks = 6 harness runs.
+# This spends seat time: 2 targets x 3 tasks = 6 harness runs. If the seat runs out part-way, the
+# cells it did not reach are reported `not_run` — not failed — and the run is partial (exit 4).
 name: harness-bench
 project: ci
 rubric_file: rubric.yaml

@@ -69,7 +69,8 @@ impl TargetAcc {
             // answerable from the run alone.
             "partial": self.skipped > 0,
             "cancelled": cancelled,
-            "budget_halted": self.skipped > self.filtered + self.latched_skips + self.unselected
+            "budget_halted": self.skipped
+                > self.filtered + self.latched_skips + self.unselected + self.seat_stops
                 && !cancelled,
             "skipped_cases": self.skipped,
             // Rendered as distinctly as `partial` and `budget_halted`: a missing row because the
@@ -80,6 +81,10 @@ impl TargetAcc {
             "latched_cases": self.latched_skips,
             // A targeted re-run's own count: cases nobody asked this run for (track residue).
             "unselected_cases": self.unselected,
+            // Cells a spent seat kept from running: the call that met the limit and those never
+            // started after it. Not failures — absent from `errored_cases`, from the scores and
+            // from every pairing (track residue).
+            "not_run": self.not_run,
             "breaker_overrides": self.overrides,
             "cases_planned": n_c,
             "budget_limit_usd": budget.limit_usd(),
@@ -95,6 +100,10 @@ impl TargetAcc {
             report["limits"] = json!(l);
             report["limit_breach_cases"] = json!(self.limit_breach_cases);
             report["limits_unchecked_cases"] = json!(self.limits_unchecked_cases);
+        }
+        // What an agent target is: its identity and the digest of the config files behind it.
+        if let Some(agent) = self.agent.take() {
+            report["agent"] = agent;
         }
         match &self.latch {
             Some(Latch::Refused { kind, detail }) => {

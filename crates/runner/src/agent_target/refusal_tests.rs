@@ -75,7 +75,7 @@ fn what_cannot_be_scored_is_refused_before_a_harness_runs() {
 fn an_agent_target_with_an_exec_rubric_and_no_sandbox_is_refused_by_name() {
     let fx = Fixture::new();
     let posts: Posts = Arc::default();
-    let base = api(posts.clone(), rubric());
+    let base = api(posts.clone(), rubric(), Vec::new());
     let repo = fx.repo().to_string_lossy().into_owned();
     let cli = Cli::parse_from(["lt-runner", "--base", &base, "--agent-repo", &repo, "serve"]);
     assert!(cli.sandbox.is_none(), "no --sandbox was passed");

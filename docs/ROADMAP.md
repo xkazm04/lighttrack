@@ -227,6 +227,43 @@ public Lab run on released bytes.
       Lab #1)
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
+## Track residue (M32): what the traffic already knows (2026-12-14)
+Brief: `docs/design/M32-residue.md`. Decisions: `D-residue-1..9` in `docs/DECISIONS.md` (all
+defaults, owner to confirm). Five features, ten milestones (R0-R9), one branch.
+- [x] R0 **Operate key**: scope `operate` (combines only with `read`), the ground-truth guard (403
+      `ground_truth` on every route that writes labels, calibrations, policies, baselines),
+      `enqueue_benchmark` under `operate` with a required `max_cost_usd`,
+      `LIGHTTRACK_MCP_ALLOW_WRITES=operate`.
+- [x] R1 **Outcome ledger**: `POST/GET /v1/outcomes` with an ingest key, `lt outcomes`, SDK
+      `outcome()` in three clients, SQLite + Postgres (Firestore answers 501). `docs/OUTCOMES.md`.
+- [x] R2 **Outcome policies, derived labels, outcome-sourced judge trust** (reported; gates only
+      under `LIGHTTRACK_OUTCOME_TRUST=gate`).
+- [x] R3 **Case statistics**: `separating | hard | saturated` per case, `judge_check`, and the
+      retire half of `spec propose`.
+- [x] R4 **Traffic replay, judge-scored**: `lt-runner replay`, `POST/GET /v1/replays`.
+      `docs/REPLAY.md`.
+- [x] R5 **Replay, outcome-scored**: reference scoring with no judge call, exact McNemar, the A/A
+      floor, `--gate`, queue mode and the `start_replay` tool.
+- [x] R6 **Mined cases**: `spec propose` fills `add` with proofs, `spec apply`, `spec explain`,
+      event-sourced cases.
+- [x] R7 **Targeted re-run** (`bench --cases`) and the `why-red`, `replay-my-change`,
+      `propose-cases` prompts.
+- [x] R8 **Agent targets**: a coding harness run on a task in a throwaway worktree, its patch
+      checked in the sandbox. `docs/HARNESS_BENCH.md`.
+- [x] R9 **Config identity and `not_run`**: an agent target keyed by a digest of its config files
+      (an edited config has no inherited baseline), A/B by `config_ref`, and a spent seat reported
+      as cells not run instead of failed.
+- [ ] Not verified: the real `claude` harness on the example tasks (every test and the docker run
+      used a fake harness; a real run spends a seat); the Postgres conformance for the two new
+      tables on a live server (no project-owned server was reachable); `--sandbox contree` for an
+      agent target.
+- [ ] Deferred: a second harness and seat-window scheduling; tasks mined from merged changes
+      (`spec propose --from git`); the Action gate on instruction-file pull requests; a gate on
+      config A against config B, and the "detects drops of N points" line (calibration's power
+      function); a hermetic agent run; queued agent runs; `tool_call:` outcome subjects; the
+      outcome ledger on Firestore; excluding ordinary partial runs from the paired baseline
+      (a hole that predates the track).
+
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);
   batched writes to the Store. Comfortably inside every GCP free-tier ceiling.

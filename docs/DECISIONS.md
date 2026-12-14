@@ -988,3 +988,43 @@ paths are excluded from it. A case's literal `env` is merged into its `exec` che
 value rather than threaded through the judge path, so both sandbox runners and the
 credential-shaped-name refusal apply to it unchanged. The second harness is deferred; it will be
 whichever CLI the engine already drives.
+
+## D-residue-9 — An agent target is keyed by its config digest and its model; a spent seat is `not_run`, not a failure (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*The question.* A run is filed under its target's label, and the previous run a paired test reads
+is looked up by that label. For an agent target the label says nothing about the thing under test:
+edit `CLAUDE.md`, keep the label, and the new instructions are gated against a baseline the old ones
+earned. Separately, a harness that meets its usage limit part-way through a run left one errored
+case and some skipped ones behind, which reads as the target failing a task. *The decision, part
+one.* An agent target's run key is `agent:<harness>@<digest>/<model>[@effort]`. The digest is 12 hex
+of a sha256 over the config files — sorted path, a NUL, the length, the bytes with `\r\n` folded to
+`\n` — read from the same place the workspace overlay reads them (the working tree, or the commit
+`config_ref` resolved to at pre-flight; cells use that commit, not the ref again). The key is the
+report's `target`, the score label and the history lookup, so an edited config has no baseline to
+inherit and a reverted one gets its history back. The label stays on the report for the reader.
+*Why the model is in the key.* The scope's identity is `agent:<harness>@<digest>`; that string is
+on the report as `agent.identity`. As the run key it would file the same instructions on two models
+under one name and pair one model's run against the other's history, so the key adds the model
+(and effort). *Why 12 hex.* 48 bits: no realistic chance of two configs of one benchmark meeting,
+and short enough to read in a table. It is an identity within a benchmark's history, not a
+security boundary. *What the digest does not cover.* Files the harness loads that the target did
+not list (user-level configuration), the harness's version, and the model behind an alias.
+*Two targets, one config.* Refusing them was the first design; it was dropped because the shipped
+example is exactly that until the operator edits a file, and an A/A is a measurement worth having.
+Both run; the later key takes `#2` and records `twin_of`. *The decision, part two.* A cell whose
+generation failed as `FailureClass::Exhausted`, and every cell of that target the latch then
+skipped, is `not_run`: counted in the report under that key and in `skipped_cases`, never in
+`errored_cases`, never scored, and absent from every paired test by the existing
+intersection-by-case rule. The run stays `partial`, which the unchanged gate reads as unverified
+(exit 4). *Why every target kind.* The latch and the class are the engine's, shared by model, HTTP
+and agent targets; a model target's spent quota is the same fact, and a rule that held for one
+kind only would make `errored_cases` mean two things in one matrix. *Why not `Refused`.* A refused
+configuration (a missing credential, an unsupported setting) is a fact about the target that a
+re-run will not change; it stays an errored first cell and `latched_cases`. *What it costs.*
+`errored_cases` drops by one on a seat-stopped model target (the changelog says so), and a run in
+which the seat was spent before anything was scored still exits 1 through the existing
+nothing-was-judged rule. *Also decided here.* An agent cell's `exec` checks do not trim the
+candidate: a patch is a byte-exact artifact, and the default trim removed the final newline `git
+apply` requires. *Not built.* A gate on A against B (the paired test between two configs is
+reported, the exit code is each target against its own baseline); waiting out a seat window; a
+power statement for small task counts (the calibration track's).

@@ -31,6 +31,11 @@ pub(crate) enum ConfigSource<'a> {
 
 /// Run `git` in `dir`. `Err` carries the command and git's own words.
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    git_bytes(dir, args).map(|out| String::from_utf8_lossy(&out).into_owned())
+}
+
+/// [`git`], with stdout exactly as git wrote it — a blob is bytes, not text.
+pub(crate) fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -41,7 +46,7 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
         .output()
         .map_err(|e| format!("could not start `git`: {e}"))?;
     if out.status.success() {
-        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+        return Ok(out.stdout);
     }
     Err(format!(
         "`git {}` failed: {}",

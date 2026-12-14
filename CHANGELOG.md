@@ -208,6 +208,20 @@ One section per track so three parallel branches merge without interleaving. Dec
   (`check.env`), the case winning a clash. Spec target key `agent`.
 - `examples/harness-bench/`: a spec, a one-dimension `exec` rubric and a three-task fixture with
   its check image.
+- **Agent target identity** (`docs/HARNESS_BENCH.md`, "Identity"; D-residue-9): an agent target's
+  run is keyed by `agent:<harness>@<digest>/<model>[@effort]`, where the digest is the first 12 hex
+  characters of a sha256 over the config files' sorted paths and line-ending-normalised bytes, read
+  from the working tree or from the commit `config_ref` names. That key is the run report's
+  `target`, the score label and the matrix row. The run report gains an `agent` block: `identity`
+  (`agent:<harness>@<digest>`), `config_digest`, `harness`, `config`, `config_ref`,
+  `config_commit`, `label`, and `twin_of` on the second of two identical targets.
+- Two agent targets reading byte-identical config are an A/A: both run, the later one's key takes
+  `#2`, and the run says so before it starts.
+- **`not_run`** on every compare-mode run report: the cells a spent seat or quota kept from running
+  — each call that met the limit, and every cell of that target not started afterwards. The matrix
+  summary's target rows carry `not_run` when it is above zero, the rendered comparison names those
+  rows under the table, and the gate report (`lighttrack-gate-report/1`) carries `not_run` on a
+  target that has any.
 
 **Changed**
 
@@ -237,6 +251,24 @@ One section per track so three parallel branches merge without interleaving. Dec
   when a source other than `stats` was asked for.
 - `POST /v1/projects/:id/benchmarks` refuses a `dataset` case whose `tier` is not `separating`,
   `hard` or `saturated` (422). The key did not exist before.
+- **An agent target's run report `target` is its identity key, not its label** (it was the spec
+  `label`, or `agent:<harness>/<model>`, for the one milestone agent targets existed). The label is
+  still on the report as `prompt_label` and `agent.label`. A history recorded under a label is not
+  found by the new key, so the first run after upgrading has no baseline (`--gate` exits 4), as
+  does the first run after any edit to a config file. Agent targets were unreleased before this.
+- **A cell stopped by an exhausted seat or quota is no longer an errored case**, for every target
+  kind. Before: the call that met the limit counted in `errored_cases` (1) and the cells after it
+  in `skipped_cases` and `latched_cases`. Now: `errored_cases` does not count it; `not_run` and
+  `skipped_cases` count it and the cells after it; `latched_cases` is unchanged (the cells after
+  it). The run's status was `partial` and still is, `--gate` still exits 4, no score was or is
+  written for those cells, and `exhausted: {wait_secs, detail}` is unchanged. A reader that summed
+  `errored_cases` to detect a seat stop should read `not_run`. A **refused** target is unchanged.
+- An agent target's patch reaches its `exec` check byte for byte: `check.trim` (default `true`)
+  is not applied to it. It was, which removed the patch's final newline and made `git apply`
+  reject every patch (found by the first `--sandbox docker` run of the example; no released
+  version had agent targets).
+- The console line of an exhausted target now reads `NOT RUN: <n> of <cases>` (the count includes
+  the call that met the limit; it was the count of cells after it).
 - Applying a proposal changes the spec digest: the next `bench --spec --gate` has no baseline and
   exits 4 until a new baseline is written, as after any edit to a spec's cases.
 - Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of

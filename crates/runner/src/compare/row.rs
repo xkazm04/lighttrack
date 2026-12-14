@@ -21,6 +21,8 @@ pub(super) struct LeaderboardRow {
     pub(super) p50: Option<u64>,
     pub(super) p95: Option<u64>,
     pub(super) errored: u32,
+    /// Cells a spent seat kept from running. Beside `errored` and never inside it.
+    pub(super) not_run: u32,
     pub(super) agreement: f64,
     /// Cases this target was actually judged on — the frontier's cost denominator. Targets judge
     /// different counts once errors and health-filtering have had their say, so run totals are not

@@ -242,6 +242,10 @@ DatasetItem × target, the framework **generates** an output, then **judges** it
   config paths that stay inside the checkout, and no `system_prompt`, `prompt_ref` or `schema`
   (its instructions are the config files) — and refuses anything else with a 400. It runs from
   `lt-runner bench` in a checkout, never from the job queue, and never under `--pairwise`.
+  Its run is keyed by what it is, not by its label: `agent:<harness>@<12-hex digest of the config
+  files>/<model>`, so an edited config is a new target with no inherited baseline, and two targets
+  that differ in `config_ref` are the A and B of the matrix's paired test
+  ([HARNESS_BENCH.md](HARNESS_BENCH.md), "Identity").
 
 ### 2a. Earning the words "B beats A" — the statistical contract
 A benchmark tool's entire value is a verdict you can act on, so every claim it prints is now backed by a
@@ -1230,12 +1234,18 @@ A queued benchmark is paid, long-running work, so it is stoppable and observable
   - **Exhausted** — the seat or quota is spent (usage limit, a rate limit that outlived the engine's
     retry ladder, a logged-out CLI). Latched the same way and reported as `exhausted: {wait_secs,
     detail}` with the provider's stated wait when it gave one (`null` when it did not). A Codex
-    "usage limit" is not retried as transient.
+    "usage limit" is not retried as transient. The cells it cost — each call that met the limit and
+    every cell not started afterwards — are **`not_run`** on the run report (track residue, M32):
+    counted there and in `skipped_cases`, never in `errored_cases`, never scored, and so absent
+    from every paired test, which pairs by case on what both sides judged. The printed row says
+    `EXHAUSTED … NOT RUN: n of N`. This holds for every target kind.
   - **Transient / terminal** — a call failed for a reason that may repeat (5xx, timeout, an
     unparseable endpoint body). These, and only these, feed the per-target breaker: after 3
     consecutive failures it opens and the row prints `HEALTH FILTER` (`health_filtered_cases`).
   A refused or exhausted row is `partial`, never a verdict, and is counted apart from budget halts
-  and health-filtered cells so none of the three reads as another.
+  and health-filtered cells so none of the three reads as another. The two are not the same fact
+  either: a refusal's first cell is an errored case (the configuration failed), a spent seat's is
+  not (nothing was measured).
 
 ### 4c. Leases: is the holder still alive, and may it still write?
 

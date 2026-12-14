@@ -63,6 +63,10 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             if let Some(e) = r.effort {
                 row["effort"] = json!(e.as_str());
             }
+            // Only where a seat stopped a target, so every other row keeps its shape.
+            if r.not_run > 0 {
+                row["not_run"] = json!(r.not_run);
+            }
             row
         })
         .collect();

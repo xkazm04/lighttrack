@@ -209,10 +209,17 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         run_ids: Vec::new(),
     };
 
-    for rt in targets {
+    for (ti, rt) in targets.iter().enumerate() {
         let t = &rt.target;
-        let label = t.display_label();
-        println!("\n-- target {label} --");
+        // An agent target is keyed by what it is — harness, config digest, model — not by what the
+        // spec called it: this one string is the run's `target`, the score label and the key the
+        // previous run is looked up under, so an edited config starts with no baseline to inherit.
+        let agent = agents.as_ref().and_then(|a| a.identity(ti));
+        let label = agent.map_or_else(|| t.display_label(), |id| id.key.clone());
+        match agent {
+            Some(_) => println!("\n-- target {label} ({}) --", t.display_label()),
+            None => println!("\n-- target {label} --"),
+        }
         // One run per target, so the run id is minted per target — before judging, so every case
         // posted is run-scoped even if this target's run post later fails.
         let run_id = lighttrack_core::new_id();
@@ -235,6 +242,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
 
         let mut acc = TargetAcc {
             self_preference,
+            agent: agent.map(|id| id.report(t)),
             ..Default::default()
         };
         // This target's slice of the matrix, folded in case order so cost/latency/agreement

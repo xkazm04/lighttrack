@@ -52,6 +52,11 @@ pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded:
     e.insert("run_id".into(), json!(run.id));
     let n = r["n"].as_u64().unwrap_or(run.n_cases as u64);
     e.insert("n".into(), json!(n));
+    // Cells a spent seat kept from running (track residue): beside `n`, so a small one explains
+    // itself. Only when there were any.
+    if r["not_run"].as_u64().is_some_and(|k| k > 0) {
+        put(&mut e, "not_run", &r["not_run"]);
+    }
     if n == 0 {
         // Nothing was judged: a mean, an interval, a pass rate or a cost of 0 would be numbers
         // this run never measured. Absent, not zero.

@@ -10,14 +10,22 @@
 //!
 //! Layout:
 //! - [`workspace`] — the worktree, the config overlay, and the guarantee that both are removed.
+//! - [`digest`]    — what a target is: a digest of its config files' paths and bytes.
+//! - [`identity`]  — that digest settled per target before the first cell, as the run's key.
 //! - [`invoke`]    — the harness call: posture, and what a failure means.
 //! - [`patch`]     — what changed, as a patch.
 //! - this file     — the pre-flight (every refusal happens before a seat is spent) and the cell.
 
+mod digest;
+mod identity;
 mod invoke;
 mod patch;
 mod workspace;
 
+#[cfg(test)]
+mod baseline_tests;
+#[cfg(test)]
+mod digest_tests;
 #[cfg(test)]
 mod e2e;
 #[cfg(test)]
@@ -29,7 +37,7 @@ mod refusal_tests;
 #[cfg(test)]
 mod tests;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -39,6 +47,7 @@ use lighttrack_engine::{Determinism, EngineConfig, EngineError, GenOutcome, Sche
 
 use crate::compare::CompareParams;
 use crate::targets::ResolvedTarget;
+pub(crate) use identity::AgentIdentity;
 use workspace::{ConfigSource, Workspace};
 
 /// Wall clock one harness run may take before it is killed, unless
@@ -55,6 +64,36 @@ pub(crate) struct AgentRun {
     /// The checkout worktrees are cut from and working-tree config is read from.
     repo: PathBuf,
     timeout: Duration,
+    /// What each target is, by its index in the run's target list (`None`: not an agent).
+    identities: Vec<Option<AgentIdentity>>,
+    /// The run's rubric as an agent cell is scored with it: see [`patch_rubric`].
+    rubric: Option<Rubric>,
+}
+
+impl AgentRun {
+    /// The identity of target `ti`, when it is an agent target.
+    pub(crate) fn identity(&self, ti: usize) -> Option<&AgentIdentity> {
+        self.identities.get(ti).and_then(Option::as_ref)
+    }
+
+    /// The rubric a patch is scored with.
+    pub(crate) fn rubric(&self) -> &Option<Rubric> {
+        &self.rubric
+    }
+}
+
+/// `rubric`, with every `exec` check told to write the candidate as it is.
+///
+/// A check trims its subject by default, which is right for a model's answer and wrong for a
+/// patch: the last line's newline is part of the format, and a trailing blank context line is a
+/// line of the hunk. A trimmed patch is one `git apply` calls corrupt — every task would fail its
+/// check for a reason that has nothing to do with the harness.
+fn patch_rubric(rubric: &Rubric) -> Rubric {
+    let mut r = rubric.clone();
+    for d in r.dimensions.iter_mut().filter(|d| d.kind.is_exec()) {
+        d.check.trim = false;
+    }
+    r
 }
 
 /// Refuse, before anything is spent, every agent run that could not be scored; `None` when the
@@ -118,9 +157,8 @@ pub(crate) fn preflight(p: &CompareParams, rubric: Option<&Rubric>) -> Result<Op
                 .map_err(|e| anyhow!("case {at}: {e}"))?;
         }
     }
-    for t in &agents {
-        check_config(&repo, t).map_err(|e| anyhow!("target '{}': {e}", t.display_label()))?;
-    }
+    // Reading every config file is also the check that each one is there.
+    let identities = identity::resolve(&repo, p.targets)?;
     println!(
         "  agent targets: {} × harness run(s) per case in throwaway worktrees of {} — edits \
          accepted inside the workspace only ({}), {} denied",
@@ -129,9 +167,22 @@ pub(crate) fn preflight(p: &CompareParams, rubric: Option<&Rubric>) -> Result<Op
         invoke::PERMISSION_MODE,
         invoke::DENIED_TOOLS.join(" and "),
     );
+    for (rt, id) in p.targets.iter().zip(&identities) {
+        let Some(id) = id else { continue };
+        println!("    {} = {}", rt.target.display_label(), id.key);
+        if let Some(first) = &id.twin_of {
+            println!(
+                "    A/A: this is the same target as {first} — one harness, one model, \
+                 byte-identical config files. Any difference between the two is the harness \
+                 disagreeing with itself."
+            );
+        }
+    }
     Ok(Some(AgentRun {
         repo,
         timeout: timeout_from_env(),
+        identities,
+        rubric: rubric.map(patch_rubric),
     }))
 }
 
@@ -143,41 +194,13 @@ fn timeout_from_env() -> Duration {
         .map_or(DEFAULT_TIMEOUT, Duration::from_secs)
 }
 
-/// Every config path of `t` exists where the target says to read it from.
-fn check_config(repo: &Path, t: &BenchTarget) -> std::result::Result<(), String> {
-    let TargetKind::Agent {
-        config, config_ref, ..
-    } = &t.kind
-    else {
-        return Ok(());
-    };
-    match config_ref {
-        None => match config.iter().find(|p| !repo.join(p).exists()) {
-            Some(p) => Err(format!(
-                "agent config `{p}` is not in the working tree of {}",
-                repo.display()
-            )),
-            None => Ok(()),
-        },
-        Some(r) => {
-            let sha = workspace::resolve_commit(repo, "config_ref", r)?;
-            for p in config {
-                let spec = format!("{sha}:{p}");
-                workspace::git(repo, &["cat-file", "-e", &spec]).map_err(|_| {
-                    format!("agent config `{p}` does not exist at config_ref `{r}`")
-                })?;
-            }
-            Ok(())
-        }
-    }
-}
-
 /// One cell's generation, whatever the target's kind: an agent target runs the harness, every other
 /// kind generates as it always did.
 pub(crate) fn generate_or(
     agents: Option<&AgentRun>,
     engine: &EngineConfig,
     rt: &ResolvedTarget,
+    ti: usize,
     case: &BenchmarkCase,
     pin: bool,
 ) -> lighttrack_engine::Result<GenOutcome> {
@@ -187,7 +210,7 @@ pub(crate) fn generate_or(
     let run = agents.ok_or_else(|| {
         EngineError::Other("an agent target reached a cell with no agent pre-flight".to_string())
     })?;
-    generate(run, engine, &rt.target, case)
+    generate(run, engine, &rt.target, ti, case)
 }
 
 /// Run the harness on one task in a fresh workspace and return the patch it left.
@@ -198,12 +221,10 @@ fn generate(
     run: &AgentRun,
     engine: &EngineConfig,
     t: &BenchTarget,
+    ti: usize,
     case: &BenchmarkCase,
 ) -> lighttrack_engine::Result<GenOutcome> {
-    let TargetKind::Agent {
-        config, config_ref, ..
-    } = &t.kind
-    else {
+    let (TargetKind::Agent { config, .. }, Some(id)) = (&t.kind, run.identity(ti)) else {
         return Err(EngineError::Other("not an agent target".to_string()));
     };
     let ws_err =
@@ -211,14 +232,9 @@ fn generate(
     let git_ref = case.git_ref.as_deref().unwrap_or(DEFAULT_REF);
     let commit =
         workspace::resolve_commit(&run.repo, "ref", git_ref).map_err(|e| ws_err("ref", e))?;
-    let config_commit = match config_ref {
-        Some(r) => Some(
-            workspace::resolve_commit(&run.repo, "config_ref", r)
-                .map_err(|e| ws_err("config_ref", e))?,
-        ),
-        None => None,
-    };
-    let source = match &config_commit {
+    // The commit the pre-flight resolved, not the ref again: a branch that moved mid-run must
+    // not put files in front of the harness that the run's key does not describe.
+    let source = match &id.config_commit {
         Some(sha) => ConfigSource::Commit(sha),
         None => ConfigSource::WorkingTree,
     };

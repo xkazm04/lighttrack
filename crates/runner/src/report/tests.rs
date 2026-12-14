@@ -173,8 +173,17 @@ fn the_badge_is_never_green_for_unverified_or_partial() {
         &[1.0],
     );
     partial.report["partial"] = json!(true);
+    // Partial because a seat ran out (track residue): the report says how many cells that was,
+    // and the decision is the same unverified exit 4 any partial run gets.
+    partial.report["not_run"] = json!(2);
     let r = report(&b, "partial", &d, TRUST_NOT_APPLICABLE, &[partial], &[]);
+    assert_eq!(r["targets"][0]["not_run"], json!(2));
+    assert_eq!(r["decision"]["code"], json!(4));
     let md = render_md(&r);
+    assert!(
+        md.contains("**Seat spent** — `svc` did not run 2 case(s)"),
+        "{md}"
+    );
     assert!(
         md.starts_with(&format!(
             "{}\n",

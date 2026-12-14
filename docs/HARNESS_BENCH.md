@@ -7,16 +7,17 @@ a **change to a repository**. The question it lets a benchmark ask is the one a 
 tasks, or did I only make the file longer?*
 
 ```
-lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml
+lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml --gate
 ```
 
-Track residue, milestone R8. What is and is not built is listed [at the end](#what-is-not-built).
+Track residue, milestones R8 and R9. What is and is not built is listed
+[at the end](#what-is-not-built).
 
 ## The spec
 
 ```yaml
 targets:
-  - label: with-skills                  # optional; default `agent:<harness>/<model>`
+  - label: with-skills                  # optional; what the report shows beside the identity
     agent:
       harness: claude-code              # the only harness this build drives
       config: [CLAUDE.md, .claude/skills]
@@ -38,7 +39,7 @@ cases:
 - **`agent.config_ref`** is the git ref the config is read from. Absent, the config is read from
   the **working tree**, uncommitted edits included — "the instructions as I have them right now".
   Two targets that differ only in `config_ref` are the same harness under two versions of its
-  instructions.
+  instructions: the A and the B of a paired test ([Identity](#identity-a-target-is-its-config)).
 - **`model`** is required. `provider`, `system_prompt`, `system_prompt_file`, `schema_file` and
   `http` are refused on an agent target: the harness owns its provider, and its instructions are
   the `config` files. An inline prompt beside them would be a variable the label does not name.
@@ -48,6 +49,71 @@ cases:
 
 Stored, an agent target is a `BenchTarget` with `provider: "claude"` and
 `kind: { "type": "agent", "harness": …, "config": […], "config_ref"?: … }`.
+
+## Identity: a target is its config
+
+A label is what you called a target. It survives an edit to `CLAUDE.md` unchanged, and a run keyed
+by it would compare today's instructions with a baseline that yesterday's earned. So an agent
+target is keyed by what it **is**:
+
+```
+agent:claude-code@e4606d3333c9/sonnet
+      └ harness   └ digest      └ model (and `@effort`, when the target sets one)
+```
+
+- **The digest** is the first 12 hex characters of a sha256 over the config files: every file under
+  the listed paths, in path order, each as its path and its bytes. Line endings are normalised, so
+  a CRLF working tree and the LF blob git stores are one config. The order the paths are listed in
+  does not matter; a rename, an added empty file and a line moved from one file to the next all do.
+- **It is computed before the first harness run**, from the place the target reads its config:
+  the working tree (uncommitted edits included, and every file in a listed directory, tracked or
+  not — the same files the overlay copies) or the commit `config_ref` resolved to. The cells then
+  use that commit, not the ref again, so a branch that moves mid-run cannot put files in front of
+  the harness that the key does not describe. A listed path that is not there is refused by name.
+  Do not edit a working-tree config while a run is in flight: the key was taken at the start.
+- **The key is the run's `target`**, the score label (`<bench>:<key>#case<n>`), the row in the
+  matrix, and what the previous run is looked up under. **Edit a config file and the target is a
+  new one, with no inherited baseline**: its first run reads `no_baseline`, whatever the label
+  still says. Revert the edit and the old key, with its history, is back.
+- **The label is kept for the reader**: the console prints `<label> = <key>` before the run, and
+  the run report carries it.
+
+```json
+"target": "agent:claude-code@e4606d3333c9/sonnet",
+"target_kind": "agent",
+"agent": {
+  "identity": "agent:claude-code@e4606d3333c9",
+  "config_digest": "e4606d3333c9",
+  "harness": "claude-code",
+  "config": ["CLAUDE.md", ".claude/skills"],
+  "config_ref": "main",            // null = the working tree
+  "config_commit": "4f2a91c…",     // what config_ref resolved to
+  "label": "with-skills"
+}
+```
+
+### A/B: two targets, two `config_ref`s
+
+Put the same harness and model in a spec twice, reading the config from two places — the working
+tree and `main`, or two tags. Each gets its own digest, its own run and its own history, and the
+matrix summary tests them against each other **paired, task by task, on the tasks both ran**
+(`best` in the stored matrix verdict and the line under the table: the delta, its p-value, the
+number of tasks the test ran over, and how many were dropped because only one side ran them). At a
+handful of tasks that test is rarely decisive, and the line says so rather than naming a winner.
+
+**A/A.** If the two places hold byte-identical files, the two targets are one target. The run says
+so before it starts, keeps both — the second one's key takes `#2`, and its report names its twin
+(`agent.twin_of`) — and any difference between the rows is the harness disagreeing with itself on
+your tasks, which is worth knowing before you read an A/B. `--gen-samples 2` asks the same
+question of a single target: each task is run twice in two fresh workspaces, and `gen_agreement`
+per task (and `agreement` on the run) is how often the two runs got the same verdict.
+
+**The gate is the existing one.** Each target is judged against the benchmark's floor and paired
+with its own previous run; `--gate` exits 0, 3 (a target regressed) or 4 (unverified) by the same
+rules as any comparison ([CI_GATE.md](CI_GATE.md)). Two things follow that are easy to misread. A
+target on its first run under a new digest is `no_baseline`, but the run's headline is `passed` if
+another target held against its own baseline. And the A-against-B test is reported, not gated: the
+exit code never comes from it.
 
 ## What one cell does
 
@@ -180,7 +246,7 @@ Before the first harness run, and so before any seat time is spent:
 | a run claimed from the job queue (`lt-runner serve`) | a worker has no checkout it was asked to edit |
 | not inside a git checkout | there is nothing to cut a workspace from |
 | a case `ref` or a `config_ref` that names no commit | named, with the case id |
-| a config path that does not exist where the target reads it | named |
+| a config path that does not exist where the target reads it | named; found while computing the digest |
 | a credential-shaped name in a case's `env` | it would reach the sandbox |
 | a harness other than `claude-code` | named |
 
@@ -192,17 +258,56 @@ Before the first harness run, and so before any seat time is spent:
 - Cells run `--jobs` at a time (default 4), each in its own workspace. Lower it if concurrent runs
   on one seat hit its rate limit.
 - A harness run is killed after 30 minutes; `LIGHTTRACK_AGENT_TIMEOUT_SECS` changes that.
-- When the harness says the seat is spent (a usage limit, a logged-out seat), the cell is not
-  scored and is not counted as a failed task: it is an error on that cell, the target stops being
-  dispatched, the remaining cells are skipped, and the run is `partial`. Reporting those cells as
-  their own `not_run` count is [not built yet](#what-is-not-built).
+
+## When the seat runs out: `not_run`
+
+A harness that says the seat is spent (a usage limit, a logged-out seat) has not failed the task.
+The cell it stopped on, and every cell of that target not yet started, are **not run**:
+
+- the run report says `not_run: <n>` for that target, and the matrix row carries the same count;
+- they are **not** in `errored_cases`, and **no score is written** for them — a later reader of
+  `/v1/scores` cannot mistake a spent allowance for a failed task;
+- they are in no paired test. Pairing is by task, on the tasks both sides ran, so the test's `n`
+  drops by the cells that did not run and the report says how many were left out. With one task
+  left in common the test is not run at all, and the line says that;
+- the target's run, and the comparison, are `partial`. Under `--gate` that is exit 4 (unverified)
+  — the same exit a budget-halted run gets, and not a regression. The report's `exhausted` block
+  has the harness's own words and the wait it stated, if it stated one. A run in which the seat was
+  spent before any task was scored measured nothing and exits 1, as any such run does.
+
+```
+  case 2: NOT RUN, not failed: generation error — claude-code seat exhausted: … usage limit reached
+  EXHAUSTED: this target's seat is spent — … NOT RUN: 2 of 3 case(s) — each call that met the limit
+  and every case not started by then. They are not failures: …
+```
+
+With `--jobs` above 1, the cells already in flight when the limit was met finish and are scored;
+`not_run` counts the calls that met the limit and the cells never started. `--jobs 1` makes it
+"this task and everything after it".
+
+`not_run` is not special to agent targets: a model target whose seat or quota is exhausted
+(`FailureClass::Exhausted`) is reported the same way. A **refused** configuration — a missing
+credential, an unsupported setting — is a different fact and is unchanged: its first cell is an
+errored case and the rest are `latched_cases`.
+
+Re-run when the seat resets. `--cases <ids>` re-runs only the tasks that did not run, but a
+targeted re-run is never a baseline or a gate verdict; for those, run the whole thing.
 
 ## What a run records
 
-One benchmark run per target, as for any comparison. On the run report, `target_kind` is `"agent"`.
-Each case's score carries the patch in `detail.candidate`, the `exec` verdict and its audit line
-(image, command, exit code) in the dimension's reasoning, and the harness's reported tokens and
-cost under `generation`.
+One benchmark run per target, as for any comparison. On the run report, `target` is the
+[identity key](#identity-a-target-is-its-config), `target_kind` is `"agent"`, `agent` holds the
+identity, the config digest, where the config was read from and the label, and `not_run` counts
+the cells a spent seat kept from running. Each case's score carries the patch in
+`detail.candidate`, the `exec` verdict and its audit line (image, command, exit code) in the
+dimension's reasoning, and the harness's reported tokens and cost under `generation`. The matrix
+verdict (`GET /v1/benchmarks/:id/matrices/:id`) holds the paired test between the targets.
+
+**The patch reaches the check byte for byte.** An `exec` check trims its subject by default
+(`check.trim`), which is right for a model's answer and wrong for a patch: `git apply` calls a
+patch without its final newline corrupt. For an agent target's cells the runner turns that trim
+off, whatever the rubric says. (The first real `--sandbox docker` run of the example found this:
+every check exited 128.)
 
 ## The example
 
@@ -215,35 +320,54 @@ cost under `generation`.
 - `rubric.yaml` — one `exec` dimension. `harness.yaml` — two targets and three tasks.
 
 The two targets read `fixture/CLAUDE.md` from the working tree and from `HEAD`. Untouched they are
-the same config, so the first run is an A/A: how often the harness disagrees with itself on these
-tasks. Edit the file, run again, and the `working-tree` row is your edit.
+the same config, so the first run is an A/A (one digest, the second key ending `#2`): how often the
+harness disagrees with itself on these tasks. Edit the file and run again: `working-tree` is a new
+target with a new digest and no baseline, `committed` keeps its digest and its history, and the
+line under the table is your edit against the committed file.
 
 ```sh
 docker build -t lt-harness-bench-fixture:v1 examples/harness-bench/fixture
-lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml
+lt-runner --sandbox docker bench --spec examples/harness-bench/harness.yaml --gate
 ```
+
+The first run has no baseline and exits 4. The second, unchanged, pairs each target with its own
+first run and exits 0.
 
 Run it from the repository root. It needs a logged-in `claude` and spends six harness runs. The
 tasks use `ref: HEAD` because the fixture ships in the repository it is checked out from, and a
 commit cannot name itself; a workspace is therefore a checkout of this whole repository, and the
 task text names the fixture's paths.
 
-What has been verified, and how: the worktree lifecycle, overlay, patch, case `env`, the refusals
-and the report are covered by tests that drive the real code with a **fake harness** (a script the
-seam spawns in place of `claude`) and a stub sandbox (`crates/runner/src/agent_target/`). The
-example's `run.sh` was run by hand, outside a container, against a solved patch (all three tasks
-pass), an empty patch (fails) and a patch that rewrites a test (does not pass). **Building the
-image and the `--sandbox docker` run of the example have not been run**, and no test or smoke run
-has invoked the real `claude`.
+What has been verified, and how:
+
+- The worktree lifecycle, overlay, patch, case `env`, the digest, the identity key, the A/B and
+  A/A, `not_run`, the refusals and the report are covered by tests that drive the real code with a
+  **fake harness** (a script the seam spawns in place of `claude`) and a stub sandbox
+  (`crates/runner/src/agent_target/`).
+- The example itself was run end to end under `--sandbox docker` on Windows with Docker Desktop:
+  the image built from `fixture/Dockerfile`, the real `checks/run.sh` in the container
+  (`--network=none`, read-only root, uid 10001), a local API, and a **fake harness** that writes
+  canned solutions. Untouched (A/A): all six checks pass, exit 4 then exit 0 on the repeat. With
+  one line added to the working-tree `CLAUDE.md` (A/B): a new digest, no inherited baseline, and
+  the one task the fake solves differently under that config fails its check. With the fake
+  reporting a usage limit on the second task: `not_run` on both targets, no score for those
+  cells, exit 4. After every run `git worktree list` showed the repository alone and no workspace
+  directory or container was left.
+- **No test or smoke run has invoked the real `claude`**: a harness run spends a seat. What a real
+  harness does with these tasks is the one thing here nobody has watched.
 
 ## What is not built
 
-- **Config identity.** A target's label is its `label`, or `agent:<harness>/<model>`. A digest of
-  the config files in the label (so that an edited config is a new target with no inherited
-  baseline) is the next milestone. Until then, give two configs two labels.
-- **`not_run`.** A cell the seat could not run is an errored or skipped cell today, as above.
-- **A paired verdict between two configs.** Each target is compared with its own history by the
-  existing gate; the report does not yet pair target A with target B.
+- **A gate on A against B.** The paired test between two configs is reported in the matrix
+  verdict; the exit code comes from each target against its own baseline, as for any comparison.
+- **A verdict at small n.** Three tasks cannot separate two configs unless one fails nearly
+  everything; the report says "not decidable at this sample size" rather than naming a winner. How
+  many tasks a given difference needs is the calibration track's power function, not built here.
+- **Seat-window scheduling.** A run that meets the limit stops and reports `not_run`; it does not
+  wait for the seat to reset and carry on.
+- **A digest of what the harness loads that you did not list.** The identity covers the `config`
+  paths. A user-level `~/.claude/CLAUDE.md`, the harness's own version and the model behind the
+  alias are not in it.
 - **A second harness.** Only `claude-code`.
 - **A hermetic run.** Only the check is sandboxed.
 - **Queued agent runs**, and tasks mined from merged changes.

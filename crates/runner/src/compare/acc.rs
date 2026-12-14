@@ -64,6 +64,13 @@ pub(super) struct TargetAcc {
     pub(super) latched_skips: u32,
     /// Cells a targeted re-run (`--cases`) did not ask for. Counted in `skipped`, reported apart.
     pub(super) unselected: u32,
+    /// Cells a spent seat kept from running (track residue): the call that met the limit and every
+    /// cell skipped after it. Counted in `skipped`, never in `errored` — nothing was measured, so
+    /// nothing failed. `seat_stops` is the part of it that is not already in `latched_skips`.
+    pub(super) not_run: u32,
+    pub(super) seat_stops: u32,
+    /// An agent target's `agent` report block: its identity and the config digest behind it.
+    pub(super) agent: Option<Value>,
 }
 
 impl TargetAcc {
@@ -88,9 +95,11 @@ impl TargetAcc {
         if cell.breaker_override {
             self.overrides += 1;
         }
+        let seat_spent = matches!(cell.latch, Some(Latch::Exhausted { .. }));
         if cell.latched_skip {
             self.latched_skips += 1;
             self.skipped += 1;
+            self.not_run += u32::from(seat_spent);
             if self.latch.is_none() {
                 self.latch = cell.latch;
             }
@@ -108,8 +117,11 @@ impl TargetAcc {
             self.skipped += 1;
             return;
         }
+        // The seat ran out on this call: a fact about the allowance, not about the target.
+        let stopped = seat_spent && cell.cand_scores.is_empty();
         if let Some(msg) = &cell.error_msg {
-            println!("  case {}: {msg}", i + 1);
+            let what = if stopped { "NOT RUN, not failed: " } else { "" };
+            println!("  case {}: {what}{msg}", i + 1);
         }
         self.price_warnings.extend(cell.price_warnings);
         self.gen_unpriced |= cell.gen_unpriced;
@@ -127,6 +139,13 @@ impl TargetAcc {
         self.judge_tokens += cell.judge_tokens;
         self.latencies.extend(cell.latencies);
         self.target_spend.absorb(&cell.spend);
+        if stopped {
+            // Not run, not failed, and no score is written for it.
+            self.not_run += 1;
+            self.seat_stops += 1;
+            self.skipped += 1;
+            return;
+        }
         if cell.cand_scores.is_empty() {
             self.errored += 1;
             return;

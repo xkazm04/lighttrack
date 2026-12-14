@@ -153,6 +153,11 @@ pub(super) fn compute_cell(
         agents,
     } = *cx;
     let t = &rt.target;
+    // A patch reaches its check byte for byte (see `agent_target::patch_rubric`).
+    let rubric = match agents.filter(|_| t.kind.is_agent()) {
+        Some(a) => a.rubric(),
+        None => rubric,
+    };
     let mut cell = Cell::blank();
     // Both stop conditions are checked HERE — at a case boundary, before the first paid call of this
     // cell: the operator's dollar ceiling, and an operator-requested cancellation. Neither ever
@@ -195,7 +200,7 @@ pub(super) fn compute_cell(
         // The target decides how it generates: a model call with the RESOLVED prompt (not the
         // target's stored literal), a POST to the operator's own endpoint, or a harness run whose
         // patch is the candidate.
-        let gen = match crate::agent_target::generate_or(agents, engine, rt, case, pin) {
+        let gen = match crate::agent_target::generate_or(agents, engine, rt, ti, case, pin) {
             Ok(g) => g,
             Err(e) => {
                 cell.error_msg = Some(format!("generation error — {e}"));

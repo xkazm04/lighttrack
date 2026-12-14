@@ -53,6 +53,16 @@ pub(crate) fn render(r: &Value) -> String {
                 .into(),
         );
     }
+    for t in r["targets"].as_array().into_iter().flatten() {
+        if let Some(k) = t["not_run"].as_u64().filter(|k| *k > 0) {
+            out.push(String::new());
+            out.push(format!(
+                "**Seat spent** — `{}` did not run {k} case(s). They are not failures: no score \
+                 was written for them and they are in no paired test.",
+                t["target"].as_str().unwrap_or("?"),
+            ));
+        }
+    }
     out.push(String::new());
     out.push("| target | n | mean [95% CI] | Δ vs baseline (paired p) | pass rate | $ |".into());
     out.push("|---|---:|---|---|---:|---:|".into());

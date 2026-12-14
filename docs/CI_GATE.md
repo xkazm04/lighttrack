@@ -85,6 +85,16 @@ mean over the rest says nothing about those; `aborted` is a run the cost pre-fli
 start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
 regression (e.g. warn instead of hard-fail).
 
+A run is also `partial` when a target's **seat or quota ran out** part-way (track residue). The
+cells it did not reach are `not_run` on the run report and on that target's entry in the gate
+report: they are not failures, no score exists for them, and they are in no paired test — but the
+run did not judge every case, so it is unverified and exits `4`, never `3`. The scorecard says
+`Seat spent — <target> did not run <n> case(s)`. Re-run when the allowance resets. (A run in which
+the seat was spent before any case was judged measured nothing and exits `1`, as any such run
+does.) An `agent` target adds one more way to have no baseline: its run is keyed by a digest of its
+config files, so the first gated run after an edit to one of them is `no_baseline` for that target
+([HARNESS_BENCH.md](HARNESS_BENCH.md)).
+
 A run is also `partial` when the spec names a case by recorded event (`source: { event, sha256 }`,
 written by `lt-runner spec apply`) and the server the run talks to cannot supply it. The case does
 not run, the report carries `unresolved: <n>` and names it under `caveats`, and the exit code is
