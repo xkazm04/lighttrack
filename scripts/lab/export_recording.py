@@ -175,7 +175,7 @@ def main():
         st = json.load(f)
     base, project = st["base"], st["project"]
 
-    proc = start_api(base, os.path.abspath(a.state)) if a.start_api else None
+    proc = start_api(base, os.path.abspath(a.state), st.get("api_bin")) if a.start_api else None
     try:
         by_label, inputs = {}, None
         for lab_run in st["runs"]:

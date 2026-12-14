@@ -68,6 +68,13 @@ def parse_label(s):
     return (provider, model, effort)
 
 
+def release_sha(version):
+    """The commit a release tag points at: what released binaries were built from, unlike HEAD."""
+    out = subprocess.run(["git", "rev-list", "-n", "1", f"v{version}"], cwd=REPO_ROOT,
+                         capture_output=True, text=True)
+    return out.stdout.strip() or head_sha()
+
+
 def render(case, issue):
     """The case's input for one issue: strip prow command lines, THEN truncate, then template."""
     body = issue.get("body") or ""
@@ -186,7 +193,7 @@ def main():
             "stripped_items": stripped, "residual_label_items": residual,
             "capture_dir": capture_dir, "started_at": now(), "runs": [],
             # The checkout the binaries were built from, taken now: HEAD can move before export.
-            "lighttrack_sha": head_sha(),
+            "lighttrack_sha": release_sha(binary_version(a.runner)) if a.api_bin else head_sha(),
             # What the binaries say they are: the released version when the Lab runs on a release.
             "lighttrack_version": binary_version(a.runner),
             "runner": a.runner, "api_bin": a.api_bin,
