@@ -18,7 +18,7 @@ const MAX_BENCHMARKS: usize = 64;
 
 /// `run_id -> benchmark_id` for the project's benchmarks under `rubric_id` (all of them when the
 /// calibration is freeform).
-async fn run_owners(
+pub(crate) async fn run_owners(
     st: &AppState,
     project: &str,
     rubric_id: Option<&str>,

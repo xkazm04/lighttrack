@@ -93,6 +93,7 @@ pub(crate) fn run_judges(cli: &Cli, action: &JudgesCmd) -> Result<()> {
         }
         // The record is structured data (κ, Pearson, MAE, RMSE, n, the bar it was judged against),
         // so it comes from the file the measurement produced rather than from a wall of flags.
+        JudgesCmd::Forge(args) => crate::judges_forge::run(cli, args),
         JudgesCmd::Calibrate {
             from_labels: true, ..
         } => crate::judges_calibrate::from_labels(cli, action),

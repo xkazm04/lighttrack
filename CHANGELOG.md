@@ -75,6 +75,21 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `insufficient_pairs` and no test is run). Computed on read, nothing stored, and no gate or exit
   code reads it. The viewer's diff page shows it under each run card when the status is `ok`. See
   [docs/CALIBRATION.md](docs/CALIBRATION.md), "Corrected pass rate".
+- **Judge forge.** `lt judges forge --rubric <id> --judge <model>` cuts a judge's labelled pairs
+  into a train half and a sealed half by a rule on the case, and scores pass thresholds on the
+  train half; `--split <id> --unseal --trial <id>` reads the sealed half once for one candidate
+  beside the stock judge (`better | not_better`); `--split <id> --accept` (admin key) mints the
+  rubric version a `better` threshold earned. Routes: `POST /v1/label-splits`,
+  `GET /v1/label-splits/{id}`, `POST /v1/label-splits/{id}/unseal` (a second call is a 409 carrying
+  the stored result), `POST /v1/label-splits/{id}/accept`, `POST|GET /v1/judge-trials`. No judge is
+  called and no calibration is written; the new version starts `unknown`. New tables
+  `label_splits` and `judge_trials`, arriving with the schema batch, no migration step. New store
+  surface `judge_forge`: full on SQLite and Postgres, refused (501) on Firestore. See
+  [docs/CALIBRATION.md](docs/CALIBRATION.md), "Judge forge".
+- **Fixed: a label session stopped as futile always leaves its `untrusted` record.** A stop that
+  came before any cell of one judge side was answered recorded nothing (`not_recorded:
+  unmeasurable`); it now records the most the session could still have reached, with no agreement
+  rate.
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,

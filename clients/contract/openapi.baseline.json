@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.355234900Z",
+            "default": "2026-12-14T14:49:29.736402100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "ffde1402-d6e6-4109-8d77-77c1c10fc530",
+            "default": "f27c4178-7839-4ea0-b9d0-94a932ee81dd",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.355338600Z",
+            "default": "2026-12-14T14:49:29.736514Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "c25f6b45-59e3-4344-81c2-8b4a6d8693e3",
+            "default": "07de09d6-a376-4fa8-b2b0-0be37a88d3d7",
             "type": "string"
           },
           "judge_model": {
@@ -305,7 +305,7 @@
             ]
           },
           "id": {
-            "default": "0e49414b-4be0-4741-880b-45d9fcf5bf92",
+            "default": "027c1bf9-b1c0-4610-a9bb-27b813321361",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +348,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T14:32:19.355387900Z",
+            "default": "2026-12-14T14:49:29.736564300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +452,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.355617700Z",
+            "default": "2026-12-14T14:49:29.736677900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +491,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "98921a83-05ec-4f76-a92f-3533f944e975",
+            "default": "db340378-1253-40bc-851a-10d03a3742f5",
             "type": "string"
           },
           "judge": {
@@ -732,7 +732,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T14:32:19.355762Z",
+            "default": "2026-12-14T14:49:29.736759600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -803,7 +803,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.355915100Z",
+            "default": "2026-12-14T14:49:29.736900100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -826,7 +826,7 @@
             "type": "string"
           },
           "id": {
-            "default": "fa4eeba3-0f05-49de-9bd3-c65bb658d1cf",
+            "default": "d661701b-d4fa-4658-a2e8-a59b1a01eaf2",
             "type": "string"
           },
           "projects_excluded": {
@@ -900,7 +900,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.356011400Z",
+            "default": "2026-12-14T14:49:29.736971300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -909,7 +909,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "2565bf3e-0e9e-4d67-860c-3050393f8eb4",
+            "default": "021fb1bb-9d83-4dc1-8d0d-9a65c0400c71",
             "type": "string"
           },
           "name": {
@@ -992,7 +992,7 @@
             ]
           },
           "id": {
-            "default": "3c4f958b-fdf2-4c3f-a17e-7e7dc2821eb9",
+            "default": "c1f251ad-fb3c-4ad5-a6ea-9a4e77d112c5",
             "type": "string"
           },
           "input": {
@@ -1051,12 +1051,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.356111200Z",
+            "default": "2026-12-14T14:49:29.737066100Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "b221bebe-c187-4ec9-9609-a18e3410674e",
+            "default": "85ad8ae5-d4e5-4574-b8de-fc8b8fad5746",
             "type": "string"
           },
           "key_hash": {
@@ -1118,7 +1118,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.356164500Z",
+            "default": "2026-12-14T14:49:29.737118900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1136,7 +1136,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "8bd7b614-48c6-4f41-b47e-cbb6f9642066",
+            "default": "15a6d141-4870-4288-a1ce-4f1978679aca",
             "type": "string"
           },
           "max_attempts": {
@@ -1177,7 +1177,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:32:19.356166800Z",
+            "default": "2026-12-14T14:49:29.737121200Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1412,7 +1412,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.356296500Z",
+            "default": "2026-12-14T14:49:29.737305Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1424,7 +1424,7 @@
             "type": "array"
           },
           "id": {
-            "default": "d8e368f4-1b15-4eb5-bdad-72570c12fddb",
+            "default": "db28e4e8-2296-4ca1-98f8-b2eb64143696",
             "type": "string"
           },
           "labeler": {
@@ -1582,7 +1582,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.356497300Z",
+            "default": "2026-12-14T14:49:29.737469900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1604,7 +1604,7 @@
             ]
           },
           "id": {
-            "default": "e3fa086e-3d84-4fc6-a218-d3ed5c86fd03",
+            "default": "acc31305-1b6e-4801-963e-1a06ac5c4d8f",
             "type": "string"
           },
           "judge": {
@@ -2085,7 +2085,7 @@
             ]
           },
           "id": {
-            "default": "f2731652-b447-4405-ae17-7d059222ba94",
+            "default": "b682b257-8213-485c-a260-aeeb29ddc9b5",
             "type": "string"
           },
           "input": {
@@ -2159,7 +2159,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T14:32:19.356792500Z",
+            "default": "2026-12-14T14:49:29.737763500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2321,7 +2321,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T14:32:19.357003300Z",
+            "default": "2026-12-14T14:49:29.737956600Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2489,7 +2489,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T14:32:19.357113Z",
+                "default": "2026-12-14T14:49:29.738067400Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2537,12 +2537,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.357120300Z",
+            "default": "2026-12-14T14:49:29.738075Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "eaa9d85e-b6a4-448b-8d09-2fa090f58e22",
+            "default": "d37b10da-de0e-4167-bddc-8cabd75fc169",
             "type": "string"
           },
           "label_history": {
@@ -2571,7 +2571,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:32:19.357122500Z",
+            "default": "2026-12-14T14:49:29.738077300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2594,12 +2594,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.357192700Z",
+            "default": "2026-12-14T14:49:29.738148600Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "de1d9b07-d3e5-4b5d-bb72-2123889eae85",
+            "default": "6863aa3d-9117-4f62-b757-ea556539eb81",
             "type": "string"
           },
           "note": {
@@ -2692,7 +2692,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.357273200Z",
+            "default": "2026-12-14T14:49:29.738232200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2717,7 +2717,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "33762932-8122-4399-8fa2-06532030f4c5",
+            "default": "1233669e-cc24-416e-b0c3-33ab9cb3b6c4",
             "type": "string"
           },
           "idempotency_key": {
@@ -2750,7 +2750,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T14:32:19.357268300Z",
+            "default": "2026-12-14T14:49:29.738226800Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2794,7 +2794,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T14:32:19.357275800Z",
+            "default": "2026-12-14T14:49:29.738234800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2891,7 +2891,7 @@
             ]
           },
           "id": {
-            "default": "24fd6ce6-1c0d-4c3b-a17a-f8cb3cb1c756",
+            "default": "e2cfd975-4511-432d-9550-3e4efc1a21f8",
             "type": "string"
           },
           "kind": {
@@ -2930,7 +2930,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T14:32:19.357362700Z",
+            "default": "2026-12-14T14:49:29.738325900Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3126,7 +3126,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.357481600Z",
+            "default": "2026-12-14T14:49:29.738460100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3137,7 +3137,7 @@
             "type": "array"
           },
           "id": {
-            "default": "88ff6455-814b-4e7b-b5fe-d800fed5c7b4",
+            "default": "832119fc-728a-4484-90e8-954ec040eee0",
             "type": "string"
           },
           "name": {
@@ -3179,7 +3179,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T14:32:19.357595500Z",
+            "default": "2026-12-14T14:49:29.738614300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3188,7 +3188,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "39e55ac1-7337-4ef6-8205-37e92419ee17",
+            "default": "ecaaa263-dd2f-4b41-8bfb-283e5aca2fc6",
             "type": "string"
           },
           "interval_secs": {
@@ -3676,7 +3676,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.357806600Z",
+            "default": "2026-12-14T14:49:29.738815Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3698,7 +3698,7 @@
             ]
           },
           "id": {
-            "default": "3552909a-e51a-406d-973e-858e4648811b",
+            "default": "cabe74e6-87ae-4139-96da-a0f48aa9f8ac",
             "type": "string"
           },
           "kind": {
@@ -3847,7 +3847,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T14:32:19.358065500Z",
+            "default": "2026-12-14T14:49:29.739061100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3866,7 +3866,7 @@
             "type": "array"
           },
           "id": {
-            "default": "17993528-ecdc-4a88-8d92-963103332cc2",
+            "default": "d37a2025-f441-4c6b-91d1-e9e1854bbcf2",
             "type": "string"
           },
           "key": {
@@ -3897,7 +3897,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T14:32:19.358068200Z",
+            "default": "2026-12-14T14:49:29.739063500Z",
             "format": "date-time",
             "type": "string"
           }
@@ -7032,6 +7032,112 @@
         "summary": "Heartbeat: extend this worker's lease, or learn by 409 that it lost the job."
       }
     },
+    "/v1/judge-trials": {
+      "get": {
+        "description": "Every trial tried against a split, oldest first.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_judge_trials",
+        "parameters": [
+          {
+            "description": "label split id",
+            "in": "query",
+            "name": "split_id",
+            "required": true,
+            "schema": {
+              "description": "label split id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split_id, trials: [JudgeTrial] }, oldest first.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Every trial tried against a split, oldest first."
+      },
+      "post": {
+        "description": "Try pass thresholds on a split's train half; one stored trial per threshold.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "operationId": "create_judge_trials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "project_id": {
+                    "description": "project id (an admin key may omit it)",
+                    "type": "string"
+                  },
+                  "split_id": {
+                    "description": "the split whose train half the candidates are tried on",
+                    "type": "string"
+                  },
+                  "thresholds": {
+                    "description": "pass lines to try, each within (0, 1] (default 0.50 to 0.95 in steps of 0.05; at most 50)",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "split_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split_id, half: train, rubric_threshold, stock, trials: [{ id, split_id, kind, candidate: { threshold }, half, kappa, kappa_lo?, kappa_hi?, n, evidence, cost_usd, created_at }] best first, skipped: [{ threshold, reason }], unsealed }. One stored row per pass line. No judge is called.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Try pass thresholds on a split's train half; one stored trial per threshold."
+      }
+    },
     "/v1/judges/trust": {
       "get": {
         "description": "Whether one judge may be believed for one rubric, and the record that decided it.\n\nAn admin, or a project key carrying the `read` capability.",
@@ -7396,6 +7502,242 @@
           }
         },
         "summary": "The next unanswered item of a label session, blind unless the session is not."
+      }
+    },
+    "/v1/label-splits": {
+      "post": {
+        "description": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "operationId": "create_label_split",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "benchmark_id": {
+                    "description": "only this benchmark's labelled cells",
+                    "type": "string"
+                  },
+                  "judge": {
+                    "description": "the judge as `[provider/]model`; matched under its canonical key",
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "project id (required with an admin key)",
+                    "type": "string"
+                  },
+                  "rubric_id": {
+                    "description": "the rubric whose labelled verdicts are split",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rubric_id",
+                  "judge"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split, excluded: { no_case, other_benchmark } } with split as GET returns it. `train_stock` is the stock judge on the train half; nothing about the sealed half's agreement is returned. 409 `insufficient_labels` (with both halves' counts) unless each half holds 30 labelled pairs and 10 of each human class.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case."
+      }
+    },
+    "/v1/label-splits/{id}": {
+      "get": {
+        "description": "One label split and every trial tried against it.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_label_split",
+        "parameters": [
+          {
+            "description": "label split id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "label split id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split, trials } where split is { id, project_id, rubric_id, judge, benchmark_id?, pairs_digest, train_n, sealed_n, train_cases, sealed_cases, train_stock, unsealed_at?, unsealed_trial_id?, sealed_result?, accepted_rubric_id?, created_at }. `sealed_result` is absent until the one unseal.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "One label split and every trial tried against it."
+      }
+    },
+    "/v1/label-splits/{id}/accept": {
+      "post": {
+        "description": "Mint the rubric version a better threshold earned on the sealed half.\n\nAdmin (or dev-mode) principals only.",
+        "operationId": "accept_label_split",
+        "parameters": [
+          {
+            "description": "label split id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "label split id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "project_id": {
+                    "description": "narrow the lookup to one project",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split_id, rubric, supersedes, threshold: { from, to }, trust: unknown }. Mints the next version of the split's rubric at the threshold that was `better` on the sealed half. 409 `not_unsealed`, `not_better` or `already_accepted` otherwise. Writes no calibration: the new version starts unknown.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Mint the rubric version a better threshold earned on the sealed half."
+      }
+    },
+    "/v1/label-splits/{id}/unseal": {
+      "post": {
+        "description": "Read a split's sealed half once: the stock judge and one chosen candidate.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "operationId": "unseal_label_split",
+        "parameters": [
+          {
+            "description": "label split id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "label split id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "project_id": {
+                    "description": "project id (an admin key may omit it)",
+                    "type": "string"
+                  },
+                  "trial_id": {
+                    "description": "the train-half trial to read on the sealed half",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "trial_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ split_id, result: { trial_id, kind, candidate, stock, tuned, difference?, verdict: better|not_better, prior_unseals } } with stock and tuned as { threshold, n, kappa?, kappa_lo?, kappa_hi?, table? } on the sealed half. `better` needs the candidate's kappa to exceed the stock judge's. Once: a second call is a 409 whose body carries the stored `result` beside the error.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Read a split's sealed half once: the stock judge and one chosen candidate."
       }
     },
     "/v1/labels": {

@@ -559,6 +559,57 @@ CREATE TABLE IF NOT EXISTS label_sessions (
   finished_at TEXT
 );
 
+-- The labelled pairs of one (rubric, judge), cut into a train half and a sealed half by a rule
+-- on the case. The sealed half is read once.
+CREATE TABLE IF NOT EXISTS label_splits (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  rubric_id TEXT NOT NULL,
+  -- canonical provider/model
+  judge TEXT NOT NULL,
+  -- set when the split was limited to one benchmark
+  benchmark_id TEXT,
+  -- sha256 over the sorted labelled subjects and their human class
+  pairs_digest TEXT NOT NULL,
+  train_n INTEGER NOT NULL,
+  sealed_n INTEGER NOT NULL,
+  train_cases INTEGER NOT NULL,
+  sealed_cases INTEGER NOT NULL,
+  -- the stock judge on the train half: {threshold, n, kappa, kappa_lo, kappa_hi, table}
+  train_stock TEXT NOT NULL,
+  -- NULL until the one unseal
+  unsealed_at TEXT,
+  unsealed_trial_id TEXT,
+  -- stock and the chosen candidate on the sealed half, written by the one unseal
+  sealed_result TEXT,
+  -- the rubric version minted from a better result
+  accepted_rubric_id TEXT,
+  created_at TEXT NOT NULL
+);
+
+-- One candidate reading of a judge scored against human labels on one half of a split. Evidence
+-- only: no gate reads this table.
+CREATE TABLE IF NOT EXISTS judge_trials (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  split_id TEXT NOT NULL,
+  -- threshold | judge_model
+  kind TEXT NOT NULL,
+  -- {threshold} or {judge}: what was tried
+  candidate TEXT NOT NULL,
+  -- train | sealed
+  half TEXT NOT NULL,
+  kappa DOUBLE PRECISION NOT NULL,
+  kappa_lo DOUBLE PRECISION,
+  kappa_hi DOUBLE PRECISION,
+  n INTEGER NOT NULL,
+  -- the 2x2 table the kappa was computed from
+  evidence TEXT,
+  -- 0 for a threshold: no judge was called
+  cost_usd DOUBLE PRECISION,
+  created_at TEXT NOT NULL
+);
+
 -- 2. Post-ship columns. Every widening precedes every index below, so an index over a
 -- column an older deployment does not have yet can never be attempted first.
 
@@ -748,3 +799,5 @@ CREATE INDEX IF NOT EXISTS idx_calibrations_key ON calibrations(project_id, judg
 CREATE INDEX IF NOT EXISTS idx_use_cases_project ON use_cases(project_id, key);
 CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(benchmark_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_label_sessions_project ON label_sessions(project_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_label_splits_rubric ON label_splits(project_id, rubric_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_judge_trials_split ON judge_trials(split_id, created_at);

@@ -687,3 +687,54 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.label_sessions` (
   created_at STRING NOT NULL,
   finished_at STRING
 );
+
+-- The labelled pairs of one (rubric, judge), cut into a train half and a sealed half by a rule
+-- on the case. The sealed half is read once.
+CREATE TABLE IF NOT EXISTS `${DATASET}.label_splits` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  rubric_id STRING NOT NULL,
+  -- canonical provider/model
+  judge STRING NOT NULL,
+  -- set when the split was limited to one benchmark
+  benchmark_id STRING,
+  -- sha256 over the sorted labelled subjects and their human class
+  pairs_digest STRING NOT NULL,
+  train_n INT64 NOT NULL,
+  sealed_n INT64 NOT NULL,
+  train_cases INT64 NOT NULL,
+  sealed_cases INT64 NOT NULL,
+  -- the stock judge on the train half: {threshold, n, kappa, kappa_lo, kappa_hi, table}
+  train_stock STRING NOT NULL,
+  -- NULL until the one unseal
+  unsealed_at STRING,
+  unsealed_trial_id STRING,
+  -- stock and the chosen candidate on the sealed half, written by the one unseal
+  sealed_result STRING,
+  -- the rubric version minted from a better result
+  accepted_rubric_id STRING,
+  created_at STRING NOT NULL
+);
+
+-- One candidate reading of a judge scored against human labels on one half of a split. Evidence
+-- only: no gate reads this table.
+CREATE TABLE IF NOT EXISTS `${DATASET}.judge_trials` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  split_id STRING NOT NULL,
+  -- threshold | judge_model
+  kind STRING NOT NULL,
+  -- {threshold} or {judge}: what was tried
+  candidate STRING NOT NULL,
+  -- train | sealed
+  half STRING NOT NULL,
+  kappa FLOAT64 NOT NULL,
+  kappa_lo FLOAT64,
+  kappa_hi FLOAT64,
+  n INT64 NOT NULL,
+  -- the 2x2 table the kappa was computed from
+  evidence STRING,
+  -- 0 for a threshold: no judge was called
+  cost_usd FLOAT64,
+  created_at STRING NOT NULL
+);

@@ -16,7 +16,7 @@ mod registry;
 
 use super::model::Table;
 
-pub use calibration::LABEL_SESSIONS;
+pub use calibration::{JUDGE_TRIALS, LABEL_SESSIONS, LABEL_SPLITS};
 pub use eval::{
     BENCHMARKS, BENCHMARK_MATRICES, BENCHMARK_RUNS, CALIBRATIONS, DATASETS, DATASET_ITEMS, LABELS,
     RUBRICS, SCORES,
@@ -64,6 +64,8 @@ pub static ALL: &[&Table] = &[
     &USE_CASES,
     &BENCHMARK_MATRICES,
     &LABEL_SESSIONS,
+    &LABEL_SPLITS,
+    &JUDGE_TRIALS,
 ];
 
 /// The table with this name, if the model declares one.

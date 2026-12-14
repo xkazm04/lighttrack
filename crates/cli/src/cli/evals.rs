@@ -189,6 +189,10 @@ pub(crate) enum LabelsCmd {
 
 #[derive(Subcommand)]
 pub(crate) enum JudgesCmd {
+    /// Would another pass threshold make this judge agree with the labels? Cuts the labelled
+    /// pairs in two by a rule, tries thresholds on one half, and reads the other half once.
+    /// Calls no judge and writes no calibration.
+    Forge(super::calibration::ForgeArgs),
     /// Is this judge trusted for this rubric? `trusted` | `untrusted` | `unknown` — and `unknown`
     /// is a real answer, not a missing one: nobody has measured this pair.
     Trust {

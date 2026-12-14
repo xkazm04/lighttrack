@@ -862,3 +862,21 @@ plus-two share, uses the survey variance with the finite-population factor and a
 clipped to what the unlabelled cells could still make true; the unit test holds it to 95% at 12 and
 at 24 labels per target. It is wide at 12 labels (roughly ±20 to ±30 points on the recorded run),
 which is what 12 labels support.
+
+## D-calibration-5 — Forge never certifies, and its cut is a rule (2026-12-14)
+`lt judges forge` asks whether another pass threshold would make a failed judge agree with its
+labels. *Decisions.* (1) The labelled pairs are cut into a train and a sealed half by
+`sha256(rubric_id ":" case_key)[0] & 1`: no seed, so nobody rerolls until a candidate wins, and
+whole cases, because several targets' verdicts on one case are one piece of evidence. (2) The
+sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
+is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
+rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
+This is the contract's default for "does Forge certify from the sealed half": it does not.
+*Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
+version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
+Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
+and `accepted_rubric_id` a column nothing wrote. `list_label_splits` exists because the rule makes
+every split of a rubric and judge share its sealed cases: an unseal counts the earlier ones
+(`prior_unseals`) rather than pretend each split is a fresh look. *Not solved:* the seal is a
+record, not a lock. `POST /v1/calibrations/compute` with `dry_run` reads the same labels at any
+threshold.

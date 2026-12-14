@@ -38,7 +38,7 @@ mod admit;
 mod finish;
 mod next;
 pub(crate) use admit::admit;
-pub(crate) use finish::finish_session;
+pub(crate) use finish::{finish_session, write_scope};
 pub(crate) use next::next_item;
 
 #[derive(Deserialize)]

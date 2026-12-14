@@ -49,3 +49,64 @@ pub static LABEL_SESSIONS: Table = Table::new(
     "idx_label_sessions_project",
     "project_id, created_at",
 )]);
+
+pub static LABEL_SPLITS: Table = Table::new(
+    "label_splits",
+    &[
+        C::new("id", Text).pk(),
+        C::new("project_id", Text).nn(),
+        C::new("rubric_id", Text).nn(),
+        C::new("judge", Text).nn().doc("canonical provider/model"),
+        C::new("benchmark_id", Text).doc("set when the split was limited to one benchmark"),
+        C::new("pairs_digest", Text)
+            .nn()
+            .doc("sha256 over the sorted labelled subjects and their human class"),
+        C::new("train_n", Int32).nn(),
+        C::new("sealed_n", Int32).nn(),
+        C::new("train_cases", Int32).nn(),
+        C::new("sealed_cases", Int32).nn(),
+        C::new("train_stock", Json).nn().doc(
+            "the stock judge on the train half: {threshold, n, kappa, kappa_lo, kappa_hi, table}",
+        ),
+        C::new("unsealed_at", Ts).doc("NULL until the one unseal"),
+        C::new("unsealed_trial_id", Text),
+        C::new("sealed_result", Json)
+            .doc("stock and the chosen candidate on the sealed half, written by the one unseal"),
+        C::new("accepted_rubric_id", Text).doc("the rubric version minted from a better result"),
+        C::new("created_at", Ts).nn(),
+    ],
+)
+.doc(
+    "The labelled pairs of one (rubric, judge), cut into a train half and a sealed half by a rule \
+     on the case. The sealed half is read once.",
+)
+.indexes(&[I::new(
+    "idx_label_splits_rubric",
+    "project_id, rubric_id, created_at",
+)]);
+
+pub static JUDGE_TRIALS: Table = Table::new(
+    "judge_trials",
+    &[
+        C::new("id", Text).pk(),
+        C::new("project_id", Text).nn(),
+        C::new("split_id", Text).nn(),
+        C::new("kind", Text).nn().doc("threshold | judge_model"),
+        C::new("candidate", Json)
+            .nn()
+            .doc("{threshold} or {judge}: what was tried"),
+        C::new("half", Text).nn().doc("train | sealed"),
+        C::new("kappa", Real).nn(),
+        C::new("kappa_lo", Real),
+        C::new("kappa_hi", Real),
+        C::new("n", Int32).nn(),
+        C::new("evidence", Json).doc("the 2x2 table the kappa was computed from"),
+        C::new("cost_usd", Real).doc("0 for a threshold: no judge was called"),
+        C::new("created_at", Ts).nn(),
+    ],
+)
+.doc(
+    "One candidate reading of a judge scored against human labels on one half of a split. \
+     Evidence only: no gate reads this table.",
+)
+.indexes(&[I::new("idx_judge_trials_split", "split_id, created_at")]);

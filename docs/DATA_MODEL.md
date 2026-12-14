@@ -294,7 +294,9 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `use_cases` | 12 | 0 | 1 | `id` |
 | `benchmark_matrices` | 8 | 0 | 1 | `id` |
 | `label_sessions` | 20 | 0 | 1 | `id` |
+| `label_splits` | 16 | 0 | 1 | `id` |
+| `judge_trials` | 13 | 0 | 1 | `id` |
 
-Totals: **28 tables**, **353 columns**, of which **53** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-dbbf790b0cc6557e` — the same value `GET /v1/capabilities` reports.
+Totals: **30 tables**, **382 columns**, of which **53** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-e7cc024a875a7ba0` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

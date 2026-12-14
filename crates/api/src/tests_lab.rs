@@ -17,6 +17,10 @@ use lighttrack_store::{SqliteStore, Store};
 
 pub(crate) const PROJECT: &str = "p1";
 pub(crate) const ADMIN: &str = "admin-secret";
+/// Fixed ids: a label split cuts by `sha256(rubric_id ":" case_key)`, so random ids would cut the
+/// recording differently on every run. Each test has its own in-memory store, so they never meet.
+pub(crate) const RUBRIC_ID: &str = "lab-rubric";
+pub(crate) const BENCHMARK_ID: &str = "lab-benchmark";
 
 pub(crate) struct Lab {
     pub(crate) fixture: LabFixture,
@@ -65,7 +69,8 @@ impl Lab {
 pub(crate) fn seed(store: &SqliteStore, judge_model: &str) -> Lab {
     let fixture = LabFixture::load();
     let rubric: Rubric = serde_json::from_value(json!({
-        "project_id": PROJECT, "name": "k8s-issue-triage", "threshold": fixture.threshold,
+        "id": RUBRIC_ID, "project_id": PROJECT, "name": "k8s-issue-triage",
+        "threshold": fixture.threshold,
         "dimensions": [{ "key": "triage_correct", "description": "would a maintainer accept it" }],
     }))
     .expect("rubric");
@@ -76,7 +81,8 @@ pub(crate) fn seed(store: &SqliteStore, judge_model: &str) -> Lab {
         .map(|id| json!({ "input": format!("Title: issue {id}"), "expected": "see case.json" }))
         .collect();
     let bench: Benchmark = serde_json::from_value(json!({
-        "project_id": PROJECT, "name": "issue-triage", "rubric": "", "rubric_id": rubric.id,
+        "id": BENCHMARK_ID, "project_id": PROJECT, "name": "issue-triage", "rubric": "",
+        "rubric_id": rubric.id,
         "judge_model": judge_model, "dataset": dataset,
     }))
     .expect("benchmark");

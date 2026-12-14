@@ -23,6 +23,7 @@ mod devices;
 mod events;
 mod forecast;
 mod jobs;
+mod judge_forge;
 mod label_sessions;
 mod labels;
 mod limits;
@@ -1284,6 +1285,57 @@ impl Store for SqliteStore {
     ) -> Result<bool> {
         self.with_op(DbOp::ScoresWrite, |c| {
             label_sessions::finish(c, scope.project(), id, end)
+        })
+    }
+
+    // --- judge forge ---
+    fn insert_label_split(&self, s: &lighttrack_core::LabelSplit) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| judge_forge::insert_split(c, s))
+    }
+    fn get_label_split(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSplit>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            judge_forge::get_split(c, scope.project(), id)
+        })
+    }
+    fn list_label_splits(
+        &self,
+        scope: Scope<'_>,
+        rubric_id: &str,
+        limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSplit>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            judge_forge::list_splits(c, scope.project(), rubric_id, limit)
+        })
+    }
+    fn unseal_label_split(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        unseal: &lighttrack_core::SplitUnseal,
+    ) -> Result<bool> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            judge_forge::unseal(c, scope.project(), id, unseal)
+        })
+    }
+    fn accept_label_split(&self, scope: Scope<'_>, id: &str, rubric_id: &str) -> Result<bool> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            judge_forge::accept(c, scope.project(), id, rubric_id)
+        })
+    }
+    fn insert_judge_trial(&self, t: &lighttrack_core::JudgeTrial) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| judge_forge::insert_trial(c, t))
+    }
+    fn list_judge_trials(
+        &self,
+        scope: Scope<'_>,
+        split_id: &str,
+    ) -> Result<Vec<lighttrack_core::JudgeTrial>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            judge_forge::list_trials(c, scope.project(), split_id)
         })
     }
 

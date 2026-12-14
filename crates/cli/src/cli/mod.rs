@@ -20,7 +20,7 @@ mod work;
 
 pub(crate) use alerts::{AlertChannelsCmd, AlertsCmd};
 pub(crate) use benchmarks::BenchmarksCmd;
-pub(crate) use calibration::SprintArgs;
+pub(crate) use calibration::{ForgeArgs, SprintArgs};
 pub(crate) use collective::CollectiveCmd;
 pub(crate) use evals::{DatasetsCmd, JudgesCmd, LabelsCmd, RubricsCmd};
 pub(crate) use limits::{LimitsCmd, MarginPoliciesCmd};

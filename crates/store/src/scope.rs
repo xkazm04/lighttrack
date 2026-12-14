@@ -168,6 +168,7 @@ mod trait_signature {
         // M24's lineage reads are project-bearing like the flat dataset CRUD they extend.
         Surface::DatasetLineage,
         Surface::LabelSessions,
+        Surface::JudgeForge,
     ];
 
     /// Methods on a tenant surface that legitimately take no scope, each for a stated reason.
@@ -225,6 +226,11 @@ mod trait_signature {
         (
             "insert_label_session",
             "the session carries its project, stamped by the API from the authorized benchmark",
+        ),
+        ("insert_label_split", "the split carries its project"),
+        (
+            "insert_judge_trial",
+            "the trial carries its split's project",
         ),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),

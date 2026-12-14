@@ -168,6 +168,13 @@ pub enum Surface {
     /// session, since that is when its calibration is written: a backend that could not hold the
     /// compare-and-set would let two finishes each record one.
     LabelSessions,
+    /// Judge forge: label splits, the trials tried against them, and the compare-and-set that
+    /// opens a split's sealed half once.
+    ///
+    /// Its own surface because the whole value of a sealed half is that it is read one time: a
+    /// backend that could not hold that compare-and-set would let two callers each open it with a
+    /// different candidate and each believe theirs was the only look.
+    JudgeForge,
 }
 
 impl Surface {
@@ -204,6 +211,7 @@ impl Surface {
         Surface::DatasetLineage,
         Surface::UseCases,
         Surface::LabelSessions,
+        Surface::JudgeForge,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -240,6 +248,7 @@ impl Surface {
             Surface::Calibrations => "calibrations",
             Surface::DatasetLineage => "dataset_lineage",
             Surface::LabelSessions => "label_sessions",
+            Surface::JudgeForge => "judge_forge",
         }
     }
 
@@ -555,6 +564,18 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "get_label_session",
             "list_label_sessions",
             "finish_label_session",
+        ],
+    ),
+    (
+        Surface::JudgeForge,
+        &[
+            "insert_label_split",
+            "get_label_split",
+            "list_label_splits",
+            "unseal_label_split",
+            "accept_label_split",
+            "insert_judge_trial",
+            "list_judge_trials",
         ],
     ),
 ];

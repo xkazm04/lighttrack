@@ -21,7 +21,7 @@ pub(crate) trait Api {
     fn send(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value>;
 }
 
-struct Http<'a>(&'a Cli);
+pub(crate) struct Http<'a>(pub(crate) &'a Cli);
 
 impl Api for Http<'_> {
     fn send(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value> {

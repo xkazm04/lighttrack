@@ -40,6 +40,7 @@ mod datasets;
 mod devices;
 mod events;
 mod jobs;
+mod judge_forge;
 mod label_sessions;
 mod labels;
 mod margin_policies;
@@ -183,6 +184,9 @@ impl PgStore {
         // is the moment its calibration is written, and only a database-side compare-and-set
         // keeps two replicas from each writing one.
         Surface::LabelSessions,
+        // Judge forge, for the same reason: a sealed half is opened by one database-side
+        // compare-and-set, which is what makes "once" true across replicas.
+        Surface::JudgeForge,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1078,6 +1082,63 @@ impl Store for PgStore {
     ) -> Result<bool> {
         self.rt
             .block_on(label_sessions::finish(&self.pool, scope.project(), id, end))
+    }
+
+    // --- judge forge ---
+    fn insert_label_split(&self, s: &lighttrack_core::LabelSplit) -> Result<()> {
+        self.rt.block_on(judge_forge::insert_split(&self.pool, s))
+    }
+    fn get_label_split(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::LabelSplit>> {
+        self.rt
+            .block_on(judge_forge::get_split(&self.pool, scope.project(), id))
+    }
+    fn list_label_splits(
+        &self,
+        scope: Scope<'_>,
+        rubric_id: &str,
+        limit: usize,
+    ) -> Result<Vec<lighttrack_core::LabelSplit>> {
+        self.rt.block_on(judge_forge::list_splits(
+            &self.pool,
+            scope.project(),
+            rubric_id,
+            limit,
+        ))
+    }
+    fn unseal_label_split(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        unseal: &lighttrack_core::SplitUnseal,
+    ) -> Result<bool> {
+        self.rt
+            .block_on(judge_forge::unseal(&self.pool, scope.project(), id, unseal))
+    }
+    fn accept_label_split(&self, scope: Scope<'_>, id: &str, rubric_id: &str) -> Result<bool> {
+        self.rt.block_on(judge_forge::accept(
+            &self.pool,
+            scope.project(),
+            id,
+            rubric_id,
+        ))
+    }
+    fn insert_judge_trial(&self, t: &lighttrack_core::JudgeTrial) -> Result<()> {
+        self.rt.block_on(judge_forge::insert_trial(&self.pool, t))
+    }
+    fn list_judge_trials(
+        &self,
+        scope: Scope<'_>,
+        split_id: &str,
+    ) -> Result<Vec<lighttrack_core::JudgeTrial>> {
+        self.rt.block_on(judge_forge::list_trials(
+            &self.pool,
+            scope.project(),
+            split_id,
+        ))
     }
 
     // --- use-case registry ---

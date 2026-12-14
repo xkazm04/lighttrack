@@ -35,7 +35,10 @@ pub(crate) struct FinishReq {
 
 /// The scope a write to an existing session runs in: a project key's own project (it must carry
 /// `manage`), or whatever an admin names (nothing = any project).
-fn write_scope(p: &Principal, project: Option<&str>) -> Result<Option<String>, ApiError> {
+pub(crate) fn write_scope(
+    p: &Principal,
+    project: Option<&str>,
+) -> Result<Option<String>, ApiError> {
     match p {
         Principal::Project { .. } => write_project(p, project).map(Some),
         _ => Ok(project.map(str::to_string)),

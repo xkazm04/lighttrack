@@ -77,6 +77,7 @@ pub(super) fn assert_all_refuse(store: &dyn Store, surface: Surface) -> Result<(
         Surface::Calibrations => calibrations(store),
         Surface::DatasetLineage => dataset_lineage(store),
         Surface::LabelSessions => label_sessions(store),
+        Surface::JudgeForge => judge_forge(store),
     };
 
     let uncovered: Vec<&str> = surface
@@ -111,6 +112,48 @@ fn labels(store: &dyn Store) -> Vec<&'static str> {
         store.labels_for_dataset(Scope::Operator, &new_id()),
     );
     vec!["insert_label", "list_labels", "labels_for_dataset"]
+}
+
+/// A backend with no split table must refuse the whole surface. A `false` from `unseal` reads as
+/// "already opened", and an empty trial list as "nothing was tried": both are answers about
+/// evidence this backend never held.
+fn judge_forge(store: &dyn Store) -> Vec<&'static str> {
+    let pid = new_id();
+    let split = super::judge_forge::sample_split(&pid, "rubric");
+    let trial = super::judge_forge::sample_trial(&pid, &split.id, 0.9);
+    let scope = || Scope::Project(&pid);
+    refused("insert_label_split", store.insert_label_split(&split));
+    refused("get_label_split", store.get_label_split(scope(), &split.id));
+    refused(
+        "list_label_splits",
+        store.list_label_splits(scope(), "rubric", 10),
+    );
+    refused(
+        "unseal_label_split",
+        store.unseal_label_split(
+            scope(),
+            &split.id,
+            &super::judge_forge::sample_unseal(&trial),
+        ),
+    );
+    refused(
+        "accept_label_split",
+        store.accept_label_split(scope(), &split.id, "rubric-next"),
+    );
+    refused("insert_judge_trial", store.insert_judge_trial(&trial));
+    refused(
+        "list_judge_trials",
+        store.list_judge_trials(scope(), &split.id),
+    );
+    vec![
+        "insert_label_split",
+        "get_label_split",
+        "list_label_splits",
+        "unseal_label_split",
+        "accept_label_split",
+        "insert_judge_trial",
+        "list_judge_trials",
+    ]
 }
 
 /// A backend with no session table must refuse the whole surface. A `None` for a session it cannot

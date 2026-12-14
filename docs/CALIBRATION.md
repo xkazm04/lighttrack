@@ -473,6 +473,57 @@ stored on the run. No gate, run status or exit code reads it. It corrects the pa
 mean score (people give pass or fail). The viewer's diff page shows it under each run card when the
 status is `ok`.
 
+## Judge forge: would another pass line fix this judge?
+
+A sprint can end with `stop`: the judge does not agree with people well enough, and more labels
+will not change that. The cheapest thing to try next is the pass line. A judge whose scores rank
+answers well but whose rubric draws the line in the wrong place is fixed by moving the line, and
+that costs no judge call: the stored scores are read again at another threshold.
+
+The danger is obvious once said. Try ten thresholds against the labels, keep the best, and it will
+look better whether or not it is. So the labels are cut in two first.
+
+```
+lt judges forge --rubric <id> --judge <model> [--benchmark <id>] [--thresholds 0.5,0.6,...]
+lt judges forge --split <id> --unseal --trial <trial_id>
+lt judges forge --split <id> --accept
+lt judges forge --split <id>                    # the split and every trial on record
+```
+
+1. **Split** (`POST /v1/label-splits`). The labelled pairs of the rubric and judge are cut into a
+   *train* half and a *sealed* half. The cut is a rule, `sha256(rubric_id ":" case_key)[0] & 1`:
+   no seed, no reroll, and every cell of a case in the same half. The answer describes the stock
+   judge on the train half and gives only counts for the sealed half. It refuses (409
+   `insufficient_labels`, with both halves' counts) unless each half holds 30 pairs and 10 of each
+   human class.
+2. **Try** (`POST /v1/judge-trials`). Each threshold (default 0.50 to 0.95 in steps of 0.05) is
+   scored on the train half and stored as one trial row. Any number may be tried; that is what the
+   train half is for. A line at which the judge passes or fails everything is listed as not tried.
+3. **Unseal** (`POST /v1/label-splits/{id}/unseal`). One trial is read on the sealed half beside
+   the stock judge, **once**. `better` means the candidate's κ there exceeds the stock judge's;
+   anything else, including a half where either cannot be measured, is `not_better`. A second call
+   is a 409 that carries the stored result.
+4. **Accept** (`POST /v1/label-splits/{id}/accept`, admin key). Only after `better`: mints the next
+   version of the rubric at that threshold, the same new-row-new-id a hand-made version is.
+
+**Forge never certifies.** No step writes a calibration. The new rubric version is `unknown` like
+every new version, and earns trust the way every judge does: a run under it, then a label sprint.
+A benchmark defined by a spec file takes the change as an edit (`threshold:` under `rubric:`),
+since a spec defines its own rubric; the command prints that line.
+
+**What the one look is worth.** The sealed half is the same cases for every split of a rubric and
+judge, because the cut is a rule. A second split can be unsealed with another candidate, and its
+result says so (`prior_unseals`): every look after the first is weaker evidence, and nothing hides
+that it happened. The same labels can also be read through `POST /v1/calibrations/compute` with
+`dry_run`, so the seal is a discipline the record keeps, not a lock.
+
+On the recorded issue-triage run with every cell labelled, the overall verdict reads κ 0.593 at
+the rubric's 0.8, 0.677 at 0.85, 0.697 at 0.9 and 0.611 at 0.95 over all 144 pairs. That curve is
+what a search over thresholds sees, and the reason the answer is checked on the half it did not.
+
+Rows land in `label_splits` and `judge_trials` (surface `judge_forge`: full on SQLite and Postgres,
+501 on Firestore). Trying another judge model as a candidate is not in this build.
+
 ## Alerting: riding the existing `score_drop` channel
 
 The sentinel builds **no parallel alert channel**. Two complementary signals cover drift:

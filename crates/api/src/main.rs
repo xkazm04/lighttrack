@@ -44,6 +44,8 @@
 //!   POST /v1/calibrations/compute     server-side calibration from stored verdicts + labels
 //!   GET  /v1/judges/trust?project=&rubric_id=&judge=         trusted | untrusted | unknown
 //!   POST|GET /v1/label-sessions  GET .../{id}  GET .../{id}/next  POST .../{id}/finish   a label sprint's queue
+//!   POST /v1/label-splits  GET .../{id}  POST .../{id}/unseal  POST .../{id}/accept   a judge's labels cut in two; the sealed half read once
+//!   POST|GET /v1/judge-trials          candidates tried on a split's train half
 //!   GET  /v1/prices  PUT /v1/prices/{provider}/{model}
 //!   .../datasets .../rubrics .../benchmarks .../jobs            (see modules)
 //!   GET  /v1/benchmarks/{id}/gate         CI-gate verdict from the latest finished run
@@ -223,6 +225,10 @@ mod ingest_proximity;
 mod jobs;
 mod jobs_enqueue;
 mod json_envelope;
+mod judge_forge;
+mod judge_forge_accept;
+mod judge_forge_pairs;
+mod judge_forge_trials;
 mod judges;
 mod label_sessions;
 mod label_sessions_queue;
@@ -723,6 +729,20 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/label-sessions/{id}/finish",
             post(label_sessions::finish_session),
+        )
+        .route("/v1/label-splits", post(judge_forge::create_split))
+        .route("/v1/label-splits/{id}", get(judge_forge::get_split))
+        .route(
+            "/v1/label-splits/{id}/unseal",
+            post(judge_forge::unseal_split),
+        )
+        .route(
+            "/v1/label-splits/{id}/accept",
+            post(judge_forge_accept::accept_split),
+        )
+        .route(
+            "/v1/judge-trials",
+            post(judge_forge_trials::create_trials).get(judge_forge_trials::list_trials),
         )
         .route(
             "/v1/calibrations",
