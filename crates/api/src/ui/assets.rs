@@ -19,8 +19,14 @@ const CSS: &str = concat!(
     include_str!("assets/css/judge.css"),
     include_str!("assets/css/drill.css"),
     include_str!("assets/css/states.css"),
+    include_str!("assets/css/nav.css"),
+    include_str!("assets/css/runs.css"),
+    include_str!("assets/css/diff.css"),
+    include_str!("assets/css/judgepage.css"),
 );
 const JS: &str = include_str!("assets/ui.js");
+/// The head script that applies the remembered theme before first paint.
+const THEME_JS: &str = include_str!("assets/theme.js");
 const FAVICON: &str = include_str!("assets/favicon.svg");
 /// htmx 2.0.11 (0BSD), vendored unmodified from the npm tarball — see `assets/vendor/`.
 const HTMX: &str = include_str!("assets/vendor/htmx-2.0.11.min.js");
@@ -30,7 +36,7 @@ const HTMX_GZ: &[u8] = include_bytes!("assets/vendor/htmx-2.0.11.min.js.gz");
 
 static VERSION: LazyLock<String> = LazyLock::new(|| {
     let mut h = Sha256::new();
-    for part in [CSS, JS, FAVICON, HTMX] {
+    for part in [CSS, JS, THEME_JS, FAVICON, HTMX] {
         h.update(part.as_bytes());
     }
     h.finalize()
@@ -93,6 +99,7 @@ pub(crate) async fn serve(Path(name): Path<String>, req: HeaderMap) -> Response 
     let (body, ctype) = match name.as_str() {
         "ui.css" => (CSS, "text/css; charset=utf-8"),
         "ui.js" => (JS, "text/javascript; charset=utf-8"),
+        "theme.js" => (THEME_JS, "text/javascript; charset=utf-8"),
         "htmx.min.js" => (HTMX, "text/javascript; charset=utf-8"),
         "favicon.svg" => (FAVICON, "image/svg+xml"),
         _ => return (StatusCode::NOT_FOUND, "no such asset").into_response(),

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use lighttrack_core::{BenchmarkRun, Label, LabelSubject, LlmEvent, Score};
 
+use super::answer::{self, Answer};
 use super::data::{Reader, UiError, UiResult};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -40,9 +41,18 @@ pub(crate) struct Case {
     /// The judge's value on the calibrated dimension (or overall), and the human's on the same.
     pub(crate) judge_value: f64,
     pub(crate) human_value: Option<f64>,
+    /// The benchmark dataset's stored output for this case: the last place an answer is looked for.
+    pub(crate) dataset_output: Option<String>,
 }
 
 impl Case {
+    pub(crate) fn answer(&self) -> Option<Answer> {
+        answer::resolve(
+            &self.score,
+            self.event.as_ref(),
+            self.dataset_output.as_deref(),
+        )
+    }
     pub(crate) fn failed(&self) -> bool {
         self.score.pass == Some(false)
     }
@@ -84,7 +94,7 @@ impl Drill {
 
 /// The threshold a human label and a judge value are split at when no calibration names one: the
 /// same 0.5 the calibration compute uses by default.
-const DEFAULT_THRESHOLD: f64 = 0.5;
+pub(crate) const DEFAULT_THRESHOLD: f64 = 0.5;
 
 pub(crate) async fn load(
     r: &Reader,
@@ -122,40 +132,24 @@ pub(crate) async fn load(
         Some(rid) => r.labels(&project, rid).await?,
         None => Vec::new(),
     };
-    let mut by_subject: HashMap<String, Label> = HashMap::new();
-    for l in labels {
-        let key = match &l.subject {
-            LabelSubject::Event(id) | LabelSubject::Score(id) => id.clone(),
-            LabelSubject::DatasetItem(_) => continue,
-        };
-        // Newest wins: the ledger is append-only and a re-label supersedes.
-        match by_subject.get(&key) {
-            Some(prev) if prev.created_at >= l.created_at => {}
-            _ => {
-                by_subject.insert(key, l);
-            }
-        }
-    }
+    let by_subject = label_index(labels);
 
     let dim = dimension.as_deref();
     let cases = scores
         .into_iter()
         .map(|score| {
             let event = score.event_id.as_ref().and_then(|id| events.remove(id));
-            let label = score
-                .event_id
-                .as_ref()
-                .and_then(|id| by_subject.get(id))
-                .or_else(|| by_subject.get(&score.id))
-                .cloned();
-            let judge_value = dim_value(&score, dim).unwrap_or(score.value);
+            let label = label_for(&by_subject, &score).cloned();
+            let judge_value = judge_value(&score, dim);
             let human_value = label.as_ref().map(|l| label_value(l, dim));
+            let dataset_output = answer::dataset_output(&bench, score.case_index);
             Case {
                 score,
                 event,
                 label,
                 judge_value,
                 human_value,
+                dataset_output,
             }
         })
         .collect();
@@ -174,6 +168,38 @@ pub(crate) async fn load(
     })
 }
 
+/// Human labels keyed by what they label (an event or a verdict), the newest winning: the ledger is
+/// append-only and a re-label supersedes.
+pub(crate) fn label_index(labels: Vec<Label>) -> HashMap<String, Label> {
+    let mut by_subject: HashMap<String, Label> = HashMap::new();
+    for l in labels {
+        let key = match &l.subject {
+            LabelSubject::Event(id) | LabelSubject::Score(id) => id.clone(),
+            LabelSubject::DatasetItem(_) => continue,
+        };
+        match by_subject.get(&key) {
+            Some(prev) if prev.created_at >= l.created_at => {}
+            _ => {
+                by_subject.insert(key, l);
+            }
+        }
+    }
+    by_subject
+}
+
+/// The label on a verdict's event, else on the verdict itself.
+pub(crate) fn label_for<'a>(idx: &'a HashMap<String, Label>, s: &Score) -> Option<&'a Label> {
+    s.event_id
+        .as_ref()
+        .and_then(|id| idx.get(id))
+        .or_else(|| idx.get(&s.id))
+}
+
+/// The judge's value on the calibrated dimension, or its overall value.
+pub(crate) fn judge_value(s: &Score, dim: Option<&str>) -> f64 {
+    dim_value(s, dim).unwrap_or(s.value)
+}
+
 fn dim_value(s: &Score, dim: Option<&str>) -> Option<f64> {
     let dim = dim?;
     s.detail
@@ -184,7 +210,7 @@ fn dim_value(s: &Score, dim: Option<&str>) -> Option<f64> {
         .map(|d| d.value)
 }
 
-fn label_value(l: &Label, dim: Option<&str>) -> f64 {
+pub(crate) fn label_value(l: &Label, dim: Option<&str>) -> f64 {
     dim.and_then(|k| l.dimensions.iter().find(|d| d.key == k))
         .map_or(l.value, |d| d.value)
 }

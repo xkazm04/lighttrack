@@ -101,6 +101,32 @@ pub(crate) fn shield_unknown() -> Html {
     )
 }
 
+pub(crate) fn sun() -> Html {
+    icon(
+        "ic-sun",
+        r#"<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>"#,
+    )
+}
+pub(crate) fn moon() -> Html {
+    icon(
+        "ic-moon",
+        r#"<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/>"#,
+    )
+}
+pub(crate) fn monitor() -> Html {
+    icon(
+        "ic-monitor",
+        r#"<rect x="2" y="2.8" width="12" height="8.4" rx="1.4"/><path d="M5.5 14h5M8 11.2V14"/>"#,
+    )
+}
+/// Two runs side by side: the compare action.
+pub(crate) fn compare() -> Html {
+    icon(
+        "ic-compare",
+        r#"<path d="M5 2.5v11M11 2.5v11M2.5 5.5L5 3l2.5 2.5M8.5 10.5L11 13l2.5-2.5"/>"#,
+    )
+}
+
 /// The product mark: a beam crossing a track. Drawn, not loaded, so the first paint has it.
 pub(crate) fn logo() -> Html {
     html! {

@@ -9,6 +9,7 @@ use super::fmt;
 use super::icons;
 use super::overview::ProjectEntry;
 use super::params::Params;
+use super::tabs::{self, Page};
 use crate::auth::Principal;
 
 /// Who the page reads as, as the top bar names it.
@@ -25,6 +26,8 @@ pub(crate) struct Chrome<'a> {
     /// (project, benchmark id, benchmark name) when one is on screen.
     pub(crate) current: Option<(&'a str, &'a str, &'a str)>,
     pub(crate) viewer: Viewer<'a>,
+    /// Which of the benchmark's views is on screen: its tab is marked, and the switcher keeps it.
+    pub(crate) page: Page,
 }
 
 /// A link that works as a plain navigation and, with htmx, swaps only `#app` in place.
@@ -47,6 +50,9 @@ pub(crate) fn document(title: &str, locked: bool, app: Html) -> Html {
                 // never eval, and must not snapshot rendered pages into localStorage.
                 meta name="htmx-config" content=r#"{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"refreshOnHistoryMiss":true}"#;
                 title { (title) " · LightTrack" }
+                // Blocking on purpose: it sets the remembered theme before the first paint, so a dark
+                // page never flashes light. It is three lines and never touches the DOM beyond <html>.
+                script src=(assets::href("theme.js")) {}
                 link rel="icon" href=(assets::href("favicon.svg")) type="image/svg+xml";
                 link rel="stylesheet" href=(assets::href("ui.css"));
                 script src=(assets::href("htmx.min.js")) defer {}
@@ -66,13 +72,16 @@ pub(crate) fn app(chrome: &Chrome, main: Html) -> Html {
     html! {
         div #app {
             (topbar(chrome))
+            @if let Some((project, bench, _)) = chrome.current {
+                (tabs::render(chrome.page, project, bench))
+            }
             main #main tabindex="-1" { (main) }
             footer .foot {
                 span { "LightTrack " (env!("CARGO_PKG_VERSION")) }
                 span .dot-sep aria-hidden="true" { "·" }
                 span { "Read through the same " code { "/v1" } " handlers and key scope as the API" }
                 span .dot-sep aria-hidden="true" { "·" }
-                span { "Rendered " time datetime=(Utc::now().to_rfc3339()) { (fmt::when(Utc::now())) } }
+                span { "Rendered " time datetime=(fmt::iso(Utc::now())) { (fmt::when(Utc::now())) } }
             }
         }
     }
@@ -86,6 +95,7 @@ fn topbar(c: &Chrome) -> Html {
             (switcher(c))
             span .grow {}
             (viewer_chip(&c.viewer))
+            (tabs::theme_toggle())
             button .btn.btn-ghost type="button" data-open-key aria-haspopup="dialog" {
                 (icons::key()) span .btn-label { "API key" }
             }
@@ -121,7 +131,7 @@ fn switcher(c: &Chrome) -> Html {
                         }
                         @for b in &p.benches {
                             @let here = c.current.is_some_and(|(_, id, _)| id == b.bench.id);
-                            @let href = Params::for_bench(&p.id, &b.bench.id).href();
+                            @let href = Params::for_bench(&p.id, &b.bench.id).href_at(c.page.home());
                             a .sw-item.is-current[here] href=(href) hx-get=(href) hx-target="#app"
                                 hx-swap="outerHTML" hx-push-url="true" role="menuitem"
                                 aria-current=[here.then_some("page")] {
@@ -129,7 +139,7 @@ fn switcher(c: &Chrome) -> Html {
                                 span .sw-name { (b.bench.name) }
                                 span .sw-meta {
                                     (b.runs.len()) " runs · "
-                                    time datetime=(b.last_active().to_rfc3339()) title=(fmt::when(b.last_active())) {
+                                    time datetime=(fmt::iso(b.last_active())) title=(fmt::when(b.last_active())) {
                                         (fmt::ago(b.last_active(), now))
                                     }
                                 }

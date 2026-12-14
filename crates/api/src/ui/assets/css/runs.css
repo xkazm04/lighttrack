@@ -1,0 +1,16 @@
+/* Runs list. */
+.runs { margin-top: 14px; }
+.runs.htmx-request { opacity: 1; }
+.runs-form { margin: 0; }
+.runs-t tbody th, .runs-t tbody td { height: 50px; }
+.runs-t .pick { width: 34px; text-align: center; padding: 0 4px; }
+.runs-t .pick abbr { text-decoration: none; font-weight: 650; }
+.runs-t input[type="radio"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.runs-t .when { font-size: 12.5px; }
+.runs-t .rid { display: block; font-size: 11px; line-height: 1.2; }
+.judge-cell { display: flex; align-items: center; gap: 8px; }
+.judge-cell { height: 50px; }
+.jname { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-2); }
+.runs-t .acts { text-align: right; }
+.runs-t tbody tr:hover { background: var(--surface-2); }
+.runs-empty { padding: 28px 16px 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--ink-2); border-top: 1px solid var(--line); }

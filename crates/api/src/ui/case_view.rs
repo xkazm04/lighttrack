@@ -1,72 +1,20 @@
 //! One case of a run: the summary row (verdict, score, dimensions, the human's word, the answer at a
 //! glance) and, opened, the input / answer / judge columns.
 
+use lighttrack_core::Score;
 use maud::{html, Html};
-use serde_json::Value;
 
+use super::answer;
 use super::charts;
 use super::drill::{Case, Drill};
 use super::fmt::{self, ABSENT};
 use super::icons;
 
-const NOT_STORED: &str = "Answer not stored for this run.";
-
-fn verdict(pass: Option<bool>) -> Html {
+pub(crate) fn verdict(pass: Option<bool>) -> Html {
     match pass {
         Some(true) => html! { span .pf .pf-pass { (icons::check()) "Pass" } },
         Some(false) => html! { span .pf .pf-fail { (icons::cross()) "Fail" } },
         None => html! { span .pf .pf-none { "—" span .sr-only { "no pass/fail" } } },
-    }
-}
-
-/// The text a stored `input`/`output` holds: a string as itself, a chat message list as its
-/// contents, anything else as pretty JSON.
-fn text_of(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Array(msgs) if msgs.iter().all(|m| m.get("content").is_some()) => msgs
-            .iter()
-            .map(|m| {
-                let role = m.get("role").and_then(Value::as_str).unwrap_or("message");
-                let body = m.get("content").map(text_of).unwrap_or_default();
-                format!("[{role}]\n{body}")
-            })
-            .collect::<Vec<_>>()
-            .join("\n\n"),
-        other => serde_json::to_string_pretty(other).unwrap_or_default(),
-    }
-}
-
-/// An answer that is a JSON object (structured output) reads as fields; anything else as text.
-fn answer_fields(text: &str) -> Option<Vec<(String, String)>> {
-    let v: Value = serde_json::from_str(text.trim()).ok()?;
-    let obj = v.as_object()?;
-    Some(
-        obj.iter()
-            .map(|(k, v)| {
-                (
-                    k.clone(),
-                    v.as_str().map_or_else(|| v.to_string(), str::to_string),
-                )
-            })
-            .collect(),
-    )
-}
-
-fn preview(c: &Case) -> Html {
-    let Some(out) = c.event.as_ref().and_then(|e| e.output.as_ref()) else {
-        return html! { span .muted .prev { "answer not stored" } };
-    };
-    let text = text_of(out);
-    match answer_fields(&text) {
-        Some(fields) => html! {
-            span .prev {
-                @for (k, v) in fields.iter().filter(|(_, v)| v.len() <= 32).take(3) {
-                    span .kvchip { span .muted { (k) } " " (v) }
-                }
-            }
-        },
-        None => html! { span .prev .prev-text { (text.chars().take(90).collect::<String>()) } },
     }
 }
 
@@ -117,7 +65,7 @@ pub(crate) fn case(c: &Case, d: &Drill, expanded: bool, body_href: &str) -> Html
                     }
                 }
                 (human(c, d))
-                (preview(c))
+                (answer::preview(c.answer().as_ref()))
                 span .case-lat .num .muted {
                     @if let Some(ms) = c.event.as_ref().and_then(|e| e.latency_ms) { (fmt::ms(ms)) }
                 }
@@ -150,7 +98,7 @@ pub(crate) fn body(c: &Case) -> Html {
         div .case-body id=(format!("case-body-{idx}")) {
             (input_panel(c))
             (answer_panel(c))
-            (judge_panel(c, dims))
+            (judge_panel(&c.score, dims))
         }
     }
 }
@@ -160,7 +108,7 @@ fn input_panel(c: &Case) -> Html {
         section .panel {
             h3 { "Input" }
             @match c.event.as_ref().and_then(|e| e.input.as_ref()) {
-                Some(v) => { pre .text { (text_of(v)) } }
+                Some(v) => { pre .text { (answer::text_of(v)) } }
                 None => { p .muted .notstored { "Input not stored for this run." } }
             }
         }
@@ -168,29 +116,12 @@ fn input_panel(c: &Case) -> Html {
 }
 
 fn answer_panel(c: &Case) -> Html {
-    let out = c
-        .event
-        .as_ref()
-        .and_then(|e| e.output.as_ref())
-        .map(text_of);
     html! {
         section .panel {
             h3 { "Candidate answer"
                 @if let Some(e) = &c.event { span .muted .panel-sub { (e.model) } }
             }
-            @match out.as_deref() {
-                None => { p .notstored { (icons::info()) (NOT_STORED) } }
-                Some(t) => {
-                    @match answer_fields(t) {
-                        Some(fields) => {
-                            dl .answer {
-                                @for (k, v) in &fields { dt { (k) } dd { (v) } }
-                            }
-                        }
-                        None => { pre .text { (t) } }
-                    }
-                }
-            }
+            (answer::full(c.answer().as_ref()))
             @if let Some(l) = &c.label {
                 div .label-box {
                     div .label-head { (icons::person()) strong { "Human label" } span .num { (fmt::score(l.value)) } }
@@ -202,8 +133,8 @@ fn answer_panel(c: &Case) -> Html {
     }
 }
 
-fn judge_panel(c: &Case, dims: &[lighttrack_core::ScoreDim]) -> Html {
-    let s = &c.score;
+/// The judge's side of one verdict: each dimension with its reasoning, then the overall reasoning.
+pub(crate) fn judge_panel(s: &Score, dims: &[lighttrack_core::ScoreDim]) -> Html {
     let notes = s.detail.as_ref().map(|d| d.notes.as_slice()).unwrap_or(&[]);
     html! {
         section .panel {

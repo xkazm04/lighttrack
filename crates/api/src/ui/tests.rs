@@ -13,7 +13,7 @@ use super::model::{self, Cost, Sort, SortKey};
 use crate::redact::Redactor;
 use crate::tests_ingest::setup;
 
-async fn get(
+pub(super) async fn get(
     app: &axum::Router,
     uri: &str,
     key: Option<&str>,
@@ -37,7 +37,7 @@ async fn get(
     (status, String::from_utf8_lossy(&body).into_owned(), headers)
 }
 
-async fn post(app: &axum::Router, uri: &str, body: Value) -> Value {
+pub(super) async fn post(app: &axum::Router, uri: &str, body: Value) -> Value {
     let req = Request::builder()
         .method("POST")
         .uri(uri)
@@ -143,7 +143,7 @@ async fn a_seeded_benchmark_renders_matrix_judge_card_and_drill_in() {
     assert!(body.contains("Answer not stored for this run"), "{body}");
 }
 
-async fn region(app: &axum::Router, uri: &str, target: &str) -> String {
+pub(super) async fn region(app: &axum::Router, uri: &str, target: &str) -> String {
     let req = Request::builder()
         .uri(uri)
         .header("authorization", "Bearer admin-secret")
