@@ -129,6 +129,18 @@ impl Store for SeverableStore {
         fn finish_job(&self, id: &str, status: &str, result: &Value, error: Option<&str>, fence: Option<DateTime<Utc>>) -> StoreResult<JobFinish>;
         fn get_job(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<Job>>;
         fn list_jobs(&self, scope: Scope<'_>, status: Option<&str>, limit: usize) -> StoreResult<Vec<Job>>;
+        fn list_tool_calls(&self, project: Scope<'_>, filter: &lighttrack_store::ToolCallFilter, limit: usize) -> StoreResult<lighttrack_store::ToolCallPage>;
+        fn tool_call_stats(&self, project: Scope<'_>, filter: &lighttrack_store::ToolCallFilter) -> StoreResult<Vec<lighttrack_core::ToolCallStats>>;
+        fn trace_tool_calls(&self, project: Scope<'_>, trace_id: &str) -> StoreResult<Vec<lighttrack_core::ToolCall>>;
+    }
+    fn insert_tool_calls(&self, calls: &[lighttrack_core::ToolCall]) -> Vec<StoreResult<()>> {
+        match self.guard() {
+            Ok(()) => self.inner.insert_tool_calls(calls),
+            Err(e) => calls
+                .iter()
+                .map(|_| Err(StoreError::Other(e.to_string())))
+                .collect(),
+        }
     }
     fn capabilities(&self) -> Capabilities {
         self.inner.capabilities()

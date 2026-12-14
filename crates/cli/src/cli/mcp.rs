@@ -49,6 +49,41 @@ pub(crate) enum McpCmd {
         #[command(subcommand)]
         action: SkillCmd,
     },
+    /// A connected MCP server's recorded tool calls, newest first (from its OTLP spans).
+    Calls {
+        #[arg(long)]
+        project: Option<String>,
+        /// The MCP server (its OTel `service.name`).
+        #[arg(long)]
+        server: Option<String>,
+        #[arg(long)]
+        tool: Option<String>,
+        /// `success` or `error`.
+        #[arg(long)]
+        status: Option<String>,
+        /// A window start: RFC3339, or `30m`, `1h`, `7d` ago.
+        #[arg(long)]
+        since: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        /// The cursor from a previous page's `X-Next-Cursor`.
+        #[arg(long)]
+        cursor: Option<String>,
+    },
+    /// Per-tool production health (calls, error rate, p50/p95, last seen); with `--benchmark`,
+    /// beside each tool's pass rate in that benchmark's latest tool-use eval run.
+    Report {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        server: Option<String>,
+        /// A window start: RFC3339, or `30m`, `1h`, `7d` ago.
+        #[arg(long)]
+        since: Option<String>,
+        /// A tool-use benchmark whose latest run to join.
+        #[arg(long)]
+        benchmark: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]

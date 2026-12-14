@@ -40,6 +40,7 @@ conformance suite asserts that refusal, so a gap can never quietly become an emp
 | `calibrations` | full | full | full |
 | `dataset_lineage` | full | full | refused |
 | `use_cases` | full | full | refused |
+| `tool_calls` | full | full | refused |
 
 ## Atomic admission
 
@@ -85,3 +86,4 @@ cap that reads as enforced is the failure this row exists to name.
 - **`calibrations`** — `insert_calibration`, `latest_calibration`, `list_calibrations`
 - **`dataset_lineage`** — `fork_dataset`, `import_dataset_items`, `list_dataset_versions`
 - **`use_cases`** — `upsert_use_case`, `get_use_case`, `list_use_cases`, `delete_use_case`, `observed_use_case_names`, `list_benchmarks_for_use_case`, `use_case_evidence`
+- **`tool_calls`** — `insert_tool_calls`, `list_tool_calls`, `tool_call_stats`, `trace_tool_calls`

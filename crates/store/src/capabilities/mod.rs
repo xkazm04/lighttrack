@@ -160,6 +160,11 @@ pub enum Surface {
     /// The declared inventory of a project's LLM call sites, and the observed-name read that makes
     /// the declared-vs-actual difference reportable.
     UseCases,
+    /// Observed MCP tool calls (mcp-forge): the `tool_calls` table the OTLP door writes from
+    /// `tools/call` / `execute_tool` spans, its listing, per-tool stats and a trace's calls. Its
+    /// own surface because tool calls are never events: a backend can serve every event method and
+    /// have no `tool_calls` table, and must say so rather than report that no tool was called.
+    ToolCalls,
 }
 
 impl Surface {
@@ -195,6 +200,7 @@ impl Surface {
         Surface::Calibrations,
         Surface::DatasetLineage,
         Surface::UseCases,
+        Surface::ToolCalls,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -230,6 +236,7 @@ impl Surface {
             Surface::Labels => "labels",
             Surface::Calibrations => "calibrations",
             Surface::DatasetLineage => "dataset_lineage",
+            Surface::ToolCalls => "tool_calls",
         }
     }
 
@@ -536,6 +543,15 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "observed_use_case_names",
             "list_benchmarks_for_use_case",
             "use_case_evidence",
+        ],
+    ),
+    (
+        Surface::ToolCalls,
+        &[
+            "insert_tool_calls",
+            "list_tool_calls",
+            "tool_call_stats",
+            "trace_tool_calls",
         ],
     ),
 ];

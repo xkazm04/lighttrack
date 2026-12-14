@@ -154,10 +154,15 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         access: Key(Ingest),
         mutating: true,
         body: Some(TypeRef::Untyped(
-            "An OTLP/HTTP JSON `ExportTraceServiceRequest`; OTel GenAI spans become events.",
+            "An OTLP/HTTP JSON `ExportTraceServiceRequest`; OTel GenAI spans become events, and \
+             MCP `tools/call` / `execute_tool` spans become tool calls.",
         )),
-        response: TypeRef::Untyped("{ accepted, rejected, invalid, results: […] } — as the batch door."),
-        doc: "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path.",
+        response: TypeRef::Untyped(
+            "{ accepted, rejected, invalid, tool_calls_accepted, results: […] } — as the batch \
+             door; a tool span's result carries kind: \"tool_call\".",
+        ),
+        doc: "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path; MCP tool spans become tool calls.",
+        degrades: &["tool_calls"],
         ..Endpoint::DEFAULT
     },
     Endpoint {
@@ -198,8 +203,9 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         access: Key(Read),
         params: &[pm("id", "trace", "trace id")],
         response: TypeRef::Untyped(
-            "{ trace: {…totals}, spans: [ …tree… ], scores: [Score] } — one trace's rollup, its \
-             span tree, and the verdicts recorded within it.",
+            "{ trace: {…totals}, spans: [ …tree… ], scores: [Score], tool_calls?: [ToolCallSpan] } \
+             — one trace's rollup, its span tree, the verdicts recorded within it, and the MCP \
+             tool calls recorded in it.",
         ),
         mcp: Some(McpTool {
             name: "get_trace",
@@ -211,6 +217,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         render_kind: Some("get_trace"),
         doc: "One trace: totals, span tree, and scores within it.",
         surface: "traces",
+        degrades: &["tool_calls"],
         ..Endpoint::DEFAULT
     },
     Endpoint {

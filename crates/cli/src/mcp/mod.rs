@@ -1,7 +1,7 @@
 //! `lt mcp …`: thin wrappers over `lighttrack-mcpgen`. File in, file out; the verbs that read the
-//! API (`scan --from-lighttrack`, and later `calls` / `report`) go through the same client as every
-//! other verb.
+//! API (`scan --from-lighttrack`, `calls`, `report`) go through the same client as every other verb.
 
+mod calls;
 mod evals;
 mod lint;
 mod plan;
@@ -55,6 +55,38 @@ pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
         McpCmd::Skill { action } => match action {
             SkillCmd::Install { dir, force } => skill::install(dir, *force),
         },
+        McpCmd::Calls {
+            project,
+            server,
+            tool,
+            status,
+            since,
+            limit,
+            cursor,
+        } => calls::calls(
+            cli,
+            &calls::CallsArgs {
+                project: project.as_deref(),
+                server: server.as_deref(),
+                tool: tool.as_deref(),
+                status: status.as_deref(),
+                since: since.as_deref(),
+                limit: *limit,
+                cursor: cursor.as_deref(),
+            },
+        ),
+        McpCmd::Report {
+            project,
+            server,
+            since,
+            benchmark,
+        } => calls::report(
+            cli,
+            project.as_deref(),
+            server.as_deref(),
+            since.as_deref(),
+            benchmark.as_deref(),
+        ),
     }
 }
 

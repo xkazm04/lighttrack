@@ -101,6 +101,7 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         }),
         "get_collective_leaderboard" => c.get(&collective_path(args)),
         "get_collective_digest" => c.get(&collective_digest_path(args)),
+        "get_tool_call_stats" => c.get(&tool_call_stats_path(args)),
         _ => return None,
     };
     Some(r)
@@ -117,6 +118,7 @@ pub(crate) fn dispatch_paged(
         "query_events" => events_path(args),
         "list_traces" => traces_path(args),
         "get_collective_contributions" => contributions_path(args),
+        "list_tool_calls" => tool_calls_path(args),
         _ => return None,
     };
     Some(c.get_paged(&path))
@@ -384,6 +386,26 @@ fn usecases_path(args: &Value) -> String {
     p
 }
 
+/// `GET /v1/tool-calls` with the filters the caller supplied (mcp-forge).
+fn tool_calls_path(args: &Value) -> String {
+    let mut p = list_path("/v1/tool-calls", args);
+    push_str_params(
+        &mut p,
+        args,
+        &[
+            "server", "tool", "status", "trace_id", "since", "until", "cursor",
+        ],
+    );
+    p
+}
+
+/// `GET /v1/tool-calls/stats`, sending only what the caller supplied (mcp-forge).
+fn tool_call_stats_path(args: &Value) -> String {
+    let mut p = "/v1/tool-calls/stats?".to_string();
+    push_str_params(&mut p, args, &["project", "server", "since", "until"]);
+    p.replace("?&", "?").trim_end_matches('?').to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -596,5 +618,21 @@ mod tests {
         let c = Client::from_env();
         assert!(dispatch_paged(&c, "list_scores", &json!({})).is_none());
         assert!(dispatch_paged(&c, "get_event", &json!({})).is_none());
+    }
+
+    #[test]
+    fn tool_call_paths_carry_only_the_supplied_filters() {
+        let p = tool_calls_path(&json!({
+            "project": "p1", "tool": "petstore_find_pets", "status": "error", "cursor": "c1"
+        }));
+        assert_eq!(
+            p,
+            "/v1/tool-calls?limit=20&project=p1&tool=petstore_find_pets&status=error&cursor=c1"
+        );
+        assert_eq!(tool_call_stats_path(&json!({})), "/v1/tool-calls/stats");
+        assert_eq!(
+            tool_call_stats_path(&json!({ "project": "p1", "since": "2026-12-14T00:00:00Z" })),
+            "/v1/tool-calls/stats?project=p1&since=2026-12-14T00:00:00Z"
+        );
     }
 }

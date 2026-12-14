@@ -145,6 +145,28 @@ accepted — the `unpriced_spans` count on every summary, the span cap and its t
 by `trace_id` and refuses with **501 `unsupported`** (see `docs/FIRESTORE.md`) — never an empty page.
 `Store::serves_traces()` is the capability flag the suite branches on.
 
+## `tool_calls` — observed MCP tool calls (mcp-forge)
+
+One row per MCP `tools/call` (or GenAI `execute_tool`) span an exporter sent to `POST /v1/traces`.
+**Not an event**: no provider, model, tokens or price, and absent from every cost, usage, limit,
+rollup and margin read (D-mcp-forge-5). Written only by the OTLP door; read through
+`GET /v1/tool-calls` (newest first, keyset on `(ts, id)`), `GET /v1/tool-calls/stats` (per
+`(server, tool)`: calls, errors, error rate, nearest-rank p50/p95 latency, last seen, computed by
+`ToolCallStats::aggregate` so every backend agrees) and `tool_calls[]` on `GET /v1/traces/{id}`.
+
+| Column | Meaning |
+|---|---|
+| `id` | `"<traceId>-<spanId>"`; a re-exported span is the same row |
+| `trace_id` · `span_id` · `parent_span_id` | the exporter's ids; the parent is never reparented |
+| `ts` · `received_at` · `latency_ms` | span start, server arrival, span duration |
+| `server` · `tool` | `service.name` · `gen_ai.tool.name` |
+| `mcp_method` · `protocol_version` · `transport` | `tools/call` (NULL for plain `execute_tool`) · `mcp.protocol.version` · `network.transport` |
+| `status` · `error_type` | `success` / `error` · the span's `error.type` (`tool_error` for an `isError` result from the TypeScript SDK), else the JSON-RPC code |
+| `arguments` · `result` | JSON, only when the server opted into capture; the project's persistence policy and the PII scrub apply as to an event's payloads |
+| `source` · `api_key_id` · `metadata` | `otlp` · the ingesting key · `metadata.otel` provenance plus the `redaction` stamp |
+
+Served on SQLite and Postgres; Firestore refuses the surface (`docs/PARITY.md`).
+
 ## `projects`
 | Field | Type | Notes |
 |---|---|---|
@@ -269,6 +291,7 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `projects` | 8 | 3 | 0 | `id` |
 | `api_keys` | 10 | 2 | 1 | `id` |
 | `events` | 24 | 2 | 8 | `id` |
+| `tool_calls` | 20 | 0 | 3 | `id` |
 | `limit_rules` | 15 | 8 | 0 | `id` |
 | `scores` | 16 | 5 | 6 | `id` |
 | `benchmarks` | 12 | 1 | 1 | `id` |
@@ -294,6 +317,6 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `use_cases` | 12 | 0 | 1 | `id` |
 | `benchmark_matrices` | 8 | 0 | 1 | `id` |
 
-Totals: **27 tables**, **329 columns**, of which **49** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-9366dd4c936d2f24` — the same value `GET /v1/capabilities` reports.
+Totals: **28 tables**, **349 columns**, of which **49** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-864a8f2a920e6c25` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

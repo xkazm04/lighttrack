@@ -120,5 +120,10 @@ if it were the only one.
 
 ### 7. Connect to LightTrack
 
-Not in this build: production tool-call telemetry arrives with the connector. Until then the eval
-gate is the whole signal.
+Start the server with `LIGHTTRACK_URL`, `LIGHTTRACK_KEY` (an `ingest`-scope key from
+`lt keys create --project <p> --scope ingest`) and `OTEL_SERVICE_NAME`. Its OTel spans go to
+`POST /v1/traces`, and each `tools/call` becomes a row in `tool_calls`. Arguments and results stay
+uncaptured unless `LIGHTTRACK_MCP_CAPTURE=args,results`. Confirm with
+`lt mcp report --project <p>`: per tool calls, errors and p50/p95 latency. Add
+`--benchmark <id>` to put each tool's eval pass rate beside them. Without a live server, post
+`fixtures/mcp/otlp-tools-call.json` (docs/MCP_BUILDER.md, "Connecting a server to LightTrack").

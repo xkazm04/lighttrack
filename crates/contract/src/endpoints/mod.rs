@@ -23,6 +23,7 @@ mod relay;
 mod revenue;
 mod rubrics;
 mod scores;
+mod tool_calls;
 mod use_cases;
 
 /// Every group, in router order. A `&[&[Endpoint]]` rather than one flat `const` because a const
@@ -31,6 +32,7 @@ mod use_cases;
 pub(crate) const GROUPS: &[&[Endpoint]] = &[
     platform::ENDPOINTS,
     observability::ENDPOINTS,
+    tool_calls::ENDPOINTS,
     costs::ENDPOINTS,
     scores::ENDPOINTS,
     datasets::ENDPOINTS,

@@ -665,7 +665,40 @@ impl Store for FirestoreStore {
         let project = project.project();
         labels::list_calibrations(&self.rest, project, limit, cursor)
     }
+
+    // --- tool calls (mcp-forge): not served here, refused by name (docs/PARITY.md) ---
+    fn insert_tool_calls(&self, calls: &[lighttrack_core::ToolCall]) -> Vec<Result<()>> {
+        calls
+            .iter()
+            .map(|_| Err(StoreError::Unsupported(TOOL_CALLS)))
+            .collect()
+    }
+    fn list_tool_calls(
+        &self,
+        _project: Scope<'_>,
+        _filter: &lighttrack_store::ToolCallFilter,
+        _limit: usize,
+    ) -> Result<lighttrack_store::ToolCallPage> {
+        Err(StoreError::Unsupported(TOOL_CALLS))
+    }
+    fn tool_call_stats(
+        &self,
+        _project: Scope<'_>,
+        _filter: &lighttrack_store::ToolCallFilter,
+    ) -> Result<Vec<lighttrack_core::ToolCallStats>> {
+        Err(StoreError::Unsupported(TOOL_CALLS))
+    }
+    fn trace_tool_calls(
+        &self,
+        _project: Scope<'_>,
+        _trace_id: &str,
+    ) -> Result<Vec<lighttrack_core::ToolCall>> {
+        Err(StoreError::Unsupported(TOOL_CALLS))
+    }
 }
+
+/// The refusal message for the `tool_calls` surface this backend does not declare.
+const TOOL_CALLS: &str = "tool calls (the tool_calls surface; use SQLite or Postgres)";
 
 #[cfg(test)]
 mod tests {
@@ -700,6 +733,40 @@ mod tests {
         ));
         assert!(matches!(
             store.get_trace(Scope::Project("p"), "t", 10),
+            Err(StoreError::Unsupported(_))
+        ));
+    }
+
+    /// The tool-call surface is not declared here, so every method refuses — reachable without an
+    /// emulator, so ordinary CI holds the property (the conformance refusal walk holds it too, when
+    /// an emulator is configured).
+    #[test]
+    fn the_tool_call_surface_refuses_rather_than_reading_empty() {
+        let store = FirestoreStore::connect("firestore://demo").expect("connect");
+        assert!(!store
+            .capabilities()
+            .has(lighttrack_store::Surface::ToolCalls));
+        let call: lighttrack_core::ToolCall = serde_json::from_value(serde_json::json!({
+            "id": "t-s", "project_id": "p", "ts": "2026-12-14T00:00:00Z",
+            "received_at": "2026-12-14T00:00:00Z", "server": "s", "tool": "t",
+            "status": "success", "source": "otlp"
+        }))
+        .expect("a minimal call");
+        let f = lighttrack_store::ToolCallFilter::default();
+        assert!(store
+            .insert_tool_calls(&[call])
+            .iter()
+            .all(|r| matches!(r, Err(StoreError::Unsupported(_)))));
+        assert!(matches!(
+            store.list_tool_calls(Scope::Operator, &f, 10),
+            Err(StoreError::Unsupported(_))
+        ));
+        assert!(matches!(
+            store.tool_call_stats(Scope::Operator, &f),
+            Err(StoreError::Unsupported(_))
+        ));
+        assert!(matches!(
+            store.trace_tool_calls(Scope::Operator, "t"),
             Err(StoreError::Unsupported(_))
         ));
     }

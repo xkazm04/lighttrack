@@ -225,3 +225,42 @@ pub static SCHEDULES: Table = Table::new(
     I::new("idx_schedules_due", "enabled, next_due"),
     I::new("idx_schedules_project", "project_id"),
 ]);
+
+pub static TOOL_CALLS: Table = Table::new(
+    "tool_calls",
+    &[
+        C::new("id", Text)
+            .pk()
+            .doc("\"<traceId>-<spanId>\", like an OTLP event: a re-exported span is the same row"),
+        C::new("project_id", Text).nn(),
+        C::new("trace_id", Text),
+        C::new("span_id", Text),
+        C::new("parent_span_id", Text).doc("the exporter's parent, never reparented"),
+        C::new("ts", Ts).nn().doc("span start"),
+        C::new("received_at", Ts).nn(),
+        C::new("latency_ms", Int),
+        C::new("server", Text).nn().doc("service.name of the exporting MCP server"),
+        C::new("tool", Text).nn().doc("gen_ai.tool.name"),
+        C::new("mcp_method", Text).doc("'tools/call', or NULL for a plain execute_tool span"),
+        C::new("protocol_version", Text).doc("mcp.protocol.version"),
+        C::new("transport", Text).doc("network.transport"),
+        C::new("status", Text).nn().doc("success | error"),
+        C::new("error_type", Text).doc("error.type ('_OTHER' = an isError result) or a JSON-RPC code"),
+        C::new("arguments", Json).doc("opt-in capture, redacted on ingest"),
+        C::new("result", Json).doc("opt-in capture, redacted on ingest"),
+        C::new("source", Text).nn().doc("the door: 'otlp'"),
+        C::new("api_key_id", Text),
+        C::new("metadata", Json)
+            .nn()
+            .doc("OTel provenance plus the server's redaction stamp"),
+    ],
+)
+.doc(
+    "Observed MCP tool calls. Never events: no model, no tokens, no price, and outside every cost, \
+     usage, limit, rollup and margin read.",
+)
+.indexes(&[
+    I::new("idx_tool_calls_project_ts", "project_id, ts"),
+    I::new("idx_tool_calls_project_tool", "project_id, server, tool, ts"),
+    I::new("idx_tool_calls_trace", "project_id, trace_id"),
+]);

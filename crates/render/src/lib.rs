@@ -37,6 +37,7 @@ mod rollup;
 mod rubrics;
 mod schedules;
 mod scores;
+mod tool_calls;
 mod traces;
 mod unpriced;
 
@@ -57,6 +58,8 @@ const RENDERERS: &[Renderer] = &[
     ("get_event", events::detail),
     ("list_traces", traces::list),
     ("get_trace", traces::tree),
+    ("list_tool_calls", tool_calls::list),
+    ("get_tool_call_stats", tool_calls::stats),
     ("list_scores", scores::list),
     ("get_limit_status", limits::status),
     ("list_limits", limits::list),

@@ -55,6 +55,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `lighttrack-attempt/1`) that claims `improved` only at `ALPHA / attempts`. The gate report gains a
   `tools` block (`by_tool`, `confusions`, `arg_misses`, `holdout_gap`) and the PR comment a
   **Tools:** line; run reports' per-case rows carry `tool` facts.
+- **MCP tool calls (connector)**: an MCP server's OTel `tools/call` SERVER spans sent to
+  `POST /v1/traces` become rows in a new `tool_calls` table (the `tool_calls` store surface; SQLite
+  and Postgres, Firestore refuses with 501), never events, so they add no cost, usage or limit. The
+  OTLP response gains `tool_calls_accepted` and per-result `kind`; `GET /v1/traces/{id}` gains
+  `tool_calls[]`; new reads `GET /v1/tool-calls` (paged) and `GET /v1/tool-calls/stats` (per tool
+  calls, errors, p50/p95), the read-only MCP tools `list_tool_calls` and `get_tool_call_stats`, and
+  `lt mcp calls | report` (`report --benchmark` puts each tool's eval pass rate beside them).
+  Captured arguments and results take the project's persistence policy and PII scrub.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.

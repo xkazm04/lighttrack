@@ -1302,6 +1302,7 @@ name = "lighttrack-cli"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "lighttrack-contract",
  "lighttrack-mcpgen",

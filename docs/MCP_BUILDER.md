@@ -263,6 +263,52 @@ price book; `cost.unpriced_calls` counts the rest. `errored` counts cases whose 
 are left out of `n` and the pairing). The command exits 0 whatever the verdict: a try informs, the
 gate decides.
 
+## Connecting a server to LightTrack
+
+A server reports its tool calls to LightTrack as OpenTelemetry spans on the existing OTLP door
+(`POST /v1/traces`, JSON only). Start it with three variables:
+
+```text
+LIGHTTRACK_URL=http://localhost:8787
+LIGHTTRACK_KEY=<an ingest-scope key: lt keys create --project <project> --scope ingest>
+OTEL_SERVICE_NAME=petstore-mcp
+```
+
+and every `tools/call` becomes a `tool_calls` row: tool, server, latency, success or error
+(`error_type: "tool_error"` when the tool answered `isError`, as the TypeScript SDK records it), the trace it belongs to and its real
+parent span. Arguments and results are **not** captured unless the server opts in with
+`LIGHTTRACK_MCP_CAPTURE=args,results`; known secret keys are stripped before export, and LightTrack
+scrubs again on ingest (the project's persistence policy, the PII scrub and a redaction stamp, as
+for an event's payloads). Tool calls are never events: they cost nothing, count against no limit and
+appear in no usage or cost number. The mapping is documented in
+[OTLP.md](OTLP.md#mcp-tool-spans); the table in [DATA_MODEL.md](DATA_MODEL.md).
+
+Reading them:
+
+```text
+lt mcp calls --project petstore --server petstore-mcp --since 1h     # newest first, --cursor pages
+lt mcp report --project petstore --since 24h                          # per tool: calls, errors, p50/p95
+lt mcp report --project petstore --benchmark <tool-use benchmark id>  # beside each tool's eval pass rate
+```
+
+The same reads are `GET /v1/tool-calls` and `GET /v1/tool-calls/stats`, the read-only MCP tools
+`list_tool_calls` and `get_tool_call_stats`, and `tool_calls[]` on `GET /v1/traces/{id}`.
+`report --benchmark` takes that benchmark's newest run and groups its per-case `tool` facts by the
+first expected tool, so a tool that passes its eval and fails in production (or the reverse) is one
+row. Firestore deployments do not record tool calls (the routes answer 501; see `docs/PARITY.md`).
+
+**Smoke test (no server needed).** With a local `lt-api` and an ingest key, post the fixture export
+and read it back:
+
+```text
+curl -s -X POST http://localhost:8787/v1/traces -H "authorization: Bearer $LIGHTTRACK_KEY" \
+  -H "content-type: application/json" --data @fixtures/mcp/otlp-tools-call.json
+lt mcp report --project <project>        # 1 call to petstore_find_pets, 1 error
+```
+
+The fixture's span is dated 2026-12-11; pass `--since` wide enough to include it, or omit it (no
+window reads every stored call). The reads need a `read`-scope key, not the server's ingest key.
+
 ## The skill
 
 `lt mcp skill install [--dir <repo>] [--force]` writes the `lighttrack-mcp-builder` skill into

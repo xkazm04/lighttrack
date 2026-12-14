@@ -84,8 +84,9 @@ Notes and deliberate gaps:
 
 A GenAI span's parent is usually **not** a GenAI span: the LLM call hangs off an HTTP handler, a tool
 span or a DB span carrying no `gen_ai.*` attributes. Those spans are refused (`not_genai`) and never
-stored — the event table is for LLM calls, and inventing phantom events for them would corrupt cost,
-token and span accounting.
+stored as events — the event table is for LLM calls, and inventing phantom events for them would
+corrupt cost, token and span accounting. (An MCP tool span is the one exception, and it is still not
+an event: see *MCP tool spans* below.)
 
 Their *linkage* is kept, though. Each mapped span is reparented onto the nearest ancestor in the
 export that also mapped, so the trace keeps the shape it had in the exporter instead of fragmenting
@@ -93,6 +94,35 @@ into one root per dropped parent. The exporter's original parent is preserved at
 `metadata.otel.otlp_parent_span_id`, so a synthesized link is visible as synthesized. Only the spans
 in the same export are visible: a parent exported in a different batch leaves its child a root, as
 before.
+
+## MCP tool spans
+
+A span is a **tool call** when it carries `gen_ai.tool.name` and either `mcp.method.name =
+"tools/call"` (the [MCP semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md),
+status *Development*) or `gen_ai.operation.name = "execute_tool"`. It becomes a row in `tool_calls`,
+never an `LlmEvent`: it enters no cost, token, usage, limit, rollup or margin number (D-mcp-forge-5),
+and it goes through no limits admission. It does go through the same key scope (`ingest`), project
+resolution, disabled-project refusal and payload redaction (persistence policy, PII scrub, stamp) as
+an event.
+
+| Field | attributes, in precedence order |
+|---|---|
+| `tool` | `gen_ai.tool.name` |
+| `server` | `service.name`, else `unknown_service` |
+| `mcp_method` · `protocol_version` · `transport` | `mcp.method.name` · `mcp.protocol.version` · `network.transport` |
+| `status` | `error` when the span status is ERROR or an error type is present, else `success` |
+| `error_type` | `error.type` (the TypeScript SDK writes `tool_error` when the tool answered `isError`), `rpc.response.status_code`, `rpc.jsonrpc.error_code` |
+| `arguments` · `result` | `gen_ai.tool.call.arguments`, `mcp.tool.arguments` · `gen_ai.tool.call.result`, `mcp.tool.result` (opt-in capture on the server; a JSON string is stored as JSON) |
+| `latency_ms`, ids, `project_id` | as for events; the id is `"<traceId>-<spanId>"`, and the **real** `parent_span_id` is kept (a tool call is never reparented) |
+
+A `tools/call` span of kind `CLIENT` is the caller's view of a call the server records itself; it is
+answered `unmapped` with code `mcp_client_span`, so one call is never two rows. GenAI spans under a
+tool span keep the reparenting described above. A re-exported tool span is acknowledged and stays one
+row. On a backend that does not record tool calls (Firestore), each tool span is answered `invalid`
+/ `unsupported`. Read them with `GET /v1/tool-calls`, `GET /v1/tool-calls/stats`, `lt mcp calls`,
+`lt mcp report`, the MCP tools `list_tool_calls` / `get_tool_call_stats`, and `tool_calls[]` on
+`GET /v1/traces/{id}`. The builder's server templates export these spans; see
+[MCP_BUILDER](MCP_BUILDER.md#connecting-a-server-to-lighttrack).
 
 ## One id, both doors
 
@@ -124,7 +154,7 @@ HTTP **200** with the OTLP `ExportTraceServiceResponse` shape, so a stock export
 {
   "partialSuccess": { "rejectedSpans": 1, "errorMessage": "1 of 3 span(s) not recorded …" },
   "lighttrack": {
-    "accepted": 2, "unmapped": 1, "rejected": 0, "invalid": 0,
+    "accepted": 2, "unmapped": 1, "rejected": 0, "invalid": 0, "tool_calls_accepted": 0,
     "results": [
       { "index": 0, "spanId": "eee19b7ec3c1b174", "status": "accepted",
         "id": "5b8efff798038103d269b633813fc60c-eee19b7ec3c1b174" },

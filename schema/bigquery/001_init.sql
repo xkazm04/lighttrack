@@ -80,6 +80,45 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.events` (
 PARTITION BY DATE(ts)
 CLUSTER BY project_id, provider, model;
 
+-- Observed MCP tool calls. Never events: no model, no tokens, no price, and outside every cost,
+-- usage, limit, rollup and margin read.
+CREATE TABLE IF NOT EXISTS `${DATASET}.tool_calls` (
+  -- "<traceId>-<spanId>", like an OTLP event: a re-exported span is the same row
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  trace_id STRING,
+  span_id STRING,
+  -- the exporter's parent, never reparented
+  parent_span_id STRING,
+  -- span start
+  ts STRING NOT NULL,
+  received_at STRING NOT NULL,
+  latency_ms INT64,
+  -- service.name of the exporting MCP server
+  server STRING NOT NULL,
+  -- gen_ai.tool.name
+  tool STRING NOT NULL,
+  -- 'tools/call', or NULL for a plain execute_tool span
+  mcp_method STRING,
+  -- mcp.protocol.version
+  protocol_version STRING,
+  -- network.transport
+  transport STRING,
+  -- success | error
+  status STRING NOT NULL,
+  -- error.type ('_OTHER' = an isError result) or a JSON-RPC code
+  error_type STRING,
+  -- opt-in capture, redacted on ingest
+  arguments STRING,
+  -- opt-in capture, redacted on ingest
+  result STRING,
+  -- the door: 'otlp'
+  source STRING NOT NULL,
+  api_key_id STRING,
+  -- OTel provenance plus the server's redaction stamp
+  metadata STRING NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS `${DATASET}.limit_rules` (
   id STRING NOT NULL,
   project_id STRING NOT NULL,

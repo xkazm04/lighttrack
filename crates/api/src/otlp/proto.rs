@@ -80,6 +80,10 @@ pub(crate) struct Span {
     pub events: Vec<SpanEvent>,
     #[serde(default)]
     pub status: Option<SpanStatus>,
+    /// `SPAN_KIND_*`, numeric or by name. Read only to tell an MCP client's view of a `tools/call`
+    /// from the server's (`otlp::tool_span`).
+    #[serde(default)]
+    pub kind: Option<EnumValue>,
 }
 
 #[derive(Debug, Default, Deserialize)]

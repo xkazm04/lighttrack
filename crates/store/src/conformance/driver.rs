@@ -96,6 +96,7 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
         Surface::Labels => labels::labels(store, pid)?,
         Surface::Calibrations => labels::calibrations(store, pid)?,
         Surface::DatasetLineage => dataset_lineage::dataset_lineage(store, pid)?,
+        Surface::ToolCalls => super::tool_calls::tool_calls(store, pid)?,
     }
     Ok(())
 }

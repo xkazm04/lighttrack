@@ -43,6 +43,7 @@ mod schedules;
 mod schema;
 mod score_summary;
 mod scores;
+mod tool_calls;
 mod unscored;
 mod usage_cache;
 mod use_case_evidence;
@@ -1267,6 +1268,31 @@ impl Store for SqliteStore {
     }
     fn list_dataset_versions(&self, scope: Scope<'_>, name: &str) -> Result<Vec<Dataset>> {
         self.read(|c| dataset_fork::versions(c, scope.project(), name))
+    }
+    fn insert_tool_calls(&self, calls: &[lighttrack_core::ToolCall]) -> Vec<Result<()>> {
+        self.with(|c| tool_calls::insert(c, calls))
+    }
+    fn list_tool_calls(
+        &self,
+        project: Scope<'_>,
+        filter: &crate::ToolCallFilter,
+        limit: usize,
+    ) -> Result<crate::ToolCallPage> {
+        self.read(|c| tool_calls::list(c, project.project(), filter, limit))
+    }
+    fn tool_call_stats(
+        &self,
+        project: Scope<'_>,
+        filter: &crate::ToolCallFilter,
+    ) -> Result<Vec<lighttrack_core::ToolCallStats>> {
+        self.read(|c| tool_calls::stats(c, project.project(), filter))
+    }
+    fn trace_tool_calls(
+        &self,
+        project: Scope<'_>,
+        trace_id: &str,
+    ) -> Result<Vec<lighttrack_core::ToolCall>> {
+        self.read(|c| tool_calls::for_trace(c, project.project(), trace_id))
     }
 }
 

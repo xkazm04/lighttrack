@@ -76,6 +76,7 @@ pub(super) fn assert_all_refuse(store: &dyn Store, surface: Surface) -> Result<(
         Surface::Labels => labels(store),
         Surface::Calibrations => calibrations(store),
         Surface::DatasetLineage => dataset_lineage(store),
+        Surface::ToolCalls => super::tool_calls::refusals(store),
     };
 
     let uncovered: Vec<&str> = surface

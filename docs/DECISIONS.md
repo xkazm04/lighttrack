@@ -871,3 +871,13 @@ exactly when a try looks best); with the null variance the rate is at most 1.45%
 40 cases over 2,000 seeds (`crates/runner/tests/try_ledger.rs`). No McNemar was added. A try runs
 dev cases only and records them in a local ledger, never in the API: a dev-only run in a
 benchmark's history would become the gate's "previous comparable run".
+
+## D-mcp-forge-12 — MCP tool calls are rows of their own, never `LlmEvent`s (2026-12-14)
+A `tools/call` span becomes a `tool_calls` row (its own table and store surface), not an event with
+a sentinel model. An event carries tokens, cost and the usage counters that enforce budgets and
+caps; a tool call has none of them, so stored as an event it would either distort every cost and
+usage number or need an exception in each of them. The OTLP door classifies each span first: a
+SERVER `tools/call` span is a tool call, a CLIENT one is left unmapped (`mcp_client_span`) because
+its server reports the same call, and everything else keeps its existing path. Captured arguments
+and results go through the same redaction as an event's payloads (persistence policy, PII scrub,
+stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.

@@ -65,7 +65,7 @@ fn primary_key(c: &Connection, table: &str) -> Vec<String> {
 /// relaxing the assertion to a subset check — keeps the guarantee this file exists for exactly as
 /// strong as it was: a NEW table costs one deliberate line, while a legacy table that was dropped,
 /// renamed or silently stopped being created still fails the moment it goes missing.
-const TABLES_ADDED_SINCE_FREEZE: &[&str] = &["use_cases", "benchmark_matrices"];
+const TABLES_ADDED_SINCE_FREEZE: &[&str] = &["use_cases", "benchmark_matrices", "tool_calls"];
 
 /// Indexes the frozen path could not know about: those of [`TABLES_ADDED_SINCE_FREEZE`], and those
 /// added to a legacy table *since* the freeze.
@@ -77,6 +77,9 @@ const TABLES_ADDED_SINCE_FREEZE: &[&str] = &["use_cases", "benchmark_matrices"];
 const INDEXES_ADDED_SINCE_FREEZE: &[&str] = &[
     "idx_use_cases_project",
     "idx_benchmark_matrices_bench",
+    "idx_tool_calls_project_ts",
+    "idx_tool_calls_project_tool",
+    "idx_tool_calls_trace",
     // The benchmark listing reads, unindexed until they were noticed.
     "idx_benchmarks_project",
     "idx_benchmark_runs_bench",

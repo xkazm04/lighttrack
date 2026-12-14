@@ -221,6 +221,7 @@ mod trait_signature {
         ("create_alert_channel", "the channel carries its project"),
         ("insert_label", "the label carries its project"),
         ("insert_calibration", "the record carries its project"),
+        ("insert_tool_calls", "each call carries its project"),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),
         ("list_alerts", "AlertFilter::project"),

@@ -35,21 +35,32 @@
 //! | `internal` | store failure on that item; siblings still committed |
 //!
 //! Nothing is ever silently dropped: every span in the request appears in `results` with an outcome.
+//!
+//! ## MCP tool spans (mcp-forge)
+//! A span carrying `gen_ai.tool.name` with `mcp.method.name = "tools/call"` or
+//! `gen_ai.operation.name = "execute_tool"` is a **tool call**, not an event: it is written to the
+//! `tool_calls` table by [`crate::tool_calls::ingest`] (auth, project, redaction; no limits, no
+//! price), its result carries `kind: "tool_call"`, and the summary counts it in
+//! `tool_calls_accepted`. An MCP client's own `tools/call` span (kind `CLIENT`) is `unmapped` /
+//! `mcp_client_span`. See [`tool_span`].
 
 mod linkage;
+mod outcome;
 mod proto;
 mod semconv;
+mod tool_span;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_tools;
 
 use axum::{
     extract::{Query, State},
     http::HeaderMap,
     Json,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Deserialize;
 
 use crate::error::ApiError;
 use crate::events::candidate::Candidate;
@@ -57,57 +68,14 @@ use crate::ingest_proximity::{Proximity, WithProximity};
 use crate::shed::IngestPermit;
 use crate::state::AppState;
 
+use outcome::{finish, record_chunk, OtlpResponse, SpanOutcome};
+
 #[derive(Deserialize)]
 pub(crate) struct OtlpParams {
     /// Project for spans that don't carry a `lighttrack.project_id` attribute. Ignored when the
     /// caller presents a project API key (that key forces its own project, exactly as on
     /// `POST /v1/events`).
     project: Option<String>,
-}
-
-#[derive(Serialize)]
-pub(crate) struct OtlpResponse {
-    #[serde(rename = "partialSuccess", skip_serializing_if = "Option::is_none")]
-    partial_success: Option<PartialSuccess>,
-    lighttrack: Summary,
-}
-
-#[derive(Serialize)]
-struct PartialSuccess {
-    #[serde(rename = "rejectedSpans")]
-    rejected_spans: u64,
-    #[serde(rename = "errorMessage")]
-    error_message: String,
-}
-
-#[derive(Serialize)]
-struct Summary {
-    accepted: usize,
-    /// Spans that never became events (not GenAI, or GenAI-shaped but unmappable).
-    unmapped: usize,
-    /// Mapped events an enforcing limit breach turned away.
-    rejected: usize,
-    /// Mapped events refused by validation or a store constraint.
-    invalid: usize,
-    results: Vec<SpanOutcome>,
-}
-
-/// One span's outcome. `index` is the span's position in the flattened request (resourceSpans →
-/// scopeSpans → spans, in order), so correlation is explicit rather than implied.
-#[derive(Serialize)]
-struct SpanOutcome {
-    index: usize,
-    #[serde(rename = "spanId", skip_serializing_if = "Option::is_none")]
-    span_id: Option<String>,
-    /// `accepted` | `rejected` | `invalid` | `unmapped`.
-    status: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    code: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reason: Option<String>,
-    /// The stored event id (`"<traceId>-<spanId>"`) when the span was accepted.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<String>,
 }
 
 pub(crate) async fn post_traces(
@@ -122,9 +90,32 @@ pub(crate) async fn post_traces(
     let mut events = Vec::new();
     let mut span_of_event: Vec<usize> = Vec::new();
     let mut ts_supplied: Vec<bool> = Vec::new();
+    let mut tool_calls = Vec::new();
 
     for (i, fs) in spans.iter().enumerate() {
         let span_id = fs.span.span_id.clone();
+        match tool_span::classify(fs) {
+            tool_span::ToolSpan::Call => {
+                tool_calls.push((i, tool_span::map(fs, q.project.as_deref())));
+                continue;
+            }
+            tool_span::ToolSpan::Client => {
+                outcomes[i] = Some(SpanOutcome {
+                    index: i,
+                    span_id,
+                    status: "unmapped",
+                    code: Some("mcp_client_span".into()),
+                    reason: Some(
+                        "an MCP client's view of a tools/call; the server's span is the record"
+                            .into(),
+                    ),
+                    id: None,
+                    kind: None,
+                });
+                continue;
+            }
+            tool_span::ToolSpan::Not => {}
+        }
         match semconv::map_span(fs, q.project.as_deref()) {
             Ok(ev) => {
                 span_of_event.push(i);
@@ -139,6 +130,7 @@ pub(crate) async fn post_traces(
                     code: Some(rej.code.to_string()),
                     reason: Some(rej.reason),
                     id: None,
+                    kind: None,
                 })
             }
         }
@@ -149,12 +141,38 @@ pub(crate) async fn post_traces(
     // instead of N roots — see `linkage`. Done before the write so the stored event carries the link.
     linkage::reparent_past_dropped_spans(&spans, &mut events, &span_of_event);
 
+    // Tool calls take their own write path (no limits, no price) before the events do.
+    let mut tools_accepted = 0usize;
+    if !tool_calls.is_empty() {
+        for w in crate::tool_calls::ingest::write(&st, &headers, tool_calls).await? {
+            let (status, code, reason) = match w.refused {
+                None => {
+                    tools_accepted += 1;
+                    ("accepted", None, None)
+                }
+                Some((code, reason)) => ("invalid", Some(code.to_string()), Some(reason)),
+            };
+            outcomes[w.index] = Some(SpanOutcome {
+                index: w.index,
+                span_id: spans[w.index].span.span_id.clone(),
+                status,
+                code,
+                reason,
+                id: Some(w.id),
+                kind: Some("tool_call"),
+            });
+        }
+    }
+
     // Nothing mappable: authenticate anyway (the batch handler would have, and an unauthorized
     // caller must not learn how its payload was classified), then report the export as fully rejected.
     if events.is_empty() {
         crate::guards::authenticate(&st, &headers).await?;
         let results: Vec<SpanOutcome> = outcomes.into_iter().flatten().collect();
-        return Ok(WithProximity::new(finish(0, results), Proximity::default()));
+        return Ok(WithProximity::new(
+            finish(0, tools_accepted, results),
+            Proximity::default(),
+        ));
     }
 
     // The one and only write path: the native batch handler. Its response is read back through JSON
@@ -193,78 +211,8 @@ pub(crate) async fn post_traces(
     }
 
     let results: Vec<SpanOutcome> = outcomes.into_iter().flatten().collect();
-    Ok(WithProximity::new(finish(accepted, results), proximity))
-}
-
-/// Fold one chunk's per-item results into the per-span outcomes; returns how many were accepted.
-/// `base` is the chunk's offset into the export's mapped events.
-fn record_chunk(
-    body: &Value,
-    base: usize,
-    span_of_event: &[usize],
-    spans: &[proto::FlatSpan<'_>],
-    outcomes: &mut [Option<SpanOutcome>],
-) -> usize {
-    let mut accepted = 0usize;
-    for item in body
-        .get("results")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let k = base + item.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-        let Some(&i) = span_of_event.get(k) else {
-            continue;
-        };
-        let status = item
-            .get("status")
-            .and_then(Value::as_str)
-            .unwrap_or("invalid");
-        let (status, code) = match status {
-            "accepted" => {
-                accepted += 1;
-                ("accepted", None)
-            }
-            "rejected" => ("rejected", str_field(item, "code")),
-            _ => ("invalid", str_field(item, "code")),
-        };
-        outcomes[i] = Some(SpanOutcome {
-            index: i,
-            span_id: spans[i].span.span_id.clone(),
-            status,
-            code,
-            reason: str_field(item, "reason"),
-            id: str_field(item, "id"),
-        });
-    }
-    accepted
-}
-
-fn str_field(v: &Value, key: &str) -> Option<String> {
-    v.get(key).and_then(Value::as_str).map(str::to_string)
-}
-
-/// Tally the per-span outcomes into the OTLP partial-success envelope + LightTrack summary.
-fn finish(accepted: usize, results: Vec<SpanOutcome>) -> OtlpResponse {
-    let count = |s: &str| results.iter().filter(|r| r.status == s).count();
-    let (unmapped, rejected, invalid) = (count("unmapped"), count("rejected"), count("invalid"));
-    let refused = unmapped + rejected + invalid;
-    let partial_success = (refused > 0).then(|| PartialSuccess {
-        rejected_spans: refused as u64,
-        error_message: format!(
-            "{refused} of {} span(s) not recorded ({unmapped} unmapped, {rejected} limit-rejected, \
-             {invalid} invalid) — see the `lighttrack.results` field for per-span codes",
-            results.len()
-        ),
-    });
-    OtlpResponse {
-        partial_success,
-        lighttrack: Summary {
-            accepted,
-            unmapped,
-            rejected,
-            invalid,
-            results,
-        },
-    }
+    Ok(WithProximity::new(
+        finish(accepted, tools_accepted, results),
+        proximity,
+    ))
 }

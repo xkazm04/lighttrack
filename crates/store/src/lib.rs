@@ -20,6 +20,7 @@ pub mod scope;
 pub mod scope_usage;
 pub mod sqlite;
 pub mod threshold;
+pub mod tool_calls;
 pub mod trace_cursor;
 
 use std::collections::HashMap;
@@ -39,6 +40,7 @@ use lighttrack_core::{
     RollupQuery, RollupRow, Rubric, Schedule, Score, ThresholdBasis, TokensByDimension, Trace,
     TraceSummary, UnpricedRow, UseCase,
 };
+use lighttrack_core::{ToolCall, ToolCallStats};
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
@@ -50,6 +52,7 @@ pub use threshold::{
     needs_revenue, resolve_all as resolve_thresholds, resolve_from_windows, resolver,
     revenue_subject, window_key, RevenueWindows,
 };
+pub use tool_calls::{ToolCallFilter, ToolCallPage, MAX_TOOL_CALL_PAGE};
 
 /// The project id [`Store::ping`] looks up. Deliberately un-creatable-looking so a probe can never
 /// collide with a real row, and stable so a backend that wants to special-case it (an index-only
@@ -2294,6 +2297,33 @@ pub trait Store: Send + Sync {
     fn list_dataset_versions(&self, _scope: Scope<'_>, _name: &str) -> Result<Vec<Dataset>> {
         Err(StoreError::Unsupported("dataset lineage"))
     }
+
+    // --- tool calls (mcp-forge): observed MCP tools/call spans, never events ---
+    //
+    // No default bodies: a backend states whether it serves the surface, and one that does not
+    // answers `Unsupported` (501) from each method rather than an empty page that reads as "no
+    // tool was ever called". Nothing here touches limits, cost or usage.
+
+    /// Store tool calls, one outcome per item in input order. A duplicate `id` is that item's
+    /// [`StoreError::Conflict`]; its siblings still land. Each call carries its own project.
+    fn insert_tool_calls(&self, calls: &[ToolCall]) -> Vec<Result<()>>;
+    /// Tool calls newest first (`(ts, id)` descending), at most `limit` (clamped to
+    /// 1..=[`MAX_TOOL_CALL_PAGE`]), with a cursor when more match.
+    fn list_tool_calls(
+        &self,
+        project: Scope<'_>,
+        filter: &ToolCallFilter,
+        limit: usize,
+    ) -> Result<ToolCallPage>;
+    /// Per `(server, tool)` counts, error rate, p50/p95 latency and last seen over the filter's
+    /// window ([`ToolCallStats::aggregate`]); `cursor`, `status` and `trace_id` are ignored.
+    fn tool_call_stats(
+        &self,
+        project: Scope<'_>,
+        filter: &ToolCallFilter,
+    ) -> Result<Vec<ToolCallStats>>;
+    /// One trace's tool calls, oldest first.
+    fn trace_tool_calls(&self, project: Scope<'_>, trace_id: &str) -> Result<Vec<ToolCall>>;
 }
 
 /// One bucket of [`Store::score_summary_by_dimension`]: every verdict attributed to one value of the

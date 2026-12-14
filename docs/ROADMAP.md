@@ -227,6 +227,17 @@ public Lab run on released bytes.
       Lab #1)
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
+## MCP builder (mcp-forge track, 2026-12-14; docs/MCP_BUILDER.md)
+Build an MCP server and prove models pick its tools, with no human labels.
+- [x] M1 `lt mcp scan | plan | lint`: OpenAPI inventory, tool plan, `MF-*` rules
+- [x] M2 tool-call lane: `tools_file`, structured `expected`, the `tool_call` rubric kind
+- [x] M3 `lt mcp evals init | check`, `lt-runner spec check` (mutation testing), the agent skill
+- [x] M4 `lt-runner try` with an attempt ledger; the gate report's `tools` block
+- [x] M5 connector: MCP `tools/call` spans to a `tool_calls` table, `lt mcp calls | report`
+- [ ] M6 TypeScript template, `lt mcp new --lang ts`, Inspector smoke
+- [ ] M7 Python template and a JSON span exporter for the Python client
+- [ ] M8-M10: sandboxed result checks, streamable HTTP + OAuth, a `/ui/tools` page
+
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);
   batched writes to the Store. Comfortably inside every GCP free-tier ceiling.
