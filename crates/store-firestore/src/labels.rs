@@ -179,6 +179,9 @@ pub(crate) fn insert_calibration(rest: &Rest, c: &CalibrationRecord) -> Result<(
             .transpose()
             .map_err(lighttrack_store::StoreError::from)?),
     );
+    m.insert("kappa_lo".into(), json!(c.kappa_lo));
+    m.insert("kappa_hi".into(), json!(c.kappa_hi));
+    m.insert("session_id".into(), json!(c.session_id));
     rest.put_doc(CALIBRATIONS, &c.id, &m)
 }
 
@@ -276,5 +279,8 @@ fn calibration_from(m: &Fields) -> Result<CalibrationRecord> {
         dimension: fstr(m, "dimension"),
         // An unreadable blob degrades to "never reported" — the weaker claim.
         evidence: fstr(m, "evidence").and_then(|j| serde_json::from_str(&j).ok()),
+        kappa_lo: ff64(m, "kappa_lo"),
+        kappa_hi: ff64(m, "kappa_hi"),
+        session_id: fstr(m, "session_id"),
     })
 }

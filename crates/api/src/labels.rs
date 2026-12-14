@@ -271,6 +271,9 @@ pub(crate) async fn create_calibration(
         _ => None,
     };
     rec.dimension = rec.dimension.take().filter(|d| !d.trim().is_empty());
+    // An interval and a session are things only the server can vouch for: it resampled the pairs,
+    // it ran the queue. A posted record keeps neither.
+    (rec.kappa_lo, rec.kappa_hi, rec.session_id) = (None, None, None);
     // A client-sent `trusted` is ignored and recomputed under the full rule (bar, n, class
     // balance): a `manage` key can record a measurement, not declare a verdict.
     rec.recompute_trusted();

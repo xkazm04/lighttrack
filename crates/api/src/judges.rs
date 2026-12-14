@@ -192,6 +192,9 @@ mod tests {
             provenance: Default::default(),
             dimension: None,
             evidence: None,
+            kappa_lo: None,
+            kappa_hi: None,
+            session_id: None,
             created_at: Utc::now(),
         }))
     }

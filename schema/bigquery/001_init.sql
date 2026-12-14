@@ -594,7 +594,12 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.calibrations` (
   dimension STRING,
   -- core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, agreement,
   -- bias. NULL = class balance never reported, which can never be trusted
-  evidence STRING
+  evidence STRING,
+  -- lower bound of the 95% interval on kappa, resampled by case; NULL = no interval
+  kappa_lo FLOAT64,
+  kappa_hi FLOAT64,
+  -- the label session this record certifies, when a sprint produced it
+  session_id STRING
 );
 
 -- The declared inventory of places this project calls an LLM. Deliberately NOT a foreign key on

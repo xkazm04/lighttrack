@@ -199,7 +199,17 @@ fn judge_trust_resp() -> Value {
             "trust": {"type":"string","enum":["trusted","untrusted","unknown"]},
             "reasons": {"type":"array","items":{"type":"string"},
                         "description":"`code: sentence` blockers: kappa_below_bar, insufficient_n, insufficient_class, no_class_counts"},
-            "calibration": calibration()
+            "calibration": calibration(),
+            "interval": {
+                "type": "object",
+                "description": "95% interval on the deciding record's kappa, resampled by case. Qualifies the verdict; never changes it",
+                "properties": {
+                    "lo": {"type":"number"}, "hi": {"type":"number"},
+                    "decided": {"type":"string","enum":["trusted","untrusted","undecided"]},
+                    "labels_to_decide": {"type":"integer"},
+                    "method": {"type":"string"}
+                }
+            }
         }
     })
 }

@@ -252,6 +252,13 @@ pub static CALIBRATIONS: Table = Table::new(
             "core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, \
              agreement, bias. NULL = class balance never reported, which can never be trusted",
         ),
+        C::new("kappa_lo", Real)
+            .added("label-sprint")
+            .doc("lower bound of the 95% interval on kappa, resampled by case; NULL = no interval"),
+        C::new("kappa_hi", Real).added("label-sprint"),
+        C::new("session_id", Text)
+            .added("label-sprint")
+            .doc("the label session this record certifies, when a sprint produced it"),
     ],
 )
 .doc("One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.")

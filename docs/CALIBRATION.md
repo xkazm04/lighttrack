@@ -135,6 +135,9 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `dimension` | the rubric dimension measured (`containment`); absent = the overall verdict. Part of the trust key |
 | `evidence` | `{human_pass, human_fail, judge_pass, judge_fail, threshold?, agreement?, bias?}` — the class balance κ rests on. On a posted record it is built from the `human_pass`/`judge_pass` counts the body sent; absent when none were sent |
 
+| `kappa_lo` / `kappa_hi` | the 95% interval on `kappa`, resampled by case (see [The interval on κ](#the-interval-on-κ)). Only a server-computed record carries one; the API clears them on a posted record |
+| `session_id` | the label session this record certifies, when a sprint produced it |
+
 `POST /v1/calibrations` answers 400 for `n = 0`, non-finite metrics, or a `kappa` outside `-1..=1`: a
 measurement of nothing is not a result. It also answers 400 when the optional `human_pass` / `judge_pass`
 counts show one class on either side - Cohen's kappa is **undefined** there (expected agreement is 1),
@@ -201,10 +204,18 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   records nothing. A dimension has no stored pass line, and a rubric id the server holds no row for
   (a freeform contract digest) has none it can read: both take `threshold`, default 0.7.
 
-- **Subjects.** A pair is one event id carrying both a verdict by `judge` (`scores.scored_by`) and a
-  label (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a label on the
-  root event pairs with it. The newest verdict and newest label per subject win; older verdicts are
-  counted as `superseded_verdicts`.
+- **Subjects.** A pair is one subject carrying both a verdict by `judge` (`scores.scored_by`) and a
+  label. Two kinds:
+  - an **event** (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a
+    label on the root event pairs with it. The newest verdict and newest label per event win; older
+    verdicts are counted as `superseded_verdicts`.
+  - a **verdict itself** (`subject: score:<id>`). This is how a benchmark cell is labelled: a compare
+    cell belongs to a run and a case and has no event, so the stored verdict (with the answer it
+    kept in `detail.candidate`) is the only thing a person can point at.
+    `lt labels add score:<score-id> --value 1 --labeler ann` followed by
+    `lt judges calibrate --from-labels --judge <judge> --rubric-id <id>` calibrates a benchmark's
+    judge from its own cells. A verdict with neither an event nor a label of its own is counted as
+    `unanchored_verdicts`.
 - **Rubric.** `rubric_id` narrows the verdicts (`scores.rubric_id`), names the record, and admits only
   labels formed under that rubric or under none. Omitted: verdicts of any rubric, recorded as the
   freeform calibration, paired with rubric-less labels only.
@@ -223,6 +234,36 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift
 check reads.
+
+### The interval on κ
+
+A κ of 0.59 over 144 pairs and a κ of 0.59 over 14 are different facts, and a bare number hides
+which one it is. Every server-computed record therefore carries a **95% interval**
+(`kappa_lo`, `kappa_hi`), and every trust answer carries it read against the bar:
+
+```json
+"interval": { "lo": 0.36, "hi": 0.79, "decided": "undecided", "labels_to_decide": 4700,
+              "method": "bootstrap_by_case" }
+```
+
+- **Resampled by case.** Several targets answer each benchmark case, and their verdicts on one case
+  rise and fall together: a hard case fools the judge on all of them. Treating 144 pairs of 36 cases
+  as independent gives [0.41, 0.73] on the recorded `cases/issue-triage` run; resampling whole cases
+  gives [0.36, 0.79]. A cell's case is its benchmark and its case index; an event stands alone.
+- **Deterministic.** 2,000 resamples (fewer above 2,000 pairs), from a generator seeded with the
+  sorted subject ids. The same pairs give the same interval on any machine.
+- **`decided`** is `trusted` when the whole interval clears the bar, `untrusted` when the whole
+  interval is below it, and `undecided` when it straddles the bar. `labels_to_decide` is a forecast,
+  absent when decided: about how many more labels would put the interval on one side, if κ stays
+  where it is and the width shrinks with √n.
+- **It qualifies the verdict and never changes it.** `trust` is still the point rule above, and
+  `gate::decide` does not read the interval. A `trusted` beside `undecided` says the next
+  measurement could reverse it. Whether an undecided interval should block a gate is an open owner
+  decision (`D-calibration-1`).
+
+`lt judges trust`, the viewer's Judge Card and the gate report's judge line all print it. A record
+too thin or too one-sided to resample (fewer than two cases, or most resamples with one class on a
+side) has no interval, and none is invented.
 
 The reserved-rubric `Score` still exists and is still posted — but it is now **derived from the
 record**, not the other way round. It is kept for exactly one reason: every `POST /v1/scores` feeds

@@ -41,6 +41,9 @@ pub(crate) struct GateDecision {
 pub(crate) struct JudgeTrust {
     pub(crate) trust: Option<String>,
     pub(crate) reasons: Vec<String>,
+    /// The 95% interval on the deciding calibration's κ, as the API reported it (`{lo, hi,
+    /// decided, labels_to_decide?, method}`). Copied into the gate report; never read by `decide`.
+    pub(crate) interval: Option<serde_json::Value>,
     /// `GET /gate`'s `caveat`: why the stored baseline could not be compared, when it could not.
     pub(crate) gate_caveat: Option<String>,
 }
@@ -81,6 +84,7 @@ pub(crate) fn fetch_judge_trust(
                         .collect()
                 })
                 .unwrap_or_default(),
+            interval: Some(v["judge_trust"]["interval"].clone()).filter(|i| i.is_object()),
             gate_caveat: v["caveat"].as_str().map(str::to_string),
         },
         Err(e) => {
@@ -91,6 +95,7 @@ pub(crate) fn fetch_judge_trust(
     if !judge_applies(cli, http, benchmark_id) {
         out.trust = Some(TRUST_NOT_APPLICABLE.to_string());
         out.reasons.clear();
+        out.interval = None;
     }
     out
 }

@@ -4,7 +4,9 @@
 
 use chrono::Utc;
 use lighttrack_core::calibration_trust::KAPPA_BAR_FLOOR;
-use lighttrack_core::{effective_bar, CalibrationRecord, JudgeTrust, MIN_CLASS_N, MIN_TRUST_N};
+use lighttrack_core::{
+    effective_bar, CalibrationRecord, Decided, JudgeTrust, TrustInterval, MIN_CLASS_N, MIN_TRUST_N,
+};
 use maud::{html, Html};
 
 use super::charts;
@@ -103,6 +105,7 @@ fn measured(c: &JudgeCard, r: &CalibrationRecord) -> Html {
                 span .kappa-vs { @if r.kappa >= bar { "≥" } @else { "<" } " bar " span .num { (format!("{bar:.2}")) } }
             }
             (charts::kappa_gauge(Some(r.kappa), bar, verdict_class(t)))
+            @if let Some(iv) = &c.verdict.interval { (interval(iv)) }
             @if !c.verdict.reasons.is_empty() {
                 ul .reasons aria-label="Why it is not trusted" {
                     @for reason in &c.verdict.reasons {
@@ -147,6 +150,23 @@ fn measured(c: &JudgeCard, r: &CalibrationRecord) -> Html {
                     "Trusted needs κ ≥ " (format!("{bar:.2}")) " on ≥ " (MIN_TRUST_N) " pairs with ≥ "
                     (MIN_CLASS_N) " of each class."
                 }
+            }
+        }
+    }
+}
+
+/// The 95% interval on κ, and whether it is entirely on one side of the bar. It qualifies the
+/// verdict above it and never replaces it.
+fn interval(iv: &TrustInterval) -> Html {
+    html! {
+        p .bias .kappa-interval title="95% interval on κ, resampled by case. The verdict is decided by the point; the interval says how far the next measurement could move it." {
+            "95% interval " span .num { (format!("[{:.2}, {:.2}]", iv.lo, iv.hi)) } " · "
+            @match iv.decided {
+                Decided::Undecided => {
+                    strong { "undecided" }
+                    @if let Some(n) = iv.labels_to_decide { ": about " span .num { (n) } " more labels would decide" }
+                }
+                side => { strong { "decided" } " (" (side.as_str()) ")" }
             }
         }
     }

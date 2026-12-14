@@ -192,6 +192,7 @@ mod benchmarks;
 mod benchmarks_regression;
 mod benchmarks_target;
 mod billing;
+mod calibration_interval;
 mod calibrations_compute;
 mod capabilities;
 mod collective;
@@ -306,6 +307,10 @@ mod tests_health;
 mod tests_ingest;
 #[cfg(test)]
 mod tests_ingest_usage;
+#[cfg(test)]
+mod tests_kappa_interval;
+#[cfg(test)]
+mod tests_lab;
 #[cfg(test)]
 mod tests_limit_scope;
 #[cfg(test)]

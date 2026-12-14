@@ -4,10 +4,18 @@
 //! server can make itself from rows it already holds. Pure — the API fetches the rows, this pairs
 //! them, [`crate::calibration::agreement`] measures them.
 //!
-//! A pair is one subject (an event id: a per-call verdict's event, or a trace verdict's root span)
-//! that carries both a verdict by the judge and a human label. The **newest** verdict and the newest
-//! label per subject win: a re-judged subject is one subject, not two pairs. Everything that could
-//! not be paired is counted by reason, never folded in as a zero.
+//! A pair is one subject that carries both a verdict by the judge and a human label. There are two
+//! kinds of subject:
+//!
+//! - an **event** (a per-call verdict's event, or a trace verdict's root span), labelled as
+//!   `event:<id>`. The newest verdict and the newest label per event win: a re-judged event is one
+//!   subject, not two pairs.
+//! - a **verdict itself**, labelled as `score:<id>`. This is how a benchmark cell is labelled: a
+//!   compare cell is anchored to a run and a case, never to an event, so the only thing a person
+//!   can point at is the stored verdict and the answer it carries. A verdict with its own label
+//!   pairs with that label and takes no part in the per-event grouping.
+//!
+//! Everything that could not be paired is counted by reason, never folded in as a zero.
 
 use std::collections::HashMap;
 
@@ -41,16 +49,31 @@ pub struct PairSkips {
     pub verdict_missing_dimension: u32,
     /// Labels that carry no score for the requested dimension.
     pub label_missing_dimension: u32,
-    /// Verdicts anchored to no event — nothing a label can be about.
+    /// Verdicts with no event and no label of their own: nothing a label is about.
     pub unanchored_verdicts: u32,
+}
+
+/// Where a pair came from, for a caller that needs to group pairs (a κ interval resamples whole
+/// cases, and a case is `run_id` + `case_index` resolved to its benchmark).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairAnchor {
+    /// The paired verdict's id.
+    pub score_id: String,
+    /// The label that was paired with it.
+    pub label_id: String,
+    pub run_id: Option<String>,
+    pub case_index: Option<u32>,
 }
 
 /// The paired `(human, judge)` values in 0..1, plus what was skipped and why.
 #[derive(Debug, Clone, Default)]
 pub struct Paired {
     pub pairs: Vec<(f64, f64)>,
-    /// The subject (event id) of each pair, in `pairs` order.
+    /// The subject of each pair, in `pairs` order: an event id, or `score:<id>` for a verdict
+    /// that was labelled directly.
     pub subjects: Vec<String>,
+    /// The verdict and label behind each pair, in `pairs` order.
+    pub anchors: Vec<PairAnchor>,
     pub skips: PairSkips,
 }
 
@@ -74,28 +97,59 @@ fn human_value(l: &Label, dimension: Option<&str>) -> Option<f64> {
     }
 }
 
-/// Pair `scores` (one judge's verdicts) with `labels` on the same event subjects. Inputs may come in
-/// any order; recency is decided on `created_at`.
+/// One verdict against one label, pushed as a pair or counted as the skip it is.
+fn push_pair(out: &mut Paired, subject: String, s: &Score, l: &Label, dim: Option<&str>) {
+    let Some(j) = judge_value(s, dim) else {
+        out.skips.verdict_missing_dimension += 1;
+        return;
+    };
+    let Some(h) = human_value(l, dim) else {
+        out.skips.label_missing_dimension += 1;
+        return;
+    };
+    out.pairs.push((h, j));
+    out.subjects.push(subject);
+    out.anchors.push(PairAnchor {
+        score_id: s.id.clone(),
+        label_id: l.id.clone(),
+        run_id: s.run_id.clone(),
+        case_index: s.case_index,
+    });
+}
+
+/// Pair `scores` (one judge's verdicts) with `labels` on the same subjects. Inputs may come in any
+/// order; recency is decided on `created_at`.
 pub fn pair(scores: &[Score], labels: &[Label], spec: &PairSpec) -> Paired {
     let dim = spec.dimension.as_deref();
     let mut out = Paired::default();
 
+    // Newest label per event, and newest label per directly-labelled verdict.
     let mut newest_label: HashMap<&str, &Label> = HashMap::new();
+    let mut score_label: HashMap<&str, &Label> = HashMap::new();
     for l in labels {
-        let LabelSubject::Event(id) = &l.subject else {
-            continue;
+        let by_subject = match &l.subject {
+            LabelSubject::Event(_) => &mut newest_label,
+            LabelSubject::Score(_) => &mut score_label,
+            LabelSubject::DatasetItem(_) => continue,
         };
         if l.rubric_id.is_some() && l.rubric_id != spec.rubric_id {
             continue;
         }
-        let slot = newest_label.entry(id.as_str()).or_insert(l);
+        let slot = by_subject.entry(l.subject.id()).or_insert(l);
         if l.created_at > slot.created_at {
             *slot = l;
         }
     }
 
     let mut newest_score: HashMap<&str, &Score> = HashMap::new();
+    let mut labelled_directly: Vec<&Score> = Vec::new();
     for s in scores {
+        // A verdict a person labelled by its own id pairs with that label, whatever else it is
+        // anchored to: the label is about this verdict and no other.
+        if score_label.contains_key(s.id.as_str()) {
+            labelled_directly.push(s);
+            continue;
+        }
         let Some(ev) = s.event_id.as_deref() else {
             out.skips.unanchored_verdicts += 1;
             continue;
@@ -121,21 +175,23 @@ pub fn pair(scores: &[Score], labels: &[Label], spec: &PairSpec) -> Paired {
             out.skips.unlabelled_verdicts += 1;
             continue;
         };
-        let Some(j) = judge_value(s, dim) else {
-            out.skips.verdict_missing_dimension += 1;
-            continue;
-        };
-        let Some(h) = human_value(l, dim) else {
-            out.skips.label_missing_dimension += 1;
-            continue;
-        };
-        out.pairs.push((h, j));
-        out.subjects.push(ev.to_string());
+        push_pair(&mut out, ev.to_string(), s, l, dim);
     }
+    labelled_directly.sort_unstable_by(|a, b| a.id.cmp(&b.id));
+    for s in &labelled_directly {
+        let l = score_label[s.id.as_str()];
+        push_pair(&mut out, l.subject.to_query(), s, l, dim);
+    }
+    let judged: std::collections::HashSet<&str> =
+        labelled_directly.iter().map(|s| s.id.as_str()).collect();
     out.skips.unjudged_labels = newest_label
         .keys()
         .filter(|ev| !newest_score.contains_key(*ev))
-        .count() as u32;
+        .count() as u32
+        + score_label
+            .keys()
+            .filter(|id| !judged.contains(*id))
+            .count() as u32;
     out
 }
 

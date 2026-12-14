@@ -91,6 +91,18 @@ no per-case deltas to size, so it carries no block and the comment no sentence. 
 by exactly the same amount the spread is zero: `detectable_drop` is `0` and `cases_for` is absent.
 The arithmetic lives in `crates/core/src/stats/power.rs`.
 
+### How firmly the judge is trusted
+
+When the judge's deciding calibration carries a 95% interval on κ (every server-computed one does,
+see [CALIBRATION.md](CALIBRATION.md#the-interval-on-κ)), the gate report copies it to
+`judge.interval` and the PR comment's judge line prints it:
+
+> **Judge:** `anthropic/claude-haiku-4-5` — trust: trusted · κ 95% interval [0.41, 0.84], undecided:
+> about 880 more labels would decide
+
+The exit code does not read the interval: `trusted`, `untrusted` and `unknown` decide exactly as
+before.
+
 ### Which previous run is a baseline
 
 The paired test compares this run with the newest finished compare-mode run of the same target that

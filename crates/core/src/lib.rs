@@ -18,6 +18,7 @@ pub mod calibration_pairs;
 pub mod calibration_record;
 pub mod calibration_trust;
 pub mod candidate;
+pub mod case_key;
 pub mod case_limits;
 pub mod collective;
 pub mod customer;
@@ -36,6 +37,7 @@ pub mod job;
 pub mod job_kinds;
 pub mod job_status;
 pub mod judge_key;
+pub mod kappa_interval;
 pub mod label;
 pub mod lease;
 pub mod limits;
@@ -85,7 +87,9 @@ pub use bench_target::{
 };
 pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
 pub use calibration::{agreement, degenerate_reason, Agreement, CalibrationItem};
-pub use calibration_pairs::{pair as pair_for_calibration, PairSkips, PairSpec, Paired};
+pub use calibration_pairs::{
+    pair as pair_for_calibration, PairAnchor, PairSkips, PairSpec, Paired,
+};
 pub use calibration_record::{
     certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
 };
@@ -131,6 +135,7 @@ pub use job_kinds::{
 };
 pub use job_status::{finish_refusal, progress_refusal, JobProgress, JobStatus};
 pub use judge_key::{canonical_judge_key, split_judge_spec, DEFAULT_JUDGE_PROVIDER};
+pub use kappa_interval::{Decided, IntervalPair, Strata, TrustInterval};
 pub use label::{Label, LabelFilter, LabelSubject, MAX_LABEL_DIMENSIONS, MAX_LABEL_TEXT};
 pub use lease::{LeaseFence, LeaseHeld};
 pub use limits::{

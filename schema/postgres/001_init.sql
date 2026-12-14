@@ -573,6 +573,9 @@ ALTER TABLE alert_channels ADD COLUMN IF NOT EXISTS prev_secret_expires_at TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS provenance TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS dimension TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evidence TEXT;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS kappa_lo DOUBLE PRECISION;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS kappa_hi DOUBLE PRECISION;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS session_id TEXT;
 
 -- 3. Migrations no declarative form expresses.
 

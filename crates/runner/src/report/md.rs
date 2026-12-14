@@ -189,7 +189,27 @@ fn judge_line(j: &Value) -> String {
     if !reasons.is_empty() {
         s.push_str(&format!(" ({})", reasons.join("; ")));
     }
+    if let Some(iv) = interval_phrase(&j["interval"]) {
+        s.push_str(&format!(" · {iv}"));
+    }
     s
+}
+
+/// `κ 95% interval [0.36, 0.79], undecided: about 4700 more labels would decide`.
+fn interval_phrase(iv: &Value) -> Option<String> {
+    let (lo, hi) = (iv["lo"].as_f64()?, iv["hi"].as_f64()?);
+    let mut s = format!("κ 95% interval [{lo:.2}, {hi:.2}]");
+    match iv["decided"].as_str() {
+        Some("undecided") => {
+            s.push_str(", undecided");
+            if let Some(n) = iv["labels_to_decide"].as_u64() {
+                s.push_str(&format!(": about {n} more labels would decide"));
+            }
+        }
+        Some(side) => s.push_str(&format!(", decided ({side})")),
+        None => {}
+    }
+    Some(s)
 }
 
 fn num(v: &Value) -> String {

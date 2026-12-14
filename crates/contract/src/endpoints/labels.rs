@@ -103,7 +103,10 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
              threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, \
              superseded_verdicts, verdict_missing_dimension, label_missing_dimension, \
              unanchored_verdicts }, scanned: { verdicts, labels }, truncated, \
-             calibration?: CalibrationRecord } — a server-computed calibration.",
+             interval?: { lo, hi, decided, labels_to_decide?, method }, \
+             calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by \
+             `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval \
+             on kappa, resampled by case.",
         ),
         cli: Some(&["judges", "calibrate"]),
         doc: "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.",
@@ -150,9 +153,11 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         ],
         response: TypeRef::Untyped(
             "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: \
-             CalibrationRecord? } — `unknown` is 'never measured', never 'failed'; `reasons` are \
-             `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, \
-             no_class_counts).",
+             CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, \
+             labels_to_decide?, method } } — `unknown` is 'never measured', never 'failed'; \
+             `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, \
+             insufficient_class, no_class_counts). `interval` qualifies the verdict and never \
+             changes it.",
         ),
         mcp: Some(McpTool {
             name: "get_judge_trust",

@@ -94,3 +94,89 @@ fn the_newest_verdict_wins_and_a_rubric_label_calibrates_only_its_rubric() {
     assert_eq!(p.pairs, vec![(1.0, 0.8)]);
     assert_eq!(p.skips.superseded_verdicts, 1);
 }
+
+/// A compare cell: anchored to a run and a case, never to an event.
+fn cell(id: &str, value: f64, run: &str, case: u32) -> Score {
+    serde_json::from_value(json!({
+        "id": id, "rubric": "bench:t#case1", "kind": "compare_cell", "value": value, "max": 1.0,
+        "scored_by": "anthropic/haiku", "run_id": run, "case_index": case,
+        "created_at": "2026-01-01T00:00:00Z",
+    }))
+    .expect("cell")
+}
+
+fn score_label(score_id: &str, value: f64, at: &str) -> Label {
+    serde_json::from_value(json!({
+        "subject": {"type": "score", "id": score_id}, "value": value, "labeler": "h",
+        "created_at": at,
+    }))
+    .expect("label")
+}
+
+/// A `score:<id>` label pairs with the verdict of that id; an event label still pairs by event;
+/// a verdict with neither an event nor a label of its own is unanchored.
+#[test]
+fn a_label_on_a_verdict_pairs_with_that_verdict() {
+    let scores = [
+        cell("s1", 0.9, "run-a", 1),
+        cell("s2", 0.3, "run-b", 1),
+        cell("s3", 0.7, "run-a", 2),
+        score("ev", 0.8, None, "2026-01-01T00:00:00Z"),
+    ];
+    let labels = [
+        score_label("s1", 1.0, "2026-01-01T00:00:00Z"),
+        // Relabelled: the newer opinion on the same verdict wins.
+        score_label("s2", 1.0, "2026-01-01T00:00:00Z"),
+        score_label("s2", 0.0, "2026-01-02T00:00:00Z"),
+        score_label("gone", 1.0, "2026-01-01T00:00:00Z"),
+        label("ev", 1.0, &[], None),
+    ];
+    let p = pair(&scores, &labels, &PairSpec::default());
+    assert_eq!(p.pairs, vec![(1.0, 0.8), (1.0, 0.9), (0.0, 0.3)]);
+    assert_eq!(p.subjects, vec!["ev", "score:s1", "score:s2"]);
+    assert_eq!(p.anchors.len(), 3);
+    assert_eq!(p.anchors[1].score_id, "s1");
+    assert_eq!(p.anchors[1].run_id.as_deref(), Some("run-a"));
+    assert_eq!(p.anchors[2].case_index, Some(1));
+    assert_eq!(p.anchors[0].run_id, None, "an event verdict has no run");
+    assert_eq!(p.skips.unanchored_verdicts, 1, "s3: no event, no label");
+    assert_eq!(
+        p.skips.unjudged_labels, 1,
+        "the label on a verdict not in the set"
+    );
+    assert_eq!(p.skips.unlabelled_verdicts, 0);
+}
+
+/// A verdict that has an event AND its own label is one pair, on the label that names it.
+#[test]
+fn a_directly_labelled_verdict_is_not_also_paired_through_its_event() {
+    let mut on_event = score("ev", 0.2, None, "2026-01-01T00:00:00Z");
+    on_event.id = "s9".into();
+    let labels = [
+        label("ev", 1.0, &[], None),
+        score_label("s9", 0.0, "2026-01-01T00:00:00Z"),
+    ];
+    let p = pair(&[on_event], &labels, &PairSpec::default());
+    assert_eq!(p.pairs, vec![(0.0, 0.2)]);
+    assert_eq!(p.subjects, vec!["score:s9"]);
+    assert_eq!(
+        p.skips.unjudged_labels, 1,
+        "the event label found no other verdict"
+    );
+}
+
+/// A rubric label on a verdict calibrates only its rubric, as an event label does.
+#[test]
+fn a_score_label_under_another_rubric_does_not_pair() {
+    let mut l = score_label("s1", 1.0, "2026-01-01T00:00:00Z");
+    l.rubric_id = Some("rb".into());
+    let scores = [cell("s1", 0.9, "run-a", 1)];
+    let none = pair(&scores, std::slice::from_ref(&l), &PairSpec::default());
+    assert!(none.pairs.is_empty());
+    assert_eq!(none.skips.unanchored_verdicts, 1);
+    let spec = PairSpec {
+        dimension: None,
+        rubric_id: Some("rb".into()),
+    };
+    assert_eq!(pair(&scores, &[l], &spec).pairs, vec![(1.0, 0.9)]);
+}

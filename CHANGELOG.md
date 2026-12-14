@@ -37,6 +37,17 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   under the table ("Passed. This run could detect a drop of 10.6 pts or more; a smaller one would
   pass unnoticed. 161 cases would detect 5 pts."). Additive keys; the schema id and every exit code
   are unchanged. See [docs/CI_GATE.md](docs/CI_GATE.md).
+- **Labels on benchmark cells calibrate the judge.** `POST /v1/calibrations/compute` (and
+  `lt judges calibrate --from-labels`) now pairs a `score:<id>` label with the verdict of that id,
+  so a compare cell, which has no event, can be labelled and measured. `skips.unanchored_verdicts`
+  now counts verdicts with neither an event nor a label of their own.
+- **An interval on κ.** Every server-computed calibration carries a 95% interval resampled by case
+  (`CalibrationRecord.kappa_lo`, `kappa_hi`; also the new nullable `session_id`). `GET
+  /v1/judges/trust`, `GET /v1/benchmarks/{id}/gate` and the compute response gain an optional
+  `interval {lo, hi, decided, labels_to_decide?, method}`; `lt judges trust`, the Judge Card and the
+  gate report (`judge.interval`, and the PR comment's judge line) print it. The trust verdict and
+  every exit code are unchanged: the interval qualifies, it does not decide. Three nullable columns
+  on `calibrations`, added by the schema batch; no migration step.
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,

@@ -135,6 +135,11 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     "ALTER TABLE calibrations ADD COLUMN provenance TEXT",
     "ALTER TABLE calibrations ADD COLUMN dimension TEXT",
     "ALTER TABLE calibrations ADD COLUMN evidence TEXT",
+    // Calibration track (K4): the interval on kappa and the label session a record was computed
+    // from. All nullable: NULL is "no interval / no session", which is every earlier record.
+    "ALTER TABLE calibrations ADD COLUMN kappa_lo REAL",
+    "ALTER TABLE calibrations ADD COLUMN kappa_hi REAL",
+    "ALTER TABLE calibrations ADD COLUMN session_id TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

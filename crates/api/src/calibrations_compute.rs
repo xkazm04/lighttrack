@@ -2,7 +2,7 @@
 //!
 //! `POST /v1/calibrations` stores a κ some client computed; the server never saw the pairs, so the
 //! record is a claim. This door pairs a judge's **stored** verdicts with **stored** human labels on
-//! the same subjects (an event: a per-call verdict's event, or a trace verdict's root span), on the
+//! the same subjects, on the
 //! overall verdict or on one named rubric dimension, binarizes both sides at `threshold`, and
 //! computes n, the per-class counts, κ, Pearson, MAE, RMSE, bias and raw agreement itself. The
 //! record it writes is `provenance: server_computed`, and its `trusted` is the full trust rule.
@@ -12,6 +12,9 @@
 //! rubric is binarized at that rubric's own pass threshold: the gate decides pass and fail at that
 //! line, so a κ measured at any other line certifies a decision the gate never makes. A foreign
 //! `threshold` is a 400 (`threshold_not_rubric`) unless `dry_run`, which records nothing.
+//!
+//! A subject is an event (`event:<id>` labels) or a verdict itself (`score:<id>` labels, which is
+//! how a benchmark cell is labelled). Every record gets a 95% interval on κ, resampled by case.
 //!
 //! Nothing that could not be paired is folded in as a zero: every skipped row is counted by reason
 //! (`skips`), so a dimension calibration over legacy verdicts that carry no breakdown reads as
@@ -180,6 +183,19 @@ pub(crate) async fn compute_calibration(
     };
     rec.provenance = CalibrationProvenance::ServerComputed;
     rec.dimension = dimension;
+    // The 95% interval on κ, resampled by case. The server holds the pairs, so it can say how far
+    // the point could move; a measurement too thin or too one-sided to resample carries none.
+    let grouped = crate::calibration_interval::interval_pairs(
+        &st,
+        &project,
+        rubric_id.as_deref(),
+        &paired,
+        threshold,
+    )
+    .await?;
+    if let Some((lo, hi)) = lighttrack_core::kappa_interval::bootstrap_interval(&grouped, None) {
+        (rec.kappa_lo, rec.kappa_hi) = (Some(lo), Some(hi));
+    }
     rec.recompute_trusted();
     if let Some(why) = rec.refusal() {
         return Err(ApiError::bad_request(why));
@@ -192,6 +208,9 @@ pub(crate) async fn compute_calibration(
     out["trust"] = json!(rec.trust().as_str());
     out["trust_reasons"] = json!(rec.trust_reasons());
     out["low_n"] = json!(rec.low_n());
+    if let Some(interval) = rec.interval() {
+        out["interval"] = json!(interval);
+    }
     out["calibration"] = calibration_response(&rec)?;
     Ok(Json(out))
 }

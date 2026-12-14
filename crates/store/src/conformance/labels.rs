@@ -55,6 +55,9 @@ pub(super) fn sample_calibration(project: &str, judge: &str) -> CalibrationRecor
         provenance: Default::default(),
         dimension: None,
         evidence: None,
+        kappa_lo: None,
+        kappa_hi: None,
+        session_id: None,
         created_at: Utc::now(),
     }
 }
@@ -252,12 +255,27 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
     rubric_rec.kappa = 0.1;
     rubric_rec.dataset_id = Some(new_id());
     rubric_rec.dataset_version = Some(3);
+    // The interval and the session a sprint leaves on a record are nullable columns every backend
+    // must carry: a backend that dropped them would turn "undecided" back into a bare point.
+    rubric_rec.kappa_lo = Some(-0.05);
+    rubric_rec.kappa_hi = Some(0.31);
+    rubric_rec.session_id = Some("sess-1".to_string());
     store.insert_calibration(&rubric_rec)?;
     let got = store
         .latest_calibration(pid, Some(&rubric), &judge, None)?
         .expect("the rubric's own record");
     assert_eq!(got.id, rubric_rec.id);
     assert_eq!(got.trust(), JudgeTrust::Untrusted);
+    assert_eq!(
+        (got.kappa_lo, got.kappa_hi, got.session_id.as_deref()),
+        (Some(-0.05), Some(0.31), Some("sess-1")),
+        "the interval and the session round-trip"
+    );
+    assert_eq!(
+        (freeform.kappa_lo, freeform.session_id.clone()),
+        (None, None),
+        "and a record without them reads back without them"
+    );
     assert_eq!(
         got.dataset_version,
         Some(3),

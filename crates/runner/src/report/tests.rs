@@ -312,3 +312,60 @@ fn an_unverified_run_states_its_floor_without_claiming_a_pass() {
     );
     assert!(!md.contains("Passed. This run"), "{md}");
 }
+
+#[test]
+fn the_judge_line_prints_the_interval_when_the_record_has_one() {
+    let b = bench(Some(0.3));
+    let d = decide("passed", Some("trusted"));
+    let mine = [run(
+        "r2",
+        "passed",
+        "unpaired-ci",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    )];
+    let with = |trust: &str, interval: Option<Value>| {
+        let trust = JudgeTrust {
+            trust: Some(trust.into()),
+            interval,
+            ..Default::default()
+        };
+        build(&ReportInput {
+            bench: &b,
+            project: "ci",
+            spec_digest: None,
+            status: "passed",
+            decision: &d,
+            trust: &trust,
+            runs: &mine,
+            history: &[],
+            notes: &[],
+        })
+    };
+    let iv = json!({ "lo": 0.36, "hi": 0.79, "decided": "undecided",
+                     "labels_to_decide": 4700, "method": "bootstrap_by_case" });
+    let r = with("trusted", Some(iv.clone()));
+    assert_eq!(r["judge"]["interval"], iv);
+    let md = render_md(&r);
+    assert!(
+        md.contains(
+            "trust: trusted · κ 95% interval [0.36, 0.79], undecided: about 4700 more labels \
+             would decide"
+        ),
+        "{md}"
+    );
+    let decided = json!({ "lo": 0.65, "hi": 0.9, "decided": "trusted",
+                          "method": "bootstrap_by_case" });
+    let md = render_md(&with("trusted", Some(decided)));
+    assert!(
+        md.contains("κ 95% interval [0.65, 0.90], decided (trusted)"),
+        "{md}"
+    );
+    // No interval on the record, or no judge to qualify: the line is as it was.
+    let r = with("trusted", None);
+    assert!(r["judge"].get("interval").is_none());
+    assert!(!render_md(&r).contains("95% interval"));
+    assert!(with(TRUST_NOT_APPLICABLE, Some(iv))["judge"]
+        .get("interval")
+        .is_none());
+}

@@ -57,6 +57,9 @@ A is always the older run (the baseline) and B the newer; if you name them the o
 
 ### Judge (`/ui/judge`)
 - The full Judge Card: verdict, κ against the bar, the pairs it was measured on, provenance, Pearson/MAE/RMSE.
+  When the record carries one, the card prints the 95% interval on κ under the gauge and says
+  whether it is **decided** (entirely on one side of the bar) or **undecided**, with the forecast of
+  how many more labels would decide it. The same line appears on the overview's Judge Card.
 - **κ over time**: one chart per dimension on record for this judge and rubric. The trust bar is dashed. A filled dot was trusted when it was measured. Click a dimension to switch the card to it.
 - **The trust rule**, checked against the newest record: κ ≥ bar (never below 0.60), ≥ 30 pairs, ≥ 10 human labels in each class. The rule card also says whether the server computed κ or a client posted it.
 - **Where the judge and people disagree**: across the newest 20 runs scored by this judge, every case where the judge's value and the human label fall on opposite sides of the calibration threshold (default 0.50). **Open case** goes to that case in the overview drill-in.

@@ -649,3 +649,6 @@ CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(be
 --   ALTER TABLE calibrations ADD COLUMN provenance TEXT
 --   ALTER TABLE calibrations ADD COLUMN dimension TEXT
 --   ALTER TABLE calibrations ADD COLUMN evidence TEXT
+--   ALTER TABLE calibrations ADD COLUMN kappa_lo REAL
+--   ALTER TABLE calibrations ADD COLUMN kappa_hi REAL
+--   ALTER TABLE calibrations ADD COLUMN session_id TEXT

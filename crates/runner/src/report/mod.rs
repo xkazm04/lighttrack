@@ -184,5 +184,9 @@ fn judge(i: &ReportInput) -> Value {
     if !i.trust.reasons.is_empty() {
         j.insert("reasons".into(), json!(i.trust.reasons));
     }
+    // The interval qualifies a measured judge; an unmeasured or inapplicable one has none.
+    if let (Some(iv), "trusted" | "untrusted") = (&i.trust.interval, trust) {
+        j.insert("interval".into(), iv.clone());
+    }
     Value::Object(j)
 }
