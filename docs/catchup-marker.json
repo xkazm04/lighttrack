@@ -92,6 +92,10 @@
     {
       "path": "docs/OUTCOMES.md",
       "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D-residue-3), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Extended 2026-12-14 (R2) with policies, derive, label sources, LIGHTTRACK_OUTCOME_TRUST and the status page; the status block is a real run (see tests_outcomes_lab.rs), checked against outcome_policies.rs, outcomes_derive.rs, outcomes_survey.rs and outcomes_coverage.rs."
+    },
+    {
+      "path": "docs/REPLAY.md",
+      "note": "written 2026-12-14 with the code it describes (track residue R4: crates/runner/src/replay_traffic, crates/api/src/traffic_replays.rs, crates/core/src/replay.rs): lt-runner replay, the eligibility reasons, the manifest, verdict reuse, the replay block, the three write doors and the caller-mode registration. Outcome-reference scoring, McNemar, A/A, --gate and the queued mode are stated as not built."
     }
   ],
   "skipped": [

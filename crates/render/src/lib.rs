@@ -43,6 +43,7 @@ mod unpriced;
 mod case_stats;
 mod outcome_status;
 mod outcomes;
+mod replays;
 
 /// One renderer: the logical kind it answers to, and the function that renders it.
 type Renderer = (&'static str, fn(&Value) -> Option<String>);
@@ -100,6 +101,8 @@ const RENDERERS: &[Renderer] = &[
     ("get_outcome_coverage", outcome_status::coverage),
     ("list_outcome_policies", outcome_status::policies),
     ("get_benchmark_case_stats", case_stats::report),
+    ("list_replays", replays::list),
+    ("get_replay", replays::detail),
 ];
 
 #[cfg(test)]

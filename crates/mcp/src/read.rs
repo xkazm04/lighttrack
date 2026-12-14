@@ -139,6 +139,20 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "list_outcome_policies" => bind(args, "project", |p| {
             c.get(&format!("/v1/projects/{p}/outcome-policies"))
         }),
+        "list_replays" => {
+            // The route's own default page (50) applies unless the agent names one.
+            let mut p = "/v1/replays?".to_string();
+            push_str_params(&mut p, args, &["project", "name"]);
+            if let Some(v) = args.get("limit").and_then(Value::as_u64) {
+                p.push_str(&format!("&limit={v}"));
+            }
+            c.get(&p)
+        }
+        "get_replay" => bind(args, "replay", |id| {
+            let mut p = format!("/v1/replays/{id}?");
+            push_str_params(&mut p, args, &["project"]);
+            c.get(&p)
+        }),
         _ => return None,
     };
     Some(r)

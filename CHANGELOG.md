@@ -99,6 +99,21 @@ One section per track so three parallel branches merge without interleaving. Dec
   <file>]` writes a `lighttrack-spec-proposal/1` file: `retire` lists saturated cases, `keep` lists
   saturated cases a label holds against the judge. `add` is empty and `--from` accepts only
   `stats`. The command edits nothing.
+- **Traffic replay, judge-scored** (`docs/REPLAY.md`, D-residue-5): `lt-runner replay --project <p>
+  --since 7d --candidate <provider/model[@effort]> --rubric <id> [--until] [--name] [--served]
+  [--system-prompt-file] [--n 100] [--strategy recent|random|stratified] [--score-by auto|judge]
+  [--report] [--report-md] [--no-store-answers]` re-asks recorded requests of a candidate and
+  scores the served and candidate answers with the same rubric judge. The served arm makes no
+  generation call; the candidate is called directly through the engine. No event is written and a
+  candidate verdict carries no `event_id`. Needs the admin key. Zero eligible events is exit 1 with
+  the reason named. Outcome scoring, McNemar, `--aa` and `--gate` are not in this release: `policy`,
+  `paired.mcnemar_p` and `aa_floor` are `null` in the report.
+- `POST /v1/replays` (**operate** key; not a ground-truth route) registers a replay and returns the
+  two run ids; `mode` accepts only `caller`. `GET /v1/replays` and `GET /v1/replays/{id}` (read key)
+  list replays and return one with its `replay` report block. No store change: a replay is two
+  benchmark runs under a benchmark whose `target` carries `replay`.
+- `lt replays list|show`; MCP read tools `list_replays` and `get_replay`.
+- Target kind `{"type":"served"}`: the served arm of a replay, on a run report's `target_kind`.
 
 **Changed**
 
@@ -108,6 +123,9 @@ One section per track so three parallel branches merge without interleaving. Dec
 - `POST /v1/labels` refuses a `labeler` that starts with `outcome:` (any case) with a 400: the
   prefix is reserved for labels an outcome policy derives. A script that posts such a labeler by
   hand must rename it.
+- `POST /v1/projects/:id/benchmarks` refuses a `target` object carrying the key `replay` (400): the
+  key is reserved for replay benchmarks, which `POST /v1/replays` registers. A caller keeping its
+  own note under that name must rename it. A `served` target in a comparison matrix is also a 400.
 - `POST /v1/calibrations` ignores a client-sent `label_source`.
 - Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of
   storing it without the field.

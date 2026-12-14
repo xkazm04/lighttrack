@@ -42,6 +42,7 @@ mod mine;
 mod pairwise;
 mod provenance;
 mod regression;
+mod replay_traffic;
 mod report;
 mod rubric;
 mod runctl;
@@ -459,5 +460,42 @@ fn main() -> Result<()> {
                 },
             ),
         },
+        Cmd::Replay {
+            project,
+            since,
+            until,
+            name,
+            served,
+            candidate,
+            system_prompt_file,
+            n,
+            strategy,
+            score_by,
+            rubric,
+            report,
+            report_md,
+            no_store_answers,
+        } => replay_traffic::run(
+            &cli,
+            &http,
+            &engine,
+            &replay_traffic::ReplayArgs {
+                project,
+                since,
+                until: until.as_deref(),
+                name: name.as_deref(),
+                served: served.as_deref(),
+                candidate,
+                system_prompt_file: system_prompt_file.as_deref(),
+                n: *n,
+                strategy,
+                score_by,
+                rubric: rubric.as_deref(),
+                report: report.as_deref(),
+                report_md: report_md.as_deref(),
+                store_answers: !*no_store_answers,
+            },
+        )
+        .map(|done| println!("replay {} recorded: {}", done.replay_id, done.status)),
     }
 }

@@ -129,3 +129,34 @@ pub(crate) fn serve(posts: Posts) -> String {
     });
     base
 }
+
+// Track residue (M32): appended as one block.
+/// What a caller-supplied stub answers with: `(method, path-with-query, body) -> (status, body)`.
+pub(crate) type Handler = Arc<dyn Fn(&str, &str, &Value) -> (u16, Value) + Send + Sync>;
+
+/// [`serve`] with the routes supplied by the caller — for a test whose stub plays a part of the
+/// API this file's fixed table does not (a traffic replay reads events and stored verdicts).
+pub(crate) fn serve_with(handler: Handler) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let base = format!("http://{}", listener.local_addr().expect("addr"));
+    std::thread::spawn(move || {
+        for conn in listener.incoming().flatten() {
+            let handler = handler.clone();
+            std::thread::spawn(move || {
+                let mut conn = conn;
+                let Some((m, p, body)) = read_request(&mut conn) else {
+                    return;
+                };
+                let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                let (status, out) = handler(&m, &p, &body);
+                let out = out.to_string();
+                let _ = write!(
+                    conn,
+                    "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}",
+                    out.len()
+                );
+            });
+        }
+    });
+    base
+}

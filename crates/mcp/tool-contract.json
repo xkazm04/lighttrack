@@ -391,6 +391,16 @@
       "task"
     ]
   },
+  "get_replay": {
+    "properties": {
+      "project": "string",
+      "replay": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "replay"
+    ]
+  },
   "get_rubric": {
     "properties": {
       "rubric": "string"
@@ -598,6 +608,15 @@
       "limit": "integer",
       "project": "string",
       "status": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "list_replays": {
+    "properties": {
+      "limit": "integer",
+      "name": "string",
+      "project": "string"
     },
     "readOnly": true,
     "required": []

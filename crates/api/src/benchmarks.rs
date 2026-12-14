@@ -102,6 +102,9 @@ fn reject_reserved_target_keys(target: &serde_json::Value) -> Result<(), String>
         .map(|k| match *k {
             RECURRENCE_KEY => "`schedule_interval_secs`",
             REGRESSION_DATASET_KEY => "`regression_dataset`",
+            // Track residue (M32): not a field of this request at all — a replay benchmark is
+            // registered by its own door.
+            lighttrack_core::REPLAY_KEY => "`POST /v1/replays`, which registers a replay benchmark",
             other => other,
         })
         .collect::<Vec<_>>()

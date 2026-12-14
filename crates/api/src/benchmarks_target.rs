@@ -164,6 +164,16 @@ pub(crate) fn validate_target_matrix_for(
         if let TargetKind::Http { url } = &t.kind {
             vet_target_url(url, boot)?;
         }
+        // Track residue (M32): a `served` target generates nothing — it is the served arm of a
+        // traffic replay, read back from events. In a stored matrix it would be a row no run
+        // could fill, discovered by the run.
+        if t.kind == TargetKind::Served {
+            return Err(
+                "a `served` target cannot be part of a benchmark matrix: it is the served arm of \
+                 a traffic replay (`lt-runner replay`, POST /v1/replays), which generates nothing"
+                    .to_string(),
+            );
+        }
         // A ceiling no run could pass is a typo, and this benchmark may be what gates a deploy.
         if let Some(l) = &t.limits {
             l.validate()?;

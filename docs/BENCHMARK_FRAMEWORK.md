@@ -81,7 +81,9 @@ population**, which a caller that has already fetched a page has thrown away.
   itself is refused with the field to send instead. `target` is otherwise the caller's to fill, and
   a reserved key a caller may write is not reserved: the runner reads it as policy whoever wrote
   it, and the next key this product carves out of `target` would capture whatever callers already
-  keep under that name.
+  keep under that name. A third reserved key, `replay`, marks a traffic-replay benchmark; it has no
+  field on this request at all, because `POST /v1/replays` is its only writer
+  ([REPLAY.md](REPLAY.md)).
 - CLI: `lt datasets versions|fork|import`, `lt-runner dataset build --strategy --from --below
   --dedupe` and `lt-runner dataset import|versions|fork`. MCP: `fork_dataset` and
   `import_dataset_items`, both write-gated behind `LIGHTTRACK_MCP_ALLOW_WRITES`.
@@ -224,6 +226,11 @@ DatasetItem × target, the framework **generates** an output, then **judges** it
   - Its **family** for the self-preference control (§3) is its **host**, never the declared
     `provider`. Whatever answers at `rag.acme.com` is opaque to us, so it can neither read as the
     judge's own family nor as any other.
+
+  A third kind, `{"type":"served"}`, generates nothing: it is the **served arm of a traffic
+  replay**, whose answers are the outputs production already stored on events
+  ([REPLAY.md](REPLAY.md)). It appears on a replay run's report as `target_kind` and nowhere else —
+  a `served` target in a stored comparison matrix is a 400, because no run could fill that row.
 
 ### 2a. Earning the words "B beats A" — the statistical contract
 A benchmark tool's entire value is a verdict you can act on, so every claim it prints is now backed by a

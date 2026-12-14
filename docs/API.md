@@ -10,12 +10,12 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 147 |
-| Distinct `/v1` routes | 115 |
-| MCP tools | 76 (54 read, 22 write) |
-| CLI verbs | 106 |
-| Endpoints with a Markdown renderer | 50 |
-| Machine doors (SDK / device / provider) | 18 |
+| Endpoints (method × path) | 150 |
+| Distinct `/v1` routes | 117 |
+| MCP tools | 78 (56 read, 22 write) |
+| CLI verbs | 108 |
+| Endpoints with a Markdown renderer | 52 |
+| Machine doors (SDK / device / provider) | 19 |
 | Paged reads | 7 |
 | Reachable from neither MCP nor CLI | 0 |
 
@@ -175,6 +175,9 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |  | `lt outcomes policy set` |  |
 | GET | `/v1/projects/{id}/outcome-policies` | `read` | `list_outcome_policies` | `lt outcomes policy list` | `list_outcome_policies` |
 | POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |  | `lt outcomes derive` |  |
+| POST | `/v1/replays` | `operate` | 🔒 |  |  |
+| GET | `/v1/replays` | `read` | `list_replays` | `lt replays list` | `list_replays` |
+| GET | `/v1/replays/{id}` | `read` | `get_replay` | `lt replays show` | `get_replay` |
 
 ## Replays
 
@@ -226,8 +229,8 @@ call are the ones whose scope reads `operate` in the table above.
 
 ## Response types
 
-68 of 147 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 78 build their body with
+68 of 150 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 81 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

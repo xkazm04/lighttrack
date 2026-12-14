@@ -69,6 +69,7 @@ mod usage;
 mod use_cases;
 // Track residue (M32): appended as one block.
 mod outcomes;
+mod replays;
 
 use anyhow::Result;
 use clap::Parser;
@@ -140,5 +141,6 @@ fn main() -> Result<()> {
         Cmd::Relay { action } => relay::run(&cli, action),
         // Track residue (M32): appended as one block.
         Cmd::Outcomes { action } => outcomes::run(&cli, action),
+        Cmd::Replays { action } => replays::run(&cli, action),
     }
 }

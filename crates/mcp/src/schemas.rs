@@ -55,6 +55,8 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "get_outcome_coverage" => outcome_coverage_resp(),
         "get_benchmark_case_stats" => case_stats_resp(),
         "list_outcome_policies" => outcome_policies_resp(),
+        "list_replays" => replays_resp(),
+        "get_replay" => replay_resp(),
         _ => return None,
     };
     Some(s)
@@ -691,6 +693,98 @@ fn outcome_policies_resp() -> Value {
                     "reference": {"type":"array","description":"comparators: { answer_ptr, ref_ptr, op: normalized_equal | member_of }"}
                 }))
             })) }
+        }
+    })
+}
+
+/// The gross transition counts a replay reports: one per sampled request, never netted.
+fn replay_transitions() -> Value {
+    let count = json!({"type":"integer"});
+    obj(json!({
+        "stable_pass": count, "stable_fail": count,
+        "lost": {"type":"integer","description":"passed as served, fails with the candidate"},
+        "gained": {"type":"integer","description":"failed as served, passes with the candidate"},
+        "void": {"type":"integer","description":"an arm has no verdict; nothing can be said"}
+    }))
+}
+
+/// Traffic replays, newest first. `id` is the candidate-arm run id.
+fn replays_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["replays"],
+        "properties": {
+            "replays": { "type":"array", "items": obj(json!({
+                "id": {"type":"string"}, "served_run_id": {"type":["string","null"]},
+                "benchmark_id": {"type":"string"}, "name": {"type":["string","null"]},
+                "started_at": {"type":"string"}, "finished_at": {"type":["string","null"]},
+                "status": {"type":"string","description":"passed | regressed | no_baseline"},
+                "n_cases": {"type":"integer"},
+                "candidate": {"type":["string","null"]},
+                "served_targets": {"type":["object","null"],"description":"provider/model → sampled requests it served"},
+                "scored_by": {"type":["string","null"]},
+                "delta": {"type":["number","null"],"description":"candidate − served, mean paired difference"},
+                "p": {"type":["number","null"]},
+                "transitions": replay_transitions(),
+                "manifest_sha256": {"type":["string","null"]}
+            })) }
+        }
+    })
+}
+
+/// One replay. `served.calls` is 0 by construction; `policy`, `paired.mcnemar_p` and `aa_floor`
+/// are null when not measured — never 0.
+fn replay_resp() -> Value {
+    let count = json!({"type":"integer"});
+    let arm = obj(json!({
+        "run_id": {"type":"string"}, "mean_score": {"type":["number","null"]},
+        "pass_rate": {"type":["number","null"]}, "cost_usd": {"type":["number","null"]}
+    }));
+    let flip = json!({"type":"array","items": obj(json!({
+        "event_id": {"type":"string"},
+        "also": {"type":"array","items":{"type":"string"},"description":"other events with the same input that flipped the same way"},
+        "input_sha256": {"type":"string"},
+        "served_score": {"type":"number"}, "candidate_score": {"type":"number"},
+        "served_answer": {"type":"string"}, "candidate_answer": {"type":"string"}
+    }))});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["id", "status", "replay"],
+        "properties": {
+            "id": {"type":"string"}, "benchmark_id": {"type":"string"},
+            "project_id": {"type":"string"}, "name": {"type":["string","null"]},
+            "started_at": {"type":"string"}, "finished_at": {"type":["string","null"]},
+            "status": {"type":"string"}, "n_cases": count,
+            "served": {"anyOf":[arm.clone(),{"type":"null"}]}, "candidate": arm,
+            "replay": obj(json!({
+                "arm": {"type":"string"}, "pair_run": {"type":"string"},
+                "window": obj(json!({
+                    "since": {"type":"string"}, "until": {"type":["string","null"]},
+                    "name": {"type":["string","null"]},
+                    "sampled": count, "eligible": count, "of": count,
+                    "ineligible": {"type":"object","description":"events that could not be replayed, counted per reason"},
+                    "scrubbed": count, "strategy": {"type":"string"}
+                })),
+                "manifest_sha256": {"type":"string","description":"identity of the pinned cohort: sha256 over the sorted sampled event ids"},
+                "manifest": {"type":"array","items":{"type":"string"}},
+                "served": obj(json!({ "targets": {"type":"object"}, "calls": count })),
+                "candidate": obj(json!({
+                    "target": {"type":"string"}, "calls": count,
+                    "system_prompt_sha256": {"type":["string","null"]},
+                    "cost_usd": {"type":"number"}
+                })),
+                "scored_by": {"type":"string"},
+                "policy": {"type":["string","null"]},
+                "judge": {"type":["object","null"],"description":"model, rubric_id, trust, label_source, calls, reused, identical"},
+                "paired": {"type":["object","null"],"description":"n, delta (candidate − served), z, p, mcnemar_p; null when fewer than two requests have a verdict on both arms"},
+                "transitions": replay_transitions(),
+                "flips": obj(json!({ "lost": flip.clone(), "gained": flip })),
+                "aa_floor": {"type":["object","null"],"description":"null = not measured"},
+                "status": {"type":"string"},
+                "claim": {"type":"string"}
+            }))
         }
     })
 }

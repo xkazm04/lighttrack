@@ -379,6 +379,58 @@ pub(crate) enum Cmd {
         #[command(subcommand)]
         action: SpecCmd,
     },
+    /// Replay recorded traffic against a candidate and score both arms the same way.
+    ///
+    /// The served arm is what production already answered (no generation calls); the candidate
+    /// arm asks `--candidate` each recorded request again, directly through the engine. Nothing is
+    /// written as an event. The global `--model` is the judge. Needs the admin key: registering,
+    /// recording verdicts and recording runs are three scopes no project key holds together.
+    Replay {
+        /// The project whose traffic is replayed.
+        #[arg(long)]
+        project: String,
+        /// Start of the window: `7d`, `36h`, `90m` back from now, or an RFC3339 timestamp.
+        #[arg(long)]
+        since: String,
+        /// End of the window (same forms). Defaults to now.
+        #[arg(long)]
+        until: Option<String>,
+        /// Only events with this name — a use case or a gateway route. Also the replay's name;
+        /// without it the replay is filed under `all`.
+        #[arg(long)]
+        name: Option<String>,
+        /// Only events served by this `provider/model`.
+        #[arg(long)]
+        served: Option<String>,
+        /// The configuration under test: `provider/model[@effort]`, or an http(s) target URL.
+        #[arg(long)]
+        candidate: String,
+        /// Replace every request's own system prompt with this file's contents.
+        #[arg(long)]
+        system_prompt_file: Option<String>,
+        /// How many eligible events to replay.
+        #[arg(long, default_value_t = 100)]
+        n: usize,
+        /// How to draw them: `recent` | `random` | `stratified` (by served target).
+        #[arg(long, default_value = "recent")]
+        strategy: String,
+        /// How both arms are scored: `auto` | `judge`. Only the rubric judge exists in this
+        /// build, so `auto` resolves to it.
+        #[arg(long, default_value = "auto")]
+        score_by: String,
+        /// The stored rubric both arms are judged under.
+        #[arg(long)]
+        rubric: Option<String>,
+        /// Write the replay (the `GET /v1/replays/{id}` body) here as JSON.
+        #[arg(long)]
+        report: Option<String>,
+        /// Write the Markdown view here.
+        #[arg(long)]
+        report_md: Option<String>,
+        /// Do not keep either arm's answer text on the report's flips or the candidate's scores.
+        #[arg(long)]
+        no_store_answers: bool,
+    },
 }
 
 #[derive(Subcommand)]

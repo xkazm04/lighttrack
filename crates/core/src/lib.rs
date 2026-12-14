@@ -76,6 +76,8 @@ pub mod outcome_derive;
 pub mod outcome_policy;
 mod outcome_subject;
 pub mod outcome_trust;
+pub mod replay;
+pub mod replay_fold;
 
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
@@ -213,6 +215,15 @@ pub use outcome_derive::{
 };
 pub use outcome_policy::{
     OutcomePolicy, PolicyRule, Precedence, SignalMeaning, OUTCOME_POLICY_SCHEMA,
+};
+pub use replay::{
+    AaFloor, ReplayArm, ReplayBlock, ReplayCandidate, ReplayFlip, ReplayFlips, ReplayJudge,
+    ReplayPaired, ReplayServed, ReplayWindow, Transition, Transitions, REPLAY_CLAIM, REPLAY_KEY,
+    SCORED_BY_JUDGE,
+};
+pub use replay_fold::{
+    fold as fold_replay, manifest as replay_manifest, manifest_sha256, ArmVerdict, FlipGroup,
+    ReplayCase, ReplayFold,
 };
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).

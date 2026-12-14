@@ -441,7 +441,12 @@ pub const REGRESSION_DATASET_KEY: &str = "regression_dataset";
 /// keep under that name. Enumeration is the weaker of the two available reservations — it can only
 /// protect names already invented — so the door refuses the listed names with the repair spelled
 /// out, and each reserved key gets a request field of its own so the host stays the only writer.
-pub const RESERVED_TARGET_KEYS: &[&str] = &[RECURRENCE_KEY, REGRESSION_DATASET_KEY];
+pub const RESERVED_TARGET_KEYS: &[&str] = &[
+    RECURRENCE_KEY,
+    REGRESSION_DATASET_KEY,
+    // Track residue (M32): `POST /v1/replays` is the only writer.
+    crate::replay::REPLAY_KEY,
+];
 
 /// The reserved keys a `target` value occupies, in [`RESERVED_TARGET_KEYS`] order.
 ///

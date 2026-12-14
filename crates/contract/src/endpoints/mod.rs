@@ -26,6 +26,7 @@ mod scores;
 mod use_cases;
 // Track residue (M32): appended as one block.
 mod outcomes;
+mod replays;
 
 /// Every group, in router order. A `&[&[Endpoint]]` rather than one flat `const` because a const
 /// slice cannot be concatenated at compile time and a 130-row table in one file would break the
@@ -51,4 +52,5 @@ pub(crate) const GROUPS: &[&[Endpoint]] = &[
     alerts::ENDPOINTS,
     // Track residue (M32): appended as one block.
     outcomes::ENDPOINTS,
+    replays::ENDPOINTS,
 ];

@@ -890,3 +890,26 @@ operator sets the variable. *Two rules that hold either way:* the partition is b
 the exact policy version it was measured against, so a later version cannot change what an old κ
 meant.
 
+
+## D-residue-5 — A replay is two benchmark runs, and its id is the candidate arm's run id (2026-12-14)
+*The host numbers this entry at the merge.*
+A traffic replay (`docs/REPLAY.md`) needs somewhere to live: a cohort, two arms, a verdict. A table
+of its own would have meant a `Store` method on three backends, a capability surface, and a second
+place where "a run" is defined — for something the runs page, the diff page, the gate endpoint and
+the completion webhook already know how to show. *Decision:* no table. A replay is two
+`BenchmarkRun` rows (served arm, candidate arm) under one benchmark per `(project, name)` whose
+`target` is `{"replay": {"name": …}}`; `replay` joins the reserved `target` keys, and `POST
+/v1/replays` is its only writer. Each run's report carries the whole `replay` block with `arm` and
+`pair_run`, so either row is readable alone. The reads (`GET /v1/replays`, `GET /v1/replays/{id}`)
+are projections over `list_benchmarks` and `list_benchmark_runs`, which every backend already
+serves. *The id:* `POST /v1/benchmark-runs` has always accepted a caller-chosen `id`, so
+`POST /v1/replays` mints both run ids at registration and the replay's id **is** the candidate-arm
+run id — known before anything is replayed, and the same string in `lt replays show`, the runs
+page and the scores' `run_id`. The alternative the design left open (the served-arm id, had the run
+door refused a chosen one) was not needed. *Cost, and said so:* `GET /v1/replays/{id}` finds a run
+by scanning the project's replay benchmarks, which is linear in the project's replay runs — fine at
+tens of replays per name, and the first thing to index if that stops being true. The benchmark's
+own `rubric_id` and `judge_model` are those of the first replay registered under the name; the
+block on each run is the authority for what that replay was scored with. *Access:* registration is
+`operate` and not ground truth (it starts a measurement); the run door keeps `manage` and the score
+door keeps `ingest`, so the key that may start a replay cannot record its result.

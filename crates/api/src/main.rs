@@ -365,6 +365,9 @@ mod tests_outcomes_derive;
 mod tests_outcomes_lab;
 #[cfg(test)]
 mod tests_outcomes_policy;
+#[cfg(test)]
+mod tests_traffic_replays;
+mod traffic_replays;
 
 use std::sync::{Arc, RwLock};
 
@@ -979,6 +982,11 @@ pub(crate) fn build_router(state: AppState) -> Router {
             "/v1/benchmarks/{id}/case-stats",
             get(benchmarks_case_stats::benchmark_case_stats),
         )
+        .route(
+            "/v1/replays",
+            post(traffic_replays::start_replay).get(traffic_replays::list_replays),
+        )
+        .route("/v1/replays/{id}", get(traffic_replays::get_replay))
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule
         // BEFORE any extractor runs, which is what lets an unauthenticated POST be told 401 rather
