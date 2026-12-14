@@ -30,6 +30,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **MCP builder (mcp-forge track)** [docs/MCP_BUILDER.md](docs/MCP_BUILDER.md): the new
+  `lighttrack-mcpgen` crate with the file formats `lighttrack-mcp-inventory/1`,
+  `lighttrack-mcp-plan/1` and `lighttrack-tool-catalog/1` (`ToolCatalog` in `lighttrack-core`), and
+  `crates/mcpgen/templates/VERSIONS.toml`, the SDK versions generated servers pin, each with the URL
+  it was read from and the date.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and

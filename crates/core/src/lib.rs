@@ -57,6 +57,7 @@ pub mod rubric;
 pub mod schedule;
 pub mod score;
 pub mod stats;
+pub mod tool_catalog;
 pub mod trace;
 pub mod trace_ref;
 pub mod unpriced;
@@ -173,6 +174,7 @@ pub use score::{
     ScoreDim, ScoreKind, MAX_DIMENSIONS, MAX_NOTES, MAX_REASONINGS_PER_DIM, MAX_REASONING_CHARS,
     RECURRENCE_KEY, REGRESSION_DATASET_KEY, RESERVED_TARGET_KEYS,
 };
+pub use tool_catalog::{ToolAnnotations, ToolCatalog, ToolDef, ToolServer, TOOL_CATALOG_SCHEMA};
 pub use trace::{
     normalize_trace_ref, trace_ref_within_bound, Trace, TraceCoverage, TraceDrift, TraceShape,
     TraceSpan, TraceSummary, TraceTotals, MAX_TRACE_REF_LEN,

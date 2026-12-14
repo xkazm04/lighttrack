@@ -1,0 +1,71 @@
+# Pinned versions for servers rendered by `lt mcp new`.
+#
+# Every row says what it pins, the URL it was read from, and the date it was read. A bump is a
+# reviewed diff to this file, never a template edit: `crates/mcpgen/tests/versions_pinned.rs` fails
+# the build if a rendered package.json or pyproject.toml carries a version this file does not, or if
+# a row loses its `url` or `read_on`.
+#
+# `ecosystem` is `spec` (the MCP protocol revision), `npm`, `pypi` or `semconv`. `role` says where
+# the pin is used: `runtime` and `dev` rows are written into rendered projects; `tool` rows are run
+# with npx; `reference` rows are recorded for the docs and the template-age check only.
+
+[[pin]]
+name = "modelcontextprotocol"
+ecosystem = "spec"
+version = "2026-07-28"
+role = "reference"
+url = "https://modelcontextprotocol.io/specification/versioning"
+read_on = "2026-12-14"
+note = "Current revision: stateless; initialize and sessions removed; sampling, roots, logging, HTTP+SSE and DCR deprecated."
+
+[[pin]]
+name = "@modelcontextprotocol/server"
+ecosystem = "npm"
+version = "2.5.0"
+role = "runtime"
+url = "https://registry.npmjs.org/@modelcontextprotocol/server"
+read_on = "2026-12-14"
+note = "TypeScript SDK, Tier 1. Published 2026-12-08. Peers: zod ^4.2.0, @opentelemetry/api ~1.9.0."
+
+[[pin]]
+name = "@modelcontextprotocol/node"
+ecosystem = "npm"
+version = "2.1.2"
+role = "runtime"
+url = "https://registry.npmjs.org/@modelcontextprotocol/node"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "zod"
+ecosystem = "npm"
+version = "4.6.7"
+role = "runtime"
+url = "https://registry.npmjs.org/zod"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@modelcontextprotocol/inspector"
+ecosystem = "npm"
+version = "2.19.0"
+role = "tool"
+url = "https://registry.npmjs.org/@modelcontextprotocol/inspector"
+read_on = "2026-12-14"
+note = "Catalog export and smoke calls (--cli). Needs Node >= 22.23.4."
+
+[[pin]]
+name = "mcp"
+ecosystem = "pypi"
+version = "2.3.0"
+role = "runtime"
+url = "https://pypi.org/pypi/mcp/json"
+read_on = "2026-12-14"
+note = "Python SDK, Tier 1. `from mcp.server import MCPServer` (FastMCP renamed; mcp.server.fastmcp is gone). See https://py.sdk.modelcontextprotocol.io/whats-new/"
+
+[[pin]]
+name = "semantic-conventions-genai"
+ecosystem = "semconv"
+version = "0.1.0"
+role = "reference"
+url = "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md"
+read_on = "2026-12-14"
+note = "OTel MCP semantic conventions, status Development (2026-11-21). LightTrack reads attribute names as lists, newest first."

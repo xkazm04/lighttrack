@@ -1376,6 +1376,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lighttrack-mcpgen"
+version = "0.0.1"
+dependencies = [
+ "lighttrack-contract",
+ "lighttrack-core",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "sha2 0.11.1",
+ "toml",
+]
+
+[[package]]
 name = "lighttrack-render"
 version = "0.0.1"
 dependencies = [
