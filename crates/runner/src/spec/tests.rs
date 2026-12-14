@@ -8,7 +8,7 @@ use super::baseline::{read_file, reseat, SeedOutcome};
 use super::parse::{from_str, load};
 use super::upsert::definition_matches;
 use super::{spec_digest, ResolvedSpec};
-use crate::history::previous_case_scores;
+use crate::history::{previous_case_scores, Comparable, Instrument};
 use crate::stats::CaseScore;
 
 const INLINE: &str = r#"
@@ -229,14 +229,21 @@ fn a_seeded_baseline_is_the_previous_comparable_run_history_pairs_against() {
     let run: BenchmarkRun = serde_json::from_value(seeded).expect("posts as a BenchmarkRun");
     // A spec benchmark has an inline dataset, so neither run records a dataset version.
     let current = [CaseScore::new(1, 0.0), CaseScore::new(2, 1.0)];
-    let prev = previous_case_scores(std::slice::from_ref(&run), "my-service", &current, None)
+    let any = Instrument::default();
+    let as_target = |target| Comparable {
+        target,
+        current: &current,
+        dsv: None,
+        instrument: &any,
+    };
+    let prev = previous_case_scores(std::slice::from_ref(&run), &as_target("my-service"))
         .expect("the seeded run pairs");
     assert_eq!(
         prev.scores,
         vec![CaseScore::new(1, 1.0), CaseScore::new(2, 1.0)]
     );
     assert!(
-        previous_case_scores(&[run], "haiku", &current, None).is_none(),
+        previous_case_scores(&[run], &as_target("haiku")).is_none(),
         "per target"
     );
 }

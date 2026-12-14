@@ -37,12 +37,24 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   under the table ("Passed. This run could detect a drop of 10.6 pts or more; a smaller one would
   pass unnoticed. 161 cases would detect 5 pts."). Additive keys; the schema id and every exit code
   are unchanged. See [docs/CI_GATE.md](docs/CI_GATE.md).
+- **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
+  `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
   where each tool is stronger. Generated from `docs/compare/matrix.json` by
   `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
   path disappears, an outside claim loses its date, or a cell says a bare "No".
+
+### Fixed
+
+- **A baseline judged by another instrument is not a baseline.** `lt-runner bench` in compare mode
+  chose its previous comparable run by mode, target and dataset version only, so a run scored by a
+  different judge or under a different rubric was paired with silently and a judge swap could read
+  as a regression or hide one. The previous run must now also match on the recorded judge and
+  rubric (a legacy run that recorded neither still matches). A skipped run adds a caveat beginning
+  `baseline_instrument_changed:`; with no older run by the same instrument the target is
+  `no_baseline` for that one run.
 
 ## [0.0.9] — 2026-12-14
 

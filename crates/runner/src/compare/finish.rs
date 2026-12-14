@@ -6,7 +6,7 @@ use super::health::{Latch, OPEN_AFTER_FAILURES};
 use super::matrix::MatrixAcc;
 use super::params::RunCtx;
 use super::row::LeaderboardRow;
-use crate::history::previous_case_scores;
+use crate::history::{instrument_caveat, previous_case_scores, Comparable, Instrument};
 use crate::stats::paired::SigVerdict;
 use crate::stats::{paired_deltas_by_case, values, verdict, PairedEvidence, Summary};
 use crate::targets::ResolvedTarget;
@@ -76,7 +76,15 @@ impl TargetAcc {
         // target's previous comparable run. Either firing means `regressed`, so the correction can
         // only trade a false alarm for a real detection — never disarm the gate.
         let summary = Summary::of(&values(&self.case_scores));
-        let prev = previous_case_scores(history, label, &self.case_scores, dsv);
+        let rubric_id = crate::bench::pinned_rubric_id(bench);
+        let instrument = Instrument::new(&bench.judge_model, Some(&rubric_id));
+        let comparable = Comparable {
+            target: label,
+            current: &self.case_scores,
+            dsv,
+            instrument: &instrument,
+        };
+        let prev = previous_case_scores(history, &comparable);
         // Aligned on the case id and intersected, never zipped by position: the baseline is another
         // run's compacted vector, and "same length" was never evidence that it described the same
         // cases. What comes back carries how many cases the test actually ran over.
@@ -108,6 +116,11 @@ impl TargetAcc {
                 "a previous comparable run was found but could not be paired with this one — {}",
                 e.reason()
             ));
+        }
+        // The newest run of this target was scored by another judge or rubric and was passed over.
+        if let Some(c) = instrument_caveat(history, &comparable) {
+            println!("  {c}");
+            sig.caveats.push(c);
         }
         // A budget-halted target judged only part of its cases, so its mean is a mean over whatever
         // the money reached — it must never be published under a verdict vocabulary that reads as a

@@ -89,17 +89,17 @@ pub(crate) fn dataset_pin(extra: Option<&Value>, ds: &Dataset) -> Value {
 pub(crate) fn stamp_pins(report: &mut Value, bench: &Benchmark, extra: Option<&Value>) {
     if let Value::Object(m) = report {
         m.insert("judge_model".into(), json!(bench.judge_model));
+        // The same judge under its canonical `provider/model` key, the spelling verdicts and
+        // calibrations are written under. With `rubric_id` below it names the instrument, so a
+        // later run can tell whether this one was measured by the same thing.
+        m.insert(
+            "judge".into(),
+            json!(lighttrack_core::canonical_judge_key(&bench.judge_model)),
+        );
         // A benchmark with no stored rubric used to pin nothing about what judged it, so two runs
         // under edited criteria text were indistinguishable in the report. The freeform contract's
         // content digest is that pin — every mode, including compare.
-        match &bench.rubric_id {
-            Some(r) => {
-                m.insert("rubric_id".into(), json!(r));
-            }
-            None => {
-                m.insert("rubric_id".into(), json!(freeform_contract(bench).id()));
-            }
-        }
+        m.insert("rubric_id".into(), json!(pinned_rubric_id(bench)));
         if let Some(d) = &bench.dataset_ref {
             m.insert("dataset_ref".into(), json!(d));
         }
@@ -108,6 +108,14 @@ pub(crate) fn stamp_pins(report: &mut Value, bench: &Benchmark, extra: Option<&V
                 m.insert(k.clone(), v.clone());
             }
         }
+    }
+}
+
+/// The rubric id a run report pins: the stored rubric's, or the freeform contract's content digest.
+pub(crate) fn pinned_rubric_id(bench: &Benchmark) -> String {
+    match &bench.rubric_id {
+        Some(r) => r.clone(),
+        None => freeform_contract(bench).id().to_string(),
     }
 }
 

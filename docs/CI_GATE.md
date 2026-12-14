@@ -91,6 +91,26 @@ no per-case deltas to size, so it carries no block and the comment no sentence. 
 by exactly the same amount the spread is zero: `detectable_drop` is `0` and `cases_for` is absent.
 The arithmetic lives in `crates/core/src/stats/power.rs`.
 
+### Which previous run is a baseline
+
+The paired test compares this run with the newest finished compare-mode run of the same target that
+shares at least one case with it. Three recorded facts must also agree, each with the same leniency
+(a run that recorded none of a fact still matches on it):
+
+- the **dataset version**;
+- the **judge**, compared under its canonical `provider/model` key (`judge` on the run report; an
+  older report's raw `judge_model` is read through the same rule, so `haiku` and `anthropic/haiku`
+  are one judge);
+- the **rubric** (`rubric_id` on the run report: the stored rubric's id, or the freeform contract's
+  digest).
+
+A run scored by another judge or under another rubric differs from this one by the instrument as
+well as by the candidate, so it is passed over. When that happens the verdict carries a caveat that
+begins `baseline_instrument_changed:` and names both instruments. An older run by the same
+instrument is used if one exists; otherwise the target has no paired baseline, which with no
+`baseline_score` is `no_baseline` (exit 4). Changing the judge or the rubric therefore costs one
+unverified run, on purpose.
+
 ## 1. Runner exit codes — `lt-runner bench --gate`
 
 Without `--gate`, `lt-runner bench` exits `0` on success as before. With `--gate` it maps the

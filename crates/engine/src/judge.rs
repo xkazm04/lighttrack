@@ -90,11 +90,11 @@ impl Generator for ProviderGen<'_> {
 type SampleDims = Vec<(String, Option<f64>, String)>;
 
 /// Parse a `[provider/]model` judge spec into (provider, model). No prefix => anthropic (claude -p).
+///
+/// The rule itself is `lighttrack_core::split_judge_spec`, shared with every reader that has to
+/// find a verdict or a calibration by the judge a benchmark names.
 pub fn parse_judge_spec(spec: &str) -> (String, String) {
-    match spec.split_once('/') {
-        Some((p, m)) if !p.is_empty() && !m.is_empty() => (p.to_string(), m.to_string()),
-        _ => ("anthropic".to_string(), spec.to_string()),
-    }
+    lighttrack_core::split_judge_spec(spec)
 }
 
 /// Parse one judge response into `(key, score, reasoning)` for *every* rubric dimension. Scores are

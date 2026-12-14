@@ -35,6 +35,7 @@ pub mod grounding;
 pub mod job;
 pub mod job_kinds;
 pub mod job_status;
+pub mod judge_key;
 pub mod label;
 pub mod lease;
 pub mod limits;
@@ -129,6 +130,7 @@ pub use job_kinds::{
     JudgeSpec, ScoreEventsPayload, ScoreTracesPayload,
 };
 pub use job_status::{finish_refusal, progress_refusal, JobProgress, JobStatus};
+pub use judge_key::{canonical_judge_key, split_judge_spec, DEFAULT_JUDGE_PROVIDER};
 pub use label::{Label, LabelFilter, LabelSubject, MAX_LABEL_DIMENSIONS, MAX_LABEL_TEXT};
 pub use lease::{LeaseFence, LeaseHeld};
 pub use limits::{

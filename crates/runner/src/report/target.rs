@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 
 use lighttrack_core::BenchmarkRun;
 
-use crate::history::{case_scores, dataset_version, previous_run};
+use crate::history::{case_scores, dataset_version, previous_run, Comparable, Instrument};
 
 /// What the gate report says about a target's run status. `downgraded` is the gate having turned
 /// the runner's verdict into unverified — the line may never be stronger than the decision.
@@ -98,7 +98,16 @@ pub(crate) fn paired_previous<'a>(
     }
     let target = run.report["target"].as_str()?;
     let mine = case_scores(&run.report)?;
-    previous_run(history, target, &mine, dataset_version(&run.report)).map(|(r, _)| r)
+    previous_run(
+        history,
+        &Comparable {
+            target,
+            current: &mine,
+            dsv: dataset_version(&run.report),
+            instrument: &Instrument::of_report(&run.report),
+        },
+    )
+    .map(|(r, _)| r)
 }
 
 /// Per-dimension means across `runs`, weighted by each run's `n`.
