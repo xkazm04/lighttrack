@@ -84,7 +84,7 @@ cargo test -p lighttrack-store --test sqlite_conformance
 LIGHTTRACK_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/lighttrack \
   cargo test -p lighttrack-store-pg --test conformance --test metadata_guard --test received_at
 
-# Firestore — needs the emulator (`gcloud emulators firestore start`, Java 21+)
+# Firestore — needs the emulator (`gcloud emulators firestore start`, Java 25+)
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 LIGHTTRACK_TEST_FIRESTORE=firestore://demo \
   cargo test -p lighttrack-store-firestore --test conformance
 ```

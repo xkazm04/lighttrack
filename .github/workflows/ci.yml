@@ -158,11 +158,11 @@ jobs:
       # store-firestore's reqwest uses native-tls (system OpenSSL) on Linux — required to build.
       - name: Install build deps
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
-      # The current gcloud Firestore emulator requires a Java 21+ JRE (it refuses to start on 17).
+      # The current gcloud Firestore emulator requires a Java 25+ JRE (it refused 17, now refuses 21).
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       # The ruler is pinned by rust-toolchain.toml (one address, repo root). rustup ships on the
       # runner image and reads that file on the first cargo invocation, installing exactly the
       # pinned toolchain + components — so no job here names a version that could drift from it.
