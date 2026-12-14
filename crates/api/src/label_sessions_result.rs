@@ -141,15 +141,16 @@ pub(crate) async fn progress(st: &AppState, s: &LabelSession) -> Result<Progress
 /// has no answer, or one class on a side).
 ///
 /// `stopped` is the futile ending. Its record is never trusted, and it always exists: when the
-/// partial table has one class on a side (a labeler who failed every cell so far), κ is recorded
-/// as the most the session could still have reached, which is a true bound and is under the bar.
+/// partial answers measure no κ (one class on a side, or a judge side the stop came too early to
+/// reach), κ is recorded as the most the session could still have reached, which is a true bound
+/// and is under the bar. That record carries no agreement rate when a side is unanswered.
 pub(crate) fn record(s: &LabelSession, p: &Progress, stopped: bool) -> Option<CalibrationRecord> {
-    let weighted = p.table(s)?;
+    let weighted = p.table(s);
     let bound = || {
         let rest: Vec<bool> = p.open.iter().map(|(_, pass)| *pass).collect();
         best_case_kappa(&p.pairs, &rest, &s.strata)
     };
-    let measured = weighted.kappa();
+    let measured = weighted.and_then(|t| t.kappa());
     let kappa = match measured {
         Some(k) => k,
         None if stopped => bound()?,
@@ -185,7 +186,7 @@ pub(crate) fn record(s: &LabelSession, p: &Progress, stopped: bool) -> Option<Ca
             judge_pass,
             judge_fail: n - judge_pass,
             threshold: Some(s.threshold),
-            agreement: Some((weighted.pass_pass + weighted.fail_fail) / weighted.total()),
+            agreement: weighted.map(|t| (t.pass_pass + t.fail_fail) / t.total()),
             bias: Some(finite(a.bias)),
         }),
         kappa_lo: interval.map(|(lo, _)| lo),
