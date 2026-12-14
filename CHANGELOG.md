@@ -28,8 +28,30 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.10] — 2026-12-14
+
+The judge-evidence release: a rubric can give its judge domain knowledge (`context`), `calibrate
+--repeat` measures how often the judge disagrees with itself, and the two runner defects Lab #1
+found on a real run are fixed. Binaries now report their real version (they said 0.0.1).
+
 ### Added
 
+- **Rubric judge context.** A rubric can carry `context` (domain knowledge such as an ownership
+  map) on `POST /v1/projects/{id}/rubrics` and `POST /v1/rubrics/{id}/versions` (omitted inherits,
+  `""` drops, blank is absent, over `MAX_RUBRIC_CONTEXT_CHARS` = 32,768 is a 400). The judge reads
+  it once per call, fenced under `REFERENCE CONTEXT` before the input, never in the JSON schema; a
+  rubric without it sends a byte-identical prompt. Stored on SQLite, Postgres (nullable
+  `rubrics.context`) and Firestore; a replay by name with a different context is a 409. The
+  viewer's opened case shows `Judge context · N KB`; MCP `create_rubric` and `lt rubrics version
+  --file` pass it through. See `docs/BENCHMARK_FRAMEWORK.md` §3h.
+- **`lt-runner calibrate --repeat N`** (2..=10) measures the judge's repeatability floor: every
+  item is judged N times independently, and the share whose pass/fail verdict flipped is reported
+  overall and per model-judged dimension (failed runs excluded and counted). κ still comes from the
+  first run. The overall flip rate is stored as `evidence.repeatability` on the posted calibration
+  record (range-checked by `POST /v1/calibrations`), shown as a **Flips** cell on the viewer's
+  Judge page and as a `flips` line on `lt demo`'s Judge Card. See `docs/CALIBRATION.md`.
+- `calibrate --report` gains `items`: one row per item (human, first-run judge score and pass,
+  dimensions, reasoning, every run with `--repeat`, or the error).
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
@@ -42,6 +64,20 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Fixed
 
+- **Runner: a seat that refuses the model is latched on its first cell.** "not supported when
+  using Codex with a ChatGPT account" (and `claude -p`'s "issue with the selected model") now
+  classify as `Refused(model_unsupported)`, so the rest of that target's cells are counted as
+  refused instead of attempted; and a breaker opened by terminal failures is no longer overridden
+  back in when every breaker is open (a lone target stops after the threshold).
+- **Runner: `--max-cost` charges money, not seat list price.** Calls on a subscription seat
+  (`claude -p` on OAuth, `codex`) are tallied apart, pre-flight and live, and reported as `seat
+  (list price) $X` beside `spend $Y` (`seat_list_usd` in the summary); API-key calls are charged
+  as before and stored score costs are unchanged.
+- `lt-runner calibrate --rubric-id` could not record its measurement under an admin key (dev mode
+  included): it sent no project and the API answered 400 "project_id is required with an admin
+  key", so `GET /v1/judges/trust` stayed `unknown`. It now records under the rubric's project.
+- Every binary reported version `0.0.1` (the workspace version was never bumped); it now reports
+  the release.
 - `lt-runner score-traces` treated a trace as already scored when a verdict carried the same rubric
   **name**, so a new rubric version (`POST /v1/rubrics/:id/versions`, same name, new id) judged
   nothing on traces the old version had scored. It now matches on the verdict's `rubric_id`. A

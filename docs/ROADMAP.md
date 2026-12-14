@@ -223,8 +223,9 @@ public Lab run on released bytes.
 - [ ] README first screen + viewer GIF
 - [x] Runner: store candidate text with each score (`detail.candidate`, capped at 8192 chars;
       `--no-store-answers` opts out) (2026-12-14)
-- [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
-      Lab #1)
+- [x] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
+      Lab #1; v0.0.10)
+- [x] Rubric judge `context` and `calibrate --repeat` (judge repeatability floor), v0.0.10
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
 ## Parallelism & scale targets

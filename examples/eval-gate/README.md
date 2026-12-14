@@ -59,7 +59,7 @@ jobs:
             sleep 0.5
           done
 
-      - uses: xkazm04/lighttrack@v0.0.9
+      - uses: xkazm04/lighttrack@v0.0.10
         with:
           spec: examples/eval-gate/lighttrack.yml
           baseline: .lighttrack/baseline.json
