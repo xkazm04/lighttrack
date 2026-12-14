@@ -28,6 +28,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.9] — 2026-12-14
+
+The viewer release: a read-only web viewer served by `lighttrack-api` at `/ui/` (overview, runs,
+run-to-run diff on the CI gate's paired test, Judge page), `lt ui`, and the answer each case was
+judged on kept on its score.
+
 ### Added
 
 - **Read-only web viewer** at `/ui/`, served by `lighttrack-api` itself (server-rendered with maud

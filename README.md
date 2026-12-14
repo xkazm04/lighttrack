@@ -137,7 +137,7 @@ controls — is [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md) §3
 ```bash
 docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
   -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY="$(openssl rand -hex 24)" \
-  ghcr.io/xkazm04/lighttrack:v0.0.8
+  ghcr.io/xkazm04/lighttrack:v0.0.9
 curl localhost:8787/health        # -> ok
 ```
 Inside a container the API binds `0.0.0.0`, so it runs **enforced**: pass the same admin key to `lt`
@@ -238,7 +238,7 @@ and mount the **directory**, not the single file. Reads come from a connection p
   client (see below).
 
 ## Status
-**v0.0.8 — early but functional, and published** (latest tag on the
+**v0.0.9 — early but functional, and published** (latest tag on the
 [Releases](https://github.com/xkazm04/lighttrack/releases) page). Implemented: the core data plane
 (events / traces / cost / limits / scores), **all three store backends** (SQLite / Postgres /
 Firestore), the multi-provider judge + benchmark engine, scheduled online sampling
