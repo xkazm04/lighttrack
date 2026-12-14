@@ -98,6 +98,11 @@ pub static RUBRICS: Table = Table::new(
              happened. A new version is a new row linked to the old one, never a mutation of it.",
         ),
         C::new("supersedes", Text).added("M9"),
+        C::new("context", Text).added("rubric-context").doc(
+            "Domain knowledge the judge reads before each case (an ownership map, a style \
+             guide). Part of what a verdict means, so a changed context is a new version. NULL \
+             when the rubric carries none.",
+        ),
     ],
 )
 .doc("Weighted, anchored rubrics.")

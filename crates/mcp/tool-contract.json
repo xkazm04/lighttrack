@@ -109,6 +109,7 @@
   },
   "create_rubric": {
     "properties": {
+      "context": "string",
       "dimensions": "array",
       "name": "string",
       "project": "string",

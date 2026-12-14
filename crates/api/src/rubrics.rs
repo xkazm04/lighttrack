@@ -18,12 +18,19 @@ use crate::replay;
 use crate::state::{spawn_db, AppState};
 use lighttrack_store::Scope as TenantScope;
 
+mod context;
+#[cfg(test)]
+mod tests_context;
+
 #[derive(Deserialize)]
 pub(crate) struct CreateRubricReq {
     name: String,
     dimensions: Vec<RubricDimension>,
     #[serde(default = "default_rubric_threshold")]
     threshold: f64,
+    /// Domain knowledge for the judge; blank is absent (see `context::normalize`).
+    #[serde(default)]
+    context: Option<String>,
 }
 
 fn default_rubric_threshold() -> f64 {
@@ -125,13 +132,19 @@ pub(crate) async fn create_rubric(
 ) -> Result<Json<Rubric>, ApiError> {
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     validate_rubric(&req.name, &req.dimensions, req.threshold)?;
+    let ctx = context::normalize(req.context)?;
     // Keyed by name within the project (crate::replay): an identical re-create is the stored rubric,
     // a changed one is a 409 pointing at the versions route. A check-then-insert, so two creates
     // racing on one name can both land — acceptable for a setup-time admin call.
     let store = st.store.clone();
     let pid2 = pid.clone();
     let existing = spawn_db(move || store.list_rubrics(&pid2)).await?;
-    if let Some(r) = replay::rubric_by_name(existing, &req.name, &req.dimensions, req.threshold)? {
+    let def = replay::RubricDef {
+        dimensions: &req.dimensions,
+        threshold: req.threshold,
+        context: ctx.as_deref(),
+    };
+    if let Some(r) = replay::rubric_by_name(existing, &req.name, def)? {
         return Ok(Json(r));
     }
     let r = Rubric {
@@ -144,7 +157,7 @@ pub(crate) async fn create_rubric(
         version: 1,
         supersedes: None,
         created_at: Utc::now(),
-        context: None,
+        context: ctx,
     };
     let store = st.store.clone();
     let r2 = r.clone();
@@ -386,6 +399,9 @@ mod tests {
 pub(crate) struct NewVersionReq {
     dimensions: Option<Vec<RubricDimension>>,
     threshold: Option<f64>,
+    /// Omitted inherits the parent's context; present but blank drops it (`context::for_version`).
+    #[serde(default)]
+    context: Option<String>,
 }
 
 /// `POST /v1/rubrics/:id/versions` — the next generation of a rubric.
@@ -415,7 +431,9 @@ pub(crate) async fn create_rubric_version(
     let dimensions = req.dimensions.unwrap_or_else(|| prev.dimensions.clone());
     let threshold = req.threshold.unwrap_or(prev.threshold);
     validate_rubric(&prev.name, &dimensions, threshold)?;
-    let next = prev.next_version(dimensions, threshold);
+    let ctx = context::for_version(req.context, prev.context.as_deref())?;
+    let mut next = prev.next_version(dimensions, threshold);
+    next.context = ctx;
 
     let store = st.store.clone();
     let to_insert = next.clone();

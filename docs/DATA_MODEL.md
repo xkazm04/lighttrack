@@ -222,6 +222,7 @@ Beyond `{id, project_id, name, dimensions, threshold, created_at}`:
 |---|---|---|
 | `version` | int | generation, from 1. Omitted from the wire at 1 (absent means 1) |
 | `supersedes` | string? | the rubric id this one replaces |
+| `context` | string? | domain knowledge the judge reads before each case; absent when none ([BENCHMARK_FRAMEWORK §3h](BENCHMARK_FRAMEWORK.md#3h-judge-context-domain-knowledge-the-judge-reads-first)) |
 
 A dimension may carry `allow_na: true` (`llm` only, never with a `floor`): the judge may answer it
 not applicable, and the stored verdict's `detail.dimensions[]` entry then carries
@@ -272,7 +273,7 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `limit_rules` | 15 | 8 | 0 | `id` |
 | `scores` | 16 | 5 | 6 | `id` |
 | `benchmarks` | 12 | 1 | 1 | `id` |
-| `rubrics` | 8 | 2 | 1 | `id` |
+| `rubrics` | 9 | 3 | 1 | `id` |
 | `jobs` | 15 | 3 | 2 | `id` |
 | `prompts` | 9 | 2 | 1 | `id` |
 | `prompt_versions` | 7 | 0 | 1 | `id` |
@@ -294,6 +295,6 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `use_cases` | 12 | 0 | 1 | `id` |
 | `benchmark_matrices` | 8 | 0 | 1 | `id` |
 
-Totals: **27 tables**, **329 columns**, of which **49** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-9366dd4c936d2f24` — the same value `GET /v1/capabilities` reports.
+Totals: **27 tables**, **330 columns**, of which **50** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-aace2d503de98781` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

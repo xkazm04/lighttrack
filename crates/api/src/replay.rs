@@ -60,16 +60,24 @@ pub(crate) fn settle<T: Serialize>(
     }
 }
 
+/// What a rubric create says the rubric IS — everything a replay must match. The judge context is
+/// part of it: it changes what the judge reads, so it changes what a verdict means.
+#[derive(Serialize)]
+pub(crate) struct RubricDef<'a> {
+    pub(crate) dimensions: &'a [RubricDimension],
+    pub(crate) threshold: f64,
+    pub(crate) context: Option<&'a str>,
+}
+
 /// A rubric is keyed by its **name** within a project: a setup script re-run must not mint a
 /// second "safety" rubric beside the first. The newest generation of that name decides — the
-/// same dimensions and threshold answer it (200, the stored rubric); anything else is a 409 that
-/// names the explicit path to change a rubric, `POST /v1/rubrics/:id/versions`. Changing a rubric
-/// in place would rewrite what its stored verdicts claim to have measured.
+/// same dimensions, threshold and context answer it (200, the stored rubric); anything else is a
+/// 409 that names the explicit path to change a rubric, `POST /v1/rubrics/:id/versions`. Changing
+/// a rubric in place would rewrite what its stored verdicts claim to have measured.
 pub(crate) fn rubric_by_name(
     existing: Vec<Rubric>,
     name: &str,
-    dimensions: &[RubricDimension],
-    threshold: f64,
+    sent: RubricDef<'_>,
 ) -> Result<Option<Rubric>, ApiError> {
     let Some(newest) = existing
         .into_iter()
@@ -78,10 +86,12 @@ pub(crate) fn rubric_by_name(
     else {
         return Ok(None);
     };
-    if same(
-        &(dimensions, threshold),
-        &(&newest.dimensions, newest.threshold),
-    ) {
+    let stored = RubricDef {
+        dimensions: &newest.dimensions,
+        threshold: newest.threshold,
+        context: newest.context.as_deref(),
+    };
+    if same(&sent, &stored) {
         return Ok(Some(newest));
     }
     Err(ApiError::conflict(format!(
@@ -173,6 +183,37 @@ mod tests {
         assert!(matches!(w, Ok(Write::Inserted)));
         let e = insert_or_read(|| Err(StoreError::Other("x".into())), || Ok(Some(1)));
         assert!(matches!(e, Err(StoreError::Other(_))));
+    }
+
+    /// The judge context is part of what a rubric is: a re-create that changes only the context
+    /// is a 409 like a changed dimension, and the same context is idempotent.
+    #[test]
+    fn a_changed_context_under_the_same_name_is_a_conflict() {
+        let stored: Rubric = serde_json::from_value(json!({
+            "name": "triage", "context": "sig-node: kubelet",
+            "dimensions": [{ "key": "owner", "description": "d", "weight": 1.0 }]
+        }))
+        .unwrap();
+        let def = |context| RubricDef {
+            dimensions: &stored.dimensions,
+            threshold: stored.threshold,
+            context,
+        };
+        let again = rubric_by_name(
+            vec![stored.clone()],
+            "triage",
+            def(Some("sig-node: kubelet")),
+        );
+        let again = again.unwrap_or_else(|e| panic!("an identical replay is not a conflict: {e}"));
+        assert_eq!(again.map(|r| r.id), Some(stored.id.clone()));
+        for other in [Some("sig-api: apiserver"), None] {
+            let err = rubric_by_name(vec![stored.clone()], "triage", def(other)).err();
+            assert_eq!(
+                err.map(|e| e.code()),
+                Some(ErrorCode::Conflict),
+                "{other:?}"
+            );
+        }
     }
 }
 

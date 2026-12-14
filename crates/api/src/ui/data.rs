@@ -180,11 +180,20 @@ impl Reader {
     /// The rubric's display name, read through its JSON view. `None` when the rubric is gone: the
     /// card then shows the id it was judged against rather than failing the page.
     pub(crate) async fn rubric_name(&self, id: &str) -> UiResult<Option<String>> {
+        self.rubric_field(id, "name").await
+    }
+
+    /// The rubric's judge context, the same way: `None` when it carries none or is gone.
+    pub(crate) async fn rubric_context(&self, id: &str) -> UiResult<Option<String>> {
+        self.rubric_field(id, "context").await
+    }
+
+    async fn rubric_field(&self, id: &str, key: &str) -> UiResult<Option<String>> {
         let path = Path(id.to_string());
         match rubrics::get_rubric(self.s(), self.headers.clone(), path).await {
             Ok(view) => {
                 let v = serde_json::to_value(&view.0).unwrap_or(Value::Null);
-                Ok(v.get("name").and_then(Value::as_str).map(str::to_string))
+                Ok(v.get(key).and_then(Value::as_str).map(str::to_string))
             }
             Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
             Err(e) => Err(e.into()),

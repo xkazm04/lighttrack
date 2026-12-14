@@ -170,7 +170,11 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.rubrics` (
   -- A rubric edit changes what a score *means*, and nothing recorded that one had happened. A
   -- new version is a new row linked to the old one, never a mutation of it.
   version INT64 NOT NULL DEFAULT 1,
-  supersedes STRING
+  supersedes STRING,
+  -- Domain knowledge the judge reads before each case (an ownership map, a style guide). Part
+  -- of what a verdict means, so a changed context is a new version. NULL when the rubric
+  -- carries none.
+  context STRING
 );
 
 -- Background job queue: enqueue returns immediately; lt-runner serve executes.

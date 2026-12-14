@@ -332,7 +332,8 @@ impl Rubric {
     /// Not a mutation, on purpose. Verdicts already stored cite this rubric's id, and editing the
     /// row underneath them would silently change what those verdicts claim to have measured — the
     /// same class of restatement the revenue upsert refuses. `dimensions` and `threshold` come from
-    /// the caller; identity, lineage and the clock do not.
+    /// the caller; identity, lineage and the clock do not. `context` is carried forward, like any
+    /// field the caller leaves alone: the caller replaces it on the returned value when it changes.
     pub fn next_version(&self, dimensions: Vec<RubricDimension>, threshold: f64) -> Rubric {
         Rubric {
             id: crate::new_id(),
@@ -343,7 +344,7 @@ impl Rubric {
             version: self.version.saturating_add(1),
             supersedes: Some(self.id.clone()),
             created_at: Utc::now(),
-            context: None,
+            context: self.context.clone(),
         }
     }
 }

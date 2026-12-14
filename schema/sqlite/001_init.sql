@@ -623,6 +623,7 @@ CREATE INDEX IF NOT EXISTS idx_benchmark_matrices_bench ON benchmark_matrices(be
 --   ALTER TABLE benchmarks ADD COLUMN use_case TEXT
 --   ALTER TABLE rubrics ADD COLUMN version INTEGER NOT NULL DEFAULT 1
 --   ALTER TABLE rubrics ADD COLUMN supersedes TEXT
+--   ALTER TABLE rubrics ADD COLUMN context TEXT
 --   ALTER TABLE jobs ADD COLUMN failures INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE jobs ADD COLUMN stale_reclaims INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE jobs ADD COLUMN project_id TEXT

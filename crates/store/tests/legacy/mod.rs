@@ -135,6 +135,9 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     "ALTER TABLE calibrations ADD COLUMN provenance TEXT",
     "ALTER TABLE calibrations ADD COLUMN dimension TEXT",
     "ALTER TABLE calibrations ADD COLUMN evidence TEXT",
+    // A rubric's judge context. Nullable: NULL is a rubric that gives the judge no reference
+    // material, which is every rubric written before this column.
+    "ALTER TABLE rubrics ADD COLUMN context TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

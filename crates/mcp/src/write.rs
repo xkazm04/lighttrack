@@ -110,7 +110,7 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
                 c,
                 args,
                 &["name", "dimensions"],
-                &["name", "dimensions", "threshold"],
+                &["name", "dimensions", "threshold", "context"],
                 format!("/v1/projects/{p}/rubrics"),
             ),
             Err(e) => Err(e),
