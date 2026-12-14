@@ -147,12 +147,50 @@ fn fold_usage(u: &mut Usage, m: &serde_json::Map<String, serde_json::Value>) {
     }
 }
 
+/// The project's events whose **receipt** time is at or after `since`: the accounting window every
+/// backend answers rolling usage on (`COALESCE(received_at, ts)` in SQL), so a backdated client
+/// clock cannot slide spend out of a cap's window nor a future one into it.
+///
+/// Firestore cannot filter on a coalesced field, and a document written before `received_at` was
+/// stored has none (it falls back to `ts`, as the reader does). Two server-side slices cover every
+/// document the window can contain: `received_at >= since` (every current document) and
+/// `ts >= since` (every legacy one). They are merged by `id` and the window is then applied to the
+/// effective receipt time, so a document that only matched on its claimed `ts` is dropped.
+fn receipt_window(
+    rest: &Rest,
+    project: &str,
+    since: DateTime<Utc>,
+    select: &[&str],
+) -> Result<Vec<Fields>> {
+    let mut fields: Vec<&str> = select.to_vec();
+    for f in ["id", "ts", "received_at"] {
+        if !fields.contains(&f) {
+            fields.push(f);
+        }
+    }
+    let bound = fmt_ts(since);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for field in ["received_at", "ts"] {
+        let filters = vec![
+            ("project_id", "EQUAL", json!(project)),
+            (field, "GREATER_THAN_OR_EQUAL", json!(bound)),
+        ];
+        for m in rest.query_select(COLL, &fields, &filters, None, None)? {
+            let effective = fstr(&m, "received_at").or_else(|| fstr(&m, "ts"));
+            if effective.is_none_or(|t| t < bound) {
+                continue;
+            }
+            if seen.insert(fstr(&m, "id").unwrap_or_default()) {
+                out.push(m);
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub(crate) fn usage_since(rest: &Rest, project: &str, since: DateTime<Utc>) -> Result<Usage> {
-    let filters = vec![
-        ("project_id", "EQUAL", json!(project)),
-        ("ts", "GREATER_THAN_OR_EQUAL", json!(fmt_ts(since))),
-    ];
-    let docs = rest.query_select(COLL, USAGE_FIELDS, &filters, None, None)?;
+    let docs = receipt_window(rest, project, since, USAGE_FIELDS)?;
     let mut u = Usage::default();
     for m in &docs {
         fold_usage(&mut u, m);
@@ -235,11 +273,7 @@ pub(crate) fn usage_since_scoped(
     since: DateTime<Utc>,
     scope: &LimitScope,
 ) -> Result<Usage> {
-    let filters = vec![
-        ("project_id", "EQUAL", json!(project)),
-        ("ts", "GREATER_THAN_OR_EQUAL", json!(fmt_ts(since))),
-    ];
-    let docs = rest.query_select(COLL, SCOPED_USAGE_FIELDS, &filters, None, None)?;
+    let docs = receipt_window(rest, project, since, SCOPED_USAGE_FIELDS)?;
     let mut u = Usage::default();
     for m in &docs {
         if scope_value(m, scope.kind_str()).as_deref() != Some(scope.value()) {
@@ -280,11 +314,7 @@ pub(crate) fn usage_by_scope(
             "unknown scope dimension '{kind}'"
         )));
     }
-    let filters = vec![
-        ("project_id", "EQUAL", json!(project)),
-        ("ts", "GREATER_THAN_OR_EQUAL", json!(fmt_ts(since))),
-    ];
-    let docs = rest.query_select(COLL, SCOPED_USAGE_FIELDS, &filters, None, None)?;
+    let docs = receipt_window(rest, project, since, SCOPED_USAGE_FIELDS)?;
     let mut agg: BTreeMap<Option<String>, Usage> = BTreeMap::new();
     for m in &docs {
         fold_usage(agg.entry(scope_value(m, kind)).or_default(), m);

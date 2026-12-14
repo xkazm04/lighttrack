@@ -27,8 +27,11 @@ range filters / ordering match the SQLite + Postgres backends exactly; ints → 
 
 ## The aggregation problem (no GROUP BY / SUM)
 Firestore can't aggregate arbitrarily server-side, so two methods aggregate **client-side**:
-- `usage_since(project, since)` → `runQuery` `where project_id == X AND ts >= since`, then sum
-  cost/calls/tokens in Rust. Needs a composite index `(project_id ASC, ts ASC)`.
+- `usage_since(project, since)` (and the scoped and by-scope reads) window on **receipt** time,
+  like the SQL backends: two `runQuery` calls, `where project_id == X AND received_at >= since`
+  (current documents) and `... AND ts >= since` (documents written before `received_at` was stored),
+  merged by `id` and filtered on `received_at` falling back to `ts`, then summed in Rust. Needs
+  composite indexes `(project_id ASC, received_at ASC)` and `(project_id ASC, ts ASC)`.
 - `cost_summary(project)` → query the project's events, group+sum by provider/model in Rust.
 
 These are O(matched-docs) reads — fine at the target load (≤1k calls/hr). At scale, maintain rollup
