@@ -158,7 +158,7 @@ impl TargetAcc {
                 "  BUDGET HALT: {halted} of {n_c} case(s) were never run — the run's ${:.4} spend \
                  reached --max-cost ${:.2}. Results below are PARTIAL.",
                 budget.spent_usd(),
-                cli.max_cost,
+                budget.limit_usd().unwrap_or(cli.max_cost),
             );
         }
         if let (Some(d), Some(p)) = (sig.mean_delta, sig.p_value) {

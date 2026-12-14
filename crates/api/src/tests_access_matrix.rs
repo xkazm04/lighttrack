@@ -38,7 +38,7 @@ async fn every_admin_row_refuses_a_project_key() {
             bad.push(note(e, status, code(&body)));
         }
     }
-    floor(n, 69, "Admin");
+    floor(n, 68, "Admin");
     assert!(
         bad.is_empty(),
         "admin rows reachable by a project key:\n{}",
@@ -190,7 +190,7 @@ async fn an_unwired_v1_path_is_a_router_miss() {
 fn the_matrix_covers_every_access_variant() {
     let mut admin = 0;
     let mut public = 0;
-    let mut by_scope = [0usize; 3];
+    let mut by_scope = [0usize; 4];
     let mut total = 0;
     for e in lighttrack_contract::endpoints() {
         total += 1;
@@ -200,14 +200,64 @@ fn the_matrix_covers_every_access_variant() {
             Access::Key(KeyScope::Ingest) => by_scope[0] += 1,
             Access::Key(KeyScope::Read) => by_scope[1] += 1,
             Access::Key(KeyScope::Manage) => by_scope[2] += 1,
+            Access::Key(KeyScope::Operate) => by_scope[3] += 1,
         }
     }
     assert!(total >= 130, "the contract resolved only {total} rows");
     assert!(admin > 0, "no Admin rows");
     assert!(public > 0, "no Unauthenticated rows");
-    for (i, name) in ["ingest", "read", "manage"].iter().enumerate() {
+    for (i, name) in ["ingest", "read", "manage", "operate"].iter().enumerate() {
         assert!(by_scope[i] > 0, "no Key({name}) rows");
     }
+}
+
+/// Case 9 — the operator loop's number: **zero** ground-truth rows reachable by an operate key.
+/// Every flagged row, whatever access it declares, answers 403 `ground_truth` to a key carrying
+/// `operate` — including a key that carries `manage` beside it, which the minting rule refuses but
+/// a restored or hand-written key row could still hold.
+#[tokio::test]
+async fn every_ground_truth_row_refuses_an_operate_key() {
+    let (state, store) = setup(Redactor::off());
+    let operate = scoped_key(&store, "p-operate", vec![Scope::Read, Scope::Operate]);
+    let widened = scoped_key(
+        &store,
+        "p-operate-wide",
+        vec![Scope::Ingest, Scope::Read, Scope::Manage, Scope::Operate],
+    );
+    let app = crate::build_router(state);
+
+    let mut n = 0usize;
+    let mut bad = Vec::new();
+    for e in lighttrack_contract::endpoints().filter(|e| e.ground_truth) {
+        n += 1;
+        for key in [&operate, &widened] {
+            let (status, body) = probe(&app, e, Some(key)).await;
+            if status != StatusCode::FORBIDDEN || code(&body) != "ground_truth" {
+                bad.push(note(e, status, code(&body)));
+            }
+        }
+    }
+    floor(n, 15, "ground_truth");
+    assert!(
+        bad.is_empty(),
+        "ground-truth rows an operate key was not refused on:\n{}",
+        bad.join("\n")
+    );
+
+    // The other half, so the refusal is not simply "an operate key is refused everywhere": the rows
+    // the scope exists to open are served to it (a handler answer, never a 403).
+    let mut opened = 0usize;
+    for e in lighttrack_contract::endpoints().filter(|e| e.access == Access::Key(KeyScope::Operate))
+    {
+        opened += 1;
+        let (status, body) = probe(&app, e, Some(&operate)).await;
+        assert!(
+            status != StatusCode::FORBIDDEN && status != StatusCode::UNAUTHORIZED,
+            "{}",
+            note(e, status, code(&body))
+        );
+    }
+    floor(opened, 1, "Key(Operate)");
 }
 
 /// Case 8 GUARD — the layer decides *who may call*, never *what exists*: dev mode still answers

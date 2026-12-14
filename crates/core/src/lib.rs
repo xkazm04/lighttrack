@@ -147,8 +147,8 @@ pub use model_id::{canonicalize, canonicalize_with, judge_family, ModelId};
 pub use price_row::{parse_price_date, ModelPriceRow, PriceBookPosture, DEFAULT_PRICE_STALE_DAYS};
 pub use pricing::{ModelPrice, PriceBook, PricingMode};
 pub use project::{
-    decode_scopes, default_scopes, encode_scopes, ApiKey, Project, Redaction, RedactionStamp,
-    Scope, REDACTION_KEY,
+    decode_scopes, default_scopes, encode_scopes, operate_set_is_valid, ApiKey, Project, Redaction,
+    RedactionStamp, Scope, REDACTION_KEY,
 };
 pub use prompt::{Prompt, PromptVersion};
 pub use prompt_canary::{

@@ -25,8 +25,8 @@ step (type stripping): `node example.ts`.
 
 This client runs in browsers, but a browser cannot keep a secret: every visitor can read an API key out
 of your page source or the network tab. So treat a browser-held key as published. What a leaked
-**project key** can do depends on its scopes (`crates/api/src/auth_scopes.rs`; three capabilities,
-not RBAC):
+**project key** can do depends on its scopes (`crates/api/src/auth_scopes.rs`; four capabilities,
+not RBAC — the fourth, `operate`, is for an agent that starts eval runs and never belongs in a browser):
 
 | Scope | Lets the key |
 |---|---|

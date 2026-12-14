@@ -38,6 +38,8 @@ pub enum KeyScope {
     Ingest,
     Read,
     Manage,
+    /// Start a run; never write what a run is measured against. See [`Endpoint::ground_truth`].
+    Operate,
 }
 
 impl KeyScope {
@@ -46,6 +48,7 @@ impl KeyScope {
             KeyScope::Ingest => "ingest",
             KeyScope::Read => "read",
             KeyScope::Manage => "manage",
+            KeyScope::Operate => "operate",
         }
     }
 }
@@ -298,6 +301,17 @@ pub struct Endpoint {
     /// **identical** replay 200 with the stored record and a **conflicting** body under the same
     /// key 409 — the one rule `docs/API.md` ("Replays") states for every row that sets this.
     pub replay: Option<&'static str>,
+    /// Can calling it change what "correct" means or what was measured — a label, an outcome, an
+    /// outcome policy, a calibration, a score, a baseline run, an expected answer, a rubric?
+    ///
+    /// A principal carrying the `operate` scope is refused on every such row with 403
+    /// `ground_truth`, whatever else it carries: the key an agent holds may start a measurement and
+    /// read it, and may not edit the thing it is being measured against. The flag lives on the row
+    /// so that a new mutating route has to answer the question where its access is decided; the
+    /// tests in this crate hold the three ground-truth surfaces to it, and
+    /// `tests_access_matrix::every_ground_truth_row_refuses_an_operate_key` drives every flagged
+    /// row through the real router.
+    pub ground_truth: bool,
     pub doc: &'static str,
 }
 
@@ -323,6 +337,7 @@ impl Endpoint {
         surface: CORE_SURFACE,
         degrades: &[],
         replay: None,
+        ground_truth: false,
         doc: "",
     };
 

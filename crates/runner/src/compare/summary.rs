@@ -29,7 +29,7 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             "\nPARTIAL RUN: the ${:.4} spend reached --max-cost ${:.2}; some cases were never run. \
              Treat the table below as a partial comparison, not a finished one.",
             budget.spent_usd(),
-            cli.max_cost,
+            budget.limit_usd().unwrap_or(cli.max_cost),
         );
     }
     if !mx.all_price_warnings.is_empty() {

@@ -96,12 +96,14 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
             join_csv(&estimate.unpriced)
         );
     }
-    if cli.max_cost > 0.0 && estimate.usd > cli.max_cost {
+    // A queued job may carry its own, lower ceiling (an operate key must state one).
+    let max_cost = ctl.max_cost(cli.max_cost);
+    if max_cost > 0.0 && estimate.usd > max_cost {
         println!(
             "  ABORT (compare): estimated ${:.2} exceeds --max-cost ${:.2}. Re-run with \
              --max-cost {:.2} to proceed, or reduce targets/cases/--gen-samples.",
             estimate.usd,
-            cli.max_cost,
+            max_cost,
             // 10% headroom: the estimate is nominal, so a ceiling set to exactly it would halt the
             // very run the operator just approved.
             (estimate.usd * 1.1).max(0.01),
@@ -110,7 +112,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     }
     // The live ceiling. The pre-flight is an estimate over nominal token counts; this is the real
     // money, checked at every case boundary.
-    let budget = Budget::new(cli.max_cost);
+    let budget = Budget::new(max_cost);
     let history: Vec<BenchmarkRun> =
         get(cli, http, &format!("/v1/benchmarks/{}/runs", bench.id)).unwrap_or_default();
     let dsv = report_extra

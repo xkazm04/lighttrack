@@ -150,6 +150,7 @@
     "properties": {
       "benchmark": "string",
       "heal": "boolean",
+      "max_cost_usd": "number",
       "samples": "integer"
     },
     "readOnly": false,

@@ -27,6 +27,11 @@ pub(super) fn operation(e: &Endpoint, resolve: SchemaResolver<'_>) -> Value {
     if let Some(d) = e.deprecated {
         mark(&mut op, &d);
     }
+    if e.ground_truth {
+        // Machine-readable, so a client generator or an agent host can tell which operations an
+        // operate key is refused on without parsing prose.
+        op.insert("x-ground-truth".into(), json!(true));
+    }
     op.insert("responses".into(), responses(e, resolve));
     if matches!(e.access, Access::Unauthenticated) {
         // An empty security array is OpenAPI's way of saying "this one takes no credential",
@@ -56,6 +61,12 @@ fn describe(e: &Endpoint) -> String {
             "\n\nReplay-safe, keyed by {key}: an identical replay answers 200 with the stored \
              record; a different body under the same key answers 409 `conflict`."
         ));
+    }
+    if e.ground_truth {
+        s.push_str(
+            "\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 \
+             `ground_truth`.",
+        );
     }
     if e.paged {
         s.push_str(

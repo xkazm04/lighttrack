@@ -89,7 +89,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/benchmarks/{id}/runs` | `read` | `get_benchmark_runs` |  | `get_benchmark_runs` |
 | GET | `/v1/benchmarks/{id}/gate` | `read` | `check_benchmark_gate` |  | `check_benchmark_gate` |
 | POST | `/v1/benchmark-runs` | `manage` | 🔒 |  |  |
-| POST | `/v1/benchmarks/{id}/enqueue` | admin | `enqueue_benchmark` |  |  |
+| POST | `/v1/benchmarks/{id}/enqueue` | `operate` | `enqueue_benchmark` |  |  |
 | POST | `/v1/benchmarks/{id}/matrices` | `manage` | 🔒 |  |  |
 | GET | `/v1/benchmarks/{id}/matrices` | `read` |  | `lt benchmarks matrices` |  |
 | GET | `/v1/benchmarks/{id}/matrices/{matrix_id}` | `read` | `get_benchmark_matrix` | `lt benchmarks matrix` |  |
@@ -183,6 +183,35 @@ acknowledged, never double-counted.
 | POST | `/v1/scores` | `id` (the server mints one when it is omitted) |
 | POST | `/v1/labels` | `id`, when the client sends one |
 | POST | `/v1/projects/{id}/rubrics` | `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions` |
+
+## Ground-truth routes
+
+A call to one of these can change what "correct" means or what was measured: a label, an
+outcome, an outcome policy, a calibration, a score, a baseline run, an expected answer, a
+rubric. A key that carries the `operate` scope is refused on every one of them with `403`
+`ground_truth`, whatever else it carries, so the key an agent holds can start a run and
+read it and cannot edit what the run is graded against. The routes an operate key *may*
+call are the ones whose scope reads `operate` in the table above.
+
+| Method | Path | Scope |
+|---|---|---|
+| POST | `/v1/traces/{id}/score` | `ingest` |
+| POST | `/v1/scores` | `ingest` |
+| POST | `/v1/projects/{id}/datasets` | admin |
+| POST | `/v1/datasets/{id}/items` | admin |
+| POST | `/v1/datasets/{id}/freeze` | admin |
+| POST | `/v1/datasets/{id}/items/from-label` | admin |
+| POST | `/v1/datasets/{id}/fork` | admin |
+| POST | `/v1/datasets/{id}/items/import` | admin |
+| POST | `/v1/labels` | `manage` |
+| POST | `/v1/calibrations` | `manage` |
+| POST | `/v1/calibrations/compute` | `manage` |
+| POST | `/v1/projects/{id}/rubrics` | admin |
+| POST | `/v1/rubrics/{id}/versions` | admin |
+| POST | `/v1/projects/{id}/benchmarks` | admin |
+| POST | `/v1/benchmark-runs` | `manage` |
+| POST | `/v1/benchmarks/{id}/matrices` | `manage` |
+| POST | `/v1/relay/actions/{action_type}/dataset` | admin |
 
 ## Response types
 

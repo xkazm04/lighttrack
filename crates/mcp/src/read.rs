@@ -393,7 +393,7 @@ mod tests {
     /// output shape an agent branches on (`unsupported`).
     #[test]
     fn get_capabilities_is_a_listed_read_only_tool() {
-        let t = crate::tools::list(false)["tools"]
+        let t = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()
@@ -412,7 +412,7 @@ mod tests {
     /// a window to get an answer.
     #[test]
     fn the_unpriced_ledger_is_a_read_only_tool_with_no_required_arguments() {
-        let t = crate::tools::list(false)["tools"]
+        let t = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()
@@ -575,7 +575,7 @@ mod tests {
 
     #[test]
     fn new_read_tools_are_registered_with_schemas() {
-        let names: Vec<String> = crate::tools::list(false)["tools"]
+        let names: Vec<String> = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()

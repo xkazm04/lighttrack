@@ -58,9 +58,12 @@ pub(crate) enum KeysCmd {
         project: String,
         #[arg(long, default_value = "default")]
         name: String,
-        /// What the key may do: `ingest`, `read`, `manage`. Repeatable. Omitted ⇒ the server's
-        /// back-compat default (`ingest` + `read`); a key shipped inside a client app should be
-        /// `--scope ingest` so it cannot read the project's stored prompts back.
+        /// What the key may do: `ingest`, `read`, `manage`, `operate`. Repeatable. Omitted ⇒ the
+        /// server's back-compat default (`ingest` + `read`); a key shipped inside a client app
+        /// should be `--scope ingest` so it cannot read the project's stored prompts back. The key
+        /// an agent holds is `--scope read --scope operate`: it starts runs and reads results, and
+        /// is refused on every route that writes labels, scores, baselines or rubrics. `operate`
+        /// combines only with `read`.
         #[arg(long = "scope")]
         scopes: Vec<String>,
         /// Hard expiry, RFC3339 (e.g. `2027-01-01T00:00:00Z`). Past it the key stops working.

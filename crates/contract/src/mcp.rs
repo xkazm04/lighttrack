@@ -13,17 +13,65 @@ use serde_json::{json, Map, Value};
 
 use crate::types::{Endpoint, McpTool, Param};
 
-/// The `tools/list` payload's `tools` array. Write tools appear only when `allow_writes`.
+/// Which state-changing tools an MCP session may list and call: `LIGHTTRACK_MCP_ALLOW_WRITES`.
+///
+/// `Operate` is the agent's setting. It exposes exactly the mutating tools whose endpoint is
+/// `Key(Operate)` — start a stored benchmark, start a replay — and none that writes ground truth,
+/// so a session can be allowed to *run* evals without being handed the labels they are graded on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Writes {
+    /// Read tools only. The default.
+    Off,
+    /// Read tools plus the mutating tools an operate key may call.
+    Operate,
+    /// Every tool in the catalog.
+    All,
+}
+
+impl Writes {
+    /// Parse the environment value. `1|true|yes|on` are the full switch they have always been;
+    /// `operate` is the narrow one; anything else — including a typo — is off.
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" | "on" => Writes::All,
+            "operate" => Writes::Operate,
+            _ => Writes::Off,
+        }
+    }
+
+    /// The word the startup line and a refusal print.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Writes::Off => "read-only",
+            Writes::Operate => "read+operate",
+            Writes::All => "read+write",
+        }
+    }
+
+    /// May a session in this mode list and call the tool on `e`?
+    pub fn allows(self, e: &Endpoint) -> bool {
+        match self {
+            _ if !e.mutating => true,
+            Writes::All => true,
+            Writes::Operate => {
+                e.access == crate::Access::Key(crate::KeyScope::Operate) && !e.ground_truth
+            }
+            Writes::Off => false,
+        }
+    }
+}
+
+/// The `tools/list` payload's `tools` array. Write tools appear only as far as `writes` allows.
 ///
 /// `output_schema` supplies the `outputSchema` for the tools that return `structuredContent`. It is
 /// a callback rather than another column of this table because those schemas describe *response*
 /// bodies — the MCP crate's hand-written, deliberately permissive views. What the contract owns is
 /// the rule that a tool carries one exactly when its endpoint has a renderer, and the MCP crate
 /// holds itself to that in a test. That rule is what the lagging `limit_rule` schema violated.
-pub fn tools(allow_writes: bool, output_schema: impl Fn(&str) -> Option<Value>) -> Vec<Value> {
+pub fn tools(writes: Writes, output_schema: impl Fn(&str) -> Option<Value>) -> Vec<Value> {
     crate::endpoints()
         .filter_map(|e| e.mcp.as_ref().map(|t| (e, t)))
-        .filter(|(e, _)| allow_writes || !e.mutating)
+        .filter(|(e, _)| writes.allows(e))
         .map(|(e, t)| tool(e, t, &output_schema))
         .collect()
 }
@@ -156,8 +204,8 @@ mod tests {
     /// Read-only mode must list a strict subset: gating writes may not change a read tool.
     #[test]
     fn disabling_writes_removes_exactly_the_mutating_tools() {
-        let all: Vec<Value> = tools(true, |_| None);
-        let reads: Vec<Value> = tools(false, |_| None);
+        let all: Vec<Value> = tools(Writes::All, |_| None);
+        let reads: Vec<Value> = tools(Writes::Off, |_| None);
         assert!(
             reads.len() < all.len(),
             "no write tools in the catalog at all?"

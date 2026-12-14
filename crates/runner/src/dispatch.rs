@@ -67,6 +67,7 @@ fn bench_run(
     ctl: &RunControl,
 ) -> Result<Value> {
     ctl.note(&format!("running benchmark {}", p.benchmark_id));
+    ctl.set_cost_ceiling(p.effective_max_cost(cli.max_cost));
     // Provenance passthrough: a version-triggered enqueue (prompts::maybe_enqueue) tags its job
     // payload with the prompt + version being scored; stamp them into the run report so the
     // promotion gate can find the run that scored THAT version.

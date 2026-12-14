@@ -11,7 +11,7 @@ use axum::{
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
-use lighttrack_core::{default_scopes, new_id, ApiKey, Scope};
+use lighttrack_core::{default_scopes, new_id, operate_set_is_valid, ApiKey, Scope};
 
 use crate::auth;
 use crate::error::ApiError;
@@ -44,19 +44,28 @@ fn parse_scopes(raw: &Option<Vec<String>>) -> Result<Vec<Scope>, ApiError> {
     };
     if raw.is_empty() {
         return Err(ApiError::bad_request(
-            "scopes must name at least one of ingest, read, manage — a key with none opens nothing",
+            "scopes must name at least one of ingest, read, manage, operate — a key with none opens nothing",
         ));
     }
     let mut out = Vec::with_capacity(raw.len());
     for s in raw {
         let parsed = Scope::parse(s).ok_or_else(|| {
             ApiError::bad_request(format!(
-                "unknown scope '{s}': expected one of ingest, read, manage"
+                "unknown scope '{s}': expected one of ingest, read, manage, operate"
             ))
         })?;
         if !out.contains(&parsed) {
             out.push(parsed);
         }
+    }
+    // The operate key is defined here, at the mint: `operate` alone or beside `read`. A key that
+    // could start a run AND write labels or baselines is the hole the scope exists to close, so the
+    // combination is refused rather than minted and then half-refused at call time.
+    if !operate_set_is_valid(&out) {
+        return Err(ApiError::bad_request(
+            "scope 'operate' combines only with 'read': an operate key starts runs and reads \
+             results, and may not also carry ingest or manage. Mint two keys.",
+        ));
     }
     Ok(out)
 }
@@ -342,6 +351,24 @@ mod tests {
     }
 
     /// A typo must be a 400, not a key that silently opens fewer doors than the operator asked for.
+    /// The operate key is `{operate}` or `{read, operate}` and nothing else.
+    #[test]
+    fn operate_is_minted_alone_or_with_read_only() {
+        assert_eq!(parsed(&["operate"]), Ok(vec![Scope::Operate]));
+        assert_eq!(
+            parsed(&["read", "operate"]),
+            Ok(vec![Scope::Read, Scope::Operate])
+        );
+        for bad in [
+            &["operate", "manage"][..],
+            &["operate", "ingest"],
+            &["ingest", "read", "operate"],
+        ] {
+            let e = parsed(bad).expect_err("must refuse");
+            assert!(e.contains("combines only with 'read'"), "{e}");
+        }
+    }
+
     #[test]
     fn an_unknown_scope_is_refused_by_name() {
         let err = parsed(&["ingest", "reed"]).unwrap_err();

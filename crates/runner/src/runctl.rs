@@ -43,6 +43,8 @@ pub(crate) struct RunControl<'a> {
     last_post: Mutex<Option<Instant>>,
     /// Set once by a comparison run, read by the job result.
     matrix: Mutex<Option<MatrixOutcome>>,
+    /// A queued job's own spend ceiling, when its enqueuer stated one. Only ever lowers `--max-cost`.
+    cost_ceiling: Mutex<Option<f64>>,
 }
 
 struct JobSink<'a> {
@@ -63,7 +65,25 @@ impl<'a> RunControl<'a> {
             job: None,
             last_post: Mutex::new(None),
             matrix: Mutex::new(None),
+            cost_ceiling: Mutex::new(None),
         }
+    }
+
+    /// The ceiling this run executes under: the worker's `--max-cost`, lowered by the job's own
+    /// when the enqueuer stated one (an operate key must).
+    pub(crate) fn set_cost_ceiling(&self, usd: f64) {
+        if let Ok(mut g) = self.cost_ceiling.lock() {
+            *g = Some(usd);
+        }
+    }
+
+    /// `--max-cost` as it applies to this run.
+    pub(crate) fn max_cost(&self, cli_max_cost: f64) -> f64 {
+        self.cost_ceiling
+            .lock()
+            .ok()
+            .and_then(|g| *g)
+            .unwrap_or(cli_max_cost)
     }
 
     /// Record what happened to this run's matrix verdict (compare mode only).

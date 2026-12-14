@@ -343,6 +343,10 @@ mod tests_use_case_evidence;
 #[cfg(test)]
 mod tests_verdict_identity;
 
+// Track residue (M32): appended as one block, per docs/design/README.md.
+#[cfg(test)]
+mod tests_operate;
+
 use std::sync::{Arc, RwLock};
 
 use axum::{

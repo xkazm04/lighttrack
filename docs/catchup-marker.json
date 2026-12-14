@@ -84,6 +84,10 @@
     {
       "path": "docs/compare/matrix.json",
       "note": "written 2026-12-14: the data behind docs/compare/README.md (rows, per-tool cells with status, note, sources and check date). Edit this, then re-run scripts/compare/render.py."
+    },
+    {
+      "path": "docs/design/M32-residue.md",
+      "note": "written 2026-12-14 by the residue track (M32) as its build brief, before the code: the five features, the milestone order R0-R9 and the exact names the sibling tracks are diffed against. A design brief is a record of intent, so a catch-up pass reads it against docs/DECISIONS.md D-residue-* rather than rewriting it."
     }
   ],
   "skipped": [

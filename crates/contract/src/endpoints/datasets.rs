@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/projects/{id}/datasets",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "project", "project id"),
             br("name", JsonTy::String, "dataset name; its versions share it"),
@@ -69,6 +70,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/datasets/{id}/items",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "dataset", "dataset id"),
             br("input", JsonTy::String, "the prompt / case input"),
@@ -115,6 +117,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/datasets/{id}/freeze",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         idempotent: true,
         params: &[pm("id", "dataset", "dataset id")],
         response: TypeRef::Named("Dataset"),
@@ -134,6 +137,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/datasets/{id}/items/from-label",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             p("id", "dataset id to promote into"),
             br("label_id", JsonTy::String, "the label to promote; its subject must be an event"),
@@ -162,6 +166,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/datasets/{id}/fork",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[pm("id", "dataset", "id of the dataset to fork")],
         response: TypeRef::Named("Dataset"),
         mcp: Some(McpTool {
@@ -182,6 +187,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/datasets/{id}/items/import",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "dataset", "id of the dataset to import into"),
             be("from", &["events", "scores"], "which table the cases come from (default events)"),

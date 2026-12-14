@@ -54,6 +54,14 @@ pub(crate) enum ErrorCode {
     /// (`PUT /v1/projects/:id {"enabled": true}`), not a different credential: a client that saw a
     /// generic 403 would keep rotating keys forever.
     ProjectDisabled,
+    /// The key carries `operate` and the route writes ground truth: a label, an outcome, an
+    /// outcome policy, a calibration, a score, a baseline run, an expected answer or a rubric.
+    /// HTTP 403.
+    ///
+    /// Split out of `forbidden` because no other key of the *same kind* fixes it — the refusal is
+    /// the scope's purpose, not a missing capability — and because an agent that reads the code
+    /// should stop, where a generic 403 invites it to ask for a broader key.
+    GroundTruth,
     /// The key is past its `expires_at`. HTTP 401.
     ///
     /// Deliberately NOT `unauthorized`: an expired key is a *correct* credential that ran out of
@@ -122,7 +130,7 @@ impl ErrorCode {
     /// Every code, for the test that holds the frozen wire table to the enum (a variant added here
     /// and not there fails the build - five codes had shipped unpinned before it existed).
     #[cfg(test)]
-    pub(crate) const ALL: [ErrorCode; 19] = [
+    pub(crate) const ALL: [ErrorCode; 20] = [
         ErrorCode::BadRequest,
         ErrorCode::TsTooOld,
         ErrorCode::TsTooNew,
@@ -130,6 +138,7 @@ impl ErrorCode {
         ErrorCode::Unauthorized,
         ErrorCode::Forbidden,
         ErrorCode::ProjectDisabled,
+        ErrorCode::GroundTruth,
         ErrorCode::KeyExpired,
         ErrorCode::NotFound,
         ErrorCode::RelayUnroutable,
@@ -152,7 +161,9 @@ impl ErrorCode {
             | ErrorCode::TsTooNew
             | ErrorCode::UsageSubcountExceedsTotal => StatusCode::BAD_REQUEST,
             ErrorCode::Unauthorized | ErrorCode::KeyExpired => StatusCode::UNAUTHORIZED,
-            ErrorCode::Forbidden | ErrorCode::ProjectDisabled => StatusCode::FORBIDDEN,
+            ErrorCode::Forbidden | ErrorCode::ProjectDisabled | ErrorCode::GroundTruth => {
+                StatusCode::FORBIDDEN
+            }
             ErrorCode::NotFound => StatusCode::NOT_FOUND,
             ErrorCode::RelayUnroutable | ErrorCode::UnprocessableBody => {
                 StatusCode::UNPROCESSABLE_ENTITY
@@ -178,6 +189,7 @@ impl ErrorCode {
             ErrorCode::Unauthorized => "unauthorized",
             ErrorCode::Forbidden => "forbidden",
             ErrorCode::ProjectDisabled => "project_disabled",
+            ErrorCode::GroundTruth => "ground_truth",
             ErrorCode::KeyExpired => "key_expired",
             ErrorCode::NotFound => "not_found",
             ErrorCode::RelayUnroutable => "relay_unroutable",
@@ -361,6 +373,7 @@ mod tests {
             (Unauthorized, "unauthorized", S::UNAUTHORIZED),
             (Forbidden, "forbidden", S::FORBIDDEN),
             (ProjectDisabled, "project_disabled", S::FORBIDDEN),
+            (GroundTruth, "ground_truth", S::FORBIDDEN),
             (KeyExpired, "key_expired", S::UNAUTHORIZED),
             (NotFound, "not_found", S::NOT_FOUND),
             (RelayUnroutable, "relay_unroutable", S::UNPROCESSABLE_ENTITY),

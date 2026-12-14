@@ -9,6 +9,7 @@
 //! Write tools are only listed and callable when writes are enabled; otherwise calling one returns a
 //! clear, safe error.
 
+use lighttrack_contract::mcp::Writes;
 use serde_json::{json, Value};
 
 use crate::client::Client;
@@ -16,14 +17,14 @@ use crate::errors::map_error;
 use crate::rpc::{more_results_line, tool_rendered, tool_text, ProtocolError, INVALID_PARAMS};
 use crate::{prompts_tools, read, relay_tools, use_case_tools, write};
 
-/// The `tools/list` payload. Write tools appear only when `allow_writes`.
+/// The `tools/list` payload. Write tools appear only as far as `writes` allows.
 ///
 /// Relay reads are in the list unconditionally because they are side-effect-free; the relay's WRITE
 /// surface (enqueue, cancel, and above all device enrolment, which mints a key) is absent from the
 /// contract's `mcp` column entirely rather than gated behind the write flag — a key in a tool result
 /// is a key in a transcript.
-pub(crate) fn list(allow_writes: bool) -> Value {
-    json!({ "tools": lighttrack_contract::mcp::tools(allow_writes, crate::schemas::output_schema) })
+pub(crate) fn list(writes: Writes) -> Value {
+    json!({ "tools": lighttrack_contract::mcp::tools(writes, crate::schemas::output_schema) })
 }
 
 /// Handle `tools/call`, returning MCP tool-result content (text + isError).
@@ -43,7 +44,7 @@ pub(crate) fn list(allow_writes: bool) -> Value {
 /// "unknown tools" and malformed requests under protocol errors. A *known* tool whose own argument
 /// validation fails, or that is write-gated, stays an in-band `isError` result: the model can read
 /// that and retry, which is the point of the second channel.
-pub(crate) fn call(c: &Client, allow_writes: bool, params: &Value) -> Result<Value, ProtocolError> {
+pub(crate) fn call(c: &Client, writes: Writes, params: &Value) -> Result<Value, ProtocolError> {
     let bad = |m: &str| Err((INVALID_PARAMS, m.to_string()));
     let Some(obj) = params.as_object() else {
         return bad("tools/call params must be an object with a string `name`");
@@ -61,7 +62,7 @@ pub(crate) fn call(c: &Client, allow_writes: bool, params: &Value) -> Result<Val
     if !lighttrack_contract::mcp::tool_names().contains(&name.as_str()) {
         return Err((INVALID_PARAMS, format!("unknown tool: {name}")));
     }
-    Ok(guarded(&name, || call_inner(c, allow_writes, params)))
+    Ok(guarded(&name, || call_inner(c, writes, params)))
 }
 
 /// Run one tool handler with the panic guard around it. Separate from [`call`] so the guard itself
@@ -97,7 +98,7 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     }
 }
 
-fn call_inner(c: &Client, allow_writes: bool, params: &Value) -> Value {
+fn call_inner(c: &Client, writes: Writes, params: &Value) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let args = params
         .get("arguments")
@@ -122,15 +123,15 @@ fn call_inner(c: &Client, allow_writes: bool, params: &Value) -> Value {
     } else if let Some(r) = use_case_tools::read_dispatch(c, name, &args) {
         r
     } else if lighttrack_contract::mcp::is_write_tool(name) {
-        if allow_writes {
+        let allowed =
+            lighttrack_contract::mcp::endpoint_for_tool(name).is_some_and(|e| writes.allows(e));
+        if allowed {
             write::dispatch(c, name, &args)
                 .or_else(|| prompts_tools::write_dispatch(c, name, &args))
                 .or_else(|| use_case_tools::write_dispatch(c, name, &args))
                 .unwrap_or_else(|| Err(format!("unknown tool: {name}")))
         } else {
-            Err(format!(
-                "tool '{name}' performs writes, which are disabled. Restart lt-mcp with LIGHTTRACK_MCP_ALLOW_WRITES=1 to enable."
-            ))
+            Err(write_refusal(name, writes))
         }
     } else {
         Err(format!("unknown tool: {name}"))
@@ -139,6 +140,24 @@ fn call_inner(c: &Client, allow_writes: bool, params: &Value) -> Value {
     match outcome {
         Ok(v) => render_result(name, &v, None),
         Err(e) => tool_text(&map_error(&e), true),
+    }
+}
+
+/// Why a write tool was not run, in words the agent can act on. In `operate` mode the answer is
+/// not "turn writes on": the tool writes something an operate session is not allowed to write, and
+/// saying so is what stops an agent from asking its operator for a broader key.
+fn write_refusal(name: &str, writes: Writes) -> String {
+    match writes {
+        Writes::Operate => format!(
+            "tool '{name}' is not available in operate mode (LIGHTTRACK_MCP_ALLOW_WRITES=operate): \
+             this session may start a stored benchmark or a replay and read results, and may not \
+             write labels, outcomes, policies, scores, baselines, datasets, rubrics or \
+             configuration. Ask the operator to do it, do not ask for a broader key."
+        ),
+        _ => format!(
+            "tool '{name}' performs writes, which are disabled. Restart lt-mcp with \
+             LIGHTTRACK_MCP_ALLOW_WRITES=1 to enable (or =operate for the run-only tools)."
+        ),
     }
 }
 
@@ -210,7 +229,7 @@ mod tests {
         let c = Client::for_test();
         let mut dead = Vec::new();
         for name in lighttrack_contract::mcp::tool_names() {
-            let out = call_inner(&c, true, &json!({ "name": name, "arguments": {} }));
+            let out = call_inner(&c, Writes::All, &json!({ "name": name, "arguments": {} }));
             let text = out["content"][0]["text"].as_str().unwrap_or_default();
             if text.contains("unknown tool") {
                 dead.push(name);
@@ -225,7 +244,7 @@ mod tests {
     #[test]
     fn every_tool_with_an_output_schema_resolves_to_a_real_renderer() {
         let kinds: Vec<&str> = lighttrack_render::kinds().collect();
-        for t in list(true)["tools"].as_array().into_iter().flatten() {
+        for t in list(Writes::All)["tools"].as_array().into_iter().flatten() {
             let name = t["name"].as_str().unwrap_or_default();
             if t.get("outputSchema").is_some() {
                 let k = render_kind(name)
@@ -258,7 +277,7 @@ mod tests {
         let c = Client::for_test();
         let out = call_inner(
             &c,
-            false,
+            Writes::Off,
             &json!({ "name": "upsert_use_case", "arguments": {} }),
         );
         assert_eq!(out["isError"], true);

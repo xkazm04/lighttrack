@@ -6,10 +6,13 @@
 //! the API process: read tools are side-effect-free; writes go through the validated API.
 //!
 //! Tools live in `read` (data gathering, always available) and `write` (enqueue runs + creates).
-//! Writes are OFF by default — set `LIGHTTRACK_MCP_ALLOW_WRITES=1` to expose state-changing tools.
+//! Writes are OFF by default — set `LIGHTTRACK_MCP_ALLOW_WRITES=1` to expose state-changing tools,
+//! or `=operate` to expose only the ones an operate key may call (start a benchmark, start a
+//! replay) and none that writes ground truth.
 //!
 //! Env: LIGHTTRACK_URL (default http://127.0.0.1:8787), LIGHTTRACK_KEY (admin or project key),
-//!      LIGHTTRACK_MCP_ALLOW_WRITES (1/true/yes/on enables writes).
+//!      LIGHTTRACK_MCP_ALLOW_WRITES (1/true/yes/on enables writes; `operate` enables the
+//!      operate-key tools only).
 
 mod client;
 mod errors;
@@ -29,19 +32,16 @@ mod write;
 use std::io::{self, BufRead};
 
 use client::Client;
+use lighttrack_contract::mcp::Writes;
 
 fn main() {
     let client = Client::from_env();
-    let allow_writes = env_flag("LIGHTTRACK_MCP_ALLOW_WRITES");
+    let writes = Writes::parse(&std::env::var("LIGHTTRACK_MCP_ALLOW_WRITES").unwrap_or_default());
     eprintln!(
         "lt-mcp v{} started (base={}, mode={})",
         env!("CARGO_PKG_VERSION"),
         client.base(),
-        if allow_writes {
-            "read+write"
-        } else {
-            "read-only"
-        },
+        writes.as_str(),
     );
 
     let stdin = io::stdin();
@@ -59,17 +59,6 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        server::handle_line(&client, allow_writes, &line, &mut out);
+        server::handle_line(&client, writes, &line, &mut out);
     }
-}
-
-fn env_flag(key: &str) -> bool {
-    std::env::var(key)
-        .map(|v| {
-            matches!(
-                v.trim().to_ascii_lowercase().as_str(),
-                "1" | "true" | "yes" | "on"
-            )
-        })
-        .unwrap_or(false)
 }

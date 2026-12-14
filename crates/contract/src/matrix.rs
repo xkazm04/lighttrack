@@ -39,7 +39,36 @@ pub fn markdown() -> String {
     }
     s.push('\n');
     s.push_str(&replays(&all));
+    s.push_str(&ground_truth(&all));
     s.push_str(&untyped_note(&all));
+    s
+}
+
+/// The ground-truth routes, generated from `Endpoint::ground_truth`, and the rule that binds them.
+fn ground_truth(all: &[&Endpoint]) -> String {
+    let mut s = String::from(
+        "## Ground-truth routes\n\n\
+         A call to one of these can change what \"correct\" means or what was measured: a label, an\n\
+         outcome, an outcome policy, a calibration, a score, a baseline run, an expected answer, a\n\
+         rubric. A key that carries the `operate` scope is refused on every one of them with `403`\n\
+         `ground_truth`, whatever else it carries, so the key an agent holds can start a run and\n\
+         read it and cannot edit what the run is graded against. The routes an operate key *may*\n\
+         call are the ones whose scope reads `operate` in the table above.\n\n\
+         | Method | Path | Scope |\n|---|---|---|\n",
+    );
+    for e in all.iter().filter(|e| e.ground_truth) {
+        let scope = match e.access {
+            Access::Admin => "admin".to_string(),
+            Access::Key(k) => format!("`{}`", k.as_str()),
+            Access::Unauthenticated => "—".to_string(),
+        };
+        s.push_str(&format!(
+            "| {} | `{}` | {scope} |\n",
+            e.method.as_str().to_uppercase(),
+            e.path,
+        ));
+    }
+    s.push('\n');
     s
 }
 

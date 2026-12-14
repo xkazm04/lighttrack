@@ -23,7 +23,7 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "enqueue_benchmark" => match need(args, "benchmark") {
             Ok(b) => c.post(
                 &format!("/v1/benchmarks/{b}/enqueue"),
-                &pick(args, &["samples", "heal"]),
+                &pick(args, &["samples", "heal", "max_cost_usd"]),
             ),
             Err(e) => Err(e),
         },

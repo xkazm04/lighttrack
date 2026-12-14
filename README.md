@@ -275,7 +275,9 @@ docs/                   architecture, data model, packaging, roadmap, decisions
 forecast, scores, limits, prices, projects, benchmarks and their CI gate, datasets, rubrics, the prompt
 registry, jobs, the relay fleet and the collective leaderboard. Writes are **off by default**, gated
 behind `LIGHTTRACK_MCP_ALLOW_WRITES=1` on top of the API's admin checks; key-minting is deliberately not
-exposed.
+exposed. For an agent, set `LIGHTTRACK_MCP_ALLOW_WRITES=operate` and give it a key minted with
+`lt keys create --scope read --scope operate`: it can start a stored benchmark and read the result,
+and it is refused (403 `ground_truth`) on every route that writes labels, scores, baselines or rubrics.
 
 The exact catalog — every tool, the route behind it, and the `lt` verb and renderer beside it — is
 generated from the endpoint contract into **[docs/API.md](docs/API.md)**, with the counts at the top.

@@ -206,6 +206,48 @@ mod tests {
 
     /// The coverage property the whole item exists to establish: no route is reachable from
     /// neither the MCP server nor the CLI. An operator or an agent can get at every one of them.
+    /// The surfaces whose every write is a write to ground truth. A mutating row on one of them
+    /// that is not flagged is a door an operate key could be handed by a later access change.
+    const GROUND_TRUTH_SURFACES: [&str; 3] = ["labels", "calibrations", "outcomes"];
+
+    #[test]
+    fn every_write_on_a_ground_truth_surface_is_flagged() {
+        let mut n = 0;
+        for e in endpoints().filter(|e| e.mutating && GROUND_TRUTH_SURFACES.contains(&e.surface)) {
+            n += 1;
+            assert!(
+                e.ground_truth,
+                "{} mutates surface '{}' and is not ground_truth",
+                e.id, e.surface
+            );
+        }
+        assert!(n >= 4, "only {n} ground-truth-surface writes found");
+    }
+
+    /// The number the operator loop exists for: zero ground-truth rows an operate key can reach.
+    #[test]
+    fn no_operate_row_is_a_ground_truth_row() {
+        let mut operate = 0;
+        for e in endpoints().filter(|e| e.access == Access::Key(KeyScope::Operate)) {
+            operate += 1;
+            assert!(
+                !e.ground_truth,
+                "{} is reachable with an operate key and flagged ground_truth",
+                e.id
+            );
+            assert!(e.mutating, "{} is Key(Operate) and not mutating", e.id);
+        }
+        assert!(operate >= 1, "no Key(Operate) row: the scope opens nothing");
+    }
+
+    /// A read cannot move ground truth, so a flag on one is a mistake in the table.
+    #[test]
+    fn only_mutating_rows_are_ground_truth() {
+        for e in endpoints().filter(|e| e.ground_truth) {
+            assert!(e.mutating, "{} is ground_truth and not mutating", e.id);
+        }
+    }
+
     #[test]
     fn every_endpoint_is_reachable_from_mcp_or_the_cli() {
         let orphans: Vec<&str> = endpoints()

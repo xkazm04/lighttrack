@@ -811,3 +811,38 @@ own. It is **read-only**: no page writes, so no CSRF surface and no write path t
 enforced mode is **typed into the page and kept in `sessionStorage`** for that tab, sent as
 `Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
 and the security headers: [VIEWER.md](VIEWER.md).
+
+## D-residue-1 — A fourth key scope, `operate`, and the first rule of the form "this scope forbids" (2026-12-14)
+*Default, owner to confirm (contract §2, O2). The host numbers this entry at the merge.*
+Scopes were three capabilities and "deliberately not RBAC". They still are capabilities on a key —
+no roles, no inheritance, no per-resource grants — but the three could not express the key an agent
+should hold. Starting a benchmark over MCP needed the **admin** key, so any agent that could run an
+eval could also write labels, scores, baselines and rubrics: the thing being measured could edit the
+measurement, and the only defence was the agent's manners. *Decision:* a fourth scope, **`operate`**
+— start a stored benchmark, start a replay, and nothing that writes. Two rules define the key rather
+than the enum variant alone. **Minting:** `operate` is accepted alone or beside `read`; any other
+combination is a 400, because a key holds a *set* of scopes and `operate + manage` would be the hole
+again. **Refusal:** every contract row carries `ground_truth: bool` — can a call change what "correct"
+means or what was measured — and a principal *carrying* `operate` is refused on every flagged row
+with 403 `ground_truth`, before the scope check and whatever access the row declares. That is the
+first rule here of the form "this scope forbids", and it is deliberate: enforcement by key scope in
+the access layer, not by the free-text `labeler` on a label, which establishes nobody's identity.
+*Held at build time, not by review:* a contract test (no `Key(Operate)` row is `ground_truth`; every
+write on the `labels`, `calibrations` and `outcomes` surfaces is) and a derived probe that drives
+every flagged row through the real router with an operate key. The number those two hold is **0
+ground-truth routes reachable by an operate key**. `LIGHTTRACK_MCP_ALLOW_WRITES=operate` is the same
+line drawn in `lt-mcp`. A later scope is a one-line addition on top; a new mutating route has to
+answer the ground-truth question on the row where its access is decided.
+
+## D-residue-2 — `enqueue_benchmark` moves from admin to `operate`, with a stated spend ceiling (2026-12-14)
+*Default, owner to confirm (contract §2, O3). The host numbers this entry at the merge.*
+An operate key that starts runs spends the operator's seats and API budget. `--max-cost` bounds one
+run; nothing bounds the number of runs. *Decision:* lower `POST /v1/benchmarks/:id/enqueue` to
+`Key(Operate)` anyway — the alternative keeps the admin key in every agent's environment, which is
+the larger risk — and make the bound explicit where it can be: a **project key must send
+`max_cost_usd`** (400 without it, 400 when it is not positive), an operator may omit it, and the
+worker runs the job under `min(--max-cost, max_cost_usd)`, so the enqueuer can lower the operator's
+ceiling and never raise it. A run that reaches it is recorded `partial`, as a budget halt always was.
+A `manage` key does **not** gain the route: configuring a project and spending its budget are
+different capabilities, and before this change neither could do it. *Not done, and said so:* a
+per-key limit on the number of runs. Until it exists, revoking the key is the control.

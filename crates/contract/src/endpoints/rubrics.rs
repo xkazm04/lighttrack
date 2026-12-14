@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/projects/{id}/rubrics",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "project", "project id"),
             br("name", JsonTy::String, ""),
@@ -85,6 +86,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/rubrics/{id}/versions",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             p("id", "the rubric to supersede"),
             Param {

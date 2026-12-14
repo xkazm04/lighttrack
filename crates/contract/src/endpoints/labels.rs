@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/labels",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         params: &[
             br("subject", JsonTy::String, "'<kind>:<id>' with kind one of event, dataset_item, score"),
             br("value", JsonTy::Number, "overall quality 0-1, on the same scale a judge verdict normalizes to"),
@@ -74,6 +75,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/calibrations",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         body: Some(TypeRef::Named("CalibrationRecord")),
         response: TypeRef::Named("CalibrationRecord"),
         cli: Some(&["judges", "calibrate"]),
@@ -87,6 +89,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/calibrations/compute",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         params: &[
             br("judge", JsonTy::String, "the judge, exactly as its verdicts' `scored_by` reads"),
             b("project_id", JsonTy::String, "project id (required with an admin key)"),

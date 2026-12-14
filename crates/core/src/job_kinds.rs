@@ -46,6 +46,22 @@ pub struct BenchRunPayload {
     /// "gate that does not see its target" the id/version provenance pair could not fix.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_name: Option<String>,
+    /// Spend ceiling for this one run, in US dollars. It only ever **lowers** the worker's own
+    /// `--max-cost`: the enqueuer bounds its own run and cannot widen what the operator allowed.
+    /// Required of an operate key at the enqueue door.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_cost_usd: Option<f64>,
+}
+
+impl BenchRunPayload {
+    /// The ceiling this run executes under, given the worker's own. `0` on the worker means "no
+    /// ceiling", so a job's positive ceiling then stands alone.
+    pub fn effective_max_cost(&self, worker_max_cost: f64) -> f64 {
+        match self.max_cost_usd {
+            Some(c) if c > 0.0 && (worker_max_cost <= 0.0 || c < worker_max_cost) => c,
+            _ => worker_max_cost,
+        }
+    }
 }
 
 /// Judge recent unscored events for a project — one cycle of what `lt-runner score` loops over.
@@ -265,6 +281,21 @@ mod tests {
         assert_eq!(p.gen_samples, 1);
         assert!(!p.heal);
         assert!(p.jobs.is_none());
+    }
+
+    /// A job's ceiling lowers the worker's and never raises it.
+    #[test]
+    fn a_job_ceiling_only_ever_lowers_the_workers() {
+        let with = |c: Option<f64>| BenchRunPayload {
+            max_cost_usd: c,
+            ..serde_json::from_value(json!({ "benchmark_id": "b1" })).expect("payload")
+        };
+        assert_eq!(with(None).effective_max_cost(25.0), 25.0);
+        assert_eq!(with(Some(2.0)).effective_max_cost(25.0), 2.0);
+        assert_eq!(with(Some(90.0)).effective_max_cost(25.0), 25.0);
+        // The worker runs unbounded (`--max-cost 0`); the job's own ceiling is then the only one.
+        assert_eq!(with(Some(2.0)).effective_max_cost(0.0), 2.0);
+        assert_eq!(with(None).effective_max_cost(0.0), 0.0);
     }
 
     #[test]

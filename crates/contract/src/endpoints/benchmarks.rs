@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/projects/{id}/benchmarks",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "project", "project id"),
             br("name", JsonTy::String, "benchmark name"),
@@ -171,6 +172,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/benchmark-runs",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         body: Some(TypeRef::Named("BenchmarkRun")),
         response: TypeRef::Named("BenchmarkRun"),
         doc: "Record a finished benchmark run's scorecard; fires the run-completion alert.",
@@ -180,22 +182,27 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         id: "enqueue_benchmark",
         method: Method::Post,
         path: "/v1/benchmarks/{id}/enqueue",
-        access: Admin,
+        // `Key(Operate)`, not `Admin`: starting a stored benchmark is the one write an agent needs,
+        // and requiring the admin key for it handed every agent that could run an eval the power to
+        // rewrite labels, baselines and rubrics too. NOT a ground-truth row — it starts a
+        // measurement; the worker that records the result holds its own key.
+        access: Key(Operate),
         mutating: true,
         params: &[
             pm("id", "benchmark", "benchmark id"),
             b("samples", JsonTy::Integer, "runs per case (default 1)"),
             b("heal", JsonTy::Boolean, "attempt prompt healing on low scores (default false)"),
+            b("max_cost_usd", JsonTy::Number, "spend ceiling for this run in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost"),
         ],
         response: TypeRef::Named("Job"),
         mcp: Some(McpTool {
             name: "enqueue_benchmark",
-            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job.",
+            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job. With an operate key, `max_cost_usd` is required.",
             read_only: false,
-            args: &["id", "samples", "heal"],
+            args: &["id", "samples", "heal", "max_cost_usd"],
             ..McpTool::DEFAULT
         }),
-        doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band.",
+        doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`.",
         ..Endpoint::DEFAULT
     },
 ];

@@ -219,6 +219,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/traces/{id}/score",
         access: Key(Ingest),
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "trace", "trace id — the score is anchored to its root span"),
             br("rubric", JsonTy::String, "the rubric label this verdict was judged against"),

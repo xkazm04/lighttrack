@@ -37,6 +37,30 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
   path disappears, an outside claim loses its date, or a cell says a bare "No".
 
+### Track residue (M32): outcomes, replay, case mining, the operate key, harness bench
+
+One section per track so three parallel branches merge without interleaving. Decisions are
+`D-residue-*` in `docs/DECISIONS.md`; the brief is `docs/design/M32-residue.md`.
+
+**Added**
+
+- **Key scope `operate`** (track residue, D-residue-1): the key an agent holds. `POST
+  /v1/projects/:id/keys {"scopes": ["read","operate"]}` (or `lt keys create --scope read --scope
+  operate`). `operate` combines only with `read`; any other combination is a 400.
+- **Error code `ground_truth`** (HTTP 403): a key carrying `operate` called a route that writes
+  ground truth. The routes are listed in `docs/API.md` ("Ground-truth routes") and marked
+  `x-ground-truth: true` in `/openapi.json`. SDKs that `match` on error codes gain one string.
+- `POST /v1/benchmarks/:id/enqueue` accepts `max_cost_usd`; the worker runs the job under
+  `min(--max-cost, max_cost_usd)`. MCP tool `enqueue_benchmark` gains the argument.
+- `lt-mcp`: `LIGHTTRACK_MCP_ALLOW_WRITES=operate` lists and runs only the tools an operate key may
+  call. `1|true|yes|on` behave as before.
+
+**Changed**
+
+- `POST /v1/benchmarks/:id/enqueue` moves from **admin** to **`operate`** (D-residue-2). The admin
+  key still works and needs no change. A project key carrying `operate` may now call it and **must**
+  send `max_cost_usd`. A `manage` key is still refused.
+
 ## [0.0.9] — 2026-12-14
 
 The viewer release: a read-only web viewer served by `lighttrack-api` at `/ui/` (overview, runs,
