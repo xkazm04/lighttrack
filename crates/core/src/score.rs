@@ -190,6 +190,13 @@ impl ScoreDetail {
         for n in &mut self.notes {
             *n = cap_str(n);
         }
+        // The runner caps the answer it stores; a client posting its own detail is held to the
+        // same bound here, and an answer already marked cut stays marked.
+        self.candidate = self.candidate.take().map(|c| {
+            let mut kept = crate::candidate::Candidate::capped(&c.text);
+            kept.truncated |= c.truncated;
+            kept
+        });
         self
     }
 
@@ -701,6 +708,35 @@ mod tests {
         .capped();
         assert_eq!(full.notes.len(), MAX_NOTES);
         assert!(full.notes.last().unwrap().contains("bogus"));
+    }
+
+    #[test]
+    fn an_oversized_posted_candidate_is_capped_on_insert_and_stays_marked() {
+        use crate::candidate::{Candidate, MAX_CANDIDATE_CHARS};
+        let d = ScoreDetail {
+            candidate: Some(Candidate {
+                text: "x".repeat(MAX_CANDIDATE_CHARS * 2),
+                truncated: false,
+            }),
+            ..Default::default()
+        }
+        .capped();
+        let c = d.candidate.clone().expect("kept");
+        assert_eq!(c.text.len(), MAX_CANDIDATE_CHARS);
+        assert!(c.truncated);
+        assert_eq!(d.clone().capped(), d, "idempotent");
+        let already = ScoreDetail {
+            candidate: Some(Candidate {
+                text: "short".into(),
+                truncated: true,
+            }),
+            ..Default::default()
+        }
+        .capped();
+        assert!(
+            already.candidate.unwrap().truncated,
+            "a producer's mark survives"
+        );
     }
 
     /// κ from a calibration run is the judge's series, never the rubric's quality series, even when

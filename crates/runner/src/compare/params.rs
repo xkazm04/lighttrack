@@ -23,6 +23,8 @@ pub(crate) struct CompareParams<'a> {
     pub(crate) jobs: usize,
     pub(crate) report_extra: Option<&'a Value>,
     pub(crate) ctl: &'a RunControl<'a>,
+    /// Keep each judged answer on its score (`detail.candidate`); off with `--no-store-answers`.
+    pub(crate) store_answers: bool,
 }
 
 /// The run-level facts every later phase reads, fixed once the matrix has been computed.

@@ -13,6 +13,7 @@
 //! Layout: `cli` (args), `http` (API client), `util` (helpers), `judge_spec` (the `--rubric` /
 //! `--rubric-id` contract), `score`, `dataset`, `bench` (+`compare`, `rubric`), `serve`.
 
+mod answers;
 mod batch;
 mod bench;
 mod bench_cmd;
@@ -205,6 +206,7 @@ fn main() -> Result<()> {
             report,
             report_md,
             project,
+            no_store_answers,
         } => {
             let args = bench_cmd::BenchArgs {
                 benchmark: benchmark.as_deref(),
@@ -220,6 +222,7 @@ fn main() -> Result<()> {
                 report: report.as_deref(),
                 report_md: report_md.as_deref(),
                 project: project.as_deref(),
+                store_answers: !*no_store_answers,
             };
             let code = bench_cmd::run(&cli, &http, &engine, &args)?;
             if code != 0 {
