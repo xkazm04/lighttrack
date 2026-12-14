@@ -52,6 +52,7 @@ mod scope_family;
 mod score_summary;
 mod scores;
 mod tenancy;
+mod tool_calls;
 mod trace_paging;
 mod traces;
 mod unscored;

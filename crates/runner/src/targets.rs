@@ -14,7 +14,10 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use lighttrack_core::{BenchTarget, INPUT_PLACEHOLDER};
-use lighttrack_engine::{generate_candidate, generate_http, EngineConfig, GenOutcome};
+use lighttrack_engine::{
+    generate_candidate, generate_candidate_with_tools, generate_http, refuse_tools_on,
+    EngineConfig, GenOutcome,
+};
 
 use crate::cli::Cli;
 use crate::http::get;
@@ -81,6 +84,18 @@ impl ResolvedTarget {
         let (system_prompt, user_input) = self.render(input);
         match self.target.http_url() {
             Some(url) => generate_http(url, system_prompt.as_deref(), &user_input, expected),
+            None if self.target.tools.is_some() => {
+                let tools = self.target.tools.as_ref().expect("checked");
+                generate_candidate_with_tools(
+                    engine,
+                    &self.target.provider,
+                    &self.target.model_spec(),
+                    system_prompt.as_deref(),
+                    &user_input,
+                    tools,
+                    pin,
+                )
+            }
             None => {
                 // A candidate, not a verdict: it carries the candidate output ceiling.
                 generate_candidate(
@@ -114,6 +129,7 @@ pub(crate) fn resolve_targets(
     targets: &[BenchTarget],
     override_version: Option<(&str, u32)>,
 ) -> Result<Vec<ResolvedTarget>> {
+    refuse_tool_targets(targets)?;
     targets
         .iter()
         .map(|t| {
@@ -146,6 +162,23 @@ pub(crate) fn resolve_targets(
             })
         })
         .collect()
+}
+
+/// Refuse, before the first paid call, any target whose tools cannot reach its model: an `http`
+/// target (its endpoint owns its tools) or a provider without a caller-tool interface. A spec is
+/// refused at parse time already; this holds a benchmark created through the API to the same rule.
+pub(crate) fn refuse_tool_targets(targets: &[BenchTarget]) -> Result<()> {
+    for t in targets.iter().filter(|t| t.tools.is_some()) {
+        if t.http_url().is_some() {
+            anyhow::bail!(
+                "target {} is an http endpoint and carries tools; its endpoint owns its own tools",
+                t.display_label()
+            );
+        }
+        refuse_tools_on(&t.provider)
+            .map_err(|e| anyhow::anyhow!("target {}: {e}", t.display_label()))?;
+    }
+    Ok(())
 }
 
 /// The single version to record as the run's `resolved_prompt_version`.

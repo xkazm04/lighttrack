@@ -83,6 +83,7 @@ pub(crate) fn render(r: &Value) -> String {
             ));
         }
     }
+    out.extend(super::mcp::md_lines(r));
     let caveats: Vec<&str> = r["caveats"]
         .as_array()
         .into_iter()

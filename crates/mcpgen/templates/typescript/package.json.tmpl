@@ -1,0 +1,30 @@
+{
+  "name": "{{name}}",
+  "version": "{{version}}",
+  "description": {{description_json}},
+  "private": true,
+  "type": "module",
+  "bin": { "{{name}}": "dist/src/index.js" },
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/index.js",
+    "test": "vitest run",
+    "catalog": "tsc -p tsconfig.json && node dist/scripts/catalog.js",
+    "inspect": "npx -y @modelcontextprotocol/inspector@{{pin:@modelcontextprotocol/inspector}} node dist/src/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "{{pin:@modelcontextprotocol/server}}",
+    "@opentelemetry/api": "{{pin:@opentelemetry/api}}",
+    "@opentelemetry/exporter-trace-otlp-http": "{{pin:@opentelemetry/exporter-trace-otlp-http}}",
+    "@opentelemetry/resources": "{{pin:@opentelemetry/resources}}",
+    "@opentelemetry/sdk-trace-node": "{{pin:@opentelemetry/sdk-trace-node}}",
+    "zod": "{{pin:zod}}"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "{{pin:@modelcontextprotocol/client}}",
+    "@types/node": "{{pin:@types/node}}",
+    "typescript": "{{pin:typescript}}",
+    "vitest": "{{pin:vitest}}"
+  }
+}

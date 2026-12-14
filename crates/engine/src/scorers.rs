@@ -24,6 +24,7 @@ use crate::sandbox::SandboxRunner;
 use crate::{EngineError, Result};
 
 mod numeric;
+pub(crate) mod tool_call;
 
 /// One deterministic dimension's verdict: its score plus why it got it.
 #[derive(Debug, Clone)]
@@ -188,6 +189,7 @@ fn evaluate(
             let o = crate::sandbox::run_exec(cli, &d.key, c, &subject)?;
             return Ok((o.verdict.score(), o.reasoning()));
         }
+        DimensionKind::ToolCall => return tool_call::evaluate(d, expected, &subject),
         // Unreachable: `evaluate_all` filters model-judged dimensions out. Defensive, not silent.
         DimensionKind::Llm | DimensionKind::Grounding => {
             return Err(EngineError::Other(format!(

@@ -17,6 +17,7 @@ members = [
     "crates/cli",
     "crates/responder",
     "crates/gateway",
+    "crates/mcpgen",
 ]
 
 [workspace.package]

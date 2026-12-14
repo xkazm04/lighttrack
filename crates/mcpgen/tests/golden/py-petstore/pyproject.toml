@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "petstore-mcp"
+version = "0.1.0"
+description = "MCP server for petstore-mcp, rendered by lt mcp new."
+readme = "README.md"
+requires-python = ">=3.10"
+# Exact pins from LightTrack's VERSIONS.toml (read 2026-12-14); transitive versions resolve at install.
+dependencies = [
+  "mcp==2.3.0",
+  "opentelemetry-api==1.46.1",
+  "opentelemetry-sdk==1.46.1",
+  "jsonschema==4.26.0",
+  "anyio==4.16.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[project.scripts]
+"petstore-mcp" = "petstore_mcp.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/petstore_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

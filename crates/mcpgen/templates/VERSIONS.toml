@@ -1,0 +1,194 @@
+# Pinned versions for servers rendered by `lt mcp new`.
+#
+# Every row says what it pins, the URL it was read from, and the date it was read. A bump is a
+# reviewed diff to this file, never a template edit: `crates/mcpgen/tests/versions_pinned.rs` fails
+# the build if a rendered package.json or pyproject.toml carries a version this file does not, or if
+# a row loses its `url` or `read_on`.
+#
+# `ecosystem` is `spec` (the MCP protocol revision), `npm`, `pypi` or `semconv`. `role` says where
+# the pin is used: `runtime` and `dev` rows are written into rendered projects; `tool` rows are run
+# with npx; `reference` rows are recorded for the docs and the template-age check only.
+
+[[pin]]
+name = "modelcontextprotocol"
+ecosystem = "spec"
+version = "2026-07-28"
+role = "reference"
+url = "https://modelcontextprotocol.io/specification/versioning"
+read_on = "2026-12-14"
+note = "Current revision: stateless; initialize and sessions removed; sampling, roots, logging, HTTP+SSE and DCR deprecated."
+
+[[pin]]
+name = "@modelcontextprotocol/server"
+ecosystem = "npm"
+version = "2.5.0"
+role = "runtime"
+url = "https://registry.npmjs.org/@modelcontextprotocol/server"
+read_on = "2026-12-14"
+note = "TypeScript SDK, Tier 1. Published 2026-12-08. Peers: zod ^4.2.0, @opentelemetry/api ~1.9.0."
+
+[[pin]]
+name = "@modelcontextprotocol/node"
+ecosystem = "npm"
+version = "2.1.2"
+role = "runtime"
+url = "https://registry.npmjs.org/@modelcontextprotocol/node"
+read_on = "2026-12-14"
+note = "Node adapters for streamable HTTP. Not used by the stdio template; reserved for the HTTP template (M9)."
+
+[[pin]]
+name = "zod"
+ecosystem = "npm"
+version = "4.6.7"
+role = "runtime"
+url = "https://registry.npmjs.org/zod"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@opentelemetry/api"
+ecosystem = "npm"
+version = "1.9.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/api"
+read_on = "2026-12-14"
+note = "1.9.x, not 1.10: @modelcontextprotocol/server 2.5.0 depends on ~1.9.0 and sdk-trace-node 2.12.x peers <1.10.0, so npm installs one copy."
+
+[[pin]]
+name = "@opentelemetry/sdk-trace-node"
+ecosystem = "npm"
+version = "2.12.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/sdk-trace-node"
+read_on = "2026-12-14"
+note = "The 2.x SDK line. Published 2026-11-09."
+
+[[pin]]
+name = "@opentelemetry/resources"
+ecosystem = "npm"
+version = "2.12.1"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/resources"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@opentelemetry/exporter-trace-otlp-http"
+ecosystem = "npm"
+version = "0.223.2"
+role = "runtime"
+url = "https://registry.npmjs.org/@opentelemetry/exporter-trace-otlp-http"
+read_on = "2026-12-14"
+note = "OTLP/HTTP JSON, which LightTrack accepts. 0.223.x is the last line on the 2.x SDK; 0.30x needs @opentelemetry/api ^1.10."
+
+[[pin]]
+name = "@modelcontextprotocol/client"
+ecosystem = "npm"
+version = "2.5.0"
+role = "dev"
+url = "https://registry.npmjs.org/@modelcontextprotocol/client"
+read_on = "2026-12-14"
+note = "The in-memory client the rendered tests and the catalog script use."
+
+[[pin]]
+name = "typescript"
+ecosystem = "npm"
+version = "7.0.2"
+role = "dev"
+url = "https://registry.npmjs.org/typescript"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "vitest"
+ecosystem = "npm"
+version = "5.1.2"
+role = "dev"
+url = "https://registry.npmjs.org/vitest"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@types/node"
+ecosystem = "npm"
+version = "24.19.5"
+role = "dev"
+url = "https://registry.npmjs.org/@types/node"
+read_on = "2026-12-14"
+
+[[pin]]
+name = "@modelcontextprotocol/inspector"
+ecosystem = "npm"
+version = "2.19.0"
+role = "tool"
+url = "https://registry.npmjs.org/@modelcontextprotocol/inspector"
+read_on = "2026-12-14"
+note = "Catalog export and smoke calls (--cli). engines: node ^22.23.4 || ^24.22.1 || >=26.12.1."
+
+[[pin]]
+name = "mcp"
+ecosystem = "pypi"
+version = "2.3.0"
+role = "runtime"
+url = "https://pypi.org/pypi/mcp/json"
+read_on = "2026-12-14"
+note = "Python SDK, Tier 1. `from mcp.server import MCPServer` (FastMCP renamed; mcp.server.fastmcp is gone). See https://py.sdk.modelcontextprotocol.io/whats-new/"
+
+[[pin]]
+name = "opentelemetry-api"
+ecosystem = "pypi"
+version = "1.46.1"
+role = "runtime"
+url = "https://pypi.org/pypi/opentelemetry-api/json"
+read_on = "2026-12-14"
+note = "telemetry.py imports the trace API directly; the SDK pins the same version exactly."
+
+[[pin]]
+name = "opentelemetry-sdk"
+ecosystem = "pypi"
+version = "1.46.1"
+role = "runtime"
+url = "https://pypi.org/pypi/opentelemetry-sdk/json"
+read_on = "2026-12-14"
+note = "TracerProvider + BatchSpanProcessor. Its OTLP exporters send protobuf, so spans leave through the vendored otel_json.py."
+
+[[pin]]
+name = "jsonschema"
+ecosystem = "pypi"
+version = "4.26.0"
+role = "runtime"
+url = "https://pypi.org/pypi/jsonschema/json"
+read_on = "2026-12-14"
+note = "validation.py enforces each tool's published inputSchema (MCPServer's signature models ignore unknown arguments)."
+
+[[pin]]
+name = "anyio"
+ecosystem = "pypi"
+version = "4.16.0"
+role = "runtime"
+url = "https://pypi.org/pypi/anyio/json"
+read_on = "2026-12-14"
+note = "upstream.py runs urllib on a worker thread; the tests use its pytest plugin."
+
+[[pin]]
+name = "pytest"
+ecosystem = "pypi"
+version = "9.2.0"
+role = "dev"
+url = "https://pypi.org/pypi/pytest/json"
+read_on = "2026-12-14"
+note = "The rendered test suite (`pip install -e \".[test]\"`)."
+
+[[pin]]
+name = "hatchling"
+ecosystem = "pypi"
+version = "1.33.0"
+role = "dev"
+url = "https://pypi.org/pypi/hatchling/json"
+read_on = "2026-12-14"
+note = "The build backend in pyproject.toml's [build-system]."
+
+[[pin]]
+name = "semantic-conventions-genai"
+ecosystem = "semconv"
+version = "0.1.0"
+role = "reference"
+url = "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md"
+read_on = "2026-12-14"
+note = "OTel MCP semantic conventions, status Development (2026-11-21). LightTrack reads attribute names as lists, newest first."

@@ -22,6 +22,9 @@ pub(crate) const TOP: &[&str] = &[
     "cases",
     "cases_file",
     "baseline_score",
+    // mcp-forge: the agent loop's attempt budget and the mutation check's settings.
+    "attempts",
+    "mutants",
 ];
 pub(crate) const TARGET: &[&str] = &[
     "label",
@@ -32,8 +35,17 @@ pub(crate) const TARGET: &[&str] = &[
     "system_prompt_file",
     "schema_file",
     "http",
+    // mcp-forge: the tools the target's model may call (a `lighttrack-tool-catalog/1` file).
+    "tools_file",
 ];
-pub(crate) const CASE: &[&str] = &["input", "expected"];
+pub(crate) const CASE: &[&str] = &[
+    "input", "expected",
+    // residue's spelling and validation (a non-empty string, unique within the spec).
+    "id", // mcp-forge: a case `lt-runner try` never runs and the gate always does.
+    "holdout",
+];
+/// The `mutants:` block (`lt-runner spec check`).
+pub(crate) const MUTANTS: &[&str] = &["operators", "per_case", "must_kill"];
 const RUBRIC: &[&str] = &["name", "threshold", "dimensions"];
 
 /// Refuse any key of `map` (at `at`, e.g. `targets[1]`) that is not in `allowed`.

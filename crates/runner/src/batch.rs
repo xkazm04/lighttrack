@@ -270,6 +270,8 @@ mod tests {
 
     fn case(output: Option<&str>, size: usize) -> BenchmarkCase {
         BenchmarkCase {
+            id: None,
+            holdout: false,
             input: "x".repeat(size),
             expected: None,
             output: output.map(|o| o.to_string()),

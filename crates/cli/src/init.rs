@@ -2,7 +2,7 @@
 //! mint an ingest key when the API enforces auth, and write `.env.lighttrack` plus a starter
 //! rubric. Never overwrites a file without `--force`.
 
-mod files;
+pub(crate) mod files;
 mod project_id;
 
 use std::path::Path;

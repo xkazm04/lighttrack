@@ -71,6 +71,7 @@ const TABLES_ADDED_SINCE_FREEZE: &[&str] = &[
     "label_sessions",
     "label_splits",
     "judge_trials",
+    "tool_calls",
 ];
 
 /// Indexes the frozen path could not know about: those of [`TABLES_ADDED_SINCE_FREEZE`], and those
@@ -83,6 +84,9 @@ const TABLES_ADDED_SINCE_FREEZE: &[&str] = &[
 const INDEXES_ADDED_SINCE_FREEZE: &[&str] = &[
     "idx_use_cases_project",
     "idx_benchmark_matrices_bench",
+    "idx_tool_calls_project_ts",
+    "idx_tool_calls_project_tool",
+    "idx_tool_calls_trace",
     // The benchmark listing reads, unindexed until they were noticed.
     "idx_benchmarks_project",
     "idx_benchmark_runs_bench",

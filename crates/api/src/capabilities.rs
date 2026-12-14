@@ -222,6 +222,11 @@ fn consequence(s: Surface) -> &'static str {
         Surface::ScoreSummaries => {
             "GET /v1/quality/prompts and the prompt canary are unavailable — this deployment can              group a served prompt version'''s COST but not its quality, so a version that              regressed after promotion is visible only by reading /v1/scores by hand."
         }
+        Surface::ToolCalls => {
+            "GET /v1/tool-calls[/stats] answer 501 and OTLP tool spans are answered `unsupported` \
+             per span — connected MCP servers' calls are not recorded here, and a trace shows no \
+             tool_calls. Use SQLite or Postgres to record them."
+        }
         Surface::Traces => "/v1/traces, /v1/traces/{id} and whole-trace scoring are unavailable.",
         Surface::Forecast => "/v1/forecast and the pre-emptive breach alerts are unavailable.",
         Surface::MarginBreakdowns => {

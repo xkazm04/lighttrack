@@ -67,6 +67,7 @@ if [ "$FAST" -eq 0 ]; then
     gate test-client-rust "" "cargo test --manifest-path clients/rust/Cargo.toml"
     gate test-client-python python "python -m pip install ./clients/python && python -m unittest discover -s clients/python/tests"
     gate test-client-typescript npm "cd clients/typescript && npm ci && npm run build && npm test"
+    gate test-mcp-templates npm "LIGHTTRACK_TEST_MCP_TEMPLATES=1 cargo test -p lighttrack-mcpgen --test template_build"
 fi
 
 echo

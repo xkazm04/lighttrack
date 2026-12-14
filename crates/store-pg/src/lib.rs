@@ -57,6 +57,7 @@ mod rubrics;
 mod schedules;
 mod score_summary;
 mod scores;
+mod tool_calls;
 mod traces;
 mod unscored;
 mod use_case_evidence;
@@ -187,6 +188,9 @@ impl PgStore {
         // Judge forge, for the same reason: a sealed half is opened by one database-side
         // compare-and-set, which is what makes "once" true across replicas.
         Surface::JudgeForge,
+        // Observed MCP tool calls (mcp-forge). Served here because this is where a deployed MCP
+        // server's telemetry lands; a refusal would leave the connector laptop-only.
+        Surface::ToolCalls,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1194,5 +1198,42 @@ impl Store for PgStore {
     fn list_dataset_versions(&self, scope: Scope<'_>, name: &str) -> Result<Vec<Dataset>> {
         self.rt
             .block_on(dataset_lineage::versions(&self.pool, scope.project(), name))
+    }
+
+    // --- tool calls (mcp-forge) ---
+    fn insert_tool_calls(&self, calls: &[lighttrack_core::ToolCall]) -> Vec<Result<()>> {
+        self.rt.block_on(tool_calls::insert(&self.pool, calls))
+    }
+    fn list_tool_calls(
+        &self,
+        project: Scope<'_>,
+        filter: &lighttrack_store::ToolCallFilter,
+        limit: usize,
+    ) -> Result<lighttrack_store::ToolCallPage> {
+        self.rt.block_on(tool_calls::list(
+            &self.pool,
+            project.project(),
+            filter,
+            limit,
+        ))
+    }
+    fn tool_call_stats(
+        &self,
+        project: Scope<'_>,
+        filter: &lighttrack_store::ToolCallFilter,
+    ) -> Result<Vec<lighttrack_core::ToolCallStats>> {
+        self.rt
+            .block_on(tool_calls::stats(&self.pool, project.project(), filter))
+    }
+    fn trace_tool_calls(
+        &self,
+        project: Scope<'_>,
+        trace_id: &str,
+    ) -> Result<Vec<lighttrack_core::ToolCall>> {
+        self.rt.block_on(tool_calls::for_trace(
+            &self.pool,
+            project.project(),
+            trace_id,
+        ))
     }
 }

@@ -172,12 +172,14 @@ pub(crate) async fn get_trace(
 ) -> Result<Json<TraceDetail>, ApiError> {
     let p = authenticate(&st, &headers).await?;
     let scope = resolve_read_project(&p, None)?;
-    let trace = load_trace(&st, scope.clone(), id.as_str()).await?;
+    let mut trace = load_trace(&st, scope.clone(), id.as_str()).await?;
 
     let store = st.store.clone();
     let tid = id.to_string();
-    let scores = spawn_db(move || store.list_trace_scores(scope.as_deref().into(), &tid)).await?;
+    let sc = scope.clone();
+    let scores = spawn_db(move || store.list_trace_scores(sc.as_deref().into(), &tid)).await?;
     let scores = views(scores, &trace.coverage());
+    trace.tool_calls = crate::tool_calls::trace_spans(&st, scope, id.as_str()).await?;
     Ok(Json(TraceDetail { trace, scores }))
 }
 

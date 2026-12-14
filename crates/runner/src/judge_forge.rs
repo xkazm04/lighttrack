@@ -136,6 +136,8 @@ pub(crate) fn run(
     let results = parallel_map(items.len(), cli.jobs, |i| {
         let it = &items[i];
         let case = BenchmarkCase {
+            id: None,
+            holdout: false,
             input: it.input.clone(),
             expected: it.expected.clone(),
             output: None,

@@ -22,6 +22,10 @@
   },
   "covered": [
     {
+      "path": "docs/MCP_BUILDER.md",
+      "note": "written 2026-12-14 with the crate it describes (crates/mcpgen) and the lt mcp verbs: file formats, MF-* lint rules, pinned versions (VERSIONS.toml), the tool-call eval lane and the tool_calls connector. Extended milestone by milestone on the mcp-forge track."
+    },
+    {
       "path": "docs/GATEWAY.md",
       "note": "written 2026-09-15 with the crate it describes (crates/gateway): the OpenAI-compatible loopback endpoint, the route/fallback config, the exhausted/transient/terminal failover classification and seat cooldown, pre-spend admission, and the per-attempt event shape. Verified against a live claude -p and codex exec call and a dev-mode API before writing."
     },

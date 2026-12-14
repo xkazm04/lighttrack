@@ -305,6 +305,10 @@ pub struct Trace {
     pub spans_truncated: bool,
     /// Root spans (those with no parent within this trace), each carrying its subtree.
     pub spans: Vec<TraceSpan>,
+    /// The MCP / `execute_tool` calls recorded in this trace, oldest first. They are not events
+    /// and are not in `spans` or `totals`; each keeps its real `parent_span_id`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<crate::ToolCallSpan>,
 }
 
 impl Trace {
@@ -356,6 +360,7 @@ impl Trace {
             spans_logged,
             spans_truncated: spans_total > spans_logged,
             spans,
+            tool_calls: Vec::new(),
         })
     }
 

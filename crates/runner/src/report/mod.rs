@@ -5,10 +5,12 @@
 //! status and the API's judge trust; each target line is its posted run report, renamed. Nothing
 //! here re-runs a statistic, so the report can restate a verdict but never strengthen one.
 
+pub(crate) mod mcp;
 mod md;
 mod target;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tools;
 
 use serde_json::{json, Map, Value};
 

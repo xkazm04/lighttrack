@@ -232,6 +232,7 @@ mod trait_signature {
             "insert_judge_trial",
             "the trial carries its split's project",
         ),
+        ("insert_tool_calls", "each call carries its project"),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),
         ("list_alerts", "AlertFilter::project"),

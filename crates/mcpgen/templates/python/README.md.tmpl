@@ -1,0 +1,72 @@
+# {{name}}
+
+{{title_line}}An MCP server (stdio, MCP spec {{spec}}) rendered by `lt mcp new` from `mcp/plan.json`,
+on the Python SDK's `MCPServer`. Every file is yours to edit; the tool modules under
+`src/{{module}}/tools/` are pass-through stubs to the upstream API, ready to be made smarter.
+
+## Run it
+
+```text
+python -m venv .venv                 # then activate it (.venv\Scripts\activate on Windows)
+pip install -e ".[test]"             # exact direct pins from pyproject.toml; Python >= 3.10
+pytest                               # in-process client: tools/list, annotations, isError, output schemas, paging
+{{name}}                             # stdio; diagnostics go to stderr, stdout is the protocol
+```
+
+Register it with an MCP client as the command `{{name}}` from the virtualenv (absolute path to
+`.venv/bin/{{name}}`, or `.venv\Scripts\{{name}}.exe` on Windows), or as
+`python -m {{module}}`, with the environment below.
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+{{env_rows}}
+| `LIGHTTRACK_URL` | LightTrack API base URL; set it to report every `tools/call` |
+| `LIGHTTRACK_KEY` | An ingest-scope LightTrack key (`lt keys create --project <p> --scope ingest`) |
+| `OTEL_SERVICE_NAME` | The server name tool calls are recorded under (default `{{name}}`) |
+| `LIGHTTRACK_MCP_CAPTURE` | `off` (default), `args`, `results` or `args,results` |
+
+Credentials are read from the environment at call time. They are never logged, never put in an
+error message and never appear in a tool description.
+
+Spans leave through `src/{{module}}/otel_json.py`, a copy of LightTrack's stdlib-only OTLP/JSON
+exporter: the OpenTelemetry Python exporters send protobuf, which LightTrack does not accept.
+
+## Tools
+
+{{tools_list}}
+{{not_rendered}}
+## How the schemas are enforced
+
+Each tool publishes the plan's own `inputSchema` and `outputSchema`, not the ones `MCPServer` would
+derive from the handler's signature. `src/{{module}}/validation.py` checks every `tools/call`
+against the published input schema before the SDK sees it, so an unknown or misspelled argument is
+an `isError` result the model can correct rather than a silently ignored one.
+
+## Prove the tools are chosen correctly
+
+```text
+python scripts/catalog.py            # evals/mcp/tools.json, the catalog LightTrack's tools read
+```
+
+Then follow `evals/mcp/README.md`: `lt mcp evals init`, write the cases, `lt mcp evals check`,
+`lt-runner spec check`, and gate pull requests with `lt-runner bench --spec ... --gate`.
+
+## Smoke test with the MCP Inspector
+
+```text
+npx -y @modelcontextprotocol/inspector@{{inspector}} --cli python -m {{module}} --method tools/list
+npx -y @modelcontextprotocol/inspector@{{inspector}} --cli python -m {{module}} --method tools/call --tool-name {{first_tool}}
+```
+
+Run them with the virtualenv active. The Inspector needs Node {{inspector_node}}. With
+`LIGHTTRACK_URL` and `LIGHTTRACK_KEY` set, the call shows up within seconds in
+`lt mcp report --project <p>`.
+
+## Versions
+
+Pinned on {{read_on}} from LightTrack's `VERSIONS.toml`. The direct dependencies are pinned exactly in
+`pyproject.toml`; pip has no standard lockfile, so transitive versions resolve at install time. To
+freeze a deployment, `pip freeze > requirements.lock` in a clean virtualenv and install from that.
+Check for newer releases with `pip list --outdated` before you ship.

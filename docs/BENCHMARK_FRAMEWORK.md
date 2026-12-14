@@ -598,6 +598,7 @@ all-`llm`.
 | `json_valid` | the output parses as JSON (and, with `expect`, carries that value at `path`) | `expect`, `path`, `case_sensitive` |
 | `exec` | the command exits 0 in a sandbox holding the output ([§3d](#3d-exec-dimensions--grading-behaviour-instead-of-text-m25-design)) | `image`, `cmd`, `write`, `timeout_secs`, `path` |
 | `grounding` | *(not pass/fail)* scores supported claims over claims issued, against the case's evidence passages; model-judged ([§3e](#3e-grounding-dimensions--support-by-evidence-claim-by-claim)) | — |
+| `tool_call` | the model's tool calls answer the case's expected `calls` — one `part` per dimension: `name`, `args` (fraction of argument constraints held) or `extra`; needs a target with `tools_file` ([MCP_BUILDER](MCP_BUILDER.md#the-tool-call-lane)) | `part` *(required)* |
 
 `check.path` is a JSON Pointer (e.g. `/data/city`) narrowing a JSON output before the check; `numeric`
 falls back to the first numeric token in the text, so *"The total is 41.95 dollars."* is comparable.

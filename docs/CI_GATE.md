@@ -52,6 +52,16 @@ firing is `regressed`.
 **Deterministic rubrics do not consult judge trust.** A rubric with no `llm`/`grounding` dimension
 makes no model call, so its regression exits 3 whatever any judge's calibration says.
 
+**Tool-use suites.** A target may carry `tools_file` (a tool catalog the model is offered) and a
+case's `expected` may be a JSON object of expected tool `calls` with per-argument constraints; the
+`tool_call` rubric kind grades them mechanically, so such a suite gates like any deterministic
+rubric: a regression exits 3 with no labels and no calibration. Cases may carry an `id` and
+`holdout: true`. Put `lt-runner spec check --spec <file>` in the same workflow before the gate: it
+makes no model call and exits 4 when the suite's checks are blind to a mistake (mutation testing).
+The report then carries a `tools` block (per-tool pass, confusions, argument misses and the
+dev-against-holdout gap) and the PR comment a **Tools:** line.
+See [MCP_BUILDER](MCP_BUILDER.md#the-tool-call-lane).
+
 ## Verdict vocabulary
 
 Every finished run carries one honest status (see `BENCHMARK_FRAMEWORK.md`):

@@ -198,12 +198,18 @@ impl TargetAcc {
             reasoning_tokens: facts.as_ref().and_then(|f| f.reasoning_tokens),
             cost_usd: facts.as_ref().and_then(|f| f.cost_usd),
         });
-        self.case_reports.push(json!({
+        let mut entry = json!({
             "case": i + 1, "score": r3(case_score), "pass": case_pass,
             "gen_agreement": r3(gen_agree), "judge_agreement": r3(judge_agree),
             "n_candidates": cell.cand_scores.len(), "dimensions": Value::Object(dims_obj),
             "generation": facts,
-        }));
+        });
+        // Tool-call cases: which tools were expected and called, for the gate report's `tools` block.
+        let expected = cx.p.cases.get(i).and_then(|c| c.expected.as_deref());
+        if let Some(t) = crate::report::tools::case_facts(expected, cell.answer.as_deref()) {
+            entry["tool"] = t;
+        }
+        self.case_reports.push(entry);
         println!(
             "  case {}: score={:.2} pass={} gen_agree={:.2} judge_agree={:.2} (n_gen={})  {dim_str}",
             i + 1,

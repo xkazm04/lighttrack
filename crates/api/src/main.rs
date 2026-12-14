@@ -34,6 +34,7 @@
 //!   GET  /v1/traces?project=&limit=     list traces (rollups grouped by trace_id)
 //!   GET  /v1/traces/{id}                 one trace: totals + span tree + scores within it
 //!   POST /v1/traces/{id}/score           score a whole trace (anchored to its root span)
+//!   GET  /v1/tool-calls[/stats]          observed MCP tool calls (OTLP tool spans), per-tool stats
 //!   GET  /v1/costs?project=&since=&until=
 //!   GET  /v1/usecases?project=&since=   use-case rollup: usage+cost by name×provider×model, windowed
 //!   POST /v1/scores  GET /v1/scores?project=&limit=[&run=]   (`run` = one benchmark run's cases)
@@ -281,6 +282,7 @@ mod shed;
 mod state;
 mod storage;
 mod store_select;
+mod tool_calls;
 mod traces;
 mod traces_score;
 mod ui;
@@ -663,6 +665,8 @@ pub(crate) fn build_router(state: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(batch_body_limit)),
         )
         .route("/v1/traces/{id}", get(traces::get_trace))
+        .route("/v1/tool-calls", get(tool_calls::list_tool_calls))
+        .route("/v1/tool-calls/stats", get(tool_calls::tool_call_stats))
         .route("/v1/traces/{id}/score", post(traces_score::score_trace))
         .route("/v1/costs", get(events_query::get_costs))
         .route("/v1/costs/prompts", get(events_query::get_prompt_costs))

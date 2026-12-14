@@ -425,6 +425,8 @@ async fn digest_includes_only_consenting_projects() {
             dataset_ref: None,
             rubric_id: None,
             dataset: vec![BenchmarkCase {
+                id: None,
+                holdout: false,
                 input: "2+2".into(),
                 expected: None,
                 output: None,

@@ -26,6 +26,36 @@ pub(crate) fn spec_digest(spec: &ResolvedSpec, default_judge: &str) -> String {
         .collect()
 }
 
+/// The `try` ledger's family: [`spec_digest`] with each target's catalog reduced to its sorted tool
+/// names. Rewriting a tool's description — the thing `try` exists to tune — stays one family;
+/// adding or renaming a tool, or touching cases, rubric or judge, starts a new one.
+pub(crate) fn family_digest(spec: &ResolvedSpec, default_judge: &str) -> String {
+    let targets: Vec<Value> = spec
+        .targets
+        .iter()
+        .map(|t| {
+            let mut v = json!(t);
+            if let Some(cat) = &t.tools {
+                v["tools"] = json!(cat.sorted_names());
+            }
+            v
+        })
+        .collect();
+    let doc = json!({
+        "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
+        "targets": targets,
+        "cases": spec.cases,
+        "judge": spec.identity_judge(default_judge),
+    });
+    let mut hasher = Sha256::new();
+    hasher.update(canonical(&doc).as_bytes());
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 /// Compact JSON with every object's keys sorted, so the digest is a function of the content and
 /// not of map iteration order (which a `preserve_order` feature anywhere in the build would flip).
 pub(crate) fn canonical(v: &Value) -> String {

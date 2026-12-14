@@ -121,6 +121,26 @@ is not the same as checked-and-clean. A refused call is recorded only with `reco
 (off by default: the event costs an ingest write against the cap that refused it); otherwise it is
 reported once a minute on stderr.
 
+## OpenTelemetry spans → LightTrack (OTLP/JSON)
+
+The OpenTelemetry Python SDK's OTLP exporters send protobuf; LightTrack's `/v1/traces` takes JSON.
+`JsonSpanExporter` is the missing exporter, standard library only (the SDK itself is yours to
+install):
+
+```python
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from lighttrack import JsonSpanExporter
+
+provider = TracerProvider()
+provider.add_span_processor(BatchSpanProcessor(JsonSpanExporter()))  # LIGHTTRACK_URL / LIGHTTRACK_KEY
+trace.set_tracer_provider(provider)
+```
+
+GenAI spans become events; MCP `tools/call` spans become tool-call rows (see `docs/OTLP.md`). A
+refused or unreachable endpoint is a `FAILURE` result and one stderr line, never an exception.
+
 ## Relay tasks (offline device work)
 
 Enqueue heavy, offline-tolerant LLM tasks for the enrolled local device running `lt-agent`

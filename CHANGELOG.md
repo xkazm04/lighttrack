@@ -113,6 +113,61 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   rate.
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
+- **MCP builder (mcp-forge track)** [docs/MCP_BUILDER.md](docs/MCP_BUILDER.md): the new
+  `lighttrack-mcpgen` crate with the file formats `lighttrack-mcp-inventory/1`,
+  `lighttrack-mcp-plan/1` and `lighttrack-tool-catalog/1` (`ToolCatalog` in `lighttrack-core`), and
+  `crates/mcpgen/templates/VERSIONS.toml`, the SDK versions generated servers pin, each with the URL
+  it was read from and the date.
+- **`lt mcp scan | plan | lint`**: inventory an OpenAPI 3.0/3.1 document (file, URL, or
+  `--from-lighttrack` for the deployment's own `/openapi.json`), propose an MCP tool plan (credential
+  and deprecated operations excluded, cursor paging, all four annotations set), and check an
+  inventory, plan or tool catalog against the `MF-*` rules (exit 1 on any error).
+- **Tool-call lane**: a spec target's `tools_file` offers the model a tool catalog (OpenAI `tools`,
+  on `openai` / `openrouter` targets; refused by name elsewhere), a case's `expected` may be a JSON
+  object of expected `calls` with per-argument constraints (`eq`, `in`, `regex`, `range`,
+  `contains`, `present`, `any`), and the mechanical `tool_call` rubric kind grades `name`, `args`
+  and `extra`. Cases may carry `id` and `holdout: true`; specs may carry `attempts` and `mutants`.
+- **`lt mcp evals init | check`** and **`lt-runner spec check`**: lay out a tool-use suite from a
+  catalog (slots per tool and confusable pair, negatives, a seeded holdout share), refuse one that
+  is not ready (`MF-EVAL-*`, including `MF-EVAL-LEAK` for descriptions that quote the test), and
+  mutation-test any spec with zero model calls (tool and JSON operators, a kill table, exit
+  0 / 4 / 1, a `mutation` block in the gate report).
+- **`lt-runner try`**: one budgeted try over a spec's dev cases (never its `holdout: true` cases),
+  scored locally and never written to the API, with a compact verdict (confusions, argument misses,
+  failing ids, cost) and an attempt ledger (`.lighttrack/attempts/<spec>.jsonl`,
+  `lighttrack-attempt/1`) that claims `improved` only at `ALPHA / attempts`. The gate report gains a
+  `tools` block (`by_tool`, `confusions`, `arg_misses`, `holdout_gap`) and the PR comment a
+  **Tools:** line; run reports' per-case rows carry `tool` facts.
+- **MCP tool calls (connector)**: an MCP server's OTel `tools/call` SERVER spans sent to
+  `POST /v1/traces` become rows in a new `tool_calls` table (the `tool_calls` store surface; SQLite
+  and Postgres, Firestore refuses with 501), never events, so they add no cost, usage or limit. The
+  OTLP response gains `tool_calls_accepted` and per-result `kind`; `GET /v1/traces/{id}` gains
+  `tool_calls[]`; new reads `GET /v1/tool-calls` (paged) and `GET /v1/tool-calls/stats` (per tool
+  calls, errors, p50/p95), the read-only MCP tools `list_tool_calls` and `get_tool_call_stats`, and
+  `lt mcp calls | report` (`report --benchmark` puts each tool's eval pass rate beside them).
+  Captured arguments and results take the project's persistence policy and PII scrub.
+- **`lt mcp new --lang ts`**: render a curated plan as a TypeScript MCP server (stdio,
+  `@modelcontextprotocol/server` 2.5.0, zod v4 schemas that round-trip to the plan's JSON Schema,
+  one file per tool, actionable `isError` results, the LightTrack connector with opt-in argument
+  capture, a vitest suite through an in-memory client, `npm run catalog`), pinned from
+  `VERSIONS.toml` and locked. New blocking CI lane `mcp templates (rendered servers)`
+  (`test-mcp-templates`). The tool-call OTLP fixtures are now recorded from the rendered server and
+  its client (`error_type: tool_error`, as the SDK writes it). The agent skill gains steps 3, 7 and 8
+  and the `typescript` and `connector` references.
+- **`lt mcp new --lang py`**: render a curated plan as a Python MCP server (`mcp` 2.3.0
+  `MCPServer` over stdio, the plan's schemas published as written and enforced by a strict-argument
+  middleware, actionable `isError` results, the LightTrack connector with opt-in capture, a pytest
+  suite through the SDK's in-process client, `scripts/catalog.py`), direct dependencies pinned
+  exactly from `VERSIONS.toml`. The `test-mcp-templates` lane now builds and tests both languages;
+  a recorded Python export is a new OTLP fixture. The TypeScript suite's invalid-input case now
+  stubs a working upstream, so it fails if validation is removed.
+- **`lighttrack.otel_json.JsonSpanExporter`** in the Python client: a stdlib-only OpenTelemetry span
+  exporter that speaks OTLP/HTTP JSON (the OTel Python exporters send protobuf, which LightTrack
+  refuses). Re-exported as `lighttrack.JsonSpanExporter`; `docs/OTLP.md` shows it in place of the
+  protobuf exporter.
+- **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
+  `lt mcp skill install`.
+  `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and

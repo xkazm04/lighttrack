@@ -1,0 +1,3 @@
+{"id":"pet-101","input":"Show me the first page of available pets.","expected":{"calls":[{"name":"petstore_find_pets","args":{"status":{"eq":"available"},"limit":{"any":true}}}]}}
+{"id":"pet-102","input":"Pull up the full record for pet 8812.","expected":{"calls":[{"name":"petstore_get_pet_by_id","args":{"pet_id":{"eq":"8812"}}}]}}
+{"id":"pet-103","input":"What's the weather like in Lisbon today?","expected":{"calls":[]}}

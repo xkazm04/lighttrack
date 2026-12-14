@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling=={{pin:hatchling}}"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{name}}"
+version = "{{version}}"
+description = {{description_json}}
+readme = "README.md"
+requires-python = ">=3.10"
+# Exact pins from LightTrack's VERSIONS.toml (read {{read_on}}); transitive versions resolve at install.
+dependencies = [
+  "mcp=={{pin:mcp}}",
+  "opentelemetry-api=={{pin:opentelemetry-api}}",
+  "opentelemetry-sdk=={{pin:opentelemetry-sdk}}",
+  "jsonschema=={{pin:jsonschema}}",
+  "anyio=={{pin:anyio}}",
+]
+
+[project.optional-dependencies]
+test = ["pytest=={{pin:pytest}}"]
+
+[project.scripts]
+"{{name}}" = "{{module}}.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{module}}"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

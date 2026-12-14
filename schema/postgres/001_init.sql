@@ -57,6 +57,45 @@ CREATE TABLE IF NOT EXISTS events (
   metadata TEXT
 );
 
+-- Observed MCP tool calls. Never events: no model, no tokens, no price, and outside every cost,
+-- usage, limit, rollup and margin read.
+CREATE TABLE IF NOT EXISTS tool_calls (
+  -- "<traceId>-<spanId>", like an OTLP event: a re-exported span is the same row
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  trace_id TEXT,
+  span_id TEXT,
+  -- the exporter's parent, never reparented
+  parent_span_id TEXT,
+  -- span start
+  ts TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  latency_ms BIGINT,
+  -- service.name of the exporting MCP server
+  server TEXT NOT NULL,
+  -- gen_ai.tool.name
+  tool TEXT NOT NULL,
+  -- 'tools/call', or NULL for a plain execute_tool span
+  mcp_method TEXT,
+  -- mcp.protocol.version
+  protocol_version TEXT,
+  -- network.transport
+  transport TEXT,
+  -- success | error
+  status TEXT NOT NULL,
+  -- error.type ('_OTHER' = an isError result) or a JSON-RPC code
+  error_type TEXT,
+  -- opt-in capture, redacted on ingest
+  arguments TEXT,
+  -- opt-in capture, redacted on ingest
+  result TEXT,
+  -- the door: 'otlp'
+  source TEXT NOT NULL,
+  api_key_id TEXT,
+  -- OTel provenance plus the server's redaction stamp
+  metadata TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS limit_rules (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -735,6 +774,9 @@ CREATE INDEX IF NOT EXISTS idx_events_trace ON events(trace_id);
 -- without a full scan. Single-column idx_events_trace still serves the project-agnostic
 -- per-trace fetch.
 CREATE INDEX IF NOT EXISTS idx_events_project_trace ON events(project_id, trace_id);
+CREATE INDEX IF NOT EXISTS idx_tool_calls_project_ts ON tool_calls(project_id, ts);
+CREATE INDEX IF NOT EXISTS idx_tool_calls_project_tool ON tool_calls(project_id, server, tool, ts);
+CREATE INDEX IF NOT EXISTS idx_tool_calls_trace ON tool_calls(project_id, trace_id);
 CREATE INDEX IF NOT EXISTS idx_limit_rules_origin ON limit_rules(origin) WHERE origin IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_scores_project ON scores(project_id, created_at);
 -- Probe scores by the event they judged: powers the trace-scores join and the online scorer's

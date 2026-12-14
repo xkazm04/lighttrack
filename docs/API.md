@@ -10,13 +10,13 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 153 |
-| Distinct `/v1` routes | 120 |
-| MCP tools | 73 (51 read, 22 write) |
-| CLI verbs | 111 |
-| Endpoints with a Markdown renderer | 47 |
+| Endpoints (method × path) | 155 |
+| Distinct `/v1` routes | 122 |
+| MCP tools | 75 (53 read, 22 write) |
+| CLI verbs | 113 |
+| Endpoints with a Markdown renderer | 49 |
 | Machine doors (SDK / device / provider) | 19 |
-| Paged reads | 6 |
+| Paged reads | 7 |
 | Reachable from neither MCP nor CLI | 0 |
 
 ## Endpoints
@@ -43,6 +43,8 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/traces` | `read` | `list_traces` | `lt traces` | `list_traces` |
 | GET | `/v1/traces/{id}` | `read` | `get_trace` | `lt trace` | `get_trace` |
 | POST | `/v1/traces/{id}/score` | `ingest` | `score_trace` |  |  |
+| GET | `/v1/tool-calls` | `read` | `list_tool_calls` | `lt mcp calls` | `list_tool_calls` |
+| GET | `/v1/tool-calls/stats` | `read` | `get_tool_call_stats` | `lt mcp report` | `get_tool_call_stats` |
 | GET | `/v1/costs` | `read` | `get_cost_summary` | `lt costs` | `get_cost_summary` |
 | GET | `/v1/costs/prompts` | `read` |  | `lt costs prompts` |  |
 | GET | `/v1/costs/unpriced` | `read` | `list_unpriced_models` | `lt prices unpriced` | `list_unpriced_models` |
@@ -199,8 +201,8 @@ acknowledged, never double-counted.
 
 ## Response types
 
-66 of 153 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 86 build their body with
+66 of 155 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 88 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

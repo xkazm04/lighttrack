@@ -38,6 +38,8 @@ mod http;
 mod judge_forge;
 mod judge_spec;
 mod labels;
+mod ledger;
+mod mutate;
 mod pairwise;
 mod plan;
 mod provenance;
@@ -55,8 +57,10 @@ mod serve_job;
 #[cfg(test)]
 mod simple_tests;
 mod spec;
+mod spec_check;
 mod stats;
 mod targets;
+mod try_cmd;
 mod util;
 
 use anyhow::Result;
@@ -459,6 +463,29 @@ fn main() -> Result<()> {
                     cli.jobs,
                 )
             }
+        }
+        Cmd::Spec { action } => match action {
+            cli::SpecCmd::Check { spec, report } => {
+                let code = spec_check::run(&cli, spec, report.as_deref())?;
+                if code != 0 {
+                    std::process::exit(code);
+                }
+                Ok(())
+            }
+        },
+        Cmd::Try {
+            spec,
+            target,
+            json,
+            ledger,
+        } => {
+            let args = try_cmd::TryArgs {
+                spec,
+                target: target.as_deref(),
+                json: *json,
+                ledger: ledger.as_deref(),
+            };
+            try_cmd::run(&cli, &engine, &args).map(|_| ())
         }
     }
 }

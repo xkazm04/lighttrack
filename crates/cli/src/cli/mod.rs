@@ -10,6 +10,7 @@ mod calibration;
 mod collective;
 mod evals;
 mod limits;
+mod mcp;
 mod onboarding;
 mod projects;
 mod prompts;
@@ -24,6 +25,7 @@ pub(crate) use calibration::{ForgeArgs, SprintArgs};
 pub(crate) use collective::CollectiveCmd;
 pub(crate) use evals::{DatasetsCmd, JudgesCmd, LabelsCmd, RubricsCmd};
 pub(crate) use limits::{LimitsCmd, MarginPoliciesCmd};
+pub(crate) use mcp::{EvalsCmd, McpCmd, SkillCmd};
 pub(crate) use onboarding::{DemoArgs, DoctorArgs, InitArgs, UiArgs};
 pub(crate) use projects::{KeysCmd, ProjectsCmd};
 pub(crate) use prompts::PromptsCmd;
@@ -263,6 +265,11 @@ pub(crate) enum Cmd {
     Relay {
         #[command(subcommand)]
         action: RelayCmd,
+    },
+    /// The MCP builder: scan an API, plan and lint tools, and (later verbs) build, judge and connect.
+    Mcp {
+        #[command(subcommand)]
+        action: McpCmd,
     },
 }
 

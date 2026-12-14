@@ -1,0 +1,177 @@
+{
+  "schema": "lighttrack-tool-catalog/1",
+  "server": {
+    "name": "petstore-mcp",
+    "version": "0.1.0"
+  },
+  "protocol_version": "2026-07-28",
+  "tools": [
+    {
+      "name": "petstore_find_pets",
+      "title": "Find pets in the store by status or tag",
+      "description": "Find pets in the store by status or tag. Lists pets, newest first. Filter by sale status or by tag; both filters combine with AND. Read-only: it does not change anything. Returns one page; when the result has `nextCursor`, call again with it as `cursor` for the next page. No argument is required.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor from a previous call's `nextCursor`; omit for the first page.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum pets per page.",
+            "maximum": 200,
+            "type": "integer"
+          },
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Where the pet is in the sale process.",
+            "enum": [
+              "available",
+              "pending",
+              "sold"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "Only pets carrying this tag.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The pet's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The pet's name.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Where the pet is in the sale process.",
+                  "enum": [
+                    "available",
+                    "pending",
+                    "sold"
+                  ],
+                  "type": "string"
+                },
+                "tag": {
+                  "description": "A free-text tag, e.g. a breed.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to get the next page; absent on the last page.",
+            "type": "string"
+          },
+          "next_cursor": {
+            "description": "Cursor for the next page; absent on the last.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      }
+    },
+    {
+      "name": "petstore_get_pet_by_id",
+      "title": "Get one pet by its id",
+      "description": "Get one pet by its id. Read-only: it does not change anything. Requires `pet_id`.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pet_id": {
+            "description": "The pet's id.",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "concise",
+            "description": "`concise` returns the fields most tasks need; `detailed` returns everything the API sent.",
+            "enum": [
+              "concise",
+              "detailed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "pet_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": true
+      }
+    },
+    {
+      "name": "petstore_delete_pet",
+      "title": "Delete a pet from the store",
+      "description": "Delete a pet from the store. Destructive: it deletes or overwrites data and cannot be undone. Requires `pet_id`.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "pet_id": {
+            "description": "The pet's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pet_id"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": true
+      }
+    }
+  ]
+}

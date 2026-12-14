@@ -388,6 +388,16 @@
       "rubric"
     ]
   },
+  "get_tool_call_stats": {
+    "properties": {
+      "project": "string",
+      "server": "string",
+      "since": "string",
+      "until": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
   "get_trace": {
     "properties": {
       "trace": "string"
@@ -592,6 +602,21 @@
       "project": "string",
       "rubric_id": "string",
       "scored_by": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "list_tool_calls": {
+    "properties": {
+      "cursor": "string",
+      "limit": "integer",
+      "project": "string",
+      "server": "string",
+      "since": "string",
+      "status": "string",
+      "tool": "string",
+      "trace_id": "string",
+      "until": "string"
     },
     "readOnly": true,
     "required": []

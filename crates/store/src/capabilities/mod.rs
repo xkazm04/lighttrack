@@ -175,6 +175,11 @@ pub enum Surface {
     /// backend that could not hold that compare-and-set would let two callers each open it with a
     /// different candidate and each believe theirs was the only look.
     JudgeForge,
+    /// Observed MCP tool calls (mcp-forge): the `tool_calls` table the OTLP door writes from
+    /// `tools/call` / `execute_tool` spans, its listing, per-tool stats and a trace's calls. Its
+    /// own surface because tool calls are never events: a backend can serve every event method and
+    /// have no `tool_calls` table, and must say so rather than report that no tool was called.
+    ToolCalls,
 }
 
 impl Surface {
@@ -212,6 +217,7 @@ impl Surface {
         Surface::UseCases,
         Surface::LabelSessions,
         Surface::JudgeForge,
+        Surface::ToolCalls,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -249,6 +255,7 @@ impl Surface {
             Surface::DatasetLineage => "dataset_lineage",
             Surface::LabelSessions => "label_sessions",
             Surface::JudgeForge => "judge_forge",
+            Surface::ToolCalls => "tool_calls",
         }
     }
 
@@ -576,6 +583,15 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "accept_label_split",
             "insert_judge_trial",
             "list_judge_trials",
+        ],
+    ),
+    (
+        Surface::ToolCalls,
+        &[
+            "insert_tool_calls",
+            "list_tool_calls",
+            "tool_call_stats",
+            "trace_tool_calls",
         ],
     ),
 ];

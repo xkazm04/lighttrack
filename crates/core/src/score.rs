@@ -394,6 +394,10 @@ impl Score {
 /// reference answer the judge can compare against.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BenchmarkCase {
+    /// A stable case id from the spec (`id:`), unique within it. `None` keeps the 1-based index as
+    /// the case's identity, which is what every case had before ids existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub input: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected: Option<String>,
@@ -413,6 +417,10 @@ pub struct BenchmarkCase {
         skip_serializing_if = "Option::is_none"
     )]
     pub difficulty: Option<crate::dataset::Difficulty>,
+    /// A case the agent's inner loop (`lt-runner try`) never runs and the gate always does — the
+    /// spec's `holdout: true`. Absent means a dev case; `false` is never written.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holdout: bool,
 }
 
 /// Reserved key under a benchmark's free-form `target` object carrying its opt-in recurrence

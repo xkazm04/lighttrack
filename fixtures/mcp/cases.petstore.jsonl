@@ -1,0 +1,12 @@
+{"id":"pet-001","input":"Show me every pet that is still available for sale.","expected":{"calls":[{"name":"petstore_find_pets","args":{"status":{"eq":"available"}}}]}}
+{"id":"pet-002","input":"Which pets have already been sold?","expected":{"calls":[{"name":"petstore_find_pets","args":{"status":{"eq":"sold"}}}]}}
+{"id":"pet-003","input":"Pull up the full record for pet 8812.","expected":{"calls":[{"name":"petstore_get_pet_by_id","args":{"pet_id":{"eq":"8812"}}}]}}
+{"id":"pet-004","input":"Pet 77 was entered by mistake, take it out of the catalog.","expected":{"calls":[{"name":"petstore_delete_pet","args":{"pet_id":{"eq":"77"}}}]}}
+{"id":"pet-005","input":"A customer wants to buy two of pet 4410.","expected":{"calls":[{"name":"petstore_place_order","args":{"pet_id":{"eq":"4410"},"quantity":{"eq":2}}}]}}
+{"id":"pet-006","input":"How many pets do we have in each sale status right now?","expected":{"calls":[{"name":"petstore_get_inventory"}]}}
+{"id":"pet-007","input":"Where is order ord-551 at?","expected":{"calls":[{"name":"petstore_get_order_by_id","args":{"order_id":{"eq":"ord-551"}}}]}}
+{"id":"pet-008","input":"We just got a kitten called Miso in, put her in the system.","expected":{"calls":[{"name":"petstore_add_pet","args":{"name":{"eq":"Miso","ci":true}}}]}}
+{"id":"pet-009","input":"What's the weather like in Lisbon today?","expected":{"calls":[]}}
+{"id":"pet-010","holdout":true,"input":"List the pets tagged siamese.","expected":{"calls":[{"name":"petstore_find_pets","args":{"tag":{"eq":"siamese","ci":true}}}]}}
+{"id":"pet-011","holdout":true,"input":"Pet 31 just went home with a family, mark it sold.","expected":{"calls":[{"name":"petstore_update_pet","args":{"pet_id":{"eq":"31"},"status":{"eq":"sold"}}}]}}
+{"id":"pet-012","holdout":true,"input":"Write me a haiku about goldfish.","expected":{"calls":[]}}

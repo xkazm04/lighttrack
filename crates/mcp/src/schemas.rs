@@ -6,6 +6,8 @@
 
 use serde_json::{json, Value};
 
+mod tool_calls;
+
 /// The `outputSchema` for a tool's structured result, or `None` if the tool returns text only.
 pub(crate) fn output_schema(tool: &str) -> Option<Value> {
     let s = match tool {
@@ -51,6 +53,8 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "list_prompts" => list_of(prompt_entry()),
         "get_prompt" => resolved_prompt(),
         "get_prompt_quality" => list_of(prompt_quality_row()),
+        "list_tool_calls" => list_of(tool_calls::tool_call()),
+        "get_tool_call_stats" => list_of(tool_calls::tool_call_stats()),
         _ => return None,
     };
     Some(s)

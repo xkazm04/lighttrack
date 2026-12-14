@@ -42,6 +42,7 @@ conformance suite asserts that refusal, so a gap can never quietly become an emp
 | `use_cases` | full | full | refused |
 | `label_sessions` | full | full | refused |
 | `judge_forge` | full | full | refused |
+| `tool_calls` | full | full | refused |
 
 ## Atomic admission
 
@@ -89,3 +90,4 @@ cap that reads as enforced is the failure this row exists to name.
 - **`use_cases`** — `upsert_use_case`, `get_use_case`, `list_use_cases`, `delete_use_case`, `observed_use_case_names`, `list_benchmarks_for_use_case`, `use_case_evidence`
 - **`label_sessions`** — `insert_label_session`, `get_label_session`, `list_label_sessions`, `finish_label_session`
 - **`judge_forge`** — `insert_label_split`, `get_label_split`, `list_label_splits`, `unseal_label_split`, `accept_label_split`, `insert_judge_trial`, `list_judge_trials`
+- **`tool_calls`** — `insert_tool_calls`, `list_tool_calls`, `tool_call_stats`, `trace_tool_calls`

@@ -239,6 +239,9 @@ and mount the **directory**, not the single file. Reads come from a connection p
   (over the Postgres store; brought up by the Postgres compose file).
 - **MCP** — `lt-mcp` exposes rendered read tools + slash-command workflows to Claude Code / any MCP
   client (see below).
+- **MCP builder** — plan, render (TypeScript or Python, `lt mcp new`), lint and eval-gate your own MCP
+  server (`lt mcp`, `lt-runner try`, the `lighttrack-mcp-builder` skill), then watch its tool calls in
+  production: [`docs/MCP_BUILDER.md`](docs/MCP_BUILDER.md).
 
 ## Status
 **v0.0.9 — early but functional, and published** (latest tag on the

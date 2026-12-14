@@ -1,0 +1,16 @@
+# Environment for petstore-mcp. Copy to .env (git-ignored) or set in the MCP client's server config.
+# Names only: never commit a value.
+
+# The upstream API.
+PETSTORE_BASE_URL=https://petstore.example.com/v1
+# Credential for the `api_key` scheme.
+PETSTORE_API_KEY=
+
+# LightTrack connector (optional). With LIGHTTRACK_URL set, every tools/call is reported as an
+# OTel span and stored as a `tool_calls` row. Use an ingest-scope key:
+#   lt keys create --project <project> --scope ingest
+LIGHTTRACK_URL=
+LIGHTTRACK_KEY=
+OTEL_SERVICE_NAME=petstore-mcp
+# Capture tool arguments and/or results on the span: off (default) | args | results | args,results
+LIGHTTRACK_MCP_CAPTURE=off

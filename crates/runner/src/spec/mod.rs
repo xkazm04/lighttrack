@@ -16,14 +16,18 @@ mod keys;
 mod parse;
 #[cfg(test)]
 mod tests;
+mod tools;
+#[cfg(test)]
+mod tools_tests;
 mod upsert;
 
 use lighttrack_core::rubric::RubricDimension;
 use lighttrack_core::{BenchTarget, BenchmarkCase};
 
 pub(crate) use baseline::{read_file as read_baseline, seed, write_file as write_baseline};
-pub(crate) use digest::spec_digest;
+pub(crate) use digest::{family_digest, spec_digest};
 pub(crate) use parse::load;
+pub(crate) use tools::LoopSettings;
 pub(crate) use upsert::{find, upsert};
 
 /// A rubric as the spec gives it: the `POST /v1/projects/:id/rubrics` body.
@@ -44,6 +48,9 @@ pub(crate) struct ResolvedSpec {
     pub(crate) targets: Vec<BenchTarget>,
     pub(crate) cases: Vec<BenchmarkCase>,
     pub(crate) baseline_score: Option<f64>,
+    /// `attempts:` and `mutants:` — read by `try` and `spec check`, never part of the digest:
+    /// neither changes what a run measures.
+    pub(crate) loop_settings: LoopSettings,
 }
 
 impl ResolvedSpec {

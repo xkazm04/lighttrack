@@ -915,3 +915,107 @@ and is compared with the stock judge on exactly the items it judged (`stock_on_s
 stored clipped or a case no longer inline is excluded from both and counted. *Not built:* effort
 or prompt variants as a sweep (one `--judge` per invocation), a queued job, and any path from a
 `judge_model` trial to a benchmark's `judge_model` setting.
+## D-mcp-forge-1 — Compose with Anthropic's `build-mcp-server`; bring-your-own server is first-class (2026-12-14)
+*Default, owner to confirm* (owner decision 1 in the mcp-forge scope). The builder does not compete
+with Anthropic's server-building skill: every step after the build (catalog capture, eval suite,
+`spec check`, `try`, the gate, the connector) works on a server it did not generate, and the
+generated templates stay small (TypeScript and Python). The value is proving that models choose the
+tools correctly, not scaffolding.
+
+## D-mcp-forge-2 — `lt-mcp` stays on its current MCP revisions in this build (2026-12-14)
+*Default, owner to confirm* (owner decision 2). `lt-mcp` negotiates 2025-06-18 and earlier while the
+builder pins generated servers to 2026-07-28. Upgrading it (hand-rolled stateless core, or adopting
+`rmcp`, which reverses "no SDK") is the **first follow-up**, not part of this track.
+
+## D-mcp-forge-3 — No Anthropic tool translation in the engine before M7 (2026-12-14)
+*Default, owner to confirm* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
+targets; Claude models are reached through OpenRouter. An `anthropic` target with `tools_file` is
+refused by name, before any call.
+
+## D-mcp-forge-4 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
+*Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
+outward-facing publication from a public repository, which is the owner's call.
+
+## D-mcp-forge-5 — Tool calls never count against usage limits or cost (2026-12-14)
+*Default, owner to confirm* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
+call is not an LLM call, and counting it would change what a `calls` cap means.
+
+## D-mcp-forge-6 — OTLP stays JSON-only; Python gets a `JsonSpanExporter` (2026-12-14)
+*Default, owner to confirm* (owner decision 6). No `prost`. The Python template exports spans with
+a small JSON exporter in `clients/python/lighttrack/otel_json.py` instead of the stock protobuf one.
+
+## D-mcp-forge-7 — The skill is named `lighttrack-mcp-builder` (2026-12-14)
+*Default, owner to confirm* (owner decision 7). Namespaced so it does not collide with public skills
+of similar names.
+
+## D-mcp-forge-8 — The Python template (M7) lands before streamable HTTP and OAuth (M9) (2026-12-14)
+*Default, owner to confirm* (owner decision 8). Generated servers are stdio in the MVP: the primary
+user is a solo developer running local clients.
+
+## D-mcp-forge-9 — Generated servers pin SDK versions verified on the web, with URL and date (2026-12-14)
+`crates/mcpgen/templates/VERSIONS.toml` records each pinned package (the MCP spec revision, the
+TypeScript and Python SDKs, the Inspector) with the URL it was read from and the date. A bump is a
+reviewed diff to that file, never a floating range, so "latest" in a generated server means
+"latest as of a date someone checked".
+
+## D-mcp-forge-10 — A tool name over 64 characters is a lint error (2026-12-14)
+`MF-NAME-01` errors at 65 characters. MCP itself allows longer names, but OpenAI's function names
+are letters, digits, underscores and dashes up to 64 characters (the reference text is quoted in
+`crates/mcpgen/src/lint/name.rs`), so a longer name cannot be offered to the tool-call lane at all.
+A warning would let a suite be generated for a server no OpenAI target can call.
+
+## D-mcp-forge-11 — `try` claims `improved` on a null-variance paired test at ALPHA / attempts, and never writes to the API (2026-12-14)
+*For the stats owner (calibration) to confirm.* `lt-runner try` reports the existing paired verdict
+(`paired_z`: mean per-case delta and its 95% interval), but the *claim* `improved` uses the same
+deltas with the variance taken under the null (`z = Σd / √Σd²`) at `ALPHA / attempts`. With the
+plug-in stderr, a simulated agent making 40 tries against a model with no true change claimed
+`improved` in 10-16% of sessions on suites of 20 cases or fewer (the stderr of 0/1 deltas collapses
+exactly when a try looks best); with the null variance the rate is at most 1.45% at 6, 12, 20 and
+40 cases over 2,000 seeds (`crates/runner/tests/try_ledger.rs`). No McNemar was added. A try runs
+dev cases only and records them in a local ledger, never in the API: a dev-only run in a
+benchmark's history would become the gate's "previous comparable run".
+
+## D-mcp-forge-12 — MCP tool calls are rows of their own, never `LlmEvent`s (2026-12-14)
+A `tools/call` span becomes a `tool_calls` row (its own table and store surface), not an event with
+a sentinel model. An event carries tokens, cost and the usage counters that enforce budgets and
+caps; a tool call has none of them, so stored as an event it would either distort every cost and
+usage number or need an exception in each of them. The OTLP door classifies each span first: a
+SERVER `tools/call` span is a tool call, a CLIENT one is left unmapped (`mcp_client_span`) because
+its server reports the same call, and everything else keeps its existing path. Captured arguments
+and results go through the same redaction as an event's payloads (persistence policy, PII scrub,
+stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.
+
+## D-mcp-forge-13 — A rendered server ships a lockfile, and the template lane blocks (2026-12-14)
+*Default, owner to confirm.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
+lockfile for the pinned set, kept as `templates/typescript/package-lock.json.tmpl` with only the
+project's name and version substituted, so a rendered project installs with `npm ci` and every
+transitive package is pinned with its integrity hash (npm 11 records each platform's optional
+native packages, so one lockfile serves Linux, macOS and Windows). That makes the
+`test-mcp-templates` lane a pure function of the commit, which is what lets it be a hard pass in
+`controls.ciHardPass` like the SDK suites rather than an advisory lane whose input moves. The cost is
+one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.
+
+## D-mcp-forge-14 — The Python template publishes the plan's schemas and enforces them in middleware (2026-12-14)
+*Default, owner to confirm.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
+signature, and its argument model ignores unknown keys. The alternatives were (a) accept pydantic's
+schemas (titles, `anyOf` nulls, no `additionalProperties: false`), so the Python catalog differs from
+the plan and the TypeScript one and a misspelled argument silently takes its default; (b) drop to the
+low-level `Server` and hand-write list/call handlers, which leaves `MCPServer` that SCOPE names; or
+(c) keep `MCPServer`, build each `Tool` with `Tool.from_function`, replace its published schemas with
+the plan's, and validate every `tools/call` against them with a server middleware (`jsonschema`, a
+dependency `mcp` already has). The template takes (c): one catalog shape for both languages, unknown
+arguments answered as a correctable `isError` (which the SDK's span records as `tool_error`), and only
+public SDK surface used (`tools=`, `middleware=`, two `Tool` fields the SDK documents as read live).
+The cost: argument names must be Python identifiers, and the renderer refuses the rest by name.
+
+## D-mcp-forge-15 — Python pins direct dependencies exactly, ships no lockfile, and vendors the exporter (2026-12-14)
+*Default, owner to confirm.* pip has no standard cross-platform lockfile (a hashed
+`requirements.txt` is per-platform for wheels such as `pydantic-core`, and `uv.lock` needs a tool
+the template would then require). The rendered `pyproject.toml` pins every direct dependency and
+the build backend exactly from `VERSIONS.toml` (`versions_pinned.rs` holds them) and lets transitive
+versions resolve; the README says how to freeze a deployment. The lane therefore installs from the
+network like `npm ci` does, but its transitive set can move, which is a weaker guarantee than the
+TypeScript lane's and is written down here rather than hidden. The OTLP/JSON exporter is one stdlib
+file in the Python client (`lighttrack/otel_json.py`), which is not published on PyPI, so the
+renderer embeds that file at build time instead of depending on the client: one source, and a fix to
+the exporter reaches the next render.

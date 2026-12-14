@@ -209,6 +209,7 @@ checks list when you change it.
 | `cargo test (rust sdk)` — the detached `clients/rust` project | yes |
 | `python suite (python sdk)` — builds the wheel, runs `clients/python/tests` against it | yes |
 | `npm test (typescript sdk)` — `npm ci` + `tsc` + the suite + a `dist/` load smoke | yes |
+| `mcp templates (rendered servers)` — `lt mcp new` output built and tested with its own toolchain, catalog linted | yes |
 | `sdk contract (all three)` — the shared `clients/contract/` fixtures in all three SDKs, the anon PII export check, the generated capability matrix | yes |
 | `cargo clippy -D warnings` | yes |
 | `cargo fmt --check` | yes |

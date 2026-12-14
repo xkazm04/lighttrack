@@ -6,12 +6,12 @@
 //! Only that path *needs* an explicit ceiling (the Messages API requires `max_tokens`); the other
 //! adapters send none unless the caller asks, so a candidate there is unchanged.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
-use lighttrack_core::split_effort;
+use lighttrack_core::{split_effort, ToolCatalog};
 
-use crate::chat::ChatRequest;
-use crate::{anthropic_api, providers, EngineConfig, GenOutcome, Result};
+use crate::chat::{supports_tools, ChatRequest};
+use crate::{anthropic_api, providers, EngineConfig, EngineError, GenOutcome, Result};
 
 /// The output ceiling a candidate request to `provider`/`model` should carry, or `None` when the
 /// path has no mandatory ceiling (every adapter but the bare Anthropic API, and both CLIs).
@@ -52,6 +52,47 @@ pub fn generate_candidate(
         ChatRequest::single(system_prompt, input, schema),
     );
     providers::generate_request(cfg, provider, model, &req, pin)
+}
+
+/// Generate one candidate from a target that carries **tools**: the catalog goes out as the
+/// provider's `tools` (with `tool_choice: auto`, so "call nothing" stays a possible answer), and the
+/// outcome's `output` is the rendered calls (`{"tool_calls":[…],"content"}`) rather than prose.
+///
+/// Refused by name, before any request, on a provider that cannot take caller tools: answering a
+/// tool-use case through a path that drops the tool list would grade prose as if it were a choice.
+pub fn generate_candidate_with_tools(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    system_prompt: Option<&str>,
+    input: &str,
+    tools: &ToolCatalog,
+    pin: bool,
+) -> Result<GenOutcome> {
+    refuse_tools_on(provider)?;
+    let mut req = with_candidate_ceiling(
+        provider,
+        model,
+        ChatRequest::single(system_prompt, input, None),
+    );
+    req.tools = Some(tools.openai_tools());
+    req.tool_choice = Some(json!("auto"));
+    let out = providers::generate_request_chat(cfg, provider, model, &req, pin)?;
+    let mut gen = out.gen.clone();
+    gen.output = crate::tool_render::render(&out);
+    Ok(gen)
+}
+
+/// `Err` naming the provider when it cannot carry caller tools — the tool lane's up-front refusal.
+pub fn refuse_tools_on(provider: &str) -> Result<()> {
+    if supports_tools(provider) {
+        return Ok(());
+    }
+    Err(EngineError::Other(format!(
+        "target provider '{provider}' cannot take caller tools; a target with `tools_file` must use \
+         an OpenAI-shaped provider (openai, openrouter). Claude models are reachable through \
+         openrouter until Anthropic tool translation lands"
+    )))
 }
 
 #[cfg(test)]

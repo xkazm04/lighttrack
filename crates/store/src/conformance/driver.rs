@@ -99,6 +99,7 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
         Surface::DatasetLineage => dataset_lineage::dataset_lineage(store, pid)?,
         Surface::LabelSessions => label_sessions::label_sessions(store, pid)?,
         Surface::JudgeForge => judge_forge::judge_forge(store, pid)?,
+        Surface::ToolCalls => super::tool_calls::tool_calls(store, pid)?,
     }
     Ok(())
 }
