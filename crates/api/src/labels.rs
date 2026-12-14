@@ -264,12 +264,15 @@ pub(crate) async fn create_calibration(
     // the body carried is replaced — the class counts it sent (if any) become the evidence, marked
     // client-claimed, and without them the record can never be trusted.
     rec.provenance = lighttrack_core::CalibrationProvenance::ClientClaimed;
+    let repeat = rec.evidence.as_ref().and_then(|e| e.repeatability);
     rec.evidence = match (human_pass, judge_pass) {
         (Some(h), Some(j)) => Some(lighttrack_core::CalibrationEvidence::from_counts(
             rec.n, h, j,
         )),
         _ => None,
     };
+    // `calibrate --repeat`: client-reported like the counts, range-checked, kept as sent.
+    rec.evidence = crate::calibrations_repeat::carry(repeat, rec.evidence.take(), rec.n)?;
     rec.dimension = rec.dimension.take().filter(|d| !d.trim().is_empty());
     // A client-sent `trusted` is ignored and recomputed under the full rule (bar, n, class
     // balance): a `manage` key can record a measurement, not declare a verdict.

@@ -143,6 +143,10 @@ pub(crate) fn judge_card(c: &CardInput) -> String {
                 (v, false) => format!("no ({v}) — {}", reasons.join("; ")),
             };
             kv("trusted?", why);
+            // Only when `calibrate --repeat` measured it: an absent floor is not a 0% one.
+            if let Some(line) = rec.and_then(flips_line) {
+                kv("flips", line);
+            }
         }
         Err(why) => kv("trusted?", format!("unknown: {why}")),
     }
@@ -157,6 +161,18 @@ pub(crate) fn judge_card(c: &CardInput) -> String {
         ),
     );
     out
+}
+
+/// The judge against itself, from a trust answer's `calibration.evidence.repeatability`.
+fn flips_line(rec: &Value) -> Option<String> {
+    let r = rec.get("evidence")?.get("repeatability")?;
+    let (flipped, items) = (r.get("flipped")?.as_u64()?, r.get("items")?.as_u64()?);
+    let rate = r.get("flip_rate")?.as_f64()?;
+    let repeats = r.get("repeats")?.as_u64()?;
+    Some(format!(
+        "{:.0}% ({flipped}/{items} items flipped over {repeats} runs)",
+        rate * 100.0
+    ))
 }
 
 fn date(ts: &str) -> &str {
@@ -256,6 +272,34 @@ mod tests {
         assert!(card.contains("insufficient_n"), "{card}");
         assert!(
             card.contains("recorded on 2026-12-10 with LightTrack 0.0.7 (abc1234)"),
+            "{card}"
+        );
+        assert!(!card.contains("flips"), "unmeasured: no Flips line: {card}");
+    }
+
+    #[test]
+    fn the_card_prints_flips_only_when_repeatability_was_measured() {
+        let computed = json!({"metrics": {"n": 40}});
+        let trust = json!({
+            "trust": "trusted",
+            "calibration": {"kappa": 0.8, "provenance": "client_claimed", "evidence": {
+                "human_pass": 20, "human_fail": 20, "judge_pass": 19, "judge_fail": 21,
+                "repeatability": {"repeats": 3, "items": 25, "flipped": 3, "flip_rate": 0.12}
+            }}
+        });
+        let card = judge_card(&CardInput {
+            judge: "openai/gpt-5",
+            rubric: "k8s-issue-triage",
+            rubric_id: "r1",
+            labeler: "maintainers",
+            recorded_at: "2026-12-14T09:30:00Z",
+            version: "0.0.10",
+            sha: "abc1234",
+            computed: Ok(&computed),
+            trust: Ok(&trust),
+        });
+        assert!(
+            card.contains("  flips       12% (3/25 items flipped over 3 runs)\n"),
             "{card}"
         );
     }

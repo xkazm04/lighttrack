@@ -2,15 +2,16 @@
 //!
 //! 1. **`latest_calibration` is exact on the dimension, `NULL` included.** A judge trusted on one
 //!    rubric dimension (`containment`) is not trusted on the overall verdict, nor the reverse; and
-//!    the record's provenance and class-balance evidence round-trip, or trust could not be
-//!    re-derived on read.
+//!    the record's provenance and evidence (class balance, repeatability) round-trip, or trust
+//!    could not be re-derived on read.
 //! 2. **`scored_by` and `dimension` actually narrow `list_scores_filtered`.** A backend that ignored
 //!    them would pair another judge's verdicts (or legacy rows with no breakdown) into a κ.
 
 use chrono::{Duration, Utc};
 
 use lighttrack_core::{
-    new_id, CalibrationEvidence, CalibrationProvenance, Score, ScoreDetail, ScoreDim, ScoreKind,
+    new_id, CalibrationEvidence, CalibrationProvenance, Repeatability, Score, ScoreDetail,
+    ScoreDim, ScoreKind,
 };
 
 use crate::{Result, Scope, ScoreFilter, Store};
@@ -33,6 +34,14 @@ pub(super) fn dimension_is_part_of_the_key(
         threshold: Some(0.5),
         agreement: Some(0.9),
         bias: Some(-0.05),
+        // `calibrate --repeat`: rides in the same evidence blob, so a backend that rebuilt the blob
+        // field by field would drop it here.
+        repeatability: Some(Repeatability {
+            repeats: 3,
+            items: 38,
+            flipped: 4,
+            flip_rate: 4.0 / 38.0,
+        }),
         ..CalibrationEvidence::from_counts(40, 25, 24)
     });
     dim.created_at = Utc::now() + Duration::seconds(5);
@@ -50,7 +59,10 @@ pub(super) fn dimension_is_part_of_the_key(
         .expect("the dimension's own record");
     assert_eq!(got.id, dim.id);
     assert_eq!(got.provenance, CalibrationProvenance::ServerComputed);
-    assert_eq!(got.evidence, dim.evidence, "class balance round-trips");
+    assert_eq!(
+        got.evidence, dim.evidence,
+        "class balance and repeatability round-trip"
+    );
     assert!(store
         .latest_calibration(pid, Some(rubric), judge, Some("persona"))?
         .is_none());

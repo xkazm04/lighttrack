@@ -193,6 +193,7 @@ mod benchmarks_regression;
 mod benchmarks_target;
 mod billing;
 mod calibrations_compute;
+mod calibrations_repeat;
 mod capabilities;
 mod collective;
 mod collective_auto;
