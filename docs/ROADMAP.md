@@ -228,6 +228,12 @@ public Lab run on released bytes.
 - [x] Runner: the cost guard counts seat calls and paid calls apart, and `--max-cost` binds paid
       spend only; `bench --plan` prints both columns (2026-12-14, D-calibration-6). The second half
       of the line above.
+- [x] Calibration track (2026-12-14, D-calibration-1 to 7): every paired verdict states the
+      smallest drop it could detect, and `bench --plan` predicts it before the run; trust carries a
+      95% interval on κ; label sessions and `lt labels sprint` (a blind queue the server samples and
+      stops); corrected pass rate (`lt benchmarks corrected`); judge forge over a split of the
+      labels (`lt judges forge` for pass lines, `lt-runner judge-forge` for another judge), which
+      certifies nothing. docs/CALIBRATION.md, docs/CI_GATE.md.
 - [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
 
 ## Parallelism & scale targets
