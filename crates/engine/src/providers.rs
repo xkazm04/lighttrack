@@ -322,8 +322,20 @@ pub(crate) fn generate_request(
     req: &ChatRequest,
     pin: bool,
 ) -> Result<GenOutcome> {
+    generate_request_chat(cfg, provider, model, req, pin).map(|o| o.gen)
+}
+
+/// [`generate_request`] keeping the whole [`ChatOutcome`] — the tool-bearing candidate path, whose
+/// answer is the `tool_calls` the text-only callers drop.
+pub(crate) fn generate_request_chat(
+    cfg: &EngineConfig,
+    provider: &str,
+    model: &str,
+    req: &ChatRequest,
+    pin: bool,
+) -> Result<ChatOutcome> {
     if !pin {
-        return generate_chat(cfg, provider, model, req).map(|o| o.gen);
+        return generate_chat(cfg, provider, model, req);
     }
     match generate_retrying(cfg, provider, model, req, true) {
         Err(EngineError::BadRequest { who, status, body }) => {
@@ -347,7 +359,6 @@ pub(crate) fn generate_request(
         }
         other => other,
     }
-    .map(|o| o.gen)
 }
 
 /// One dispatch under the transient-failure retry policy.

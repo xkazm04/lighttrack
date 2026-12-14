@@ -52,6 +52,11 @@ firing is `regressed`.
 **Deterministic rubrics do not consult judge trust.** A rubric with no `llm`/`grounding` dimension
 makes no model call, so its regression exits 3 whatever any judge's calibration says.
 
+**Tool-use suites.** A target may carry `tools_file` (a tool catalog the model is offered) and a
+case's `expected` may be a JSON object of expected tool `calls` with per-argument constraints; the
+`tool_call` rubric kind grades them mechanically, so such a suite gates like any deterministic
+rubric. Cases may carry an `id` and `holdout: true`. See [MCP_BUILDER](MCP_BUILDER.md#the-tool-call-lane).
+
 ## Verdict vocabulary
 
 Every finished run carries one honest status (see `BENCHMARK_FRAMEWORK.md`):

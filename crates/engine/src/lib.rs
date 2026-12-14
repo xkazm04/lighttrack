@@ -41,11 +41,14 @@ mod providers;
 mod retry;
 pub mod sandbox;
 mod scorers;
+pub mod tool_render;
 
 use lighttrack_core::JudgeVerdict;
 use thiserror::Error;
 
-pub use candidate::{generate_candidate, with_candidate_ceiling};
+pub use candidate::{
+    generate_candidate, generate_candidate_with_tools, refuse_tools_on, with_candidate_ceiling,
+};
 pub use chat::{supports_tools, ChatOutcome, ChatRequest, ChatRole, ChatTurn};
 pub use endpoint_probe::{probe_openai_base, OPENAI_BASE_ENV};
 pub use failure::{names_spent_quota, names_spent_seat, FailureClass, Refusal};
@@ -77,6 +80,12 @@ pub use sandbox::{
     run_exec, ContreeCli, DockerCli, ExecOutcome, ExecVerdict, SandboxJob, SandboxRunner,
 };
 pub use scorers::needs_sandbox;
+/// The `tool_call` kind's matcher and part scores, for callers that score tool calls offline (the
+/// runner's mutation check and its `tools` report block) with the exact rule a run uses.
+pub use scorers::tool_call::{
+    matching as match_tool_calls, satisfied as arg_satisfied, score as score_tool_call,
+    Matching as ToolCallMatching, PartScore as ToolCallPartScore,
+};
 
 /// Errors from the scoring engine. Transport failures carry a typed classification (not string
 /// matches) so [`retry`](crate::retry) can retry only the transient ones and the judge can tell an

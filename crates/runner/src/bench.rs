@@ -184,6 +184,8 @@ pub(crate) fn run_benchmark(
             ),
         }
         cases.extend(items.into_iter().map(|it| BenchmarkCase {
+            id: None,
+            holdout: false,
             input: it.input,
             expected: it.expected,
             output: it.output,

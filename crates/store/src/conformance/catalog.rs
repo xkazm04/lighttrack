@@ -62,6 +62,8 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
         rubric_id: None,
         dataset: vec![
             BenchmarkCase {
+                id: None,
+                holdout: false,
                 input: "2+2".into(),
                 expected: Some("4".into()),
                 output: Some("4".into()),
@@ -70,6 +72,8 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
             // Ungraded, beside a graded one: `benchmarks.dataset` is stored as one JSON blob, so
             // the way this regresses is a serializer that fills the absent tier in.
             BenchmarkCase {
+                id: None,
+                holdout: false,
                 input: "prove it".into(),
                 expected: None,
                 output: Some("no".into()),

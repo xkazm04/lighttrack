@@ -1,6 +1,7 @@
 //! Loading a spec file into a [`ResolvedSpec`]: keys checked, `*_file` paths read relative to the
 //! spec's own directory, targets mapped onto the API's `BenchTarget`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -65,10 +66,11 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
     if raw_cases.is_empty() {
         bail!("the spec has no cases");
     }
+    let mut ids = BTreeSet::new();
     let cases = raw_cases
         .iter()
         .enumerate()
-        .map(|(i, c)| case(c, &format!("cases[{i}]")))
+        .map(|(i, c)| case(c, &format!("cases[{i}]"), &mut ids))
         .collect::<Result<Vec<_>>>()?;
     let opt_str = |k: &str| -> Result<Option<String>> {
         match doc.get(k) {
@@ -92,6 +94,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
         targets,
         cases,
         baseline_score,
+        loop_settings: super::tools::loop_settings(&doc)?,
     })
 }
 
@@ -154,6 +157,7 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         Some(f) => Some(read_doc(&rel(dir, f, &format!("{at}.schema_file"))?)?),
     };
     let label = s("label").filter(|l| !l.trim().is_empty());
+    let tools = super::tools::tools_file(t, dir, at, s("provider").as_deref())?;
     let (provider, model, kind, label) = match s("http") {
         Some(url) => {
             for k in ["provider", "model", "effort", "schema_file"] {
@@ -188,10 +192,11 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         kind,
         limits: None,
         schema,
+        tools,
     })
 }
 
-fn case(c: &Value, at: &str) -> Result<BenchmarkCase> {
+fn case(c: &Value, at: &str, ids: &mut BTreeSet<String>) -> Result<BenchmarkCase> {
     keys::check(c, keys::CASE, at)?;
     let text = |k: &str| -> Result<Option<String>> {
         Ok(match c.get(k) {
@@ -203,15 +208,17 @@ fn case(c: &Value, at: &str) -> Result<BenchmarkCase> {
         })
     };
     Ok(BenchmarkCase {
+        id: super::tools::case_id(c, at, ids)?,
+        holdout: super::tools::holdout(c, at)?,
         input: text("input")?.ok_or_else(|| anyhow!("{at}: `input` is required"))?,
-        expected: text("expected")?,
+        expected: super::tools::expected(c, at)?,
         output: None,
         difficulty: None,
     })
 }
 
 /// A `*_file` value resolved against the spec's directory (an absolute path is kept as given).
-fn rel(dir: &Path, v: &Value, key: &str) -> Result<PathBuf> {
+pub(super) fn rel(dir: &Path, v: &Value, key: &str) -> Result<PathBuf> {
     let f = v
         .as_str()
         .filter(|f| !f.trim().is_empty())
@@ -220,7 +227,7 @@ fn rel(dir: &Path, v: &Value, key: &str) -> Result<PathBuf> {
 }
 
 /// A JSON or YAML document, by extension (`.json` is read strictly as JSON).
-fn read_doc(p: &Path) -> Result<Value> {
+pub(super) fn read_doc(p: &Path) -> Result<Value> {
     let text = std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?;
     let is_json = p
         .extension()

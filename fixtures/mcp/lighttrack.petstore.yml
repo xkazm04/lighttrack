@@ -1,0 +1,22 @@
+# The petstore MCP server's tool-use suite: which tool an agent picks, and with which arguments.
+# Deterministic end to end (no judge model), so the gate's trust is not_applicable and a regression
+# fails a PR with no labels. Generated shape: `lt mcp evals init`; inputs written by hand.
+name: petstore-tools
+project: petstore
+attempts: 20
+mutants: { per_case: 4, must_kill: 1.0 }
+rubric:
+  threshold: 1.0
+  dimensions:
+    - { key: tool_name, kind: tool_call, weight: 2, floor: 1, check: { part: name } }
+    - { key: tool_args, kind: tool_call, weight: 1, check: { part: args } }
+    - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
+targets:
+  - label: gpt-5-mini
+    provider: openai
+    model: gpt-5-mini
+    system_prompt: >-
+      You help staff run a pet shop through the petstore tools. Call a tool when one fits the
+      request; when none does, answer without calling any.
+    tools_file: catalog.petstore.json
+cases_file: cases.petstore.jsonl

@@ -43,6 +43,34 @@ pub enum DimensionKind {
     /// output with zero claims leaves the dimension **unscored** (voided), never 1.0 and never 0.0.
     /// See `docs/BENCHMARK_FRAMEWORK.md` §3e.
     Grounding,
+    /// A tool-use check: the candidate's rendered calls (`{"tool_calls":[…]}`) against the case's
+    /// `expected` calls ([`crate::tool_expect::ExpectedCalls`]). Mechanical, local and free like the
+    /// text kinds. `check.part` picks what is scored: `name` (the right tools were called), `args`
+    /// (their arguments satisfy the case's constraints) or `extra` (nothing else was called).
+    ToolCall,
+}
+
+/// Which part of a tool call a `tool_call` dimension scores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolCallPart {
+    /// 1 iff the expected tools were called (in order, under `order: exact`); for a negative case,
+    /// iff nothing was called.
+    Name,
+    /// The fraction of argument constraints the matched calls satisfy; 0 when `name` failed.
+    Args,
+    /// 0 when the candidate called more than was expected under `extra: forbid`.
+    Extra,
+}
+
+impl ToolCallPart {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToolCallPart::Name => "name",
+            ToolCallPart::Args => "args",
+            ToolCallPart::Extra => "extra",
+        }
+    }
 }
 
 impl DimensionKind {
@@ -56,6 +84,7 @@ impl DimensionKind {
             DimensionKind::Contains => "contains",
             DimensionKind::Exec => "exec",
             DimensionKind::Grounding => "grounding",
+            DimensionKind::ToolCall => "tool_call",
         }
     }
 
@@ -136,6 +165,9 @@ pub struct DimensionCheck {
     /// [`DimensionCheck::validate_exec`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<String, String>,
+    /// `tool_call` only: which part of the call this dimension scores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<ToolCallPart>,
 }
 
 impl Default for DimensionCheck {
@@ -152,6 +184,7 @@ impl Default for DimensionCheck {
             write: None,
             timeout_secs: None,
             env: BTreeMap::new(),
+            part: None,
         }
     }
 }
@@ -420,6 +453,7 @@ mod tests {
             (DimensionKind::Contains, "contains"),
             (DimensionKind::Exec, "exec"),
             (DimensionKind::Grounding, "grounding"),
+            (DimensionKind::ToolCall, "tool_call"),
         ] {
             assert_eq!(k.as_str(), s);
             assert_eq!(serde_json::to_value(k).expect("kind"), json!(s));

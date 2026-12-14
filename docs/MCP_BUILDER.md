@@ -71,6 +71,67 @@ Each rule has a must-fail fixture under `fixtures/mcp/lint/`, and
 `crates/mcpgen/tests/lint_rules.rs` asserts every fixture trips exactly its rule while
 `clean.catalog.json` trips none.
 
+## The tool-call lane
+
+A tool-use suite is an ordinary `bench --spec` file with three additions, so it gates a pull request
+exactly like any other benchmark (`lt-runner bench --spec evals/mcp/lighttrack.yml --gate`):
+
+```yaml
+name: petstore-tools
+attempts: 20                                   # `lt-runner try` budget (M4)
+mutants: { per_case: 4, must_kill: 1.0 }       # `lt-runner spec check` (M3)
+rubric:
+  threshold: 1.0
+  dimensions:
+    - { key: tool_name,      kind: tool_call, weight: 2, floor: 1, check: { part: name } }
+    - { key: tool_args,      kind: tool_call, weight: 1, check: { part: args } }
+    - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
+targets:
+  - { provider: openai, model: gpt-5-mini, system_prompt: "…", tools_file: tools.json }
+cases_file: cases.jsonl
+```
+
+- **`tools_file`** (target) — a `lighttrack-tool-catalog/1` file. The engine sends it to the model as
+  OpenAI `tools` with `tool_choice: "auto"` and grades the calls that come back. It is part of the
+  spec digest: changing a tool description is a new definition, so history does not pair across it.
+- **Structured `expected`** (case) — an object or array is stored as compact JSON with sorted keys,
+  so two spellings of one expectation are one digest. A tool-call expectation is
+  `{ "calls": [{ "name": "…", "args": { "<arg>": <constraint> } }], "order": "any"|"exact",
+  "extra": "forbid"|"allow" }`; `"calls": []` is a negative case (the right answer calls nothing).
+- **Case `id` and `holdout`** — `id` is a non-empty string unique within the spec. `holdout: true`
+  marks a case `lt-runner try` never shows the agent (absent means a dev case; there is no
+  `holdout: false`).
+
+An argument constraint carries exactly one operator, plus `ci: true` for case-insensitive text:
+
+| Operator | Holds when the argument… |
+|---|---|
+| `eq` | equals the value (numbers by value: `2 == 2.0`) |
+| `in` | equals one of the listed values |
+| `regex` | matches the pattern anywhere (unanchored) |
+| `range` | is a number, or numeric text, within `{min?, max?}` |
+| `contains` | is text containing the substring |
+| `present` | is present and not null |
+| `any` | anything, including absent (documents an argument without constraining it) |
+
+The `tool_call` kind is mechanical: zero tokens, no judge, so a regression exits 3 whatever any
+judge's calibration says. Each `part` is its own dimension, so a rubric weights and floors them
+separately. `name` is 1 when every expected call was answered by a call to the same tool (in order,
+under `order: exact`); on a negative case, when nothing was called. `args` is the fraction of
+constraints the matched calls satisfy, and 0 when `name` failed, so a wrong tool never earns argument
+credit. `extra` is 0 when calls beyond the expected ones were made under `extra: forbid`. An
+unparseable answer scores 0 on all three with the reason; a malformed constraint is a spec error, not
+a score.
+
+**Refused by name, before any call:** `tools_file` on an `http:` target (its endpoint owns its
+tools), next to `schema_file`, or on a provider that cannot take caller tools. The lane runs on
+`openai` and `openrouter` targets in this build; Claude models are reachable through OpenRouter.
+
+`crates/runner/tests/tool_lane.rs` runs the real `lt-runner bench --spec … --gate` against a
+loopback stub that plays the API and an OpenAI-shaped model: a model calling the expected tools
+passes, one that picks the wrong tool exits 3. The fixture suite is
+`fixtures/mcp/lighttrack.petstore.yml` (12 cases, 3 held out, 2 negative).
+
 ## File formats
 
 Every file carries a `schema` field naming its format and version; readers refuse one they do not

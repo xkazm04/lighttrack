@@ -39,6 +39,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `--from-lighttrack` for the deployment's own `/openapi.json`), propose an MCP tool plan (credential
   and deprecated operations excluded, cursor paging, all four annotations set), and check an
   inventory, plan or tool catalog against the `MF-*` rules (exit 1 on any error).
+- **Tool-call lane**: a spec target's `tools_file` offers the model a tool catalog (OpenAI `tools`,
+  on `openai` / `openrouter` targets; refused by name elsewhere), a case's `expected` may be a JSON
+  object of expected `calls` with per-argument constraints (`eq`, `in`, `regex`, `range`,
+  `contains`, `present`, `any`), and the mechanical `tool_call` rubric kind grades `name`, `args`
+  and `extra`. Cases may carry `id` and `holdout: true`; specs may carry `attempts` and `mutants`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,

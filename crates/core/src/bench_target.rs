@@ -127,6 +127,13 @@ pub struct BenchTarget {
     /// owns its own shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<serde_json::Value>,
+    /// The tools this target's model may call, inline so the spec digest covers their wording. A
+    /// target with tools is generated through the provider's tool interface and its candidate is
+    /// the rendered calls (`{"tool_calls":[…],"content"}`), scored by `tool_call` dimensions. Only
+    /// providers that take caller tools may carry it (`openai`, `openrouter`); anything else is
+    /// refused by name before the run. Serde-defaulted, so a stored matrix without it is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<crate::tool_catalog::ToolCatalog>,
 }
 
 impl BenchTarget {
