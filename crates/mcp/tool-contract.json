@@ -194,6 +194,17 @@
       "benchmark"
     ]
   },
+  "get_benchmark_corrected": {
+    "properties": {
+      "baseline": "string",
+      "benchmark": "string",
+      "matrix": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "benchmark"
+    ]
+  },
   "get_benchmark_matrix": {
     "properties": {
       "benchmark": "string",

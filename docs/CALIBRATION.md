@@ -424,6 +424,55 @@ record. On Firestore the session routes answer 501 (`label_sessions` is refused 
 with about how many more labels would settle it, or `stop` (the interval is under the bar, or the
 session was futile): more labels will not fix this judge.
 
+## Corrected pass rate: what a person would have scored it
+
+A comparison's pass rates are the judge's. Once some of its cells carry a human label, the judge's
+error on those cells can be measured and taken out of each target's rate:
+
+```
+lt benchmarks corrected <benchmark_id> [--matrix <id|latest>] [--baseline <target>]
+GET /v1/benchmarks/{id}/corrected?matrix=&baseline=        (MCP: get_benchmark_corrected)
+```
+
+Per target it prints the judged rate, the labels used, the corrected rate with a 95% interval, and
+a status. On the recorded issue-triage run with every cell labelled: haiku 75.0% judged, 58.3% by
+people; sonnet 83.3% and 66.7%; opus 88.9% and 80.6%; gpt-5.6-sol 80.6% and 72.2%.
+
+**The estimate.** A target's cells are split by the judge's own verdict. Inside each side, the
+labelled cells give the share a person passes; the corrected rate is those two shares weighted by
+how many cells each side has. Labels are read at the rubric's pass line when they carry no pass
+flag, and the newest label on a verdict stands.
+
+**The interval.** Each side that is only partly labelled contributes a plus-two share (one phantom
+pass, one phantom fail) as the centre and variance of its part, with the survey variance
+`p(1-p)/(n-1)`, the finite-population factor `1 - n/N`, and a Student's t quantile. A fully
+labelled side is known and adds no width, and the interval never leaves what the unlabelled cells
+could still make true, so labelling every cell gives the human rate exactly. Drawing 12 or 24
+labels per target from the recording 2,000 times, the interval contains the all-labels rate in at
+least 95% of draws (`crates/core/src/stats/corrected_tests.rs` holds that; the plain normal
+interval covered 91.5% on one target and was replaced).
+
+**It reports before it estimates.**
+
+| `status` | When | What the row carries |
+|---|---|---|
+| `ok` | at least 10 labels on the target, and each side of the judge that has cells has a label | corrected rate, interval, and `more_labels_for` (about how many more labels bring the interval inside ±5 points) |
+| `insufficient_labels` | fewer than 10 labels on the target | the judged rate only |
+| `stratum_unlabelled` | one side of the judge has cells and no label | the judged rate only: correcting would assume the judge right exactly where nobody checked |
+
+A label session draws 40 cells across all targets, so one session usually leaves each target near
+the 10-label floor. The rows say so; a second session, or `--budget`, fills them.
+
+**`--baseline <target>`** adds a paired test on the cases a person labelled for both targets
+(`source: label`), printed beside the judged difference. On the full recording against opus:
+sonnet −13.9 points (z −2.38), haiku −22.2 points (z −3.16). Under 10 such cases the row says
+`insufficient_pairs` and runs no test: three cases that all moved would otherwise print p = 0.
+
+**What it does not do.** It is computed on read from the labels the project holds now; nothing is
+stored on the run. No gate, run status or exit code reads it. It corrects the pass rate, not the
+mean score (people give pass or fail). The viewer's diff page shows it under each run card when the
+status is `ok`.
+
 ## Alerting: riding the existing `score_drop` channel
 
 The sentinel builds **no parallel alert channel**. Two complementary signals cover drift:

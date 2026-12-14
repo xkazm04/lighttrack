@@ -1,10 +1,12 @@
-//! `lt benchmarks` — read a comparison run's stored cross-target verdict.
+//! `lt benchmarks` — read a comparison run's stored cross-target verdict, and its pass rates
+//! restated from human labels.
 
 use anyhow::Result;
 use reqwest::Method;
 
 use crate::cli::{BenchmarksCmd, Cli};
 use crate::http::call;
+use crate::query::Query;
 
 pub(crate) fn run(cli: &Cli, action: &BenchmarksCmd) -> Result<()> {
     match action {
@@ -25,5 +27,21 @@ pub(crate) fn run(cli: &Cli, action: &BenchmarksCmd) -> Result<()> {
             None,
             "get_benchmark_matrix",
         ),
+        BenchmarksCmd::Corrected {
+            id,
+            matrix,
+            baseline,
+        } => {
+            let mut q = Query::new(&format!("/v1/benchmarks/{id}/corrected"));
+            q.push("matrix", Some(matrix.as_str()));
+            q.push("baseline", baseline.as_deref());
+            call(
+                cli,
+                Method::GET,
+                &q.finish(),
+                None,
+                "get_benchmark_corrected",
+            )
+        }
     }
 }

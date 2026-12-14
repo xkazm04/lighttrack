@@ -4,7 +4,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lighttrack_core::stats::{paired_compare, CaseScore, PairedComparison};
+use lighttrack_core::stats::{
+    paired_compare, CaseScore, CorrectedEstimate, CorrectedStatus, PairedComparison,
+};
 use lighttrack_core::{BenchmarkRun, Score};
 use maud::Html;
 use serde_json::Value;
@@ -27,6 +29,8 @@ pub(crate) struct Side {
     pub(crate) judge: String,
     pub(crate) status: RunStatus,
     pub(crate) dims: BTreeMap<String, f64>,
+    /// This run's pass rate restated from human labels; set only when the labels support one.
+    pub(crate) corrected: Option<CorrectedEstimate>,
 }
 
 /// Whether the two runs were scored by the same instrument. A pin only one run carries is not a
@@ -109,8 +113,12 @@ fn pair_cases(a: Vec<Score>, b: Vec<Score>) -> Vec<CasePair> {
     by.into_values().collect()
 }
 
-fn side(run: &BenchmarkRun, ctx: &Ctx, scores: &[Score]) -> Side {
+fn side(run: &BenchmarkRun, ctx: &Ctx, scores: &[Score], corrected: &[CorrectedEstimate]) -> Side {
     Side {
+        corrected: corrected
+            .iter()
+            .find(|c| c.run_id == run.id && c.status == CorrectedStatus::Ok)
+            .cloned(),
         target: model::target_of(run),
         judge: run_judge(run, &ctx.bench),
         status: RunStatus::of(run),
@@ -133,10 +141,11 @@ async fn load(r: &Reader, ctx: Ctx, p: &Params) -> UiResult<Result<Diff, (Ctx, H
     let ledger = r.calibrations(&ctx.project).await?;
     let (judge, rubric) = (run_judge(&b, &ctx.bench), run_rubric(&b, &ctx.bench));
     let pick = DimPick::Newest;
+    let corrected = r.corrected(&ctx.bench.id).await?;
     let card = judge_load::card(r, &ctx.project, &ledger, &judge, rubric.as_deref(), pick).await?;
     Ok(Ok(Diff {
-        a: side(&a, &ctx, &sa),
-        b: side(&b, &ctx, &sb),
+        a: side(&a, &ctx, &sa, &corrected),
+        b: side(&b, &ctx, &sb, &corrected),
         comparable: comparable(&a, &b),
         cases: pair_cases(sa, sb),
         filter: DiffFilter::parse(p.filter.as_deref()),

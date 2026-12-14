@@ -846,3 +846,19 @@ where κ stands. *Two consequences.* The queue takes half its cells from each si
 stop whose partial table has one class on a side records the best κ still reachable, a bound, since
 an undefined κ cannot be stored and "unknown" would be the wrong verdict for a judge that just
 failed a check.
+
+## D-calibration-4 — The corrected pass rate reports; it does not decide (2026-12-14)
+With labels on some cells of a comparison, a target's pass rate can be restated as what a person
+would have scored it. *Decision:* that number is computed on read (`GET
+/v1/benchmarks/{id}/corrected`), never written to the run, and read by no gate, status or exit code.
+Under 10 labels on a target, or with one side of the judge's verdict unlabelled, the row carries the
+judged rate and no corrected one. *Why not gate on it:* at gate time a run's cells are seconds old
+and carry no labels, so a gate would need a correction carried over from older runs, which is its
+own estimator with its own failure (the judge's error moves with the model being judged). The key
+`corrected` in the run report stays reserved for that work. *The interval.* The first form, a normal
+interval centred on the raw share, contained the all-labels rate in 91.5% of 2,000 draws for one
+target of the recorded run at 24 labels. The shipped form centres each partly labelled side on its
+plus-two share, uses the survey variance with the finite-population factor and a t quantile, and is
+clipped to what the unlabelled cells could still make true; the unit test holds it to 95% at 12 and
+at 24 labels per target. It is wide at 12 labels (roughly ±20 to ±30 points on the recorded run),
+which is what 12 labels support.

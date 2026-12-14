@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Uri};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use lighttrack_core::stats::CorrectedEstimate;
 use lighttrack_core::{
     Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord, JudgeTrustVerdict, Label,
     LlmEvent, Score,
@@ -20,7 +21,9 @@ use crate::auth::{AuthMode, Principal};
 use crate::error::{ApiError, ErrorCode};
 use crate::guards::{authenticate, bearer};
 use crate::state::{spawn_db, AppState};
-use crate::{benchmark_matrices, benchmarks, judges, labels, projects, rubrics, scores};
+use crate::{
+    benchmark_matrices, benchmarks, benchmarks_corrected, judges, labels, projects, rubrics, scores,
+};
 
 /// Why a page could not be rendered, in the vocabulary the page answers with.
 #[derive(Debug)]
@@ -141,6 +144,21 @@ impl Reader {
         match benchmark_matrices::get_benchmark_matrix(self.s(), self.headers.clone(), path).await {
             Ok(m) => Ok(Some(m.0)),
             Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// The newest comparison's pass rates restated from human labels, one row per target run.
+    /// Empty when the benchmark has no stored comparison, or the backend cannot serve one.
+    pub(crate) async fn corrected(&self, benchmark: &str) -> UiResult<Vec<CorrectedEstimate>> {
+        let (path, q) = (Path(benchmark.to_string()), query("/")?);
+        match benchmarks_corrected::benchmark_corrected(self.s(), self.headers.clone(), path, q)
+            .await
+        {
+            Ok(r) => Ok(r.0.targets),
+            Err(e) if matches!(e.code(), ErrorCode::NotFound | ErrorCode::Unsupported) => {
+                Ok(Vec::new())
+            }
             Err(e) => Err(e.into()),
         }
     }

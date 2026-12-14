@@ -65,6 +65,16 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   was quit, `--show-judge` opens one that is not blind and certifies nothing. It prints the weighted
   2×2 table, κ with its interval, the verdict the gate now reads and one next step. `lt labels
   sessions` lists a project's sessions.
+- **Corrected pass rate.** `GET /v1/benchmarks/{id}/corrected?matrix=&baseline=` (read key; MCP
+  read tool `get_benchmark_corrected`; `lt benchmarks corrected <benchmark_id> [--matrix]
+  [--baseline <target>]`) restates each target's pass rate in a comparison as what a person would
+  have scored it, from the human labels on its cells: `targets[] {target, run_id, n_cells,
+  n_labels, judged_rate, corrected_rate?, lo?, hi?, status, more_labels_for?}` with `status`
+  `ok | insufficient_labels | stratum_unlabelled`. `baseline` adds a paired test on the cases
+  labelled for both targets (`source: label`; under 10 such cases the row reads
+  `insufficient_pairs` and no test is run). Computed on read, nothing stored, and no gate or exit
+  code reads it. The viewer's diff page shows it under each run card when the status is `ok`. See
+  [docs/CALIBRATION.md](docs/CALIBRATION.md), "Corrected pass rate".
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,

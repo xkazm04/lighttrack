@@ -29,6 +29,7 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "get_benchmark" => benchmark(),
         "get_benchmark_runs" => list_of(benchmark_run()),
         "check_benchmark_gate" => gate_resp(),
+        "get_benchmark_corrected" => corrected_resp(),
         "get_usecases" => list_of(usecase_row()),
         "query_rollup" => rollup_resp(),
         "get_forecast" => forecast_resp(),
@@ -257,6 +258,46 @@ fn gate_resp() -> Value {
             "status": {"type":"string","enum":["pass","regressed","no_baseline","no_runs","partial"]},
             "run_id": {"type":["string","null"]}, "mean": {"type":["number","null"]},
             "baseline": {"type":["number","null"]}, "n": {"type":["integer","null"]}
+        }
+    })
+}
+
+/// A comparison's pass rates restated from human labels. `corrected_rate`, `lo` and `hi` are
+/// absent unless `status` is `ok`: a row that could not be corrected carries no number to misread.
+fn corrected_resp() -> Value {
+    json!({
+        "type": "object",
+        "required": ["benchmark_id", "matrix_id", "targets"],
+        "additionalProperties": true,
+        "properties": {
+            "benchmark_id": { "type": "string" },
+            "matrix_id": { "type": "string" },
+            "min_labels": { "type": "integer" },
+            "targets": { "type": "array", "items": obj(json!({
+                "target": { "type": "string" },
+                "run_id": { "type": "string" },
+                "n_cells": { "type": "integer" },
+                "n_labels": { "type": "integer" },
+                "judged_rate": { "type": "number" },
+                "corrected_rate": { "type": "number" },
+                "lo": { "type": "number" },
+                "hi": { "type": "number" },
+                "status": { "type": "string",
+                            "enum": ["ok", "insufficient_labels", "stratum_unlabelled"] }
+            })) },
+            "baseline": obj(json!({
+                "target": { "type": "string" },
+                "paired": { "type": "array", "items": obj(json!({
+                    "target": { "type": "string" },
+                    "source": { "type": "string" },
+                    "n": { "type": "integer" },
+                    "status": { "type": "string", "enum": ["ok", "insufficient_pairs"] },
+                    "judged_delta": { "type": "number" },
+                    "mean_delta": { "type": "number" },
+                    "z": { "type": "number" },
+                    "p": { "type": "number" }
+                })) }
+            }))
         }
     })
 }

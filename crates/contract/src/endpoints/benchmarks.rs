@@ -163,6 +163,38 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         ..Endpoint::DEFAULT
     },
     Endpoint {
+        id: "benchmark_corrected",
+        method: Method::Get,
+        path: "/v1/benchmarks/{id}/corrected",
+        access: Key(Read),
+        params: &[
+            pm("id", "benchmark", "benchmark id"),
+            q("matrix", "a matrix id, or `latest` (the default) for the newest comparison"),
+            q(
+                "baseline",
+                "a target of the comparison; adds a paired test on the cases labelled for both",
+            ),
+        ],
+        response: TypeRef::Untyped(
+            "{ benchmark_id, matrix_id, threshold, min_labels, confidence, targets: [{ target, \
+             run_id, n_cells, n_labels, judged_rate, corrected_rate?, lo?, hi?, status: \
+             ok|insufficient_labels|stratum_unlabelled, more_labels_for?: { half_width, labels } \
+             }], baseline?: { target, paired: [{ target, source: label, n, status: \
+             ok|insufficient_pairs, judged_delta, mean_delta?, z?, p? }] }, labels_truncated? }. Computed on read from the labels the \
+             project holds now; nothing is stored and no gate reads it.",
+        ),
+        mcp: Some(McpTool {
+            name: "get_benchmark_corrected",
+            description: "Each target's pass rate in a comparison, restated as what a person would have scored it: the judged rate, the human labels used, the corrected rate with a 95% interval, and a status. `insufficient_labels` (under 10 labels on a target) and `stratum_unlabelled` (no label on one side of the judge's verdict) report the judged rate and give no corrected number. `baseline` adds a paired test on the cases a person labelled for both targets. Read-only and computed from the labels present now; it changes no gate verdict.",
+            args: &["id", "matrix", "baseline"],
+            ..McpTool::DEFAULT
+        }),
+        cli: Some(&["benchmarks", "corrected"]),
+        render_kind: Some("get_benchmark_corrected"),
+        doc: "Each target's pass rate restated from human labels, with an interval; computed on read.",
+        ..Endpoint::DEFAULT
+    },
+    Endpoint {
         id: "post_benchmark_run",
         method: Method::Post,
         // The runner's own report-back door: `lt-runner` posts a finished scorecard here and

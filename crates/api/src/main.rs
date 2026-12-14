@@ -49,6 +49,7 @@
 //!   GET  /v1/benchmarks/{id}/gate         CI-gate verdict from the latest finished run
 //!   POST|GET /v1/benchmarks/{id}/matrices  GET .../matrices/{matrix_id|latest}   a comparison's cross-target verdict
 //!   GET  /v1/benchmarks/{id}/regression?run=&against=   per-dimension deltas, flipped cases, failure families
+//!   GET  /v1/benchmarks/{id}/corrected?matrix=&baseline=   each target's pass rate restated from human labels
 //!                                        (pass|regressed|no_baseline|no_runs + run_id/mean/baseline/n)
 //!   POST /v1/projects/{id}/prompts  GET /v1/projects/{id}/prompts          prompt registry
 //!   GET  /v1/projects/{id}/prompts/{name}?label=production|version=N       runtime fetch by label
@@ -190,6 +191,7 @@ mod auth_scopes;
 mod auth_throttle;
 mod benchmark_matrices;
 mod benchmarks;
+mod benchmarks_corrected;
 mod benchmarks_regression;
 mod benchmarks_target;
 mod billing;
@@ -293,6 +295,8 @@ mod tests_capabilities;
 mod tests_collective;
 #[cfg(test)]
 mod tests_contribute;
+#[cfg(test)]
+mod tests_corrected;
 #[cfg(test)]
 mod tests_dev_mode;
 #[cfg(test)]
@@ -769,6 +773,10 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/benchmarks/{id}/regression",
             get(benchmarks_regression::benchmark_regression),
+        )
+        .route(
+            "/v1/benchmarks/{id}/corrected",
+            get(benchmarks_corrected::benchmark_corrected),
         )
         .route("/v1/benchmark-runs", post(benchmarks::post_benchmark_run))
         .route(

@@ -10,11 +10,11 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 145 |
-| Distinct `/v1` routes | 113 |
-| MCP tools | 72 (50 read, 22 write) |
-| CLI verbs | 104 |
-| Endpoints with a Markdown renderer | 46 |
+| Endpoints (method × path) | 146 |
+| Distinct `/v1` routes | 114 |
+| MCP tools | 73 (51 read, 22 write) |
+| CLI verbs | 105 |
+| Endpoints with a Markdown renderer | 47 |
 | Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 6 |
 | Reachable from neither MCP nor CLI | 0 |
@@ -93,6 +93,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/benchmarks/{id}` | `read` | `get_benchmark` |  | `get_benchmark` |
 | GET | `/v1/benchmarks/{id}/runs` | `read` | `get_benchmark_runs` |  | `get_benchmark_runs` |
 | GET | `/v1/benchmarks/{id}/gate` | `read` | `check_benchmark_gate` |  | `check_benchmark_gate` |
+| GET | `/v1/benchmarks/{id}/corrected` | `read` | `get_benchmark_corrected` | `lt benchmarks corrected` | `get_benchmark_corrected` |
 | POST | `/v1/benchmark-runs` | `manage` | 🔒 |  |  |
 | POST | `/v1/benchmarks/{id}/enqueue` | admin | `enqueue_benchmark` |  |  |
 | POST | `/v1/benchmarks/{id}/matrices` | `manage` | 🔒 |  |  |
@@ -191,8 +192,8 @@ acknowledged, never double-counted.
 
 ## Response types
 
-66 of 145 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 78 build their body with
+66 of 146 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 79 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive
