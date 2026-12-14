@@ -88,12 +88,12 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         access: Key(Manage),
         mutating: true,
         params: &[
-            br("judge", JsonTy::String, "the judge, exactly as its verdicts' `scored_by` reads"),
+            br("judge", JsonTy::String, "the judge as `[provider/]model`; matched and recorded under its canonical `provider/model` key (a bare name is an Anthropic model)"),
             b("project_id", JsonTy::String, "project id (required with an admin key)"),
             b("rubric_id", JsonTy::String, "only verdicts judged under this rubric; also the record's rubric. Omit for the freeform calibration"),
             b("kind", JsonTy::String, "only verdicts of this kind (e.g. `trace`)"),
             b("dimension", JsonTy::String, "measure one rubric dimension on both sides (e.g. `containment`); omit for the overall verdict"),
-            b("threshold", JsonTy::Number, "pass threshold both sides are binarized at (default 0.7)"),
+            b("threshold", JsonTy::Number, "pass threshold both sides are binarized at. The overall verdict of a stored rubric uses that rubric's own threshold: omit it, and a different value is a 400 (`threshold_not_rubric`) unless `dry_run`. Otherwise default 0.7"),
             b("kappa_bar", JsonTy::Number, "kappa bar (default 0.6, never below 0.6)"),
             b("dry_run", JsonTy::Boolean, "compute and answer without recording"),
         ],
@@ -144,7 +144,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         access: Key(Read),
         params: &[
             q("project", ""),
-            qr("judge", "the judge model, e.g. anthropic/claude-haiku-4-5"),
+            qr("judge", "the judge model, e.g. anthropic/claude-haiku-4-5; a bare name is looked up as `anthropic/<name>`"),
             q("rubric_id", "omit for the freeform (rubric-less) judge; a rubric never inherits that trust"),
             q("dimension", "one rubric dimension; omit for the overall verdict. Never inherited either way"),
         ],

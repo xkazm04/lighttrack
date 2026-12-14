@@ -7,6 +7,12 @@
 //! computes n, the per-class counts, κ, Pearson, MAE, RMSE, bias and raw agreement itself. The
 //! record it writes is `provenance: server_computed`, and its `trusted` is the full trust rule.
 //!
+//! Two things the caller does not get to choose. The judge is matched and recorded under its
+//! canonical `provider/model` key, the one a gate looks up. And the **overall** verdict of a stored
+//! rubric is binarized at that rubric's own pass threshold: the gate decides pass and fail at that
+//! line, so a κ measured at any other line certifies a decision the gate never makes. A foreign
+//! `threshold` is a 400 (`threshold_not_rubric`) unless `dry_run`, which records nothing.
+//!
 //! Nothing that could not be paired is folded in as a zero: every skipped row is counted by reason
 //! (`skips`), so a dimension calibration over legacy verdicts that carry no breakdown reads as
 //! "measured nothing" rather than as a judge regression.
@@ -16,8 +22,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use lighttrack_core::{
-    agreement, pair_for_calibration, CalibrationProvenance, CalibrationRecord, Label, LabelFilter,
-    PairSpec, Score, DEFAULT_RUBRIC_THRESHOLD,
+    agreement, canonical_judge_key, pair_for_calibration, CalibrationProvenance, CalibrationRecord,
+    Label, LabelFilter, PairSpec, Score, DEFAULT_RUBRIC_THRESHOLD,
 };
 use lighttrack_store::ScoreFilter;
 
@@ -36,7 +42,8 @@ const MAX_LABEL_PAGES: usize = 20;
 pub(crate) struct ComputeReq {
     #[serde(default)]
     project_id: Option<String>,
-    /// The judge, exactly as its verdicts' `scored_by` reads (`opus`, `anthropic/claude-haiku-4-5`).
+    /// The judge, as `[provider/]model`. Matched against verdicts' `scored_by` under the canonical
+    /// `provider/model` key and under this exact spelling; recorded under the canonical key.
     judge: String,
     /// Only verdicts judged under this rubric (`scores.rubric_id`); also the record's rubric, and
     /// only labels formed under it (or under none) are eligible. Omitted = verdicts of any rubric,
@@ -49,7 +56,9 @@ pub(crate) struct ComputeReq {
     /// One rubric dimension (`containment`) on both sides; omitted = the overall verdict.
     #[serde(default)]
     dimension: Option<String>,
-    /// Pass threshold both sides are binarized at (0..1). Default 0.7.
+    /// Pass threshold both sides are binarized at (0..1). For the overall verdict of a stored
+    /// rubric this is the rubric's own threshold and may be omitted; a different value is refused
+    /// unless `dry_run`. Otherwise default 0.7.
     #[serde(default)]
     threshold: Option<f64>,
     /// κ bar; raised to the 0.6 floor if lower. Default 0.6.
@@ -68,13 +77,15 @@ pub(crate) async fn compute_calibration(
     let p = authenticate(&st, &headers).await?;
     // The same door as `POST /v1/calibrations`: this writes the row every gate reads.
     let project = write_project(&p, req.project_id.as_deref())?;
-    let judge = req.judge.trim().to_string();
-    if judge.is_empty() {
+    let spelled = req.judge.trim().to_string();
+    if spelled.is_empty() {
         return Err(ApiError::bad_request("judge is required"));
     }
-    let threshold = req.threshold.unwrap_or(DEFAULT_RUBRIC_THRESHOLD);
-    if !(threshold.is_finite() && threshold > 0.0 && threshold <= 1.0) {
-        return Err(ApiError::bad_request("threshold must be within (0, 1]"));
+    let judge = canonical_judge_key(&spelled);
+    if let Some(t) = req.threshold {
+        if !(t.is_finite() && t > 0.0 && t <= 1.0) {
+            return Err(ApiError::bad_request("threshold must be within (0, 1]"));
+        }
     }
     let kappa_bar = req
         .kappa_bar
@@ -89,6 +100,16 @@ pub(crate) async fn compute_calibration(
         nonblank(req.kind),
     );
 
+    let threshold = bound_threshold(
+        &st,
+        &project,
+        rubric_id.as_deref(),
+        dimension.as_deref(),
+        req.threshold,
+        req.dry_run,
+    )
+    .await?;
+
     let filter = ScoreFilter {
         rubric_id: rubric_id.clone(),
         kind,
@@ -97,9 +118,20 @@ pub(crate) async fn compute_calibration(
         // (`verdict_missing_dimension`) rather than silently absent from the denominator.
         dimension: None,
     };
-    let (store, pid) = (st.store.clone(), project.clone());
+    let (store, pid, canonical) = (st.store.clone(), project.clone(), judge.clone());
     let scores: Vec<Score> = spawn_db(move || {
-        store.list_scores_filtered(Some(pid.as_str()).into(), &filter, MAX_VERDICTS)
+        let scope = || Some(pid.as_str()).into();
+        let mut scores = store.list_scores_filtered(scope(), &filter, MAX_VERDICTS)?;
+        // Verdicts written under the caller's own spelling (a bare `opus` posted by a client)
+        // are the same judge's; a verdict has one `scored_by`, so the two reads are disjoint.
+        if spelled != canonical {
+            let verbatim = ScoreFilter {
+                scored_by: Some(spelled),
+                ..filter
+            };
+            scores.extend(store.list_scores_filtered(scope(), &verbatim, MAX_VERDICTS)?);
+        }
+        Ok(scores)
     })
     .await?;
     let (labels, labels_truncated) = all_labels(&st, &project).await?;
@@ -162,6 +194,46 @@ pub(crate) async fn compute_calibration(
     out["low_n"] = json!(rec.low_n());
     out["calibration"] = calibration_response(&rec)?;
     Ok(Json(out))
+}
+
+/// The pass line both sides are binarized at.
+///
+/// For the overall verdict of a rubric this server stores, that is the rubric's own threshold: an
+/// omitted `threshold` takes it, and a different one is refused, because the record would certify
+/// a pass line the gate does not use. `dry_run` may still ask "what would κ be at 0.9", since it
+/// records nothing. A dimension has no stored pass line, and a rubric id this server holds no row
+/// for (a freeform contract digest, an external id) has none it can read, so both keep the
+/// caller's value or the default.
+async fn bound_threshold(
+    st: &AppState,
+    project: &str,
+    rubric_id: Option<&str>,
+    dimension: Option<&str>,
+    requested: Option<f64>,
+    dry_run: bool,
+) -> Result<f64, ApiError> {
+    let fallback = requested.unwrap_or(DEFAULT_RUBRIC_THRESHOLD);
+    let (Some(rid), None) = (rubric_id, dimension) else {
+        return Ok(fallback);
+    };
+    let (store, pid, rid) = (st.store.clone(), project.to_string(), rid.to_string());
+    let rubric = spawn_db(move || store.get_rubric(Some(pid.as_str()).into(), &rid)).await?;
+    let Some(rubric) = rubric else {
+        return Ok(fallback);
+    };
+    match requested {
+        Some(t) if (t - rubric.threshold).abs() > 1e-9 && !dry_run => {
+            Err(ApiError::bad_request(format!(
+                "threshold_not_rubric: rubric '{}' passes at {}, and the gate reads the overall \
+                 verdict at that line; a calibration at {t} would certify a pass line the gate \
+                 never uses. Omit `threshold`, or send `dry_run: true` to see the figure without \
+                 recording it",
+                rubric.id, rubric.threshold
+            )))
+        }
+        Some(t) if dry_run => Ok(t),
+        _ => Ok(rubric.threshold),
+    }
 }
 
 /// Every label in the project, newest first, up to [`MAX_LABEL_PAGES`] pages. The bool says the

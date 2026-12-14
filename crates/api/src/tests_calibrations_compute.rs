@@ -232,3 +232,106 @@ async fn a_small_server_measurement_is_recorded_but_not_trusted() {
     assert_eq!(t["trust"], "untrusted");
     assert!(!t["reasons"].as_array().unwrap().is_empty(), "{t}");
 }
+
+/// The overall verdict of a stored rubric is measured at that rubric's own pass line. A caller who
+/// picks another line is refused, because the record would certify a decision the gate never makes;
+/// a dry run may still ask.
+#[tokio::test]
+async fn an_overall_compute_is_bound_to_the_rubrics_threshold() {
+    let (state, store) = setup(Redactor::off());
+    let key = make_key(&store, "p1");
+    let app = crate::build_router(state);
+    let (st, rubric) = send(
+        &app,
+        "POST",
+        "/v1/projects/p1/rubrics",
+        Some(json!({ "name": "triage", "threshold": 0.8,
+                     "dimensions": [{ "key": "ok", "description": "is it right" }] })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{rubric}");
+    let rid = rubric["id"].as_str().unwrap().to_string();
+    // 30 verdicts scored 0.85 or 0.3 by the judge, labelled by a human who agrees on all but two.
+    for i in 0..30 {
+        let (st, ev) = ingest(
+            &app,
+            &key,
+            json!({ "provider": "anthropic", "model": "claude-haiku-4-5",
+                    "usage": { "input": 1, "output": 1 }, "input": "q", "output": "a" }),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{ev}");
+        let id = ev["id"].as_str().unwrap();
+        let good = i % 2 == 0;
+        let (st, v) = send(
+            &app,
+            "POST",
+            "/v1/scores",
+            Some(
+                json!({ "project_id": "p1", "event_id": id, "rubric": "triage",
+                         "rubric_id": rid, "value": if good { 0.85 } else { 0.3 }, "max": 1.0,
+                         "scored_by": "anthropic/haiku" }),
+            ),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        let human = if good ^ (i == 3 || i == 4) { 1.0 } else { 0.0 };
+        let (st, v) = send(
+            &app,
+            "POST",
+            "/v1/labels",
+            Some(
+                json!({ "project_id": "p1", "subject": format!("event:{id}"), "value": human,
+                         "rubric_id": rid, "labeler": "ann" }),
+            ),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+    }
+    let body = |threshold: Option<f64>, dry: bool| {
+        // A bare judge name: verdicts were written under `anthropic/haiku`, the canonical key.
+        let mut b = json!({ "project_id": "p1", "judge": "haiku", "rubric_id": rid,
+                            "dry_run": dry });
+        if let Some(t) = threshold {
+            b["threshold"] = json!(t);
+        }
+        b
+    };
+    let compute = |b: Value| send(&app, "POST", "/v1/calibrations/compute", Some(b));
+
+    let (st, refused) = compute(body(Some(0.9), false)).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "{refused}");
+    assert_eq!(refused["error"]["code"], "bad_request");
+    let msg = refused["error"]["message"].as_str().unwrap();
+    assert!(msg.starts_with("threshold_not_rubric"), "{msg}");
+
+    // A dry run answers at the asked line: at 0.9 no verdict passes, so the judge is one class.
+    let (st, dry) = compute(body(Some(0.9), true)).await;
+    assert_eq!(st, StatusCode::OK, "{dry}");
+    assert_eq!(dry["metrics"]["threshold"], 0.9);
+    assert_eq!(dry["metrics"]["judge_pass"], 0, "{dry}");
+    assert_eq!(dry["recorded"], false);
+
+    // No threshold: the rubric's. The rubric's own value stated explicitly is the same request.
+    for b in [body(None, false), body(Some(0.8), false)] {
+        let (st, v) = compute(b).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        assert_eq!(v["metrics"]["threshold"], 0.8, "{v}");
+        assert_eq!(v["metrics"]["n"], 30);
+        assert_eq!(v["metrics"]["judge_pass"], 15);
+        assert_eq!(v["recorded"], true);
+        assert_eq!(
+            v["judge"], "anthropic/haiku",
+            "recorded under the canonical key"
+        );
+        assert_eq!(v["trust"], "trusted", "{v}");
+    }
+
+    // A dimension has no stored pass line, so the caller's threshold stands (and pairs nothing
+    // here: the verdicts carry no breakdown).
+    let mut dim = body(Some(0.5), false);
+    dim["dimension"] = json!("ok");
+    let (st, v) = compute(dim).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["metrics"]["threshold"], 0.5);
+}

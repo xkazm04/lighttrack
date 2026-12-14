@@ -18,7 +18,9 @@ use axum::{
 };
 use serde::Deserialize;
 
-use lighttrack_core::{JudgeTrust, JudgeTrustVerdict, Project};
+use lighttrack_core::{
+    canonical_judge_key, CalibrationRecord, JudgeTrust, JudgeTrustVerdict, Project,
+};
 
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project, NO_PROJECT_MSG};
@@ -71,6 +73,12 @@ pub(crate) async fn lookup(
 /// [`lookup`] for one dimension (or the overall verdict with `None`). The verdict is re-derived
 /// from the record's evidence on read ([`JudgeTrustVerdict::from_record`]), so a stored badge the
 /// current rule does not support reads `untrusted` with its reasons.
+///
+/// The judge is looked up under its **canonical** `provider/model` key, which is how the runner
+/// and the server-computed door write it: a benchmark that names a bare `claude-haiku-4-5` used to
+/// ask for that exact string and never find the record under `anthropic/claude-haiku-4-5`. A
+/// record stored under the caller's own spelling (a client-posted calibration may use one) is
+/// still found; when both exist the newer measurement answers.
 pub(crate) async fn lookup_dimension(
     st: &AppState,
     project: &str,
@@ -86,10 +94,28 @@ pub(crate) async fn lookup_dimension(
         dimension.map(str::to_string),
     );
     let rec = spawn_db(move || {
-        store.latest_calibration(&project, rubric_id.as_deref(), &judge, dimension.as_deref())
+        let read = |j: &str| {
+            store.latest_calibration(&project, rubric_id.as_deref(), j, dimension.as_deref())
+        };
+        let canonical = canonical_judge_key(&judge);
+        let by_key = read(&canonical)?;
+        let verbatim = if canonical == judge {
+            None
+        } else {
+            read(&judge)?
+        };
+        Ok(newer(by_key, verbatim))
     })
     .await?;
     Ok(JudgeTrustVerdict::from_record(rec))
+}
+
+/// The more recent of two records of one judge found under two spellings.
+fn newer(a: Option<CalibrationRecord>, b: Option<CalibrationRecord>) -> Option<CalibrationRecord> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(if b.created_at > a.created_at { b } else { a }),
+        (a, b) => a.or(b),
+    }
 }
 
 /// The project row a gate needs to read its policy off. `None` when there is no such project — a
@@ -133,7 +159,7 @@ pub(crate) fn policy_block(project: Option<&Project>, v: &JudgeTrustVerdict) -> 
 mod tests {
     use super::*;
     use chrono::Utc;
-    use lighttrack_core::{CalibrationRecord, Redaction};
+    use lighttrack_core::Redaction;
 
     fn project(require: bool) -> Project {
         Project {

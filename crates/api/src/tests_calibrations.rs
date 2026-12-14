@@ -149,3 +149,58 @@ async fn an_invented_determinism_label_is_not_stored_and_says_why() {
         .unwrap()
         .contains("perfectly-reproducible"));
 }
+
+/// The gate looks a judge up by the benchmark's own spelling, and calibrations are written under
+/// `provider/model`. A benchmark naming a bare model used to read `unknown` forever.
+#[tokio::test]
+async fn a_bare_judge_model_finds_the_calibration_under_its_canonical_key() {
+    let (state, _s) = setup(Redactor::off());
+    let app = crate::build_router(state);
+    let (st, b) = post(
+        &app,
+        "/v1/projects/p1/benchmarks",
+        json!({ "name": "triage", "rubric": "", "rubric_id": "rb1",
+                "judge_model": "claude-haiku-4-5", "dataset": [{ "input": "x" }] }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{b}");
+    let gate = format!("/v1/benchmarks/{}/gate", b["id"].as_str().unwrap());
+    let get = |uri: String| {
+        let app = app.clone();
+        async move {
+            let req = Request::builder()
+                .uri(uri)
+                .header("authorization", "Bearer admin-secret")
+                .body(Body::empty())
+                .unwrap();
+            let resp = app.oneshot(req).await.unwrap();
+            let bytes = to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+            serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null)
+        }
+    };
+    let before = get(gate.clone()).await;
+    assert_eq!(before["judge_trust"]["trust"], "unknown", "{before}");
+
+    let mut trusted = rec(0.9, 40, false);
+    trusted["judge"] = json!("anthropic/claude-haiku-4-5");
+    trusted["human_pass"] = json!(20);
+    trusted["judge_pass"] = json!(18);
+    let (st, v) = post(&app, "/v1/calibrations", trusted).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["trusted"], true, "{v}");
+
+    let after = get(gate).await;
+    assert_eq!(after["judge_trust"]["trust"], "trusted", "{after}");
+    // The trust endpoint answers the same for either spelling.
+    for judge in ["claude-haiku-4-5", "anthropic/claude-haiku-4-5"] {
+        let t = get(format!(
+            "/v1/judges/trust?project=p1&rubric_id=rb1&judge={judge}"
+        ))
+        .await;
+        assert_eq!(t["trust"], "trusted", "{judge}: {t}");
+    }
+    // Another provider's model of the same name is another judge.
+    let other =
+        get("/v1/judges/trust?project=p1&rubric_id=rb1&judge=openai/claude-haiku-4-5".into()).await;
+    assert_eq!(other["trust"], "unknown", "{other}");
+}

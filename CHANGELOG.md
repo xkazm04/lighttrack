@@ -46,8 +46,24 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
   path disappears, an outside claim loses its date, or a cell says a bare "No".
 
+### Changed
+
+- **Breaking: `POST /v1/calibrations/compute` no longer lets the caller pick the pass line of an
+  overall verdict.** With `rubric_id` naming a stored rubric and no `dimension`, both sides are
+  binarized at that rubric's own `threshold`; an explicit different `threshold` is now a 400 whose
+  message begins `threshold_not_rubric`, unless `dry_run` is true. Omit `threshold` to migrate. A
+  caller relying on the old behaviour was certifying a pass line the gate does not use (on the
+  recorded issue-triage run: κ 0.593 at the rubric's 0.8, κ 0.697 at 0.9). Dimension computes and
+  rubric ids with no stored row are unchanged. The response's `judge` and the recorded
+  `CalibrationRecord.judge` are now the canonical `provider/model` key.
+
 ### Fixed
 
+- **A benchmark naming a bare judge model finds its calibration.** `GET /v1/benchmarks/{id}/gate`,
+  the promotion gate and `GET /v1/judges/trust` looked the judge up by the caller's exact string,
+  while the runner records calibrations under `provider/model`; `judge_model: "claude-haiku-4-5"`
+  therefore read `unknown` forever. The lookup now uses the canonical key (a bare name is
+  `anthropic/<name>`) and still finds a record stored under the caller's own spelling.
 - **A baseline judged by another instrument is not a baseline.** `lt-runner bench` in compare mode
   chose its previous comparable run by mode, target and dataset version only, so a run scored by a
   different judge or under a different rubric was paired with silently and a judge swap could read

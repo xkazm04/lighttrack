@@ -217,7 +217,7 @@ pub(crate) enum JudgesCmd {
         /// Compute server-side from stored verdicts + labels (`POST /v1/calibrations/compute`).
         #[arg(long, requires = "judge")]
         from_labels: bool,
-        /// The judge, exactly as its verdicts' `scored_by` reads (with `--from-labels`).
+        /// The judge as `[provider/]model` (with `--from-labels`); a bare name is an Anthropic model.
         #[arg(long)]
         judge: Option<String>,
         /// Only verdicts judged under this rubric; omit for the freeform calibration.
@@ -229,7 +229,9 @@ pub(crate) enum JudgesCmd {
         /// Only verdicts of this kind (e.g. `trace`).
         #[arg(long)]
         kind: Option<String>,
-        /// Pass threshold both sides are binarized at (server default 0.7).
+        /// Pass threshold both sides are binarized at (server default 0.7). Omit it for the overall
+        /// verdict of a stored rubric: the server uses the rubric's own threshold and refuses
+        /// another one unless `--dry-run`.
         #[arg(long)]
         threshold: Option<f64>,
         /// Kappa bar (server default 0.6; never below 0.6).

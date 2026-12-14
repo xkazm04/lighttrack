@@ -187,8 +187,19 @@ server can pair them and measure the agreement itself:
 lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   --dimension containment --threshold 0.5 --project myproj [--kind trace] [--dry-run]
 # = POST /v1/calibrations/compute
-#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold? (0.7), kappa_bar? (0.6), dry_run? }
+#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold?, kappa_bar? (0.6), dry_run? }
 ```
+
+- **Judge.** `judge` is `[provider/]model`. It is matched against `scores.scored_by` and recorded
+  under its canonical `provider/model` key (a bare `opus` is `anthropic/opus`), which is the key a
+  gate looks up. Verdicts a client wrote under the bare spelling are still read.
+- **Threshold.** A caller does not choose the pass line of an overall verdict. When `rubric_id` names
+  a rubric this server stores and no `dimension` is given, both sides are binarized at **that
+  rubric's own `threshold`**, because that is the line the gate decides pass and fail at. Omit
+  `threshold`. A different value is refused with 400 (`threshold_not_rubric: …`), since the record
+  would certify a pass line the gate never uses; `dry_run: true` still answers at any line and
+  records nothing. A dimension has no stored pass line, and a rubric id the server holds no row for
+  (a freeform contract digest) has none it can read: both take `threshold`, default 0.7.
 
 - **Subjects.** A pair is one event id carrying both a verdict by `judge` (`scores.scored_by`) and a
   label (`subject: event:<id>`). A whole-trace verdict is anchored to its root span, so a label on the
@@ -248,6 +259,10 @@ Three-valued, and **`unknown` is not `untrusted`**: a judge nobody has measured 
 not failed one. The deciding record travels with the verdict, because "untrusted" alone is not
 actionable — κ, the bar it missed and the `n` it rests on are what say whether to recalibrate or to
 change judges.
+
+The judge is looked up under its **canonical key**: `judge=claude-haiku-4-5` and
+`judge=anthropic/claude-haiku-4-5` are one judge, and a benchmark whose `judge_model` is a bare name
+finds the calibration the runner recorded under `anthropic/<name>`.
 
 The lookup is **exact on the rubric, `NULL` included**. A rubric never inherits the freeform
 measurement, nor a sibling rubric's: "good" means a different thing under a different set of
