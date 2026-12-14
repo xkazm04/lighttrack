@@ -815,8 +815,8 @@ and the security headers: [VIEWER.md](VIEWER.md).
 ## D-calibration-1 — An interval qualifies a trust verdict and never decides it (2026-12-14)
 Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
 trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
-raises is whether an `undecided` interval should block a gate. *Decision (track default, owner may
-revisit):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
+raises is whether an `undecided` interval should block a gate. *Decision (default, owner to
+confirm):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
 interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
 the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
 on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
@@ -828,7 +828,7 @@ to believe it.
 ## D-calibration-2 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
 `POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
 own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
-the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision:* an overall
+the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (default, owner to confirm):* an overall
 compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
 whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
 **breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
@@ -871,7 +871,8 @@ whole cases, because several targets' verdicts on one case are one piece of evid
 sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
 is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
 rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
-This is the contract's default for "does Forge certify from the sealed half": it does not.
+This is the contract's default for "does Forge certify from the sealed half" (*default, owner to
+confirm*): it does not.
 *Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
 version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
 Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
@@ -899,7 +900,9 @@ seat target and a paid one stay like for like. *Not solved:* a seat has a quota 
 bounds it; the seat latch stops a run once the quota is spent, not before.
 
 ## D-calibration-7 — A judge model candidate is read on the train half only (2026-12-14)
-`lt-runner judge-forge` re-judges a split's stored answers with another judge. *Decisions.* (1) The
+`lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's
+default for this milestone was "built last, cut first" (*default, owner to confirm*); it was built
+last and not cut. *Decisions.* (1) The
 API still calls no judge: the runner fetches the train half's items, judges them, and posts one
 verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
 no label and nothing of the stock judge, so the candidate cannot be tuned against what it is
