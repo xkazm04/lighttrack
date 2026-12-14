@@ -65,6 +65,10 @@ pub(crate) fn render(r: &Value) -> String {
             },
         ));
     }
+    if let Some(s) = power_sentence(r) {
+        out.push(String::new());
+        out.push(s);
+    }
     let dims = r["dimensions"].as_array().cloned().unwrap_or_default();
     if dims.len() > 1 {
         out.push(String::new());
@@ -100,6 +104,46 @@ pub(crate) fn render(r: &Value) -> String {
         digest.map(|d| format!(" · spec {d}")).unwrap_or_default()
     ));
     out.join("\n") + "\n"
+}
+
+/// The smallest drop this run could have seen, in one sentence under the table. Read off the
+/// least sensitive target's `power` block, since the gate is only as sharp as its bluntest
+/// comparison. No block (no paired test ran, so `no_baseline` among others) means no sentence.
+fn power_sentence(r: &Value) -> Option<String> {
+    let targets = r["targets"].as_array()?;
+    let with_power: Vec<&Value> = targets
+        .iter()
+        .filter(|t| t["power"]["detectable_drop"].is_number())
+        .collect();
+    let worst = with_power.iter().copied().max_by(|a, b| {
+        let d = |t: &Value| t["power"]["detectable_drop"].as_f64().unwrap_or(0.0);
+        d(a).total_cmp(&d(b))
+    })?;
+    let p = &worst["power"];
+    let drop = p["detectable_drop"].as_f64()?;
+    let pts = |x: f64| format!("{:.1} pts", x * 100.0);
+    let mut s = if r["decision"]["verdict"] == "passed" {
+        format!(
+            "Passed. This run could detect a drop of {} or more; a smaller one would pass unnoticed.",
+            pts(drop)
+        )
+    } else {
+        format!("This run could detect a drop of {} or more.", pts(drop))
+    };
+    if with_power.len() > 1 {
+        let name = worst["target"].as_str().unwrap_or("?");
+        s.push_str(&format!(" That is its least sensitive target, `{name}`."));
+    }
+    // Name the next planning drop the run cannot already see.
+    for (key, label) in [("0.05", "5 pts"), ("0.03", "3 pts")] {
+        let needed = p["cases_for"][key].as_u64();
+        let target_drop: f64 = key.parse().unwrap_or(0.0);
+        if let (Some(n), true) = (needed, drop > target_drop) {
+            s.push_str(&format!(" {n} cases would detect {label}."));
+            break;
+        }
+    }
+    Some(s)
 }
 
 fn mean_ci(t: &Value) -> String {

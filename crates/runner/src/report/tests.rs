@@ -234,3 +234,81 @@ fn two_gates_get_two_markers_and_an_html_comment_cannot_be_closed_early() {
     assert_eq!(marker_for("a--b"), "<!-- lighttrack-eval-gate:a-b -->");
     assert_eq!(badge("errored", false), "⛔ ERRORED");
 }
+
+/// The Lab fixture's power block (36 paired cases, sd 0.2262) as `annotate_verdict` writes it.
+fn with_power(mut r: BenchmarkRun) -> BenchmarkRun {
+    r.report["significance"]["power"] = json!({
+        "detectable_drop": 0.1056, "power": 0.8, "alpha_per_comparison": 0.05,
+        "sd_paired": 0.2262, "paired_cases": 36, "cases_for": { "0.05": 161, "0.03": 447 },
+    });
+    r
+}
+
+#[test]
+fn a_pass_says_once_what_drop_it_could_have_seen() {
+    let b = bench(None);
+    let d = decide("passed", Some(TRUST_NOT_APPLICABLE));
+    let mine = [with_power(run(
+        "r2",
+        "passed",
+        "paired-z",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    ))];
+    let r = report(&b, "passed", &d, TRUST_NOT_APPLICABLE, &mine, &[]);
+    assert_eq!(
+        r["targets"][0]["power"]["detectable_drop"],
+        json!(0.1056),
+        "copied from the run report"
+    );
+    let md = render_md(&r);
+    let sentence = "Passed. This run could detect a drop of 10.6 pts or more; a smaller one would \
+                    pass unnoticed. 161 cases would detect 5 pts.";
+    assert_eq!(md.matches(sentence).count(), 1, "{md}");
+    assert_eq!(md.matches("could detect").count(), 1, "{md}");
+    // The marker is still the first line, unchanged.
+    assert_eq!(
+        md.lines().next(),
+        Some("<!-- lighttrack-eval-gate:support-replies -->")
+    );
+    // The sentence sits directly under the table, before the caveats.
+    let table_end = md.rfind("| svc |").expect("the target row");
+    let at = md.find(sentence).expect("the sentence");
+    assert!(table_end < at && at < md.find("**Caveats**").expect("caveats"));
+}
+
+#[test]
+fn no_paired_test_means_no_power_sentence() {
+    let b = bench(None);
+    let d = decide("no_baseline", Some(TRUST_NOT_APPLICABLE));
+    let mine = [run(
+        "r2",
+        "no_baseline",
+        "none",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 0.0],
+    )];
+    let r = report(&b, "no_baseline", &d, TRUST_NOT_APPLICABLE, &mine, &[]);
+    assert!(r["targets"][0].get("power").is_none());
+    assert!(!render_md(&r).contains("could detect"));
+}
+
+#[test]
+fn an_unverified_run_states_its_floor_without_claiming_a_pass() {
+    let b = bench(None);
+    let why = "baseline b.json was recorded for a different spec; not used";
+    let d = unused_baseline(decide("passed", Some(TRUST_NOT_APPLICABLE)), Some(why));
+    let mine = [with_power(run(
+        "r2",
+        "passed",
+        "paired-z",
+        "2026-12-02T00:00:00Z",
+        &[1.0, 1.0],
+    ))];
+    let md = render_md(&report(&b, "passed", &d, TRUST_NOT_APPLICABLE, &mine, &[]));
+    assert!(
+        md.contains("This run could detect a drop of 10.6 pts or more."),
+        "{md}"
+    );
+    assert!(!md.contains("Passed. This run"), "{md}");
+}

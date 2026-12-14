@@ -15,6 +15,7 @@ use super::normal::{bonferroni_alpha, bonferroni_z};
 use super::{Summary, EPS};
 
 pub(crate) use lighttrack_core::stats::paired::{paired_deltas, paired_z, ALPHA};
+use lighttrack_core::stats::PowerBlock;
 
 /// A run's verdict, with the evidence that produced it. Every field is reported, so a reader can
 /// see *which* test decided and how much was left of α after the correction.
@@ -39,6 +40,8 @@ pub(crate) struct SigVerdict {
     pub(crate) paired_cases: Option<usize>,
     /// Cases judged by only one of the two runs, and so left out of the paired test.
     pub(crate) paired_dropped: Option<usize>,
+    /// Sample standard deviation of the paired deltas: what the power disclosure is computed from.
+    pub(crate) sd_paired: Option<f64>,
     /// Honest limitations of this particular verdict, in plain words.
     pub(crate) caveats: Vec<String>,
 }
@@ -82,6 +85,7 @@ pub(crate) fn verdict(
         mean_delta: None,
         paired_cases: None,
         paired_dropped: None,
+        sd_paired: None,
         caveats: Vec::new(),
     };
 
@@ -126,6 +130,7 @@ pub(crate) fn verdict(
             v.p_value = Some(p);
             v.paired_cases = Some(e.pairing.retained);
             v.paired_dropped = Some(e.pairing.dropped);
+            v.sd_paired = Some(Summary::of(&e.pairing.deltas).stdev);
             if mean_delta < 0.0 && p < alpha {
                 v.status = "regressed";
             } else if v.status != "regressed" {
@@ -203,7 +208,19 @@ pub(crate) fn annotate_verdict(report: &mut Value, v: &SigVerdict) {
                 "caveats": v.caveats,
             }),
         );
+        // What the paired test could have seen, at the α this verdict tested at. Only a paired
+        // verdict has one: against a fixed score or with no baseline there are no deltas to size.
+        if let Some(power) = power_block(v) {
+            obj["significance"]["power"] = json!(power);
+        }
     }
+}
+
+/// The power disclosure for a paired verdict: the verdict's own α and its own paired n, never
+/// recomputed from the run's case count or the family size.
+pub(crate) fn power_block(v: &SigVerdict) -> Option<PowerBlock> {
+    let (sd, n) = (v.sd_paired?, v.paired_cases?);
+    PowerBlock::from_sd(sd, n, v.alpha).map(PowerBlock::rounded)
 }
 
 /// A tested "B beats A", with the sample it rests on.
@@ -302,6 +319,41 @@ mod tests {
             "nothing was dropped, so no subset caveat: {:?}",
             paired.caveats
         );
+    }
+
+    /// A paired verdict says what it could have seen, at ITS α; a verdict with no paired test has
+    /// no deltas to size and so carries no power block at all.
+    #[test]
+    fn a_paired_verdict_carries_its_power_and_an_unpaired_one_does_not() {
+        let base = [0.9, 0.8, 0.5, 0.3, 0.8, 0.6, 0.3, 0.9];
+        let run = [0.8, 0.9, 0.5, 0.2, 0.9, 0.5, 0.4, 0.8];
+        let s = Summary::of(&run);
+        let p = pair(&run, &base);
+        // Four targets: the per-comparison α is 0.0125, and the block must carry that one.
+        let paired = verdict(None, &s, Some(&ev(&p)), 4);
+        let mut report = json!({});
+        annotate_verdict(&mut report, &paired);
+        let power = &report["significance"]["power"];
+        assert_eq!(power["paired_cases"], json!(8));
+        assert_eq!(power["power"], json!(0.8));
+        assert_eq!(power["alpha_per_comparison"], json!(0.0125));
+        assert_eq!(
+            power["alpha_per_comparison"], report["significance"]["alpha_per_comparison"],
+            "the block uses the α the verdict used"
+        );
+        let sd = Summary::of(&p.deltas).stdev;
+        let want = lighttrack_core::stats::detectable_delta(sd, 8, 0.0125, 0.8).unwrap();
+        assert!(near(power["detectable_drop"].as_f64().unwrap(), want, 1e-4));
+        assert!(power["cases_for"]["0.05"].as_u64().unwrap() > 8);
+
+        for unpaired in [verdict(Some(0.6), &s, None, 1), verdict(None, &s, None, 1)] {
+            let mut report = json!({});
+            annotate_verdict(&mut report, &unpaired);
+            assert!(
+                report["significance"].get("power").is_none(),
+                "no paired test, no power block: {report}"
+            );
+        }
     }
 
     #[test]

@@ -10,14 +10,17 @@
 //! - [`cases`] — case identity, and pairing two score vectors by it rather than by position.
 //! - [`paired`] — the per-case deltas and the paired z on them.
 //! - [`compare`] — two runs compared case by case, as the viewer's diff page prints it.
+//! - [`power`] — the smallest drop a paired test could have seen, and the cases a smaller one needs.
 
 pub mod cases;
 pub mod compare;
 pub mod normal;
 pub mod paired;
+pub mod power;
 pub mod summary;
 
 pub use cases::{paired_deltas_by_case, values, CaseScore, PairedByCase, Unpairable};
 pub use compare::{paired_compare, Direction, PairedComparison};
 pub use paired::{paired_deltas, paired_z, ALPHA};
+pub use power::{cases_for, detectable_delta, PowerBlock, PLANNING_DROPS, POWER};
 pub use summary::{Summary, EPS, Z_95};

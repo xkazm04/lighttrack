@@ -71,6 +71,17 @@ fn answer_ok(method: &str, path: &str, body: &[u8], posts: &Posts) -> Value {
             "provider": "openai", "model": "judge-x", "input_per_mtok": 1_000_000.0,
             "output_per_mtok": 1_000_000.0,
         }]),
+        // The benchmark's history is whatever this stub was posted: a second run against the same
+        // stub finds the first as its previous comparable run.
+        ("GET", "/v1/benchmarks/bid/runs") => Value::Array(
+            posts
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(p, _)| p == "/v1/benchmark-runs")
+                .map(|(_, b)| b.clone())
+                .collect(),
+        ),
         ("GET", _) => json!([]),
         // `strong` answers every case; `weak` only the easy ones — so the tiers separate them.
         ("POST", "/t/strong") | ("POST", "/t/weak") => {

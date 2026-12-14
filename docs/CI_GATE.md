@@ -67,6 +67,30 @@ must fall below the baseline, so a noisy 3-case run does not trip as easily as a
 `n < 2` there is no stderr, so it falls back to a plain scalar compare and annotates the run report
 (`caveats: ["scalar fallback, n=1"]`).
 
+### What a pass could have seen
+
+A `passed` verdict means no drop the run could detect, and a small run detects only large ones. Every
+paired verdict therefore records a `significance.power` block on the run report:
+
+```json
+"power": { "detectable_drop": 0.1056, "power": 0.8, "alpha_per_comparison": 0.05,
+           "sd_paired": 0.2262, "paired_cases": 36, "cases_for": { "0.05": 161, "0.03": 447 } }
+```
+
+`detectable_drop` is the smallest true mean drop the paired test finds 80% of the time, at the α the
+verdict itself tested at (after the family-wise correction across targets) and over the cases the
+paired test actually ran on. `cases_for` is how many paired cases would detect a 5 pt and a 3 pt
+drop. The gate report copies the block to `targets[].power`, and the PR comment states it once,
+directly under the table, for the least sensitive target:
+
+> Passed. This run could detect a drop of 10.6 pts or more; a smaller one would pass unnoticed. 161
+> cases would detect 5 pts.
+
+A verdict with no paired test (`no_baseline`, or a compare against a fixed `baseline_score` only) has
+no per-case deltas to size, so it carries no block and the comment no sentence. When every case moved
+by exactly the same amount the spread is zero: `detectable_drop` is `0` and `cases_for` is absent.
+The arithmetic lives in `crates/core/src/stats/power.rs`.
+
 ## 1. Runner exit codes — `lt-runner bench --gate`
 
 Without `--gate`, `lt-runner bench` exits `0` on success as before. With `--gate` it maps the

@@ -67,6 +67,8 @@ pub mod use_case_evidence;
 #[cfg(test)]
 mod vocab_check;
 
+#[cfg(any(test, feature = "lab-fixture"))]
+pub mod lab_fixture;
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
 

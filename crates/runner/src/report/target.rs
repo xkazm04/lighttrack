@@ -44,7 +44,7 @@ pub(crate) fn baseline_of(run: &BenchmarkRun, baseline_score: Option<f64>) -> Va
 }
 
 /// The target's entry: `{target, run_id, n, mean, ci_low, ci_high, pass_rate, cost_usd?, verdict,
-/// baseline}`. A value the run did not record is omitted, never written as 0 or null.
+/// baseline, power?}`. A value the run did not record is omitted, never written as 0 or null.
 pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded: bool) -> Value {
     let r = &run.report;
     let mut e = Map::new();
@@ -83,6 +83,8 @@ pub(crate) fn entry(run: &BenchmarkRun, baseline_score: Option<f64>, downgraded:
     }
     e.insert("verdict".into(), json!(verdict_of(&run.status, downgraded)));
     e.insert("baseline".into(), baseline_of(run, baseline_score));
+    // What the paired test could have seen, as the verdict recorded it. Copied, never recomputed.
+    put(&mut e, "power", &r["significance"]["power"]);
     Value::Object(e)
 }
 

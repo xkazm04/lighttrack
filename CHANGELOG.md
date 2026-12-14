@@ -30,6 +30,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **Gate Budget: every paired verdict says what it could have seen.** A compare run that pairs with a
+  previous run now records `significance.power` on its run report (`detectable_drop`, `power`,
+  `alpha_per_comparison`, `sd_paired`, `paired_cases`, `cases_for`), the gate report
+  (`lighttrack-gate-report/1`) copies it to `targets[].power`, and the PR comment gains one sentence
+  under the table ("Passed. This run could detect a drop of 10.6 pts or more; a smaller one would
+  pass unnoticed. 161 cases would detect 5 pts."). Additive keys; the schema id and every exit code
+  are unchanged. See [docs/CI_GATE.md](docs/CI_GATE.md).
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
   Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
   every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
