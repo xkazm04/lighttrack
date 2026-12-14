@@ -5,9 +5,9 @@ mod project;
 mod tool;
 
 use crate::plan::Plan;
-use crate::versions;
 
-use super::{subst, RenderedFile};
+use super::env::Env;
+use super::{subst, vars, RenderedFile};
 
 macro_rules! template {
     ($path:literal) => {
@@ -51,9 +51,6 @@ fn destination(template: &str) -> (String, bool) {
     }
 }
 
-/// The Inspector's `engines.node`, as read with its pin (2.19.0).
-const INSPECTOR_NODE: &str = "^22.23.4, ^24.22.1 or >=26.12.1";
-
 pub(super) fn render(plan: &Plan) -> Result<Vec<RenderedFile>, String> {
     if plan.tools.is_empty() {
         return Err("the plan has no tools to render".into());
@@ -64,7 +61,7 @@ pub(super) fn render(plan: &Plan) -> Result<Vec<RenderedFile>, String> {
             plan.server.name
         ));
     }
-    let env = project::Env::of(plan)?;
+    let env = Env::of(plan)?;
     let tools: Vec<tool::Rendered> = plan
         .tools
         .iter()
@@ -77,7 +74,7 @@ pub(super) fn render(plan: &Plan) -> Result<Vec<RenderedFile>, String> {
         }
     }
 
-    let vars = vars(plan, &env, &tools);
+    let vars = vars::common(plan, &env);
     let mut files = Vec::new();
     for (template, body) in TEMPLATES {
         let (path, substituted) = destination(template);
@@ -96,78 +93,6 @@ pub(super) fn render(plan: &Plan) -> Result<Vec<RenderedFile>, String> {
     Ok(files)
 }
 
-fn vars(plan: &Plan, env: &project::Env, tools: &[tool::Rendered]) -> Vec<(&'static str, String)> {
-    let s = &plan.server;
-    let label = s.title.clone().unwrap_or_else(|| s.name.clone());
-    let description = format!("MCP server for {label}, rendered by lt mcp new.");
-    let tools_list: Vec<String> = plan
-        .tools
-        .iter()
-        .map(|t| {
-            format!(
-                "- `{}`: {} `{} {}`",
-                t.name,
-                first_sentence(&t.description),
-                t.method,
-                t.path
-            )
-        })
-        .collect();
-    let missing = super::not_rendered(plan);
-    let not_rendered = if missing.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "\nNot rendered yet (this template writes tools only): {}. They stay in `mcp/plan.json`.\n",
-            missing.join(", ")
-        )
-    };
-    let mut rows = vec![format!(
-        "| `{}` | Upstream base URL (default `{}`) |",
-        env.base_url_env,
-        if env.base_url.is_empty() {
-            "none: required"
-        } else {
-            &env.base_url
-        }
-    )];
-    for a in &env.auth {
-        rows.push(format!(
-            "| `{}` | Credential for the `{}` scheme ({}) |",
-            a.env, a.id, a.kind
-        ));
-    }
-    let credential_lines: String = env
-        .auth
-        .iter()
-        .map(|a| format!("# Credential for the `{}` scheme.\n{}=\n", a.id, a.env))
-        .collect();
-    vec![
-        ("name", s.name.clone()),
-        ("version", s.version.clone()),
-        ("description_json", super::js_str(&description)),
-        (
-            "title_line",
-            s.title
-                .as_ref()
-                .map_or_else(String::new, |t| format!("**{t}.** ")),
-        ),
-        ("spec", versions::spec_revision().to_string()),
-        ("env_rows", rows.join("\n")),
-        ("tools_list", tools_list.join("\n")),
-        ("not_rendered", not_rendered),
-        (
-            "first_tool",
-            tools.first().map(|t| t.name.clone()).unwrap_or_default(),
-        ),
-        ("inspector_node", INSPECTOR_NODE.to_string()),
-        ("read_on", versions::oldest_read_on().unwrap_or_default()),
-        ("base_url_env", env.base_url_env.clone()),
-        ("base_url", env.base_url.clone()),
-        ("credential_lines", credential_lines),
-    ]
-}
-
 /// Unscoped npm package names: lowercase, URL-safe, not starting with `.` or `_`, at most 214.
 fn npm_name(s: &str) -> bool {
     !s.is_empty()
@@ -175,14 +100,6 @@ fn npm_name(s: &str) -> bool {
         && !s.starts_with(['.', '_'])
         && s.chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.' | '_'))
-}
-
-fn first_sentence(s: &str) -> String {
-    let s = s.trim();
-    match s.find(". ") {
-        Some(i) => s[..=i].to_string(),
-        None => s.to_string(),
-    }
 }
 
 #[cfg(test)]

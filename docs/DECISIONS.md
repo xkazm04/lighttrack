@@ -891,3 +891,28 @@ native packages, so one lockfile serves Linux, macOS and Windows). That makes th
 `test-mcp-templates` lane a pure function of the commit, which is what lets it be a hard pass in
 `controls.ciHardPass` like the SDK suites rather than an advisory lane whose input moves. The cost is
 one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.
+
+## D-mcp-forge-14 — The Python template publishes the plan's schemas and enforces them in middleware (2026-12-14)
+*Default, owner to confirm.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
+signature, and its argument model ignores unknown keys. The alternatives were (a) accept pydantic's
+schemas (titles, `anyOf` nulls, no `additionalProperties: false`), so the Python catalog differs from
+the plan and the TypeScript one and a misspelled argument silently takes its default; (b) drop to the
+low-level `Server` and hand-write list/call handlers, which leaves `MCPServer` that SCOPE names; or
+(c) keep `MCPServer`, build each `Tool` with `Tool.from_function`, replace its published schemas with
+the plan's, and validate every `tools/call` against them with a server middleware (`jsonschema`, a
+dependency `mcp` already has). The template takes (c): one catalog shape for both languages, unknown
+arguments answered as a correctable `isError` (which the SDK's span records as `tool_error`), and only
+public SDK surface used (`tools=`, `middleware=`, two `Tool` fields the SDK documents as read live).
+The cost: argument names must be Python identifiers, and the renderer refuses the rest by name.
+
+## D-mcp-forge-15 — Python pins direct dependencies exactly, ships no lockfile, and vendors the exporter (2026-12-14)
+*Default, owner to confirm.* pip has no standard cross-platform lockfile (a hashed
+`requirements.txt` is per-platform for wheels such as `pydantic-core`, and `uv.lock` needs a tool
+the template would then require). The rendered `pyproject.toml` pins every direct dependency and
+the build backend exactly from `VERSIONS.toml` (`versions_pinned.rs` holds them) and lets transitive
+versions resolve; the README says how to freeze a deployment. The lane therefore installs from the
+network like `npm ci` does, but its transitive set can move, which is a weaker guarantee than the
+TypeScript lane's and is written down here rather than hidden. The OTLP/JSON exporter is one stdlib
+file in the Python client (`lighttrack/otel_json.py`), which is not published on PyPI, so the
+renderer embeds that file at build time instead of depending on the client: one source, and a fix to
+the exporter reaches the next render.

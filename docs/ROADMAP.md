@@ -236,7 +236,7 @@ Build an MCP server and prove models pick its tools, with no human labels.
 - [x] M5 connector: MCP `tools/call` spans to a `tool_calls` table, `lt mcp calls | report`
       (`report --benchmark`, an M10 item, landed with it)
 - [x] M6 TypeScript template, `lt mcp new --lang ts`, recorded OTLP fixtures, Inspector smoke
-- [ ] M7 Python template and a JSON span exporter for the Python client
+- [x] M7 Python template (`lt mcp new --lang py`) and `JsonSpanExporter` for the Python client
 - [ ] M8-M10: sandboxed result checks, streamable HTTP + OAuth, a `/ui/tools` page
 
 ## Parallelism & scale targets

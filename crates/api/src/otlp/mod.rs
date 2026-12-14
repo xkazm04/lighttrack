@@ -54,6 +54,8 @@ mod tool_span;
 mod tests;
 #[cfg(test)]
 mod tests_tools;
+#[cfg(test)]
+mod tests_tools_python;
 
 use axum::{
     extract::{Query, State},

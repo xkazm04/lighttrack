@@ -18,14 +18,25 @@ fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
     }
 }
 
-#[test]
-fn the_typescript_template_directory_and_table_agree() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/typescript");
+fn agree(lang: Lang, dir: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("templates")
+        .join(dir);
     let mut on_disk = BTreeSet::new();
     walk(&root, &root, &mut on_disk);
-    let listed: BTreeSet<String> = template_files(Lang::TypeScript)
+    let listed: BTreeSet<String> = template_files(lang)
         .iter()
         .map(|(p, _)| p.to_string())
         .collect();
     assert_eq!(on_disk, listed);
+}
+
+#[test]
+fn the_typescript_template_directory_and_table_agree() {
+    agree(Lang::TypeScript, "typescript");
+}
+
+#[test]
+fn the_python_template_directory_and_table_agree() {
+    agree(Lang::Python, "python");
 }

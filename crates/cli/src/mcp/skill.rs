@@ -32,6 +32,7 @@ pub(crate) const FILES: &[(&str, &str)] = &[
     skill_file!("references/design-rules.md"),
     skill_file!("references/evals.md"),
     skill_file!("references/inventory.md"),
+    skill_file!("references/python.md"),
     skill_file!("references/typescript.md"),
 ];
 

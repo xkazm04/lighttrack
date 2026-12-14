@@ -26,6 +26,7 @@ from .admission import (Admit, AdmissionCache, BudgetExceeded, DEFAULT_ADMISSION
                         shed_ticket, view_from_statuses)
 from .client import BLOCKED_TAG, GuardResult, LightTrack, RelayError, Span, guard, pii_kinds
 from .journal import unsettled
+from .otel_json import JsonSpanExporter
 from .limits import BindingScope, LimitView, parse_limit_view
 from .pii import PII_RULES
 from .instrument import (
@@ -66,5 +67,6 @@ __all__ = [
     "use_case",
     "current_trace_id",
     "current_span_id",
+    "JsonSpanExporter",
 ]
 __version__ = "0.1.0"

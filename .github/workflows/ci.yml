@@ -340,6 +340,11 @@ jobs:
         with:
           # The rendered package.json says `engines: node >=22.15`.
           node-version: "22"
+      - uses: actions/setup-python@v7
+        with:
+          # The rendered pyproject.toml says `requires-python = ">=3.10"` (the `mcp` SDK's floor);
+          # the lane makes its own venv with `python3`, so nothing is installed into this one.
+          python-version: "3.12"
       - name: Install build deps
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
       - run: cargo --version

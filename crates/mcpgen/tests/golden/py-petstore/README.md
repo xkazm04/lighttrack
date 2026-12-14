@@ -1,0 +1,82 @@
+# petstore-mcp
+
+An MCP server (stdio, MCP spec 2026-07-28) rendered by `lt mcp new` from `mcp/plan.json`,
+on the Python SDK's `MCPServer`. Every file is yours to edit; the tool modules under
+`src/petstore_mcp/tools/` are pass-through stubs to the upstream API, ready to be made smarter.
+
+## Run it
+
+```text
+python -m venv .venv                 # then activate it (.venv\Scripts\activate on Windows)
+pip install -e ".[test]"             # exact direct pins from pyproject.toml; Python >= 3.10
+pytest                               # in-process client: tools/list, annotations, isError, output schemas, paging
+petstore-mcp                             # stdio; diagnostics go to stderr, stdout is the protocol
+```
+
+Register it with an MCP client as the command `petstore-mcp` from the virtualenv (absolute path to
+`.venv/bin/petstore-mcp`, or `.venv\Scripts\petstore-mcp.exe` on Windows), or as
+`python -m petstore_mcp`, with the environment below.
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+| `PETSTORE_BASE_URL` | Upstream base URL (default `https://petstore.example.com/v1`) |
+| `PETSTORE_API_KEY` | Credential for the `api_key` scheme (api_key) |
+| `LIGHTTRACK_URL` | LightTrack API base URL; set it to report every `tools/call` |
+| `LIGHTTRACK_KEY` | An ingest-scope LightTrack key (`lt keys create --project <p> --scope ingest`) |
+| `OTEL_SERVICE_NAME` | The server name tool calls are recorded under (default `petstore-mcp`) |
+| `LIGHTTRACK_MCP_CAPTURE` | `off` (default), `args`, `results` or `args,results` |
+
+Credentials are read from the environment at call time. They are never logged, never put in an
+error message and never appear in a tool description.
+
+Spans leave through `src/petstore_mcp/otel_json.py`, a copy of LightTrack's stdlib-only OTLP/JSON
+exporter: the OpenTelemetry Python exporters send protobuf, which LightTrack does not accept.
+
+## Tools
+
+- `petstore_find_pets`: Find pets in the store by status or tag. `GET /pets`
+- `petstore_add_pet`: Add a pet to the store. `POST /pets`
+- `petstore_get_pet_by_id`: Get one pet by its id. `GET /pets/{petId}`
+- `petstore_update_pet`: Update a pet's name, tag or status. `PUT /pets/{petId}`
+- `petstore_delete_pet`: Delete a pet from the store. `DELETE /pets/{petId}`
+- `petstore_get_inventory`: Count pets by sale status. `GET /store/inventory`
+- `petstore_place_order`: Place an order for a pet. `POST /store/orders`
+- `petstore_get_order_by_id`: Get one order by its id. `GET /store/orders/{orderId}`
+
+Not rendered yet (this template writes tools only): 2 resource template(s), 2 prompt(s). They stay in `mcp/plan.json`.
+
+## How the schemas are enforced
+
+Each tool publishes the plan's own `inputSchema` and `outputSchema`, not the ones `MCPServer` would
+derive from the handler's signature. `src/petstore_mcp/validation.py` checks every `tools/call`
+against the published input schema before the SDK sees it, so an unknown or misspelled argument is
+an `isError` result the model can correct rather than a silently ignored one.
+
+## Prove the tools are chosen correctly
+
+```text
+python scripts/catalog.py            # evals/mcp/tools.json, the catalog LightTrack's tools read
+```
+
+Then follow `evals/mcp/README.md`: `lt mcp evals init`, write the cases, `lt mcp evals check`,
+`lt-runner spec check`, and gate pull requests with `lt-runner bench --spec ... --gate`.
+
+## Smoke test with the MCP Inspector
+
+```text
+npx -y @modelcontextprotocol/inspector@2.19.0 --cli python -m petstore_mcp --method tools/list
+npx -y @modelcontextprotocol/inspector@2.19.0 --cli python -m petstore_mcp --method tools/call --tool-name petstore_find_pets
+```
+
+Run them with the virtualenv active. The Inspector needs Node ^22.23.4, ^24.22.1 or >=26.12.1. With
+`LIGHTTRACK_URL` and `LIGHTTRACK_KEY` set, the call shows up within seconds in
+`lt mcp report --project <p>`.
+
+## Versions
+
+Pinned on 2026-12-14 from LightTrack's `VERSIONS.toml`. The direct dependencies are pinned exactly in
+`pyproject.toml`; pip has no standard lockfile, so transitive versions resolve at install time. To
+freeze a deployment, `pip freeze > requirements.lock` in a clean virtualenv and install from that.
+Check for newer releases with `pip list --outdated` before you ship.

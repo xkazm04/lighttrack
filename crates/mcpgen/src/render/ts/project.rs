@@ -3,44 +3,12 @@
 
 use serde_json::{json, Map, Value};
 
-use crate::inventory::AuthScheme;
 use crate::plan::{Plan, PlannedTool};
-use crate::render::{env_stem, js_key, js_str, sample, RenderedFile};
+use crate::render::env::Env;
+use crate::render::{js_key, js_str, sample, RenderedFile};
 use crate::Paging;
 
 use super::tool::Rendered;
-
-/// The environment a rendered server reads: the base-URL override and one variable per scheme.
-pub(super) struct Env {
-    pub(super) base_url_env: String,
-    pub(super) base_url: String,
-    pub(super) auth: Vec<AuthScheme>,
-}
-
-impl Env {
-    pub(super) fn of(plan: &Plan) -> Result<Env, String> {
-        let s = &plan.server;
-        for a in &s.auth {
-            let ok =
-                !a.env.is_empty() && a.env.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-            if !ok {
-                return Err(format!(
-                    "security scheme `{}` names environment variable `{}`; use letters, digits and _",
-                    a.id, a.env
-                ));
-            }
-        }
-        Ok(Env {
-            base_url_env: format!("{}_BASE_URL", env_stem(&s.prefix)),
-            base_url: s.base_url.clone().unwrap_or_default(),
-            auth: s.auth.clone(),
-        })
-    }
-
-    pub(super) fn scheme(&self, id: &str) -> Option<&AuthScheme> {
-        self.auth.iter().find(|a| a.id == id)
-    }
-}
 
 const HEADER: &str = "// Rendered from mcp/plan.json by `lt mcp new`.";
 

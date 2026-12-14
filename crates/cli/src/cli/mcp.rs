@@ -23,14 +23,14 @@ pub(crate) enum McpCmd {
         #[arg(long, default_value = "mcp/plan.json")]
         out: String,
     },
-    /// Render a plan as a server project (TypeScript: stdio, zod, vitest, the LightTrack connector),
-    /// with every dependency pinned from VERSIONS.toml. Refuses a plan with lint errors and never
+    /// Render a plan as a server project (TypeScript: stdio, zod, vitest; Python: MCPServer, pytest;
+    /// both with the LightTrack connector), every dependency pinned from VERSIONS.toml. Refuses a plan with lint errors and never
     /// overwrites a file without --force.
     New {
         /// The plan (`lighttrack-mcp-plan/1`).
         #[arg(long, default_value = "mcp/plan.json")]
         plan: String,
-        /// The template language: `ts`.
+        /// The template language: `ts` (TypeScript) or `py` (Python).
         #[arg(long, default_value = "ts")]
         lang: String,
         /// The project directory to write (created if missing).

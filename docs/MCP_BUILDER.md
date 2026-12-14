@@ -266,9 +266,10 @@ gate decides.
 ## Rendering a server: `lt mcp new`
 
 `lt mcp new --plan mcp/plan.json --lang ts --out <dir> [--force]` renders a curated plan as a
-TypeScript project. It refuses a plan with lint errors, refuses one the template cannot express (a
-binding to an argument the schema lacks, an unknown security scheme, a server name npm would
-reject), and never overwrites a file without `--force`. Python (`--lang py`) is the next template.
+TypeScript project; `--lang py` renders it as a Python one ([below](#the-python-template)). It
+refuses a plan with lint errors, refuses one the template cannot express (a binding to an argument
+the schema lacks, an unknown security scheme, a server name npm or Python would reject), and never
+overwrites a file without `--force`.
 
 | File | Rendered or copied | What it is |
 |---|---|---|
@@ -309,6 +310,56 @@ the project's name and version replaced by `{{name}}` / `{{version}}`, and run t
 `versions_pinned.rs` fails if `package.json`, the lockfile's root or its resolved tree disagree
 with `VERSIONS.toml`.
 
+### The Python template
+
+`--lang py` writes a package named after the server (`petstore-mcp` → `src/petstore_mcp/`) on the
+`mcp` SDK's `MCPServer` over stdio, with the same contract as the TypeScript project: tools in plan
+order with all four annotations, every failure an actionable `isError`, `concise` unless asked,
+cursor paging, credentials by env name only, and the LightTrack connector.
+
+| File | Rendered or copied | What it is |
+|---|---|---|
+| `src/<pkg>/config.py`, `src/<pkg>/server.py` | rendered | identity and auth by env NAME; `create_server()` with the tools in plan order and two middlewares |
+| `src/<pkg>/tools/<tool>.py` | rendered | the plan's JSON Schemas as Python literals, annotations, a typed keyword-only `handle()` |
+| `tests/samples.py` | rendered | the same per-tool samples as `test/samples.ts` |
+| `pyproject.toml`, `README.md`, `.env.example`, `tests/test_tools.py`, `scripts/catalog.py` | substituted | exact pins from `VERSIONS.toml`; the package name |
+| `src/<pkg>/otel_json.py` | copied from `clients/python/lighttrack/otel_json.py` | the OTLP/JSON exporter (the client is not on PyPI) |
+| `__main__.py`, `upstream.py`, `result.py`, `validation.py`, `tooling.py`, `telemetry.py`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, argument checking, tool definition, the connector |
+
+Where it has to differ from the TypeScript one:
+
+- **The plan's schemas are published as written.** `MCPServer` derives schemas from a handler's
+  signature (pydantic titles, `anyOf` nulls, no `additionalProperties: false`); `define()` builds the
+  `Tool` and replaces them with the plan's, so the catalog, the lint and the evals see the same
+  schemas the plan was curated with.
+- **Strict arguments by middleware.** `MCPServer`'s argument models ignore keys they do not know, so
+  a misspelled argument would silently take its default. `StrictArguments` (a server middleware,
+  inside the SDK's span) validates every `tools/call` against the published input schema with
+  `jsonschema` and answers a violation as `isError`, which the SDK's span then marks `tool_error`.
+  The suite's invalid-input case stubs a working upstream and asserts the upstream was never asked,
+  so removing the middleware fails 8 tests.
+- **Argument names must be Python identifiers** (each is a keyword parameter): the renderer refuses
+  `pet-id`, `from` or `_x` with the tool and argument named.
+- **Capture is a middleware too** (`telemetry.Capture`), after the argument check: a refused call
+  records no arguments.
+- **No lockfile.** Direct dependencies are pinned exactly (`mcp`, `opentelemetry-api`/`-sdk`,
+  `jsonschema`, `anyio`; `pytest` in the `test` extra; `hatchling` as the build backend), and
+  transitive versions resolve at install, since pip has no standard lockfile.
+
+`pip install -e ".[test]" && pytest` runs the suite through the SDK's in-process `Client`;
+`python scripts/catalog.py` writes the catalog. The lane renders, installs into a fresh venv, runs
+pytest and the export, and lints the catalog, beside the TypeScript project. Goldens are in
+`crates/mcpgen/tests/golden/py-petstore/`.
+
+Over stdio the Python SDK negotiates `2026-07-28` (`server/discover`, no `initialize`), so its
+export carries `server/discover` and `tools/list` SERVER spans beside the calls (scope
+`mcp-python-sdk`); they are answered `unmapped` / `not_genai`. `fixtures/mcp/otlp-tools-call-python.json`
+is a recorded export (one successful call with captured arguments and result, one refused for an
+unknown argument) and `crates/api/src/otlp/tests_tools_python.rs` holds it to two rows and no event.
+The Inspector smoke in the next section works the same with `.venv/Scripts/python.exe -m petstore_mcp` (or
+`.venv/bin/python`) as the command; run on 2026-12-14, the row appeared with `error_type:
+tool_error`.
+
 ## Connecting a server to LightTrack
 
 A server reports its tool calls to LightTrack as OpenTelemetry spans on the existing OTLP door
@@ -321,7 +372,7 @@ OTEL_SERVICE_NAME=petstore-mcp
 ```
 
 and every `tools/call` becomes a `tool_calls` row: tool, server, latency, success or error
-(`error_type: "tool_error"` when the tool answered `isError`, as the TypeScript SDK records it), the trace it belongs to and its real
+(`error_type: "tool_error"` when the tool answered `isError`, as both SDKs record it), the trace it belongs to and its real
 parent span. Arguments and results are **not** captured unless the server opts in with
 `LIGHTTRACK_MCP_CAPTURE=args,results`; known secret keys are stripped before export, and LightTrack
 scrubs again on ingest (the project's persistence policy, the PII scrub and a redaction stamp, as
@@ -464,6 +515,7 @@ from and the date; a bump is a reviewed diff to that file.
 | OpenTelemetry JS | `@opentelemetry/api` 1.9.1, `sdk-trace-node` 2.12.1, `resources` 2.12.1, `exporter-trace-otlp-http` 0.223.2 (the 2.x line: the MCP SDK pins api ~1.9.0, and the 0.30x exporters need ^1.10) | https://registry.npmjs.org/@opentelemetry/sdk-trace-node |
 | TypeScript toolchain | `typescript` 7.0.2, `vitest` 5.1.2, `@types/node` 24.19.5 | https://registry.npmjs.org/typescript |
 | Python SDK | `mcp` 2.3.0 (`from mcp.server import MCPServer`) | https://pypi.org/pypi/mcp/json |
+| Python template | `opentelemetry-api`/`-sdk` 1.46.1, `jsonschema` 4.26.0, `anyio` 4.16.0, `pytest` 9.2.0, `hatchling` 1.33.0 | https://pypi.org/pypi/opentelemetry-sdk/json |
 | Inspector | `@modelcontextprotocol/inspector` 2.19.0 | https://registry.npmjs.org/@modelcontextprotocol/inspector |
 | OTel MCP semconv | v0.1.0, status Development | https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md |
 

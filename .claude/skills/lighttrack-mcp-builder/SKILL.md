@@ -57,22 +57,28 @@ neighbour). `lt mcp lint mcp/plan.json` must exit 0.
 ### 3. Build, or bring your own server
 
 `lt mcp new --plan mcp/plan.json --lang ts --out <dir>` renders a TypeScript server (stdio, zod
-schemas, one file per tool, vitest, the LightTrack connector), every package pinned and locked. It
-refuses a plan with lint errors and never overwrites without `--force`. Then:
+schemas, one file per tool, vitest, the LightTrack connector), every package pinned and locked;
+`--lang py` renders the Python one (`MCPServer`, the plan's schemas enforced by middleware, pytest,
+the same connector), direct dependencies pinned exactly. Either refuses a plan with lint errors and
+never overwrites without `--force`. Then:
 
 ```text
-cd <dir> && npm ci && npm run build && npm test
+cd <dir> && npm ci && npm run build && npm test                         # TypeScript
+cd <dir> && python -m venv .venv  # activate it, then:
+pip install -e ".[test]" && pytest                                       # Python
 ```
 
 The tool files are pass-through stubs; make them real (pagination quirks, error wording, response
-shaping) following `references/typescript.md`, keeping the plan's names, descriptions, schemas and
-annotations exactly. Before rendering, check the pins are still current (`npm view <package>
-version` against `VERSIONS.toml`) and tell the user when one is behind; do not bump it yourself.
-For another language, implement the plan with that official SDK. An existing server skips 1–3.
+shaping) following `references/typescript.md` or `references/python.md`, keeping the plan's names,
+descriptions, schemas and annotations exactly. Before rendering, check the pins are still current
+(`npm view <package> version`, or `https://pypi.org/pypi/<package>/json`, against `VERSIONS.toml`)
+and tell the user when one is behind; do not bump it yourself. For another language, implement the
+plan with that official SDK. An existing server skips 1–3.
 
 ### 4. Capture the catalog
 
-A rendered server has `npm run catalog`, which writes `evals/mcp/tools.json` itself. Any other:
+A rendered server has `npm run catalog` (TypeScript) or `python scripts/catalog.py` (Python),
+which writes `evals/mcp/tools.json` itself. Any other:
 
 ```text
 npx -y @modelcontextprotocol/inspector@2.19.0 --cli <server command> --method tools/list > raw-tools.json

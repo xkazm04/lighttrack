@@ -131,6 +131,60 @@ read_on = "2026-12-14"
 note = "Python SDK, Tier 1. `from mcp.server import MCPServer` (FastMCP renamed; mcp.server.fastmcp is gone). See https://py.sdk.modelcontextprotocol.io/whats-new/"
 
 [[pin]]
+name = "opentelemetry-api"
+ecosystem = "pypi"
+version = "1.46.1"
+role = "runtime"
+url = "https://pypi.org/pypi/opentelemetry-api/json"
+read_on = "2026-12-14"
+note = "telemetry.py imports the trace API directly; the SDK pins the same version exactly."
+
+[[pin]]
+name = "opentelemetry-sdk"
+ecosystem = "pypi"
+version = "1.46.1"
+role = "runtime"
+url = "https://pypi.org/pypi/opentelemetry-sdk/json"
+read_on = "2026-12-14"
+note = "TracerProvider + BatchSpanProcessor. Its OTLP exporters send protobuf, so spans leave through the vendored otel_json.py."
+
+[[pin]]
+name = "jsonschema"
+ecosystem = "pypi"
+version = "4.26.0"
+role = "runtime"
+url = "https://pypi.org/pypi/jsonschema/json"
+read_on = "2026-12-14"
+note = "validation.py enforces each tool's published inputSchema (MCPServer's signature models ignore unknown arguments)."
+
+[[pin]]
+name = "anyio"
+ecosystem = "pypi"
+version = "4.16.0"
+role = "runtime"
+url = "https://pypi.org/pypi/anyio/json"
+read_on = "2026-12-14"
+note = "upstream.py runs urllib on a worker thread; the tests use its pytest plugin."
+
+[[pin]]
+name = "pytest"
+ecosystem = "pypi"
+version = "9.2.0"
+role = "dev"
+url = "https://pypi.org/pypi/pytest/json"
+read_on = "2026-12-14"
+note = "The rendered test suite (`pip install -e \".[test]\"`)."
+
+[[pin]]
+name = "hatchling"
+ecosystem = "pypi"
+version = "1.33.0"
+role = "dev"
+url = "https://pypi.org/pypi/hatchling/json"
+read_on = "2026-12-14"
+note = "The build backend in pyproject.toml's [build-system]."
+
+[[pin]]
 name = "semantic-conventions-genai"
 ecosystem = "semconv"
 version = "0.1.0"

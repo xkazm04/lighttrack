@@ -1,17 +1,13 @@
 //! One file per tool: its zod schemas, annotations, and a pass-through handler that maps the
 //! plan's argument bindings onto the upstream request. The handler is a stub the user owns.
 
-use serde_json::Value;
-
 use crate::plan::PlannedTool;
+use crate::render::call;
+use crate::render::env::Env;
 use crate::render::zod::{self, Mode};
-use crate::render::{js_member, js_str, RenderedFile};
-use crate::Paging;
-
-use super::project::Env;
+use crate::render::{js_key, js_member, js_str, RenderedFile};
 
 pub(super) struct Rendered {
-    pub(super) name: String,
     /// The file stem under `src/tools/`.
     pub(super) module: String,
     /// The import binding in `server.ts`.
@@ -22,83 +18,39 @@ pub(super) struct Rendered {
 }
 
 pub(super) fn render(t: &PlannedTool, env: &Env) -> Result<Rendered, String> {
-    let props = t
-        .input_schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let has = |arg: &str| props.contains_key(arg);
+    let shape = call::shape(t, env)?;
     let arg = |a: &str| js_member("args", a);
-
-    let mut path_params = Vec::new();
-    let mut query = Vec::new();
-    let mut headers = Vec::new();
-    let mut body = Vec::new();
-    for b in &t.bindings {
-        if !has(&b.arg) {
-            return Err(format!(
-                "{}: binding for `{}` names no argument in its input schema",
-                t.name, b.arg
-            ));
-        }
-        let entry = format!("{}: {}", crate::render::js_key(&b.name), arg(&b.arg));
-        match b.location.as_str() {
-            "path" => path_params.push(entry),
-            "query" => query.push(entry),
-            "header" => headers.push(entry),
-            "body" => body.push(entry),
-            other => return Err(format!("{}: binding `{}` is `in: {other}`", t.name, b.arg)),
-        }
-    }
-    let mut next = None;
-    match &t.paging {
-        Paging::Cursor { param, next: n } if has(param) => {
-            if !t.bindings.iter().any(|b| &b.arg == param) {
-                query.push(format!("{}: {}", crate::render::js_key(param), arg(param)));
-            }
-            next = n.clone();
-        }
-        Paging::Offset { param } | Paging::Page { param }
-            if has(param) && !t.bindings.iter().any(|b| &b.arg == param) =>
-        {
-            query.push(format!("{}: {}", crate::render::js_key(param), arg(param)));
-        }
-        _ => {}
-    }
-    for id in &t.auth {
-        if env.scheme(id).is_none() {
-            return Err(format!(
-                "{}: auth `{id}` is not a security scheme of the server",
-                t.name
-            ));
-        }
-    }
+    let entries = |pairs: &[(String, String)]| -> Vec<String> {
+        pairs
+            .iter()
+            .map(|(name, a)| format!("{}: {}", js_key(name), arg(a)))
+            .collect()
+    };
 
     let mut call = vec![
         format!("method: {}", js_str(&t.method.to_ascii_uppercase())),
         format!("path: {}", js_str(&t.path)),
     ];
-    for (key, entries) in [
-        ("pathParams", &path_params),
-        ("query", &query),
-        ("headers", &headers),
-        ("body", &body),
+    for (key, pairs) in [
+        ("pathParams", &shape.path_params),
+        ("query", &shape.query),
+        ("headers", &shape.headers),
+        ("body", &shape.body),
     ] {
-        if !entries.is_empty() {
-            call.push(format!("{key}: {{ {} }}", entries.join(", ")));
+        if !pairs.is_empty() {
+            call.push(format!("{key}: {{ {} }}", entries(pairs).join(", ")));
         }
     }
     if !t.auth.is_empty() {
         let ids: Vec<String> = t.auth.iter().map(|a| js_str(a)).collect();
         call.push(format!("auth: [{}]", ids.join(", ")));
     }
-    let format = if t.response_format && has("response_format") {
+    let format = if shape.format_arg {
         arg("response_format")
     } else {
         "undefined".into()
     };
-    let shaped = match &next {
+    let shaped = match &shape.next {
         Some(n) => format!(
             "shaped(outputSchema, answer, {format}, {{ next: {} }})",
             js_str(n)
@@ -181,13 +133,12 @@ pub(super) fn render(t: &PlannedTool, env: &Env) -> Result<Rendered, String> {
         ident.insert(0, '_');
     }
     Ok(Rendered {
-        name: t.name.clone(),
         file: RenderedFile {
             path: format!("src/tools/{module}.ts"),
             contents,
         },
         module,
         ident,
-        next,
+        next: shape.next,
     })
 }

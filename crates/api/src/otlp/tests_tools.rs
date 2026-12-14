@@ -26,7 +26,7 @@ const PARENT: &str = "6f887e3c7b569c90";
 
 /// An export with every span moved so the earliest starts a minute ago, durations and offsets
 /// kept, so the test does not depend on the calendar.
-fn recorded(export: &str) -> Value {
+pub(super) fn recorded(export: &str) -> Value {
     let mut v: Value = serde_json::from_str(export).expect("fixture is JSON");
     let nanos = |x: &Value| x.as_str().and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
     let spans = v["resourceSpans"][0]["scopeSpans"][0]["spans"]
@@ -49,14 +49,14 @@ fn recorded(export: &str) -> Value {
     v
 }
 
-fn result_for<'a>(body: &'a Value, span_id: &str) -> &'a Value {
+pub(super) fn result_for<'a>(body: &'a Value, span_id: &str) -> &'a Value {
     body["lighttrack"]["results"]
         .as_array()
         .and_then(|r| r.iter().find(|x| x["spanId"] == span_id))
         .unwrap_or(&Value::Null)
 }
 
-async fn send(
+pub(super) async fn send(
     app: &Router,
     method: &str,
     uri: &str,

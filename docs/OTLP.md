@@ -235,22 +235,23 @@ export OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer $LIGHTTRACK_API_KEY"
 export OTEL_SERVICE_NAME="checkout-api"
 ```
 
-Python, wiring it in code with an instrumentation that already emits GenAI spans:
+Python, wiring it in code with an instrumentation that already emits GenAI spans. The OTel Python
+SDK has no OTLP/JSON exporter (its `opentelemetry-exporter-otlp-proto-*` packages send
+**protobuf**, which LightTrack refuses with 415), so use the stdlib-only `JsonSpanExporter` that
+ships in LightTrack's Python client (`clients/python`, `lighttrack.otel_json`):
 
 ```python
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.anthropic import AnthropicInstrumentor  # or OpenAIInstrumentor
+from lighttrack.otel_json import JsonSpanExporter
 
 provider = TracerProvider()
 provider.add_span_processor(
     BatchSpanProcessor(
-        OTLPSpanExporter(
-            endpoint="http://localhost:8787/v1/traces",
-            headers={"authorization": f"Bearer {LIGHTTRACK_API_KEY}"},
-        )
+        # Defaults: endpoint $LIGHTTRACK_URL/v1/traces, `authorization: Bearer $LIGHTTRACK_KEY`.
+        JsonSpanExporter(endpoint="http://localhost:8787/v1/traces", key=LIGHTTRACK_API_KEY)
     )
 )
 trace.set_tracer_provider(provider)
@@ -258,10 +259,13 @@ AnthropicInstrumentor().instrument()
 # Every Anthropic call is now a GenAI span → a LightTrack event.
 ```
 
-> The stock `opentelemetry-exporter-otlp-proto-http` package sends **protobuf**. Use the JSON
-> exporter (`OTEL_EXPORTER_OTLP_PROTOCOL=http/json`, or a Collector `otlphttp` exporter with
-> `encoding: json`) until protobuf support lands. A Collector hop is the zero-code path for fleets
-> that are already exporting protobuf:
+> `JsonSpanExporter` encodes the SDK's spans as OTLP/JSON (hex ids, string nanosecond times,
+> typed attribute values) and POSTs them with `urllib`; a refused or unreachable endpoint is a
+> `FAILURE` result and one stderr line, never an exception, and the key is never printed. It is a
+> single file with no dependencies, so it can also be vendored: servers rendered by
+> `lt mcp new --lang py` carry a copy. For other languages, `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`
+> selects JSON where the SDK supports it. A Collector hop is the zero-code path for fleets that are
+> already exporting protobuf:
 
 ```yaml
 # collector.yaml — fan OTel traces out to LightTrack as OTLP/JSON

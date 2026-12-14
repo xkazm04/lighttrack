@@ -1,6 +1,7 @@
-//! The petstore plan rendered as TypeScript, held to committed goldens. Only the files the renderer
-//! WRITES are goldened (identity, wiring, one per tool, samples, the substituted manifests); the
-//! verbatim template copies are the templates themselves. `UPDATE_GOLDEN=1` rewrites the goldens.
+//! The petstore plan rendered in each language, held to committed goldens. Only the files the
+//! renderer WRITES are goldened (identity, wiring, one per tool, samples, the substituted manifests);
+//! verbatim template copies are the templates themselves, and the Python project's vendored
+//! `otel_json.py` is the client's file. `UPDATE_GOLDEN=1` rewrites the goldens.
 
 use std::path::PathBuf;
 
@@ -8,10 +9,6 @@ use lighttrack_mcpgen::render::{render, template_files, Lang};
 use lighttrack_mcpgen::Plan;
 
 const PLAN: &str = include_str!("../../../fixtures/mcp/petstore.plan.json");
-
-fn golden_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/ts-petstore")
-}
 
 /// A dotfile would be caught by the repository's `.env.*` ignore rule; goldens store it as `dot-…`.
 fn golden_name(path: &str) -> String {
@@ -24,25 +21,29 @@ fn golden_name(path: &str) -> String {
         .join("/")
 }
 
-#[test]
-fn the_petstore_plan_renders_as_its_goldens() {
+/// Check (or with `UPDATE_GOLDEN=1` write) every written file of `lang`; returns how many.
+fn check_goldens(lang: Lang, dir: &str) -> usize {
     let plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
-    let files = render(&plan, Lang::TypeScript).expect("renders");
-    let verbatim: Vec<&str> = template_files(Lang::TypeScript)
+    let files = render(&plan, lang).expect("renders");
+    let verbatim: Vec<&str> = template_files(lang)
         .iter()
-        .map(|(p, _)| *p)
-        .filter(|p| !p.ends_with(".tmpl") && *p != "gitignore")
+        .filter(|(p, _)| !p.ends_with(".tmpl"))
+        .map(|(_, body)| *body)
         .collect();
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(dir);
     let update = std::env::var("UPDATE_GOLDEN").is_ok_and(|v| v == "1");
     let mut checked = 0;
     for f in &files {
-        // The lockfile is npm's output (held by versions_pinned.rs); .gitignore is a verbatim copy.
-        if verbatim.contains(&f.path.as_str())
-            || matches!(f.path.as_str(), "package-lock.json" | ".gitignore")
+        // The lockfile is npm's output (held by versions_pinned.rs).
+        if verbatim.contains(&f.contents.as_str())
+            || f.path == "package-lock.json"
+            || f.path.ends_with("/otel_json.py")
         {
             continue;
         }
-        let path = golden_dir().join(golden_name(&f.path));
+        let path = root.join(golden_name(&f.path));
         if update {
             std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
             std::fs::write(&path, &f.contents).expect("write golden");
@@ -57,22 +58,36 @@ fn the_petstore_plan_renders_as_its_goldens() {
         );
         checked += 1;
     }
+    checked
+}
+
+#[test]
+fn the_petstore_plan_renders_as_its_typescript_goldens() {
     // 8 tools + config, server, samples + package.json, README.md, .env.example.
-    assert_eq!(checked, 14);
+    assert_eq!(check_goldens(Lang::TypeScript, "ts-petstore"), 14);
+}
+
+#[test]
+fn the_petstore_plan_renders_as_its_python_goldens() {
+    // 8 tools + config, server, samples + pyproject.toml, README.md, .env.example, the catalog
+    // script and the test suite (both name the package).
+    assert_eq!(check_goldens(Lang::Python, "py-petstore"), 16);
 }
 
 #[test]
 fn rendering_is_deterministic_and_never_writes_outside_the_project() {
     let plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
-    let a = render(&plan, Lang::TypeScript).expect("renders");
-    let b = render(&plan, Lang::TypeScript).expect("renders");
-    assert_eq!(a, b);
-    for f in &a {
-        assert!(
-            !f.path.starts_with('/') && !f.path.split('/').any(|s| s == ".." || s.is_empty()),
-            "{}",
-            f.path
-        );
+    for lang in [Lang::TypeScript, Lang::Python] {
+        let a = render(&plan, lang).expect("renders");
+        let b = render(&plan, lang).expect("renders");
+        assert_eq!(a, b);
+        for f in &a {
+            assert!(
+                !f.path.starts_with('/') && !f.path.split('/').any(|s| s == ".." || s.is_empty()),
+                "{}",
+                f.path
+            );
+        }
     }
 }
 
@@ -92,4 +107,22 @@ fn a_plan_the_template_cannot_express_is_refused_by_name() {
     let mut plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
     plan.server.name = "Petstore MCP".into();
     assert!(render(&plan, Lang::TypeScript).unwrap_err().contains("npm"));
+}
+
+#[test]
+fn a_plan_the_python_template_cannot_express_is_refused_by_name() {
+    let mut plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
+    plan.tools[0].input_schema["properties"]["from"] = serde_json::json!({"type": "string"});
+    let err = render(&plan, Lang::Python).unwrap_err();
+    assert!(err.contains("`from`") && err.contains("--lang ts"), "{err}");
+
+    let mut plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
+    plan.server.name = "mcp".into();
+    assert!(render(&plan, Lang::Python).unwrap_err().contains("shadows"));
+
+    let mut plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
+    plan.tools[0].bindings[0].arg = "no_such_argument".into();
+    assert!(render(&plan, Lang::Python)
+        .unwrap_err()
+        .contains("no_such_argument"));
 }

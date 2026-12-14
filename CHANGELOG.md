@@ -71,6 +71,17 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   (`test-mcp-templates`). The tool-call OTLP fixtures are now recorded from the rendered server and
   its client (`error_type: tool_error`, as the SDK writes it). The agent skill gains steps 3, 7 and 8
   and the `typescript` and `connector` references.
+- **`lt mcp new --lang py`**: render a curated plan as a Python MCP server (`mcp` 2.3.0
+  `MCPServer` over stdio, the plan's schemas published as written and enforced by a strict-argument
+  middleware, actionable `isError` results, the LightTrack connector with opt-in capture, a pytest
+  suite through the SDK's in-process client, `scripts/catalog.py`), direct dependencies pinned
+  exactly from `VERSIONS.toml`. The `test-mcp-templates` lane now builds and tests both languages;
+  a recorded Python export is a new OTLP fixture. The TypeScript suite's invalid-input case now
+  stubs a working upstream, so it fails if validation is removed.
+- **`lighttrack.otel_json.JsonSpanExporter`** in the Python client: a stdlib-only OpenTelemetry span
+  exporter that speaks OTLP/HTTP JSON (the OTel Python exporters send protobuf, which LightTrack
+  refuses). Re-exported as `lighttrack.JsonSpanExporter`; `docs/OTLP.md` shows it in place of the
+  protobuf exporter.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.

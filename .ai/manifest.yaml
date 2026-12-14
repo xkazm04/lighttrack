@@ -54,9 +54,11 @@ capabilities:
   test-client-rust: { command: "cargo test --manifest-path clients/rust/Cargo.toml", verified: false }
   test-client-python: { command: "python -m pip install ./clients/python && python -m unittest discover -s clients/python/tests", verified: true }
   test-client-typescript: { command: "cd clients/typescript && npm ci && npm run build && npm test", verified: true }
-  # The MCP server templates `lt mcp new` renders (crates/mcpgen/templates/): render the petstore plan,
-  # then `npm ci` (the rendered lockfile), build, test and export the catalog, and lint it. The env var
-  # is the opt-in; without it the test announces a skip, so `cargo test --workspace` stays offline.
+  # The MCP server templates `lt mcp new` renders (crates/mcpgen/templates/): render the petstore plan
+  # in TypeScript (`npm ci` from the rendered lockfile, build, test) and in Python (a fresh venv,
+  # `pip install -e .[test]`, pytest), export each catalog and lint it. Needs node/npm and Python
+  # 3.10+ (`LIGHTTRACK_PYTHON` overrides the interpreter). The env var is the opt-in; without it the
+  # test announces a skip, so `cargo test --workspace` stays offline.
   test-mcp-templates: { command: "LIGHTTRACK_TEST_MCP_TEMPLATES=1 cargo test -p lighttrack-mcpgen --test template_build", verified: true }
 
 # Which agent-guidance document wins when two of them disagree.

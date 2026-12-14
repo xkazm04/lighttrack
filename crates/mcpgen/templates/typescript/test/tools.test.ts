@@ -66,9 +66,12 @@ describe.each(TOOLS.map((t) => [t.name, t] as const))("%s", (name, tool) => {
   const sample = SAMPLES[name]!;
 
   it.runIf(sample.invalid !== undefined)("answers invalid input with isError, not a protocol error", async () => {
+    // The upstream would answer, so only argument validation can make this call fail.
+    const seen = upstream(() => sample.upstream);
     const client = await connect();
     const result = await client.callTool({ name, arguments: sample.invalid });
     expect(result.isError).toBe(true);
+    expect(seen, "an invalid call must not reach the upstream API").toEqual([]);
   });
 
   it("returns structuredContent that satisfies its output schema", async () => {

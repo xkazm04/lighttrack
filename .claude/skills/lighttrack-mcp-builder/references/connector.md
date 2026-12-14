@@ -27,7 +27,12 @@ then register a `NodeTracerProvider` with `BatchSpanProcessor(new OTLPTraceExpor
 }))` from `@opentelemetry/exporter-trace-otlp-http`. A server rendered by `lt mcp new` has this in
 `src/telemetry.ts`; copy it.
 
-Python: the stock OTLP exporter sends protobuf, which LightTrack refuses. Use a JSON exporter.
+Python (`mcp` 2.x): `MCPServer` already wraps every request in a SERVER span (its
+OpenTelemetry middleware is on by default), but the stock OTel Python exporters send protobuf, which
+LightTrack refuses. Register a `TracerProvider` with `BatchSpanProcessor(JsonSpanExporter(...))`
+from `lighttrack.otel_json` (LightTrack's Python client; one stdlib-only file you can vendor). A
+server rendered with `--lang py` has this in `src/<pkg>/telemetry.py`, with capture done by a
+server middleware; copy both.
 
 Other spans the SDK emits (`initialize`, notifications, `tools/list`) are not tool calls and are
 answered `unmapped` / `not_genai`; that is expected. Check the result with

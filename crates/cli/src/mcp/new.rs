@@ -62,12 +62,20 @@ pub(super) fn run(plan_path: &str, lang: &str, out: &str, force: bool) -> Result
             missing.join(", ")
         );
     }
+    let (outdated, steps) = match lang {
+        Lang::TypeScript => (
+            "npm outdated",
+            "npm ci && npm run build && npm test && npm run catalog",
+        ),
+        Lang::Python => (
+            "pip list --outdated",
+            "python -m venv .venv, activate it, pip install -e \".[test]\" && pytest && \
+             python scripts/catalog.py",
+        ),
+    };
     if let Some(day) = versions::oldest_read_on() {
-        println!("  versions pinned as read on {day}; check `npm outdated` before you ship");
+        println!("  versions pinned as read on {day}; check `{outdated}` before you ship");
     }
-    println!(
-        "next: cd {out} && npm ci && npm run build && npm test && npm run catalog, then \
-         `lt mcp lint evals/mcp/tools.json`"
-    );
+    println!("next: cd {out}; {steps}; then `lt mcp lint evals/mcp/tools.json`");
     Ok(())
 }

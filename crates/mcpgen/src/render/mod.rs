@@ -5,9 +5,13 @@
 //! (`subst`); the plan-specific ones (identity, server wiring, one file per tool, test samples) are
 //! emitted here. Every dependency version comes from `VERSIONS.toml`. No template engine.
 
+mod call;
+mod env;
+mod py;
 mod sample;
 mod subst;
 mod ts;
+mod vars;
 mod zod;
 
 use crate::plan::Plan;
@@ -18,16 +22,15 @@ pub use subst::subst;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     TypeScript,
+    Python,
 }
 
 impl Lang {
     pub fn parse(s: &str) -> Result<Lang, String> {
         match s.trim().to_ascii_lowercase().as_str() {
             "ts" | "typescript" => Ok(Lang::TypeScript),
-            "py" | "python" => {
-                Err("the Python template is not in this build yet; use --lang ts".into())
-            }
-            other => Err(format!("unknown --lang `{other}`; expected `ts`")),
+            "py" | "python" => Ok(Lang::Python),
+            other => Err(format!("unknown --lang `{other}`; expected `ts` or `py`")),
         }
     }
 }
@@ -40,10 +43,12 @@ pub struct RenderedFile {
 }
 
 /// Render `plan` as a project in `lang`. Fails on a plan the templates cannot express (a binding to
-/// an argument the schema lacks, an unknown security scheme, two tools with one file name).
+/// an argument the schema lacks, an unknown security scheme, two tools with one file name, and for
+/// Python an argument name that cannot be a keyword parameter).
 pub fn render(plan: &Plan, lang: Lang) -> Result<Vec<RenderedFile>, String> {
     match lang {
         Lang::TypeScript => ts::render(plan),
+        Lang::Python => py::render(plan),
     }
 }
 
@@ -52,6 +57,7 @@ pub fn render(plan: &Plan, lang: Lang) -> Result<Vec<RenderedFile>, String> {
 pub fn template_files(lang: Lang) -> &'static [(&'static str, &'static str)] {
     match lang {
         Lang::TypeScript => ts::TEMPLATES,
+        Lang::Python => py::TEMPLATES,
     }
 }
 
@@ -130,9 +136,10 @@ mod tests {
     }
 
     #[test]
-    fn python_is_refused_by_name_until_its_template_lands() {
+    fn languages_parse_by_short_and_long_name() {
         assert_eq!(Lang::parse("TS"), Ok(Lang::TypeScript));
-        assert!(Lang::parse("py").unwrap_err().contains("Python"));
-        assert!(Lang::parse("go").is_err());
+        assert_eq!(Lang::parse("py"), Ok(Lang::Python));
+        assert_eq!(Lang::parse("Python"), Ok(Lang::Python));
+        assert!(Lang::parse("go").unwrap_err().contains("`py`"));
     }
 }

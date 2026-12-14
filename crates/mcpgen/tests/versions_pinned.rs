@@ -1,5 +1,6 @@
-//! Every version a rendered project installs is the one `VERSIONS.toml` pins, in `package.json`
-//! and in the lockfile's resolved tree; and every pin says where and when it was read.
+//! Every version a rendered project installs is the one `VERSIONS.toml` pins: in `package.json` and
+//! the lockfile's resolved tree, and in `pyproject.toml`'s requirements; and every pin says where
+//! and when it was read.
 
 use serde_json::Value;
 
@@ -9,11 +10,53 @@ use lighttrack_mcpgen::Plan;
 
 const PLAN: &str = include_str!("../../../fixtures/mcp/petstore.plan.json");
 
-fn rendered(path: &str) -> Value {
+fn rendered_text(lang: Lang, path: &str) -> String {
     let plan: Plan = serde_json::from_str(PLAN).expect("plan parses");
-    let files = render(&plan, Lang::TypeScript).expect("renders");
+    let files = render(&plan, lang).expect("renders");
     let f = files.iter().find(|f| f.path == path).expect("rendered");
-    serde_json::from_str(&f.contents).expect("JSON")
+    f.contents.clone()
+}
+
+fn rendered(path: &str) -> Value {
+    serde_json::from_str(&rendered_text(Lang::TypeScript, path)).expect("JSON")
+}
+
+/// Every requirement in the rendered `pyproject.toml` (build system, runtime, the `test` extra) as
+/// `(name, exact version)`; a requirement without `==` fails the test.
+fn python_requirements() -> Vec<(String, String)> {
+    let doc: toml::Table =
+        toml::from_str(&rendered_text(Lang::Python, "pyproject.toml")).expect("TOML");
+    let list = |v: &toml::Value| -> Vec<String> {
+        v.as_array()
+            .expect("an array")
+            .iter()
+            .map(|x| x.as_str().expect("a string").to_string())
+            .collect()
+    };
+    let mut reqs = list(&doc["build-system"]["requires"]);
+    reqs.extend(list(&doc["project"]["dependencies"]));
+    reqs.extend(list(&doc["project"]["optional-dependencies"]["test"]));
+    reqs.iter()
+        .map(|r| {
+            let (name, version) = r
+                .split_once("==")
+                .unwrap_or_else(|| panic!("`{r}` is not an exact pin"));
+            (name.trim().to_string(), version.trim().to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn pyproject_carries_exactly_the_pinned_versions() {
+    let reqs = python_requirements();
+    for (name, version) in &reqs {
+        let want = pinned("pypi", name).unwrap_or_else(|| panic!("{name} has no pypi pin"));
+        assert_eq!(version, &want, "pyproject.toml {name}");
+    }
+    assert_eq!(reqs.len(), 7);
+    let readme = rendered_text(Lang::Python, "README.md");
+    let inspector = pinned("npm", "@modelcontextprotocol/inspector").expect("inspector pin");
+    assert!(readme.contains(&format!("@modelcontextprotocol/inspector@{inspector} ")));
 }
 
 #[test]
@@ -53,6 +96,7 @@ fn package_json_and_the_lockfile_carry_exactly_the_pinned_versions() {
 #[test]
 fn every_pin_records_its_url_and_read_date_and_every_runtime_pin_is_used_or_explained() {
     let pkg = rendered("package.json");
+    let py = python_requirements();
     for p in pins().expect("VERSIONS.toml parses") {
         assert!(p.url.starts_with("https://"), "{} has no url", p.name);
         assert_eq!(p.read_on.len(), 10, "{}: read_on is YYYY-MM-DD", p.name);
@@ -62,6 +106,15 @@ fn every_pin_records_its_url_and_read_date_and_every_runtime_pin_is_used_or_expl
             assert!(
                 used || p.note.as_deref().is_some_and(|n| n.contains("Not used")),
                 "{} is pinned as {} but the template neither installs it nor says why",
+                p.name,
+                p.role
+            );
+        }
+        if p.ecosystem == "pypi" && matches!(p.role.as_str(), "runtime" | "dev") {
+            assert!(
+                py.iter().any(|(name, _)| name == &p.name)
+                    || p.note.as_deref().is_some_and(|n| n.contains("Not used")),
+                "{} is pinned as {} but the Python template neither installs it nor says why",
                 p.name,
                 p.role
             );
