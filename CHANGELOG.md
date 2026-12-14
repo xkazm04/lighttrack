@@ -59,6 +59,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `labels.session_id` with index `idx_labels_session`; both arrive with the schema batch, no
   migration step. New store surface `label_sessions`: full on SQLite and Postgres, refused (501) on
   Firestore. See [docs/CALIBRATION.md](docs/CALIBRATION.md), "Label sprint".
+- **`lt labels sprint`.** Label a benchmark's stored answers in the terminal: `lt labels sprint
+  --benchmark <id> --labeler <who>` opens a label session and asks one blind item at a time (`p`
+  pass, `f` fail, `n` note, `s` skip, `q` quit), `--resume <session_id>` continues a session that
+  was quit, `--show-judge` opens one that is not blind and certifies nothing. It prints the weighted
+  2×2 table, κ with its interval, the verdict the gate now reads and one next step. `lt labels
+  sessions` lists a project's sessions.
 - **Run reports name their instrument.** Every run report records `judge`, the judge's canonical
   `provider/model` key, beside the existing `judge_model` and `rubric_id`.
 - **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,

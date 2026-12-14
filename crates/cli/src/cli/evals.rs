@@ -174,6 +174,17 @@ pub(crate) enum LabelsCmd {
         #[arg(long)]
         id: Option<String>,
     },
+    /// Label a benchmark's stored answers in the terminal and get a judge verdict the gate reads.
+    /// The server picks the cells and their order; the judge's verdict is hidden unless
+    /// `--show-judge`. Keys: `p` pass, `f` fail, `n` note, `s` skip for now, `q` quit.
+    Sprint(super::calibration::SprintArgs),
+    /// A project's label sessions, newest first.
+    Sessions {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
 }
 
 #[derive(Subcommand)]

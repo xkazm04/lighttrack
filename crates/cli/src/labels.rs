@@ -58,6 +58,12 @@ pub(crate) fn run(cli: &Cli, action: &LabelsCmd) -> Result<()> {
             }
             call(cli, Method::POST, "/v1/labels", Some(body), "list_labels")
         }
+        LabelsCmd::Sprint(args) => crate::labels_sprint::run(cli, args),
+        LabelsCmd::Sessions { project, limit } => {
+            let mut path = format!("/v1/label-sessions?limit={limit}");
+            push(&mut path, "project", project.as_deref());
+            call(cli, Method::GET, &path, None, "")
+        }
     }
 }
 

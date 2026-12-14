@@ -365,6 +365,20 @@ exactly where it was needed most.
 cells to label, whether to read the judge's verdict first, and when to stop. Each one bends κ before
 any statistic is computed. A **label session** takes all three away.
 
+```bash
+lt labels sprint --benchmark <benchmark-id> --labeler ana        # 40 items, blind
+lt labels sprint --resume <session-id>                           # the same queue, after a quit
+lt labels sessions --project myproj                              # sessions, newest first
+```
+
+The sprint runs in line mode on stdin and stdout, so it works over SSH and from a piped answer
+file. Each item prints the case input, the candidate's answer and the rubric, then reads one key:
+`p` pass, `f` fail, `n` add a note to the next answer, `s` skip for now (it comes back after the
+rest), `q` quit. End of input is a quit. `--budget N` changes the queue size, `--matrix <id>` picks
+an older comparison, `--dimension <key> --threshold <t>` measures one dimension, and `--show-judge`
+opens a session that is not blind. It ends by printing the weighted 2×2 table, κ with its interval,
+the verdict the gate now reads, and one next-step line.
+
 ```
 POST /v1/label-sessions            { benchmark_id, labeler, matrix?, budget?, dimension?, blind? }
 GET  /v1/label-sessions/{id}/next  the first unanswered item

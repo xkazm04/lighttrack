@@ -21,8 +21,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/label-sessions",
         access: Key(Manage),
         mutating: true,
-        // Walked by the sprint client, never typed one request at a time.
-        machine: true,
+        cli: Some(&["labels", "sprint"]),
         params: &[
             br("benchmark_id", JsonTy::String, "the benchmark whose comparison is labelled"),
             br("labeler", JsonTy::String, "who is answering"),
@@ -43,7 +42,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         method: Method::Get,
         path: "/v1/label-sessions",
         access: Key(Read),
-        machine: true,
+        cli: Some(&["labels", "sessions"]),
         params: &[
             q("project", ""),
             qt("limit", JsonTy::Integer, "most sessions to return, newest first (default 20, max 200)"),
@@ -58,7 +57,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         method: Method::Get,
         path: "/v1/label-sessions/{id}",
         access: Key(Read),
-        machine: true,
+        cli: Some(&["labels", "sprint"]),
         params: &[p("id", "label session id"), q("project", "")],
         response: TypeRef::Untyped(
             "{ session: LabelSession, result } with result as `finish` reports it. While a blind \
@@ -73,7 +72,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         method: Method::Get,
         path: "/v1/label-sessions/{id}/next",
         access: Key(Read),
-        machine: true,
+        cli: Some(&["labels", "sprint"]),
         params: &[
             p("id", "label session id"),
             q("project", ""),
@@ -97,7 +96,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         access: Key(Manage),
         mutating: true,
         idempotent: true,
-        machine: true,
+        cli: Some(&["labels", "sprint"]),
         params: &[
             p("id", "label session id"),
             b("project_id", JsonTy::String, "project id (an admin key may omit it)"),
