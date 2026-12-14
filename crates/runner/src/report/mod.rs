@@ -184,5 +184,15 @@ fn judge(i: &ReportInput) -> Value {
     if !i.trust.reasons.is_empty() {
         j.insert("reasons".into(), json!(i.trust.reasons));
     }
+    // M32: only when the trust was measured against outcome-derived labels, so a report over a
+    // human-sourced verdict is byte-for-byte what it was.
+    if let Some(src) = i
+        .trust
+        .label_source
+        .as_deref()
+        .filter(|s| crate::gate_outcome::is_outcome(Some(s)))
+    {
+        j.insert("label_source".into(), json!(src));
+    }
     Value::Object(j)
 }

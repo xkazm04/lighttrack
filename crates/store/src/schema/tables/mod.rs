@@ -29,7 +29,7 @@ pub use registry::{
     MARGIN_POLICIES, MODEL_PRICES, PROMPTS, PROMPT_VERSIONS, REVENUE_EVENTS, USE_CASES,
 };
 // Track residue (M32): appended as one block.
-pub use outcomes::OUTCOMES;
+pub use outcomes::{OUTCOMES, OUTCOME_POLICIES};
 
 /// The whole logical schema, in creation order.
 pub fn all() -> &'static [&'static Table] {
@@ -67,6 +67,7 @@ pub static ALL: &[&Table] = &[
     &BENCHMARK_MATRICES,
     // Track residue (M32): appended as one block.
     &OUTCOMES,
+    &OUTCOME_POLICIES,
 ];
 
 /// The table with this name, if the model declares one.

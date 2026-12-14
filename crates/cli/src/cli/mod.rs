@@ -36,7 +36,7 @@ pub(crate) use work::{JobsCmd, SchedulesCmd};
 
 // Track residue (M32): appended as one block.
 mod outcomes;
-pub(crate) use outcomes::OutcomesCmd;
+pub(crate) use outcomes::{OutcomePolicyCmd, OutcomesCmd};
 
 use clap::{Parser, Subcommand};
 

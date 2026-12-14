@@ -10,9 +10,9 @@ use lighttrack_core::new_id;
 use super::{
     admission, alerts, benchmark_matrices, catalog, collective, contributions, dataset_lineage,
     devices, events, forecast, job_leases, job_lifecycle, jobs, labels, maintenance, margin,
-    margin_policy, outcomes, pricing, projects, prompts, refusals, relay, revenue, revenue_batch,
-    rollup, schedules, scope_family, score_summary, scores, tenancy, traces, use_case_evidence,
-    use_cases,
+    margin_policy, outcome_policies, outcomes, pricing, projects, prompts, refusals, relay,
+    revenue, revenue_batch, rollup, schedules, scope_family, score_summary, scores, tenancy,
+    traces, use_case_evidence, use_cases,
 };
 use crate::{Result, Store, Surface};
 
@@ -97,7 +97,10 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
         Surface::Labels => labels::labels(store, pid)?,
         Surface::Calibrations => labels::calibrations(store, pid)?,
         Surface::DatasetLineage => dataset_lineage::dataset_lineage(store, pid)?,
-        Surface::Outcomes => outcomes::outcomes(store, pid)?,
+        Surface::Outcomes => {
+            outcomes::outcomes(store, pid)?;
+            outcome_policies::outcome_policies(store)?
+        }
     }
     Ok(())
 }

@@ -79,6 +79,9 @@ pub(crate) struct AppState {
     /// The posture this process booted in. Read where a decision depends on who can reach the API
     /// at all — today, whether a benchmark may target an endpoint on this machine.
     pub(crate) boot: crate::credential_boundary::Boot,
+    /// Track residue (M32): whether outcome-sourced judge trust is only reported beside the
+    /// human-sourced verdict, or may stand in where none exists. See [`crate::outcome_trust`].
+    pub(crate) outcome_trust: crate::outcome_trust::OutcomeTrustMode,
 }
 
 /// A numeric setting from env, or `default` — and a *warning* when the variable is set to something

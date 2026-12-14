@@ -86,4 +86,4 @@ cap that reads as enforced is the failure this row exists to name.
 - **`calibrations`** — `insert_calibration`, `latest_calibration`, `list_calibrations`
 - **`dataset_lineage`** — `fork_dataset`, `import_dataset_items`, `list_dataset_versions`
 - **`use_cases`** — `upsert_use_case`, `get_use_case`, `list_use_cases`, `delete_use_case`, `observed_use_case_names`, `list_benchmarks_for_use_case`, `use_case_evidence`
-- **`outcomes`** — `insert_outcome`, `list_outcomes`, `count_outcomes_by_signal`
+- **`outcomes`** — `insert_outcome`, `list_outcomes`, `count_outcomes_by_signal`, `put_outcome_policy`, `get_outcome_policy`, `list_outcome_policies`, `latest_outcome_calibration`

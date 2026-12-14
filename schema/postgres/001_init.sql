@@ -544,6 +544,22 @@ CREATE TABLE IF NOT EXISTS outcomes (
   created_at TEXT NOT NULL
 );
 
+-- What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the
+-- reference answer, and how long a signal must stand before it counts. Versioned and
+-- append-only, because every derived label names the version that produced it: editing a rule
+-- in place would re-mean labels that were already counted.
+CREATE TABLE IF NOT EXISTS outcome_policies (
+  project_id TEXT NOT NULL,
+  -- the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`
+  name TEXT NOT NULL,
+  -- 1, 2, ...: a changed rule is a new row, never an edit of an old one
+  version INTEGER NOT NULL,
+  -- core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)
+  rule TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, name, version)
+);
+
 -- 2. Post-ship columns. Every widening precedes every index below, so an index over a
 -- column an older deployment does not have yet can never be attempted first.
 
@@ -596,6 +612,7 @@ ALTER TABLE alert_channels ADD COLUMN IF NOT EXISTS prev_secret_expires_at TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS provenance TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS dimension TEXT;
 ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS evidence TEXT;
+ALTER TABLE calibrations ADD COLUMN IF NOT EXISTS label_source TEXT;
 
 -- 3. Migrations no declarative form expresses.
 

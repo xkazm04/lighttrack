@@ -68,8 +68,13 @@ pub mod use_case_evidence;
 mod vocab_check;
 
 // Track residue (M32): appended as one block.
+pub mod label_source;
 pub mod outcome;
+pub mod outcome_compare;
+pub mod outcome_derive;
+pub mod outcome_policy;
 mod outcome_subject;
+pub mod outcome_trust;
 
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
@@ -88,7 +93,7 @@ pub use benchmark_matrix::{BenchmarkMatrix, MAX_MATRIX_SUMMARY_BYTES};
 pub use calibration::{agreement, degenerate_reason, Agreement, CalibrationItem};
 pub use calibration_pairs::{pair as pair_for_calibration, PairSkips, PairSpec, Paired};
 pub use calibration_record::{
-    certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
+    certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict, OutcomeTrust,
 };
 pub use calibration_trust::{
     trust_blockers, CalibrationEvidence, CalibrationProvenance, MIN_CLASS_N, MIN_TRUST_N,
@@ -190,9 +195,19 @@ pub use use_case_evidence::{
 };
 
 // Track residue (M32): appended as one block.
+pub use label_source::{
+    is_outcome_labeler, labeler_for, valid_policy_name, LabelSource, OUTCOME_LABELER_PREFIX,
+};
 pub use outcome::{
     Outcome, OutcomeFilter, OutcomeSignalCount, OutcomeSubject, MAX_OUTCOME_TEXT,
     MAX_OUTCOME_VALUE_BYTES, RESERVED_SUBJECT_KIND,
+};
+pub use outcome_compare::{answer_json, canonical_json, compare, Comparator, CompareOp};
+pub use outcome_derive::{
+    derive, derived_label, derived_label_id, score_against_reference, Decided, Derivation,
+};
+pub use outcome_policy::{
+    OutcomePolicy, PolicyRule, Precedence, SignalMeaning, OUTCOME_POLICY_SCHEMA,
 };
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).

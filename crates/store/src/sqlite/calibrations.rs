@@ -17,13 +17,14 @@ use crate::codec::{decode_event_cursor, fmt_ts, parse_ts};
 use crate::{Result, StoreError};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence, \
+     label_source";
 
 pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
     conn.execute(
         &format!(
             "INSERT INTO calibrations ({COLS}) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)"
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)"
         ),
         params![
             c.id,
@@ -43,6 +44,7 @@ pub(super) fn insert(conn: &Connection, c: &CalibrationRecord) -> Result<()> {
             c.provenance.as_str(),
             c.dimension,
             evidence_json(c.evidence.as_ref())?,
+            c.label_source,
         ],
     )
     .map_err(|e| match &e {
@@ -59,7 +61,17 @@ pub(crate) fn evidence_json(e: Option<&CalibrationEvidence>) -> Result<Option<St
     Ok(e.map(serde_json::to_string).transpose()?)
 }
 
-/// The newest record for exactly this `(project, rubric_id, judge, dimension)`.
+/// Which labels a looked-up record was measured against. A column predicate, not a caller's
+/// filter over the result: the newest row of the other kind must never shadow the one asked for.
+#[derive(Clone, Copy)]
+pub(super) enum Measured {
+    /// `label_source IS NULL`: labels a person entered — the trust every gate reads.
+    Human,
+    /// `label_source IS NOT NULL`: labels an outcome policy derived.
+    Outcome,
+}
+
+/// The newest record for exactly this `(project, rubric_id, judge, dimension)` and label source.
 ///
 /// `rubric_id IS NULL` is matched as `IS NULL` rather than `= NULL` — the latter is never true in
 /// SQL, so a freeform calibration would have been unfindable and every freeform judge would have
@@ -70,13 +82,18 @@ pub(super) fn latest(
     rubric_id: Option<&str>,
     judge: &str,
     dimension: Option<&str>,
+    measured: Measured,
 ) -> Result<Option<CalibrationRecord>> {
+    let source = match measured {
+        Measured::Human => "label_source IS NULL",
+        Measured::Outcome => "label_source IS NOT NULL",
+    };
     // `?3`/`?4` are always bound; `IS ?n` is SQLite's NULL-safe equality, so a NULL rubric or
     // dimension matches only NULL — never everything, never nothing.
     let sql = format!(
         "SELECT {COLS} FROM calibrations \
          WHERE project_id = ?1 AND judge = ?2 AND rubric_id IS ?3 AND dimension IS ?4 \
-         ORDER BY created_at DESC, id DESC LIMIT 1"
+         AND {source} ORDER BY created_at DESC, id DESC LIMIT 1"
     );
     let mut stmt = conn.prepare(&sql)?;
     let raw = stmt
@@ -148,6 +165,7 @@ type CalRaw = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
@@ -169,6 +187,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<CalRaw> {
         row.get(14)?,
         row.get(15)?,
         row.get(16)?,
+        row.get(17)?,
     ))
 }
 
@@ -195,6 +214,7 @@ fn from_raw(r: CalRaw) -> Result<CalibrationRecord> {
             .16
             .as_deref()
             .and_then(|j| serde_json::from_str::<CalibrationEvidence>(j).ok()),
+        label_source: r.17,
     })
 }
 

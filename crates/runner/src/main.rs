@@ -32,6 +32,7 @@ mod dataset_import;
 mod dispatch;
 mod enqueue;
 mod gate;
+mod gate_outcome;
 mod gen_report;
 mod history;
 mod http;

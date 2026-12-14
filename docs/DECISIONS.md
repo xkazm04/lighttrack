@@ -865,3 +865,28 @@ An outcome is as trustworthy as the app that reports it; `source` and `actor` re
 and a number derived from outcomes names its label source so it is never read as a human-labelled
 one. *The alternative* — require `manage` — keeps forged facts out and also keeps every client app
 out, which leaves the ledger empty for the users it was built for.
+
+## D-residue-4 — Outcome-sourced judge trust is reported, and does not verify a gate unless the operator says so (2026-12-14)
+*Default, owner to confirm (contract §2, O1). The host numbers this entry at the merge.*
+A judge can now be measured against labels an outcome policy derived, with nobody labelling
+anything. The question is whether a `trusted` earned that way may do what a human-sourced `trusted`
+does: let a `regressed` verdict fail a build (exit 3) and satisfy `require_trusted_judge`.
+*Decision:* not by default. `GET /v1/judges/trust` and the benchmark gate keep `trust` computed from
+human-sourced calibrations only (`calibrations.label_source IS NULL`, which is every row that
+existed before) and report the outcome-sourced answer beside it as `outcome_trust: { trust,
+reasons, calibration, label_source }`. `LIGHTTRACK_OUTCOME_TRUST=gate` on the API changes one
+thing: when **no** human-sourced calibration exists for the judge, rubric and dimension, `trust`
+becomes the outcome-sourced verdict and `label_source` names the policy version. A human-sourced
+calibration, trusted or not, is never overruled, in either mode. The `JudgeTrust` enum, the trust
+rule and `gate::decide` are not changed; the runner only prints `trusted (outcome)`.
+*Why the cautious default:* a policy is a person's claim about what a signal means, and the audit
+that would check that claim against a human sample is deferred. Until it exists, an outcome-sourced
+κ measures agreement with the policy, and the policy has been checked by nobody. Letting that open
+a gate silently would move the trust decision from "a person labelled these" to "a person wrote a
+rule", without anyone having chosen to. *Cost, and said so:* a project with outcomes and no hand
+labels sees its judge's outcome trust on every page and still exits 4 on a regression until the
+operator sets the variable. *Two rules that hold either way:* the partition is by the label's
+`labeler` (`outcome:` is a reserved prefix the label door refuses), and a calibration record names
+the exact policy version it was measured against, so a later version cannot change what an old κ
+meant.
+

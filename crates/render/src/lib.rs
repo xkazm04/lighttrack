@@ -40,6 +40,7 @@ mod scores;
 mod traces;
 mod unpriced;
 // Track residue (M32): appended as one block.
+mod outcome_status;
 mod outcomes;
 
 /// One renderer: the logical kind it answers to, and the function that renders it.
@@ -95,6 +96,8 @@ const RENDERERS: &[Renderer] = &[
     ("get_collective_contributions", collective::contributions),
     // Track residue (M32): appended as one block.
     ("list_outcomes", outcomes::list),
+    ("get_outcome_coverage", outcome_status::coverage),
+    ("list_outcome_policies", outcome_status::policies),
 ];
 
 #[cfg(test)]

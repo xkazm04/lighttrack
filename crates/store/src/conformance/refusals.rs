@@ -94,7 +94,7 @@ pub(super) fn assert_all_refuse(store: &dyn Store, surface: Surface) -> Result<(
     Ok(())
 }
 
-/// A backend with no outcome ledger must refuse all three. An empty listing or an empty count
+/// A backend with no outcome ledger must refuse every method of it. An empty listing or an empty count
 /// would read as "nothing ever happened to these answers", and a policy derived over that reports
 /// zero coverage as though it had been measured.
 fn outcomes(store: &dyn Store) -> Vec<&'static str> {
@@ -110,10 +110,30 @@ fn outcomes(store: &dyn Store) -> Vec<&'static str> {
         "count_outcomes_by_signal",
         store.count_outcomes_by_signal(Scope::Project(&pid), &f),
     );
+    // The policy half refuses too. A `get` that answered `Ok(None)` here would read as "this
+    // project has no policy", and the outcome trust lookup's `Ok(None)` as "never measured".
+    let policy = super::outcome_policies::sample_policy(&pid, "probe", 1);
+    refused("put_outcome_policy", store.put_outcome_policy(&policy));
+    refused(
+        "get_outcome_policy",
+        store.get_outcome_policy(&pid, "probe", None),
+    );
+    refused(
+        "list_outcome_policies",
+        store.list_outcome_policies(Scope::Project(&pid)),
+    );
+    refused(
+        "latest_outcome_calibration",
+        store.latest_outcome_calibration(&pid, None, "probe/judge", None),
+    );
     vec![
         "insert_outcome",
         "list_outcomes",
         "count_outcomes_by_signal",
+        "put_outcome_policy",
+        "get_outcome_policy",
+        "list_outcome_policies",
+        "latest_outcome_calibration",
     ]
 }
 

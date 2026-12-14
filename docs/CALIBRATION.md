@@ -187,7 +187,8 @@ server can pair them and measure the agreement itself:
 lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   --dimension containment --threshold 0.5 --project myproj [--kind trace] [--dry-run]
 # = POST /v1/calibrations/compute
-#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold? (0.7), kappa_bar? (0.6), dry_run? }
+#   { judge, project_id?, rubric_id?, kind?, dimension?, threshold? (0.7), kappa_bar? (0.6), dry_run?,
+#     label_source? ("human") }
 ```
 
 - **Subjects.** A pair is one event id carrying both a verdict by `judge` (`scores.scored_by`) and a
@@ -209,6 +210,26 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   undefined (no pairs, one class on a side) records nothing and answers `recorded: false`.
 - The record is `provenance: server_computed`, keyed by `(project, rubric_id, judge, dimension)`.
   `GET /v1/judges/trust?...&dimension=containment` reads it; the overall lookup never does.
+
+#### Label sources (M32)
+
+`label_source` on the request says which labels the judge is measured against:
+
+| `label_source` | Labels paired | Stored on the record |
+|---|---|---|
+| `human` (default) | every label whose `labeler` does not start with `outcome:` | `label_source` absent |
+| `outcome:<policy>` | the labels derived by that outcome policy's **newest** version | `outcome:<policy>@v<n>` |
+| `outcome:<policy>@v<n>` | the labels derived by exactly that version | the same |
+
+The partition is applied before pairing, so a derived label and a hand label on the same event
+never shadow each other by timestamp, and one κ is never a mix of the two. `human` selects what
+every computation before M32 selected, so no stored result changes. `scanned.labels` counts the
+chosen source only, and the response echoes the pinned `label_source`.
+
+A policy that does not exist is a 404; any other spelling is a 400. `POST /v1/calibrations` (a
+client-claimed record) cannot set `label_source`: the server never saw those pairs, so the field
+is dropped. Derived labels and the policy that writes them are described in
+[OUTCOMES.md](OUTCOMES.md).
 
 The table is **append-only**: a re-measurement is a new row, because the history is what a drift
 check reads.
@@ -239,10 +260,20 @@ lt judges history --project myproj          # the κ series, newest first
 ```
 
 ```
-GET /v1/judges/trust?project=&rubric_id=&judge=[&dimension=]
+GET /v1/judges/trust?project=&rubric_id=&judge=[&dimension=][&source=human|outcome]
 → { "trust": "trusted" | "untrusted" | "unknown", "reasons": ["code: sentence", …] | absent,
-    "calibration": { … } | absent }
+    "calibration": { … } | absent,
+    "label_source": "human" | "outcome:<policy>@v<n>" | absent,
+    "outcome_trust": { "trust", "reasons"?, "calibration"?, "label_source" } | absent }
 ```
+
+`trust` is decided by the newest calibration measured against labels **people entered**
+(`label_source: "human"`). `outcome_trust` is the same question answered from an outcome policy's
+derived labels, when such a calibration exists (M32). It is reported beside `trust` and never
+merged into it. `source=outcome` puts the outcome-sourced verdict on top instead. On a server
+started with `LIGHTTRACK_OUTCOME_TRUST=gate`, `trust` falls back to the outcome-sourced verdict
+when no human-sourced calibration exists, and `label_source` names the policy version that
+answered ([OUTCOMES.md](OUTCOMES.md)).
 
 Three-valued, and **`unknown` is not `untrusted`**: a judge nobody has measured has taken no check,
 not failed one. The deciding record travels with the verdict, because "untrusted" alone is not

@@ -344,11 +344,24 @@ mod tests_use_case_evidence;
 mod tests_verdict_identity;
 
 // Track residue (M32): appended as one block, per docs/design/README.md.
+mod outcome_policies;
+mod outcome_trust;
 mod outcomes;
+mod outcomes_coverage;
+mod outcomes_derive;
+mod outcomes_survey;
+#[cfg(test)]
+mod tests_lab_fixture;
 #[cfg(test)]
 mod tests_operate;
 #[cfg(test)]
 mod tests_outcomes;
+#[cfg(test)]
+mod tests_outcomes_derive;
+#[cfg(test)]
+mod tests_outcomes_lab;
+#[cfg(test)]
+mod tests_outcomes_policy;
 
 use std::sync::{Arc, RwLock};
 
@@ -501,6 +514,7 @@ async fn main() -> anyhow::Result<()> {
         maintenance_desc: maintenance_desc.clone(),
         policy_cooldowns: Default::default(),
         boot,
+        outcome_trust: outcome_trust::OutcomeTrustMode::from_env(),
     };
 
     let sweep = forecast_sweep::SweepConfig::from_env();
@@ -944,6 +958,19 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route(
             "/v1/outcomes",
             post(outcomes::create_outcome).get(outcomes::list_outcomes),
+        )
+        .route("/v1/outcomes/coverage", get(outcomes_coverage::coverage))
+        .route(
+            "/v1/projects/{id}/outcome-policies",
+            get(outcome_policies::list_policies),
+        )
+        .route(
+            "/v1/projects/{id}/outcome-policies/{name}",
+            put(outcome_policies::put_policy),
+        )
+        .route(
+            "/v1/projects/{id}/outcome-policies/{name}/derive",
+            post(outcomes_derive::derive_labels),
         )
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule

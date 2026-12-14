@@ -65,12 +65,40 @@ One section per track so three parallel branches merge without interleaving. Dec
   outcome's id), pinned by the shared fixture `clients/contract/fixtures/outcomes.json`.
 - Store surface `outcomes` (table `outcomes`): SQLite and Postgres serve it; Firestore refuses it
   and both routes answer 501 there. Existing databases gain the table on start; no data changes.
+- **Outcome policies and derived labels** (`docs/OUTCOMES.md`): `PUT
+  /v1/projects/:id/outcome-policies/:name` stores a versioned rule (`lighttrack-outcome-policy/1`:
+  signals mapped to `pass | fail | ignore | reference`, `settle_secs`, reference comparators
+  `normalized_equal | member_of` over JSON pointers) with a **manage** key; `GET
+  /v1/projects/:id/outcome-policies` lists every version. `POST
+  /v1/projects/:id/outcome-policies/:name/derive` writes one label per settled answer, labeler
+  `outcome:<name>@v<n>`, under a deterministic id, so deriving again is a replay.
+- `GET /v1/outcomes/coverage`: answers, outcomes per signal, settled / pending / unresolved,
+  derived pass and fail, the judge's agreement with the derived labels, and the hand-label count.
+- `POST /v1/calibrations/compute` accepts `label_source`: `human` (default) or
+  `outcome:<policy>[@v<n>]`. Calibration records gain `label_source` (absent = human).
+- `GET /v1/judges/trust` accepts `source=human|outcome`, and its response (also `judge_trust` on
+  `GET /v1/benchmarks/:id/gate`) gains `label_source` and `outcome_trust: { trust, reasons,
+  calibration, label_source }`.
+- `lighttrack-api`: `LIGHTTRACK_OUTCOME_TRUST=report|gate`, default `report` (D-residue-4). Under
+  `gate`, an outcome-sourced verdict stands in for `trust` only when no human-sourced calibration
+  exists.
+- `lt outcomes status`, `lt outcomes derive`, `lt outcomes policy set|list`; `lt judges calibrate
+  --label-source`; `lt judges trust --source`. MCP read tools `get_outcome_coverage` and
+  `list_outcome_policies`.
+- Store: table `outcome_policies` and column `calibrations.label_source`, added on start on SQLite
+  and Postgres. Existing rows read as human-sourced; no stored result changes.
 
 **Changed**
 
 - `POST /v1/benchmarks/:id/enqueue` moves from **admin** to **`operate`** (D-residue-2). The admin
   key still works and needs no change. A project key carrying `operate` may now call it and **must**
   send `max_cost_usd`. A `manage` key is still refused.
+- `POST /v1/labels` refuses a `labeler` that starts with `outcome:` (any case) with a 400: the
+  prefix is reserved for labels an outcome policy derives. A script that posts such a labeler by
+  hand must rename it.
+- `POST /v1/calibrations` ignores a client-sent `label_source`.
+- Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of
+  storing it without the field.
 
 ## [0.0.9] — 2026-12-14
 

@@ -16,7 +16,7 @@ use lighttrack_engine::EngineConfig;
 
 use crate::cli::Cli;
 use crate::http::get;
-use crate::{bench, gate, report, runctl, spec};
+use crate::{bench, gate, gate_outcome, report, runctl, spec};
 
 /// The `bench` subcommand's arguments, borrowed from the parsed CLI.
 pub(crate) struct BenchArgs<'a> {
@@ -147,6 +147,9 @@ pub(crate) fn run(
     }
     if let Some(r) = &decision.reason {
         eprintln!("gate: {r}");
+    }
+    if let Some(n) = gate_outcome::note(trust.trust.as_deref(), trust.label_source.as_deref()) {
+        eprintln!("gate: {n}");
     }
     if decision.code != 0 {
         eprintln!(

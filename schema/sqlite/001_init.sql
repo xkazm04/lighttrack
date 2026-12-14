@@ -626,6 +626,22 @@ CREATE INDEX IF NOT EXISTS idx_outcomes_subject ON outcomes(subject_kind, subjec
 -- The ledger listing and the coverage counts: one project, newest first.
 CREATE INDEX IF NOT EXISTS idx_outcomes_project ON outcomes(project_id, observed_at);
 
+-- What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the
+-- reference answer, and how long a signal must stand before it counts. Versioned and
+-- append-only, because every derived label names the version that produced it: editing a rule
+-- in place would re-mean labels that were already counted.
+CREATE TABLE IF NOT EXISTS outcome_policies (
+  project_id TEXT NOT NULL,
+  -- the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`
+  name TEXT NOT NULL,
+  -- 1, 2, ...: a changed rule is a new row, never an edit of an old one
+  version INTEGER NOT NULL,
+  -- core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)
+  rule TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, name, version)
+);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT
@@ -676,3 +692,4 @@ CREATE INDEX IF NOT EXISTS idx_outcomes_project ON outcomes(project_id, observed
 --   ALTER TABLE calibrations ADD COLUMN provenance TEXT
 --   ALTER TABLE calibrations ADD COLUMN dimension TEXT
 --   ALTER TABLE calibrations ADD COLUMN evidence TEXT
+--   ALTER TABLE calibrations ADD COLUMN label_source TEXT

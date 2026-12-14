@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.963401200Z",
+            "default": "2026-12-14T14:36:28.012406100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "a55786e7-09b1-469a-86a4-559a71354c35",
+            "default": "aadd1932-e9a6-4974-aed3-a8e6266f34a9",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.963530500Z",
+            "default": "2026-12-14T14:36:28.012512400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "8b1e7bbe-e1d9-4ab1-9b9d-6644a6f45b49",
+            "default": "477ab42b-038d-4792-8ac4-978be803e0d2",
             "type": "string"
           },
           "judge_model": {
@@ -305,7 +305,7 @@
             ]
           },
           "id": {
-            "default": "a6e855ed-2ac1-47a3-b916-e18d0fd68ef9",
+            "default": "264ee124-d285-4528-add9-2f0a01b5bd6f",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +348,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T13:46:35.963580700Z",
+            "default": "2026-12-14T14:36:28.012563Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +452,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.963684800Z",
+            "default": "2026-12-14T14:36:28.012678700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +491,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "d951fea4-598d-40bf-8c45-0227cdf7ae6d",
+            "default": "b05cfad6-01ea-4695-9af2-938b1150365c",
             "type": "string"
           },
           "judge": {
@@ -506,6 +506,13 @@
             "description": "The bar `kappa` was compared against, stored beside it: raising the bar later must not\nsilently re-verdict history.",
             "format": "double",
             "type": "number"
+          },
+          "label_source": {
+            "description": "Which labels the judge was measured against (track residue, M32). `None` = human labels,\nwhich is every record written before outcomes existed; otherwise\n`outcome:<policy>@v<n>`. The trust lookup a gate makes reads `None` rows only, so an\noutcome-sourced measurement can never stand in for a human-sourced one by being newer.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "mae": {
             "format": "double",
@@ -710,7 +717,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T13:46:35.963772200Z",
+            "default": "2026-12-14T14:36:28.012757Z",
             "format": "date-time",
             "type": "string"
           },
@@ -781,7 +788,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.963909500Z",
+            "default": "2026-12-14T14:36:28.012901100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -804,7 +811,7 @@
             "type": "string"
           },
           "id": {
-            "default": "5a79346c-9671-4514-9405-0ad21efdeb03",
+            "default": "0d1a7541-7f63-4013-9fb6-a4e6848d015f",
             "type": "string"
           },
           "projects_excluded": {
@@ -878,7 +885,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.963979100Z",
+            "default": "2026-12-14T14:36:28.012972500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -887,7 +894,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "dc1e501a-300a-4a0a-942f-640b24e82167",
+            "default": "a1688d0f-582b-45f4-a1da-95a171a75e27",
             "type": "string"
           },
           "name": {
@@ -970,7 +977,7 @@
             ]
           },
           "id": {
-            "default": "cb332bb5-6cc1-40dc-bf4e-9f01dbccd5ed",
+            "default": "ccb981f2-a6d4-41db-98e9-28f7208183a0",
             "type": "string"
           },
           "input": {
@@ -1029,12 +1036,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.964091800Z",
+            "default": "2026-12-14T14:36:28.013068100Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "ffc4ab87-52b4-481e-ab5f-564aaac698e8",
+            "default": "3f4250ee-dd5e-4556-8284-dd1db7a4ec70",
             "type": "string"
           },
           "key_hash": {
@@ -1096,7 +1103,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.964144200Z",
+            "default": "2026-12-14T14:36:28.013120400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1114,7 +1121,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "02c6295a-c7c5-4c8a-ae4a-1b0f891ed01f",
+            "default": "ed8c75cd-d059-4f2e-9043-c6115ab5c94c",
             "type": "string"
           },
           "max_attempts": {
@@ -1155,7 +1162,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:46:35.964146300Z",
+            "default": "2026-12-14T14:36:28.013122900Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1390,7 +1397,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.964272800Z",
+            "default": "2026-12-14T14:36:28.013254100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1402,7 +1409,7 @@
             "type": "array"
           },
           "id": {
-            "default": "b74e6321-ec0f-4174-9c3f-7484b106cf36",
+            "default": "0ab544a8-4617-4811-af4b-ea6e619dede6",
             "type": "string"
           },
           "labeler": {
@@ -1858,7 +1865,7 @@
             ]
           },
           "id": {
-            "default": "02e5819f-803a-4c7f-b1e6-a0e457a09074",
+            "default": "1320ca20-2e1e-4a6a-a749-927bc4b5cfda",
             "type": "string"
           },
           "input": {
@@ -1932,7 +1939,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T13:46:35.964597400Z",
+            "default": "2026-12-14T14:36:28.013645400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2094,7 +2101,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T13:46:35.964821700Z",
+            "default": "2026-12-14T14:36:28.013848100Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2163,16 +2170,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.964870Z",
+            "default": "2026-12-14T14:36:28.013894900Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "fb92b528-4fe4-4a18-ab97-6083226df1d2",
+            "default": "c1f96a2b-b638-4b88-b89c-1542e092def1",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-14T13:46:35.964867800Z",
+            "default": "2026-12-14T14:36:28.013892500Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2203,6 +2210,293 @@
           "signal"
         ],
         "title": "Outcome",
+        "type": "object"
+      },
+      "OutcomePolicy": {
+        "$defs": {
+          "Comparator": {
+            "description": "One comparison. Both pointers are RFC 6901 (`\"\"` is the whole document, `/kind` a field).",
+            "properties": {
+              "answer_ptr": {
+                "description": "Into the served answer, read as JSON (see [`answer_json`]).",
+                "type": "string"
+              },
+              "op": {
+                "$ref": "#/$defs/CompareOp"
+              },
+              "ref_ptr": {
+                "description": "Into the outcome's `value`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer_ptr",
+              "ref_ptr",
+              "op"
+            ],
+            "type": "object"
+          },
+          "CompareOp": {
+            "description": "How one field of the answer is compared with one field of the reference.",
+            "oneOf": [
+              {
+                "const": "normalized_equal",
+                "description": "Equal after normalization: strings trimmed, lower-cased and whitespace-collapsed; arrays\nand objects compared member by member under the same rule.",
+                "type": "string"
+              },
+              {
+                "const": "member_of",
+                "description": "The answer's value is one of the reference's values. The reference field is an array; a\nscalar there is read as a set of one.",
+                "type": "string"
+              }
+            ]
+          },
+          "PolicyRule": {
+            "description": "The rule document, `lighttrack-outcome-policy/1`.",
+            "properties": {
+              "dimension": {
+                "description": "The rubric dimension the derived labels score (`triage_correct`). Omitted = the overall\nverdict only.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "precedence": {
+                "$ref": "#/$defs/Precedence",
+                "default": "latest"
+              },
+              "reference": {
+                "description": "How a `reference` signal's value is compared with the served answer. Every comparator must\nhold. Required when any signal is a reference, refused otherwise.",
+                "items": {
+                  "$ref": "#/$defs/Comparator"
+                },
+                "type": "array"
+              },
+              "rubric_id": {
+                "description": "The rubric the derived labels are formed under, when the policy grades one rubric.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "schema": {
+                "default": "lighttrack-outcome-policy/1",
+                "type": "string"
+              },
+              "settle_secs": {
+                "default": 0,
+                "description": "How long after the deciding outcome an answer stays **pending**. An outcome is often\nfollowed by a correction (a label applied, then changed); settling gives it time to arrive.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "signals": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/SignalMeaning"
+                },
+                "description": "Signal name -> meaning. A signal the rule does not name is not read.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "signals"
+            ],
+            "type": "object"
+          },
+          "Precedence": {
+            "description": "Which outcome decides when an answer has several. One value today; a field rather than a\nconstant so a second rule (`first`, `any_fail`) is a new variant and not a silent change.",
+            "oneOf": [
+              {
+                "const": "latest",
+                "description": "The newest outcome by `observed_at` whose signal the rule reads.",
+                "type": "string"
+              }
+            ]
+          },
+          "SignalMeaning": {
+            "description": "What a signal means to a policy.",
+            "oneOf": [
+              {
+                "const": "pass",
+                "description": "The answer was accepted as it was.",
+                "type": "string"
+              },
+              {
+                "const": "fail",
+                "description": "The answer was rejected.",
+                "type": "string"
+              },
+              {
+                "const": "ignore",
+                "description": "Recorded, never read. The same as leaving the signal out, said on purpose.",
+                "type": "string"
+              },
+              {
+                "const": "reference",
+                "description": "The outcome's `value` is the correct answer; the served answer passes when it matches it\nunder the rule's `reference` comparators.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
+        "properties": {
+          "created_at": {
+            "default": "2026-12-14T14:36:28.013966600Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "default": "",
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/$defs/PolicyRule"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "rule"
+        ],
+        "title": "OutcomePolicy",
+        "type": "object"
+      },
+      "PolicyRule": {
+        "$defs": {
+          "Comparator": {
+            "description": "One comparison. Both pointers are RFC 6901 (`\"\"` is the whole document, `/kind` a field).",
+            "properties": {
+              "answer_ptr": {
+                "description": "Into the served answer, read as JSON (see [`answer_json`]).",
+                "type": "string"
+              },
+              "op": {
+                "$ref": "#/$defs/CompareOp"
+              },
+              "ref_ptr": {
+                "description": "Into the outcome's `value`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer_ptr",
+              "ref_ptr",
+              "op"
+            ],
+            "type": "object"
+          },
+          "CompareOp": {
+            "description": "How one field of the answer is compared with one field of the reference.",
+            "oneOf": [
+              {
+                "const": "normalized_equal",
+                "description": "Equal after normalization: strings trimmed, lower-cased and whitespace-collapsed; arrays\nand objects compared member by member under the same rule.",
+                "type": "string"
+              },
+              {
+                "const": "member_of",
+                "description": "The answer's value is one of the reference's values. The reference field is an array; a\nscalar there is read as a set of one.",
+                "type": "string"
+              }
+            ]
+          },
+          "Precedence": {
+            "description": "Which outcome decides when an answer has several. One value today; a field rather than a\nconstant so a second rule (`first`, `any_fail`) is a new variant and not a silent change.",
+            "oneOf": [
+              {
+                "const": "latest",
+                "description": "The newest outcome by `observed_at` whose signal the rule reads.",
+                "type": "string"
+              }
+            ]
+          },
+          "SignalMeaning": {
+            "description": "What a signal means to a policy.",
+            "oneOf": [
+              {
+                "const": "pass",
+                "description": "The answer was accepted as it was.",
+                "type": "string"
+              },
+              {
+                "const": "fail",
+                "description": "The answer was rejected.",
+                "type": "string"
+              },
+              {
+                "const": "ignore",
+                "description": "Recorded, never read. The same as leaving the signal out, said on purpose.",
+                "type": "string"
+              },
+              {
+                "const": "reference",
+                "description": "The outcome's `value` is the correct answer; the served answer passes when it matches it\nunder the rule's `reference` comparators.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The rule document, `lighttrack-outcome-policy/1`.",
+        "properties": {
+          "dimension": {
+            "description": "The rubric dimension the derived labels score (`triage_correct`). Omitted = the overall\nverdict only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precedence": {
+            "$ref": "#/$defs/Precedence",
+            "default": "latest"
+          },
+          "reference": {
+            "description": "How a `reference` signal's value is compared with the served answer. Every comparator must\nhold. Required when any signal is a reference, refused otherwise.",
+            "items": {
+              "$ref": "#/$defs/Comparator"
+            },
+            "type": "array"
+          },
+          "rubric_id": {
+            "description": "The rubric the derived labels are formed under, when the policy grades one rubric.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schema": {
+            "default": "lighttrack-outcome-policy/1",
+            "type": "string"
+          },
+          "settle_secs": {
+            "default": 0,
+            "description": "How long after the deciding outcome an answer stays **pending**. An outcome is often\nfollowed by a correction (a label applied, then changed); settling gives it time to arrive.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "signals": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SignalMeaning"
+            },
+            "description": "Signal name -> meaning. A signal the rule does not name is not read.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "signals"
+        ],
+        "title": "PolicyRule",
         "type": "object"
       },
       "Project": {
@@ -2323,7 +2617,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T13:46:35.964978300Z",
+                "default": "2026-12-14T14:36:28.014190600Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2371,12 +2665,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.964985700Z",
+            "default": "2026-12-14T14:36:28.014198800Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "7ea46410-2b3f-40fb-ba49-d476a445e830",
+            "default": "e755593c-864d-409e-a5de-9c27ed791c29",
             "type": "string"
           },
           "label_history": {
@@ -2405,7 +2699,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:46:35.964987800Z",
+            "default": "2026-12-14T14:36:28.014201100Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2428,12 +2722,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.965066400Z",
+            "default": "2026-12-14T14:36:28.014272400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "3a096861-5ead-4927-b6d1-87ca7226c9db",
+            "default": "4b983901-25e6-454a-ac4d-163c77fc03e4",
             "type": "string"
           },
           "note": {
@@ -2526,7 +2820,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.965148300Z",
+            "default": "2026-12-14T14:36:28.014358400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2551,7 +2845,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "167e7df1-aa71-40cd-a7b1-b39c1b39d9f4",
+            "default": "7e1a506d-2261-478d-bc74-beda6f114d23",
             "type": "string"
           },
           "idempotency_key": {
@@ -2584,7 +2878,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T13:46:35.965142900Z",
+            "default": "2026-12-14T14:36:28.014353300Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2628,7 +2922,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T13:46:35.965150800Z",
+            "default": "2026-12-14T14:36:28.014361100Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2725,7 +3019,7 @@
             ]
           },
           "id": {
-            "default": "a5fbd26a-58cf-401d-96bf-845fddadb7a7",
+            "default": "b6080e86-b73e-4e8d-9a06-bbe5f800ab06",
             "type": "string"
           },
           "kind": {
@@ -2764,7 +3058,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T13:46:35.965240Z",
+            "default": "2026-12-14T14:36:28.014453400Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2960,7 +3254,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.965359600Z",
+            "default": "2026-12-14T14:36:28.014588500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2971,7 +3265,7 @@
             "type": "array"
           },
           "id": {
-            "default": "d7f37cf6-b5a4-479b-b282-2ade13708928",
+            "default": "86526e76-7c7f-47ec-8b37-e0711bbecea4",
             "type": "string"
           },
           "name": {
@@ -3013,7 +3307,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T13:46:35.965462100Z",
+            "default": "2026-12-14T14:36:28.014705200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3022,7 +3316,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "3f7cc378-6736-48f2-a2de-1e0f7d9e7f01",
+            "default": "915296d7-0b32-4427-bc96-64fe24667690",
             "type": "string"
           },
           "interval_secs": {
@@ -3510,7 +3804,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.965653700Z",
+            "default": "2026-12-14T14:36:28.014938200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3532,7 +3826,7 @@
             ]
           },
           "id": {
-            "default": "899546f6-50ec-494e-b9b9-3a840dcaa78a",
+            "default": "00f4f119-3d71-4bd8-b145-97367470a007",
             "type": "string"
           },
           "kind": {
@@ -3681,7 +3975,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T13:46:35.965887900Z",
+            "default": "2026-12-14T14:36:28.015187100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3700,7 +3994,7 @@
             "type": "array"
           },
           "id": {
-            "default": "bcb254a0-f5e8-4171-922e-842041d7c118",
+            "default": "a41f574f-0221-4218-b5ed-39fcd0760c27",
             "type": "string"
           },
           "key": {
@@ -3731,7 +4025,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T13:46:35.965890100Z",
+            "default": "2026-12-14T14:36:28.015189600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4839,6 +5133,10 @@
                     "description": "only verdicts of this kind (e.g. `trace`)",
                     "type": "string"
                   },
+                  "label_source": {
+                    "description": "which labels to measure against: `human` (default: every label a policy did not derive) or `outcome:<policy>[@v<n>]` (one outcome policy version's derived labels; no version = the newest). Never mixed in one kappa",
+                    "type": "string"
+                  },
                   "project_id": {
                     "description": "project id (required with an admin key)",
                     "type": "string"
@@ -4867,7 +5165,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, calibration?: CalibrationRecord } — a server-computed calibration.",
+                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, calibration?: CalibrationRecord } — a server-computed calibration. `label_source` is `human` or the pinned `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
                   "type": "object"
                 }
               }
@@ -6860,6 +7158,16 @@
               "description": "one rubric dimension; omit for the overall verdict. Never inherited either way",
               "type": "string"
             }
+          },
+          {
+            "description": "`human` (default) or `outcome`: answer with the verdict measured against outcome-derived labels instead",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "description": "`human` (default) or `outcome`: answer with the verdict measured against outcome-derived labels instead",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6868,7 +7176,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord? } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts).",
+                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord?, label_source?: human|outcome:<policy>@v<n>, outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `trust` is measured against labels people entered; `outcome_trust` is the same question against an outcome policy's derived labels, reported beside it and merged into it never.",
                   "type": "object"
                 }
               }
@@ -7916,6 +8224,67 @@
         },
         "summary": "Report one outcome — what happened to an answer after it was served. The signal is a neutral fact; a policy, not the reporter, decides what it means.",
         "x-ground-truth": true
+      }
+    },
+    "/v1/outcomes/coverage": {
+      "get": {
+        "description": "Outcome coverage for one project under one policy: arrived, settled, derived, and the judge's agreement with the result.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_outcome_coverage",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the outcome policy to read under; omit for the project's most recently written one",
+            "in": "query",
+            "name": "policy",
+            "required": false,
+            "schema": {
+              "description": "the outcome policy to read under; omit for the project's most recently written one",
+              "type": "string"
+            }
+          },
+          {
+            "description": "that policy's version; omit for the newest",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "description": "that policy's version; omit for the newest",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ project_id, policies: [name], policy: OutcomePolicy|null, answers, outcomes, signals: [{ signal, count, meaning }], hand_labels, outcome_trust_mode: report|gate, truncated } and, when a policy exists: answers_with_outcomes, settled, settled_pass, settled_fail, pending, no_signal, unusable, unusable_reasons[], unresolved, ambiguous, derived: { labeler, labels, pass, fail }, agreement: [{ judge, rubric_id, dimension, kappa, n, kappa_bar, judge_passes_corrected, corrected, trust, reasons[], label_source, calibration_id, created_at }]. `settled` is what a derive would decide now; `derived` is what the label ledger holds.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Outcome coverage for one project under one policy: arrived, settled, derived, and the judge's agreement with the result."
       }
     },
     "/v1/prices": {
@@ -9458,6 +9827,182 @@
           }
         },
         "summary": "Remove a margin policy; the rules it created are reaped by the sweep, not here."
+      }
+    },
+    "/v1/projects/{id}/outcome-policies": {
+      "get": {
+        "description": "Every version of a project's outcome policies.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_outcome_policies",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ policies: [OutcomePolicy] } — every version of every policy, by name, newest version first.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Every version of a project's outcome policies."
+      }
+    },
+    "/v1/projects/{id}/outcome-policies/{name}": {
+      "put": {
+        "description": "Write an outcome policy: what each signal means. A rule equal to the newest stored one answers that version; any other rule becomes version n+1. A version is never edited, because every derived label names the one that produced it.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "put_outcome_policy",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "policy name: lowercase letters, digits, '-', '_', '.'; it becomes the `<policy>` in the labeler `outcome:<policy>@v<n>`",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "policy name: lowercase letters, digits, '-', '_', '.'; it becomes the `<policy>` in the labeler `outcome:<policy>@v<n>`",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomePolicy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Write an outcome policy: what each signal means. A rule equal to the newest stored one answers that version; any other rule becomes version n+1. A version is never edited, because every derived label names the one that produced it.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/projects/{id}/outcome-policies/{name}/derive": {
+      "post": {
+        "description": "Derive one label per settled answer from its outcomes under one policy version: labeler `outcome:<name>@v<n>`, a deterministic id, the reference in `note`. Idempotent, and never rewrites a label.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "derive_outcome_labels",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "policy name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "policy name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dry_run": {
+                    "description": "count what would be written and write nothing",
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "description": "the policy version to derive under; omit for the newest",
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ project_id, policy, version, labeler, dry_run, outcomes, answers_with_outcomes, settled, pass, fail, written, unchanged, superseded, pending, no_signal, unusable, unusable_reasons[], unresolved, ambiguous, truncated } — `written` labels are new, `unchanged` were already derived, `superseded` are answers whose stored label a later outcome now contradicts (the label stands; a new policy version re-derives).",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Derive one label per settled answer from its outcomes under one policy version: labeler `outcome:<name>@v<n>`, a deterministic id, the reference in `note`. Idempotent, and never rewrites a label.",
+        "x-ground-truth": true
       }
     },
     "/v1/projects/{id}/prompts": {

@@ -155,3 +155,71 @@ fn provenance_defaults_to_client_claimed_on_the_wire() {
     assert_eq!(r.provenance, CalibrationProvenance::ClientClaimed);
     assert!(r.evidence.is_none() && r.dimension.is_none());
 }
+
+fn outcome_record(trusted_kappa: bool) -> CalibrationRecord {
+    let mut r = record(0.6);
+    r.label_source = Some("outcome:github-labels@v1".into());
+    if !trusted_kappa {
+        r.kappa = 0.572;
+        r.recompute_trusted();
+    }
+    r
+}
+
+/// The default (`report`): the outcome-sourced answer rides beside the human one and moves nothing.
+#[test]
+fn outcome_trust_is_reported_beside_the_human_verdict_and_changes_nothing() {
+    let human = JudgeTrustVerdict::from_record(Some(record(0.6)));
+    assert_eq!(human.label_source.as_deref(), Some("human"));
+    let v = human
+        .clone()
+        .with_outcome(Some(outcome_record(false)), false);
+    assert_eq!(v.trust, JudgeTrust::Trusted);
+    assert_eq!(v.label_source.as_deref(), Some("human"));
+    let o = v.outcome_trust.expect("reported");
+    assert_eq!(o.trust, JudgeTrust::Untrusted);
+    assert_eq!(o.label_source, "outcome:github-labels@v1");
+    assert!(o.reasons.iter().any(|r| r.starts_with("kappa_below_bar")));
+
+    // No human calibration and the default mode: still unknown, with the outcome answer attached.
+    let v = JudgeTrustVerdict::unknown().with_outcome(Some(outcome_record(true)), false);
+    assert_eq!(v.trust, JudgeTrust::Unknown);
+    assert!(v.label_source.is_none() && v.calibration.is_none());
+    assert_eq!(
+        v.outcome_trust.expect("reported").trust,
+        JudgeTrust::Trusted
+    );
+}
+
+/// `gate` mode: outcome trust stands in only where no human measurement exists, and says so.
+#[test]
+fn in_gate_mode_outcome_trust_fills_an_unknown_and_never_overrules_a_human_verdict() {
+    let v = JudgeTrustVerdict::unknown().with_outcome(Some(outcome_record(true)), true);
+    assert_eq!(v.trust, JudgeTrust::Trusted);
+    assert_eq!(v.label_source.as_deref(), Some("outcome:github-labels@v1"));
+    assert!(v.calibration.is_some());
+
+    let mut failed = record(0.6);
+    failed.kappa = 0.1;
+    failed.recompute_trusted();
+    let human = JudgeTrustVerdict::from_record(Some(failed));
+    let v = human.with_outcome(Some(outcome_record(true)), true);
+    assert_eq!(
+        v.trust,
+        JudgeTrust::Untrusted,
+        "a human measurement is never overruled"
+    );
+    assert_eq!(v.label_source.as_deref(), Some("human"));
+}
+
+/// A record with no `label_source` is not an outcome record, whatever the caller thought.
+#[test]
+fn a_human_record_is_never_attached_as_outcome_trust() {
+    let v = JudgeTrustVerdict::unknown().with_outcome(Some(record(0.6)), true);
+    assert_eq!(v.trust, JudgeTrust::Unknown);
+    assert!(v.outcome_trust.is_none());
+    assert!(JudgeTrustVerdict::unknown()
+        .with_outcome(None, true)
+        .outcome_trust
+        .is_none());
+}

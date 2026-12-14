@@ -68,9 +68,22 @@ fn identity(c: &JudgeCard, rec: Option<&CalibrationRecord>) -> Html {
             dd { @match &c.dimension { Some(d) => { code { (d) } } None => { "the overall verdict" } } }
             @if let Some(r) = rec {
                 dt { "Provenance" }
-                dd { (provenance(r)) }
+                dd { (provenance(r)) (label_source_suffix(r)) }
                 dt { "Measured" }
                 dd { time datetime=(fmt::iso(r.created_at)) title=(fmt::when(r.created_at)) { (fmt::ago(r.created_at, Utc::now())) } }
+            }
+        }
+    }
+}
+
+/// M32: a record measured against an outcome policy's derived labels says so beside its
+/// provenance. Nothing is rendered for a human-sourced record, which is every record unless the
+/// server runs with `LIGHTTRACK_OUTCOME_TRUST=gate`.
+fn label_source_suffix(r: &CalibrationRecord) -> Html {
+    html! {
+        @if let Some(src) = &r.label_source {
+            " " span .prov .prov-warn title="Measured against labels an outcome policy derived, not labels a person entered" {
+                "labels: " code { (src) }
             }
         }
     }

@@ -55,6 +55,7 @@ pub(super) fn sample_calibration(project: &str, judge: &str) -> CalibrationRecor
         provenance: Default::default(),
         dimension: None,
         evidence: None,
+        label_source: None,
         created_at: Utc::now(),
     }
 }

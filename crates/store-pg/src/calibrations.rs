@@ -15,12 +15,13 @@ use lighttrack_store::codec::decode_event_cursor;
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str = "id, project_id, judge, rubric_id, dataset_id, dataset_version, kappa, \
-     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence";
+     pearson, mae, rmse, n, kappa_bar, trusted, created_at, provenance, dimension, evidence, \
+     label_source";
 
 pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     sqlx::query(&format!(
         "INSERT INTO calibrations ({COLS}) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)"
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)"
     ))
     .bind(c.id.clone())
     .bind(c.project_id.clone())
@@ -45,6 +46,7 @@ pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
             .transpose()
             .map_err(StoreError::Json)?,
     )
+    .bind(c.label_source.clone())
     .execute(pool)
     .await
     .map_err(|e| match &e {
@@ -56,6 +58,15 @@ pub(crate) async fn insert(pool: &PgPool, c: &CalibrationRecord) -> Result<()> {
     Ok(())
 }
 
+/// Which labels a looked-up record was measured against (the SQLite backend's `Measured`).
+#[derive(Clone, Copy)]
+pub(crate) enum Measured {
+    /// `label_source IS NULL`: labels a person entered — the trust every gate reads.
+    Human,
+    /// `label_source IS NOT NULL`: labels an outcome policy derived.
+    Outcome,
+}
+
 /// Exact on rubric and dimension, `NULL` included. `IS NOT DISTINCT FROM` is Postgres's NULL-safe
 /// equality: `= NULL` is never true, so a freeform (or overall) calibration would be unfindable.
 pub(crate) async fn latest(
@@ -64,11 +75,16 @@ pub(crate) async fn latest(
     rubric_id: Option<&str>,
     judge: &str,
     dimension: Option<&str>,
+    measured: Measured,
 ) -> Result<Option<CalibrationRecord>> {
+    let source = match measured {
+        Measured::Human => "label_source IS NULL",
+        Measured::Outcome => "label_source IS NOT NULL",
+    };
     let sql = format!(
         "SELECT {COLS} FROM calibrations \
          WHERE project_id = $1 AND judge = $2 AND rubric_id IS NOT DISTINCT FROM $3::text \
-         AND dimension IS NOT DISTINCT FROM $4::text \
+         AND dimension IS NOT DISTINCT FROM $4::text AND {source} \
          ORDER BY created_at DESC, id DESC LIMIT 1"
     );
     let row = sqlx::query(&sql)
@@ -152,6 +168,7 @@ fn from_row(row: &PgRow) -> Result<CalibrationRecord> {
             .try_get::<Option<String>, _>(16)
             .map_err(pgerr)?
             .and_then(|j| serde_json::from_str::<CalibrationEvidence>(&j).ok()),
+        label_source: row.try_get(17).map_err(pgerr)?,
     })
 }
 
@@ -163,7 +180,8 @@ mod tests {
     #[test]
     fn the_select_list_matches_the_positional_reads() {
         let names = select_list_names(COLS);
-        assert_eq!(names.len(), 17);
+        assert_eq!(names.len(), 18);
+        assert_eq!(names[17], "label_source");
         assert_eq!(names[0], "id");
         assert_eq!(names[10], "n");
         assert_eq!(names[12], "trusted");

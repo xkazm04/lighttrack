@@ -34,6 +34,10 @@ pub(crate) struct TrustParams {
     /// One rubric dimension (WP7). Omitted = the overall verdict; a dimension's trust never
     /// answers for the overall verdict, nor the reverse.
     dimension: Option<String>,
+    /// `human` (default) or `outcome` (M32): which labels the answer's `trust` was measured
+    /// against. `outcome` asks for the outcome-sourced verdict outright, whatever the server's
+    /// `LIGHTTRACK_OUTCOME_TRUST` mode; either way `label_source` names the one that answered.
+    source: Option<String>,
 }
 
 /// The trust of one `(project, rubric, judge)` triple, with the record that decided it.
@@ -49,9 +53,32 @@ pub(crate) async fn judge_trust(
         return Err(ApiError::bad_request("judge is required"));
     }
     let dimension = q.dimension.as_deref().filter(|d| !d.is_empty());
-    Ok(Json(
-        lookup_dimension(&st, &project, q.rubric_id.as_deref(), &q.judge, dimension).await?,
-    ))
+    let outcome_only = match q.source.as_deref().map(str::trim) {
+        None | Some("") | Some("human") => false,
+        Some("outcome") => true,
+        Some(other) => {
+            return Err(ApiError::bad_request(format!(
+                "source must be 'human' or 'outcome', got '{other}'"
+            )))
+        }
+    };
+    let v = lookup_dimension(&st, &project, q.rubric_id.as_deref(), &q.judge, dimension).await?;
+    Ok(Json(if outcome_only { outcome_sourced(v) } else { v }))
+}
+
+/// The answer to `source=outcome`: the outcome-sourced verdict as `trust`, or `unknown` when no
+/// outcome-sourced calibration exists. `outcome_trust` stays attached, so the two reads of the
+/// same judge differ only in which verdict is on top.
+fn outcome_sourced(v: JudgeTrustVerdict) -> JudgeTrustVerdict {
+    let mut out = JudgeTrustVerdict::unknown();
+    if let Some(o) = &v.outcome_trust {
+        out.trust = o.trust;
+        out.reasons = o.reasons.clone();
+        out.calibration = o.calibration.clone();
+        out.label_source = Some(o.label_source.clone());
+    }
+    out.outcome_trust = v.outcome_trust;
+    out
 }
 
 /// The lookup a gate makes. Errors propagate rather than degrading to `unknown`: a backend that
@@ -85,11 +112,21 @@ pub(crate) async fn lookup_dimension(
         judge.to_string(),
         dimension.map(str::to_string),
     );
-    let rec = spawn_db(move || {
-        store.latest_calibration(&project, rubric_id.as_deref(), &judge, dimension.as_deref())
+    let (human, outcome) = spawn_db(move || {
+        let (r, d) = (rubric_id.as_deref(), dimension.as_deref());
+        let human = store.latest_calibration(&project, r, &judge, d)?;
+        // Unlike the human lookup above, a backend with no outcome ledger is not an error here:
+        // it cannot hold an outcome-sourced calibration, so "none" is the true answer, and
+        // failing would turn every gate on that backend into a 501 over a surface it never had.
+        let outcome = match store.latest_outcome_calibration(&project, r, &judge, d) {
+            Ok(rec) => rec,
+            Err(lighttrack_store::StoreError::Unsupported(_)) => None,
+            Err(e) => return Err(e),
+        };
+        Ok((human, outcome))
     })
     .await?;
-    Ok(JudgeTrustVerdict::from_record(rec))
+    Ok(JudgeTrustVerdict::from_record(human).with_outcome(outcome, st.outcome_trust.gates()))
 }
 
 /// The project row a gate needs to read its policy off. `None` when there is no such project — a
@@ -166,6 +203,7 @@ mod tests {
             provenance: Default::default(),
             dimension: None,
             evidence: None,
+            label_source: None,
             created_at: Utc::now(),
         }))
     }

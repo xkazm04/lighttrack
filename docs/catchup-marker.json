@@ -91,7 +91,7 @@
     },
     {
       "path": "docs/OUTCOMES.md",
-      "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D-residue-3), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Its last section says the policy/derive half is not built; the milestone that builds it must replace that section."
+      "note": "written 2026-12-14 with the outcome ledger (track residue R1): POST/GET /v1/outcomes, the ingest-key decision (D-residue-3), subjects, replays and the SDK/CLI calls. Checked against crates/api/src/outcomes.rs and tests_outcomes.rs at authoring. Extended 2026-12-14 (R2) with policies, derive, label sources, LIGHTTRACK_OUTCOME_TRUST and the status page; the status block is a real run (see tests_outcomes_lab.rs), checked against outcome_policies.rs, outcomes_derive.rs, outcomes_survey.rs and outcomes_coverage.rs."
     }
   ],
   "skipped": [

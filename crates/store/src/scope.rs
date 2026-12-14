@@ -224,6 +224,7 @@ mod trait_signature {
         ("insert_label", "the label carries its project"),
         ("insert_outcome", "the outcome carries its project"),
         ("list_outcomes", "OutcomeFilter::project"),
+        ("put_outcome_policy", "the policy carries its project"),
         ("insert_calibration", "the record carries its project"),
         // Filter/param structs that carry the project as a FIELD rather than a parameter.
         ("rollup", "RollupQuery::project"),
@@ -310,6 +311,11 @@ mod trait_signature {
             "takes a required project already",
         ),
         ("latest_calibration", "takes a required project already"),
+        (
+            "latest_outcome_calibration",
+            "takes a required project already",
+        ),
+        ("get_outcome_policy", "takes a required project already"),
     ];
 
     /// The migration is complete: `Option<&str>` no longer stands in for "which tenant".

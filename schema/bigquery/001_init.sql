@@ -594,7 +594,11 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.calibrations` (
   dimension STRING,
   -- core::CalibrationEvidence as JSON: human/judge pass and fail counts, threshold, agreement,
   -- bias. NULL = class balance never reported, which can never be trusted
-  evidence STRING
+  evidence STRING,
+  -- which labels the judge was measured against: NULL = labels a person entered,
+  -- `outcome:<policy>@v<n>` = labels an outcome policy derived. The human trust lookup reads
+  -- only NULL rows, so an outcome-sourced kappa never answers for a human one
+  label_source STRING
 );
 
 -- The declared inventory of places this project calls an LLM. Deliberately NOT a foreign key on
@@ -663,5 +667,20 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.outcomes` (
   source STRING NOT NULL,
   -- when it happened, as the application saw it; a policy settles on this
   observed_at STRING NOT NULL,
+  created_at STRING NOT NULL
+);
+
+-- What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the
+-- reference answer, and how long a signal must stand before it counts. Versioned and
+-- append-only, because every derived label names the version that produced it: editing a rule
+-- in place would re-mean labels that were already counted.
+CREATE TABLE IF NOT EXISTS `${DATASET}.outcome_policies` (
+  project_id STRING NOT NULL,
+  -- the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`
+  name STRING NOT NULL,
+  -- 1, 2, ...: a changed rule is a new row, never an edit of an old one
+  version INT64 NOT NULL,
+  -- core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)
+  rule STRING NOT NULL,
   created_at STRING NOT NULL
 );

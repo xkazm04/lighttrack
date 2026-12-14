@@ -70,6 +70,7 @@ const TABLES_ADDED_SINCE_FREEZE: &[&str] = &[
     "benchmark_matrices",
     // Track residue (M32): the outcome ledger.
     "outcomes",
+    "outcome_policies",
 ];
 
 /// Indexes the frozen path could not know about: those of [`TABLES_ADDED_SINCE_FREEZE`], and those

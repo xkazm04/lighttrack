@@ -10,11 +10,11 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 142 |
-| Distinct `/v1` routes | 110 |
-| MCP tools | 73 (51 read, 22 write) |
-| CLI verbs | 101 |
-| Endpoints with a Markdown renderer | 47 |
+| Endpoints (method × path) | 146 |
+| Distinct `/v1` routes | 114 |
+| MCP tools | 75 (53 read, 22 write) |
+| CLI verbs | 105 |
+| Endpoints with a Markdown renderer | 49 |
 | Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 7 |
 | Reachable from neither MCP nor CLI | 0 |
@@ -170,6 +170,10 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/alert-channels/{id}/rotate-secret` | admin |  | `lt alerts channels rotate` |  |
 | POST | `/v1/outcomes` | `ingest` |  | `lt outcomes add` |  |
 | GET | `/v1/outcomes` | `read` | `list_outcomes` | `lt outcomes list` | `list_outcomes` |
+| GET | `/v1/outcomes/coverage` | `read` | `get_outcome_coverage` | `lt outcomes status` | `get_outcome_coverage` |
+| PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |  | `lt outcomes policy set` |  |
+| GET | `/v1/projects/{id}/outcome-policies` | `read` | `list_outcome_policies` | `lt outcomes policy list` | `list_outcome_policies` |
+| POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |  | `lt outcomes derive` |  |
 
 ## Replays
 
@@ -216,11 +220,13 @@ call are the ones whose scope reads `operate` in the table above.
 | POST | `/v1/benchmarks/{id}/matrices` | `manage` |
 | POST | `/v1/relay/actions/{action_type}/dataset` | admin |
 | POST | `/v1/outcomes` | `ingest` |
+| PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |
+| POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |
 
 ## Response types
 
-66 of 142 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 75 build their body with
+67 of 146 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 78 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

@@ -119,13 +119,215 @@ lt outcomes list --subject trace:4b2d…
 observed first; the response is `{ "outcomes": [...], "next_cursor": … }`, and `next_cursor` is
 present only when the page was full. The MCP tool is `list_outcomes` (read-only).
 
+## Policies: what a signal means
+
+An outcome policy is a small rule document, written with a `manage` key (or the admin key):
+
+```bash
+lt outcomes policy set github-labels --project triage --file github-labels.json
+# = PUT /v1/projects/triage/outcome-policies/github-labels   (the file is the body)
+lt outcomes policy list --project triage
+```
+
+```json
+{
+  "schema": "lighttrack-outcome-policy/1",
+  "signals": { "labels_applied": "reference", "reverted": "fail", "viewed": "ignore" },
+  "settle_secs": 3600,
+  "precedence": "latest",
+  "rubric_id": "rb-issue-triage",
+  "dimension": "triage_correct",
+  "reference": [
+    { "answer_ptr": "/kind", "ref_ptr": "/kind", "op": "normalized_equal" },
+    { "answer_ptr": "/sig",  "ref_ptr": "/sigs", "op": "member_of" }
+  ]
+}
+```
+
+| Field | |
+|---|---|
+| `signals` | signal name → `pass`, `fail`, `ignore` or `reference`. A signal the rule does not name is not read. At most 64. |
+| `settle_secs` | how long after the deciding outcome an answer stays **pending**. Default 0. |
+| `precedence` | which outcome decides when an answer has several. `latest` (the only value): the newest by `observed_at` among the signals the rule reads. |
+| `rubric_id` | the rubric the derived labels are formed under. Optional. |
+| `dimension` | the rubric dimension the derived labels score. Omitted = the overall verdict only. |
+| `reference` | the comparators for `reference` signals. Required when any signal is a reference, refused otherwise. At most 16. |
+
+A **`reference`** signal carries the correct answer in the outcome's `value`. The served answer
+passes when **every** comparator holds. `answer_ptr` points into the event's stored output and
+`ref_ptr` into the outcome's `value`; both are RFC 6901 JSON pointers (`""` is the whole document).
+An output stored as text is parsed first when the text is JSON, bare or inside one Markdown code
+fence, which is what a structured-output call stores.
+
+| `op` | holds when |
+|---|---|
+| `normalized_equal` | the two values are equal after trimming, lower-casing and collapsing whitespace in strings; arrays and objects are compared member by member |
+| `member_of` | the answer's value is one of the reference's values (an array; a scalar is read as a set of one) |
+
+An answer that lacks the compared field fails the comparison. A *reference* that lacks it cannot
+decide anything, and the answer is counted as `unusable` with the reason.
+
+**Versions are never edited.** A `PUT` whose rule equals the newest stored one answers that version.
+Any other rule becomes version n+1, and the old version and every label derived under it stay as
+they were. The name is one token of lowercase letters, digits, `-`, `_` and `.`, at most 64
+characters, because it is embedded in a labeler string.
+
+| Key | `PUT …/outcome-policies/{name}` and `POST …/derive` | `GET …/outcome-policies`, `GET /v1/outcomes/coverage` |
+|---|---|---|
+| `ingest` (+ `read`) | 403 | yes |
+| `manage` | yes, its own project only | needs `read` |
+| `read` + `operate` | 403 `ground_truth` | yes |
+| admin | yes | yes |
+
+## Deriving labels
+
+```bash
+lt outcomes derive github-labels --project triage [--version 1] [--dry-run]
+# = POST /v1/projects/triage/outcome-policies/github-labels/derive   { version?, dry_run? }
+```
+
+Deriving writes one label per **settled** answer:
+
+| Label field | Value |
+|---|---|
+| `subject` | `event:<id>`: always the event. A `trace:` outcome is resolved to its event first (below). |
+| `labeler` | `outcome:<policy>@v<n>` |
+| `value`, `pass` | `1.0` and `true`, or `0.0` and `false` |
+| `rubric_id` | the policy's |
+| `dimensions` | one entry for the policy's `dimension`, with the same value, when it names one |
+| `note` | the reference as canonical JSON (sorted keys), for a reference signal |
+| `id` | `ol-` + the first 32 hex characters of `sha256("<project>|<policy>|<version>|<event id>")` |
+
+The id is what makes the door idempotent. Deriving again writes only the answers that settled
+since, and two derives racing write each label once. The response counts everything it looked at:
+
+| Count | Meaning |
+|---|---|
+| `written` | new labels |
+| `unchanged` | already derived, and the policy still decides the same |
+| `superseded` | already derived, and a later outcome now decides the other way. **The stored label stands.** |
+| `pending` | the deciding outcome is younger than `settle_secs` |
+| `no_signal` | the answer has outcomes, and the rule reads none of them |
+| `unusable` | the deciding outcome cannot decide (a reference with no value, an event with no stored output, a reference missing the compared field); `unusable_reasons` carries the first five |
+| `unresolved` | the subject names an event that is not stored, or a trace with no successful call |
+| `ambiguous` | a trace subject with more than one successful call: which answer it is about cannot be known from the trace id |
+
+Nothing in the last five rows becomes a pass or a fail. A label is never rewritten either: a
+calibration may already have counted it. When the outcomes and the ledger disagree (`superseded`),
+write a new policy version (a longer `settle_secs` is the usual fix) and derive under it; the new
+labels carry the new labeler and the old ones are left alone.
+
+**Trace subjects resolve at derive time.** `trace:<id>` means the one event in that trace with
+`status = success`. The gateway records every attempted seat and exactly one of them served the
+answer, so this is the event the caller saw. An outcome posted before its event was ingested is
+`unresolved` until the event arrives, and is derived on the next run.
+
+**`outcome:` is a reserved labeler prefix.** `POST /v1/labels` refuses a labeler that starts with
+it (any case) with a 400, so the outcome partition holds only what a policy derived.
+
+## Measuring the judge against outcomes
+
+```bash
+lt judges calibrate --from-labels --judge anthropic/claude-fable-5-2 \
+  --rubric-id rb-issue-triage --dimension triage_correct --threshold 0.5 \
+  --project triage --label-source outcome:github-labels
+# = POST /v1/calibrations/compute   { …, "label_source": "outcome:github-labels" }
+```
+
+`label_source` is `human` (the default) or `outcome:<policy>[@v<n>]`. Without a version it means
+the policy's newest version, and the stored record names the version it used
+(`label_source: "outcome:github-labels@v1"`). The two sources are never mixed in one κ: `human` is
+every label a policy did not derive, an outcome source is one policy version's labels and nothing
+else. See [CALIBRATION.md](CALIBRATION.md), "Label sources".
+
+The trust rule is the same one (n ≥ 30, at least 10 per class, κ ≥ 0.60). What changes is where the
+verdict is reported. `GET /v1/judges/trust` and the benchmark gate keep `trust` measured against
+labels people entered, and add the outcome-sourced answer beside it:
+
+```json
+{
+  "trust": "unknown",
+  "outcome_trust": {
+    "trust": "untrusted",
+    "reasons": ["kappa_below_bar: kappa 0.572 < bar 0.600"],
+    "label_source": "outcome:github-labels@v1",
+    "calibration": { "kappa": 0.5718, "n": 144, "…": "…" }
+  }
+}
+```
+
+`GET /v1/judges/trust?…&source=outcome` (`lt judges trust … --source outcome`) answers with the
+outcome-sourced verdict as `trust`, and `label_source` says so.
+
+### `LIGHTTRACK_OUTCOME_TRUST`
+
+| Value | Effect on `lighttrack-api` |
+|---|---|
+| `report` (default) | `outcome_trust` is reported and decides nothing. A regression judged by a judge that is trusted only against outcomes still exits 4 (unverified) from `lt-runner bench --gate`. |
+| `gate` | when **no** human-sourced calibration exists for the judge, rubric and dimension, `trust` is the outcome-sourced verdict and `label_source` is `outcome:<policy>@v<n>`. A human-sourced calibration, trusted or not, is never overruled. The runner prints `trusted (outcome)` and a `gate:` line naming the policy. |
+
+Any other value is logged as a warning and read as `report`. The default is `report` because no
+audit of a policy against a human sample exists yet (`D-residue-4` in
+[DECISIONS.md](DECISIONS.md)).
+
+## Status
+
+```bash
+lt outcomes status --project triage [--policy github-labels] [--version 1]
+# = GET /v1/outcomes/coverage?project=triage
+```
+
+```
+**outcomes** · project `triage` · policy `github-labels` v1
+
+|                  |     |                                                     |
+|------------------|----:|-----------------------------------------------------|
+| answers          | 144 |                                                     |
+| outcomes arrived | 144 | labels_applied 144 (reference)                      |
+| settled          | 144 | pending 0 · no signal 0 · unusable 0 · unresolved 0 |
+| derived labels   | 144 | 100 pass · 44 fail                                  |
+
+judge agreement: `anthropic/claude-fable-5-2` on `triage_correct`: κ 0.572 over n=144; passes 21 of 44 corrected answers
+outcome trust: **untrusted** (kappa_below_bar)
+
+0 labels entered by hand
+```
+
+That block is a real run: the recorded Lab #1 traffic in `cases/issue-triage/` (36 kubernetes
+issues × 4 models), with the maintainers' triage posted as 144 `labels_applied` outcomes and the
+policy shown above. It reproduces the agreement [LAB.md](LAB.md) publishes with no label entered by
+hand, and `crates/api/src/tests_outcomes_lab.rs` holds the numbers.
+
+| Line | Read |
+|---|---|
+| answers | events with `status = success` in the project |
+| outcomes arrived | every outcome, and per signal what the policy makes of it |
+| settled | what a derive would decide now. It writes nothing; `pending`, `no signal`, `unusable`, `unresolved` are the rest |
+| derived labels | what the label ledger holds for this policy version. Fewer than `settled` means a derive has not run since |
+| judge agreement | the newest outcome-sourced calibration per judge and dimension. "passes k of m corrected answers": of the m answers the outcomes failed, the judge passed k |
+| outcome trust | that calibration under the trust rule, with its blocker codes |
+| labels entered by hand | labels in the project whose labeler is not `outcome:…` |
+
+With no `--policy` the page reads under the most recently written policy. A project with no policy
+still answers: answers, outcomes per signal, and the hand-label count.
+
+MCP: `get_outcome_coverage` and `list_outcome_policies`, both read-only. Writing a policy and
+deriving are not MCP tools. They change ground truth, and the key an agent holds is refused on them
+anyway.
+
+## Limits
+
+- One read covers the newest 50,000 outcomes and 20,000 labels of a project; past that the answer
+  says `truncated: true`.
+- `settled` and `derived` are recomputed on every read. There is no cached coverage.
+- A label is derived per event. Outcomes about a multi-call trace as a whole (`ambiguous`) have no
+  label to land on yet.
+- Not built: a connector that pulls outcomes from a tracker (`lt outcomes pull`), a batch or
+  webhook door, delay percentiles, and an audit of a policy against a human sample.
+
 ## Backends
 
-The ledger is the `outcomes` store surface: SQLite and Postgres serve it, Firestore does not and
-both routes answer 501 there ([PARITY.md](PARITY.md)).
-
-## Not in this document yet
-
-Turning outcomes into labels — the policy that maps signals to verdicts, the settle window, and the
-judge-agreement number that follows from it — is the next milestone of this track and is described
-here when it lands. Until then the ledger records and lists; nothing reads it to decide anything.
+The ledger and its policies are the `outcomes` store surface: SQLite and Postgres serve it,
+Firestore does not, and every route above answers 501 there ([PARITY.md](PARITY.md)). On Firestore
+`GET /v1/judges/trust` still answers, with no `outcome_trust`, and a calibration with a
+`label_source` is refused rather than stored without it.

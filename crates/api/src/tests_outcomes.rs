@@ -286,3 +286,35 @@ async fn the_ledger_pages_filters_and_stays_inside_the_project() {
     .await;
     assert_eq!(st, StatusCode::FORBIDDEN);
 }
+
+/// (e) `outcome:` is the derive door's signature: a label posted by hand may not wear it, however
+/// it is cased, so the outcome partition holds only what a policy derived.
+#[tokio::test]
+async fn a_hand_posted_label_may_not_claim_the_outcome_prefix() {
+    let (state, store) = setup(Redactor::off());
+    let manage = scoped_key(&store, "p-res", vec![Scope::Read, Scope::Manage]);
+    let app = crate::build_router(state);
+    for labeler in [
+        "outcome:x@v1",
+        "Outcome:github-labels@v3",
+        " outcome:anything",
+    ] {
+        let body = json!({ "subject": "event:e-1", "value": 1.0, "labeler": labeler });
+        let (st, e) = call(&app, "POST", "/v1/labels", &manage, body).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{labeler}: {e}");
+        assert_eq!(code(&e), "bad_request");
+        assert!(
+            e["error"]["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("reserved")),
+            "{e}"
+        );
+    }
+    let ok = json!({ "subject": "event:e-1", "value": 1.0, "labeler": "outcomes-team" });
+    let (st, l) = call(&app, "POST", "/v1/labels", &manage, ok).await;
+    assert_eq!(
+        st,
+        StatusCode::OK,
+        "a name that merely starts alike is a person: {l}"
+    );
+}

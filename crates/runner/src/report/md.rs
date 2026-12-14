@@ -138,6 +138,8 @@ fn judge_line(j: &Value) -> String {
         .flatten()
         .filter_map(Value::as_str)
         .collect();
+    // Track residue (M32): `trusted (outcome)` when the trust rests on outcome-derived labels.
+    let trust = crate::gate_outcome::shown(trust, j["label_source"].as_str());
     let mut s = format!(
         "**Judge:** `{}` — trust: {trust}",
         j["model"].as_str().unwrap_or("?")

@@ -58,4 +58,61 @@ pub(crate) enum OutcomesCmd {
         #[arg(long)]
         cursor: Option<String>,
     },
+    /// Where a project's outcomes stand under a policy: arrived, settled, derived, and whether
+    /// the judge agrees with them. Ends on how many labels anybody entered by hand.
+    Status {
+        /// Required with an admin key; a project key derives it.
+        #[arg(long)]
+        project: Option<String>,
+        /// The policy to read under; omit for the project's most recently written one.
+        #[arg(long)]
+        policy: Option<String>,
+        /// That policy's version; omit for the newest.
+        #[arg(long)]
+        version: Option<u32>,
+    },
+    /// Turn settled outcomes into labels under one policy version. Needs a `manage` key.
+    ///
+    /// Idempotent: a label's id is derived from (project, policy, version, event), so running it
+    /// again writes only what settled since. A label is never rewritten.
+    Derive {
+        /// The policy name.
+        policy: String,
+        #[arg(long)]
+        project: String,
+        /// The policy version to derive under; omit for the newest.
+        #[arg(long)]
+        version: Option<u32>,
+        /// Count what would be written, and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Outcome policies: what each signal means.
+    Policy {
+        #[command(subcommand)]
+        action: OutcomePolicyCmd,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum OutcomePolicyCmd {
+    /// Write a policy from a rule file (`lighttrack-outcome-policy/1`). Needs a `manage` key.
+    ///
+    /// The same rule as the newest stored version answers that version; a changed rule becomes
+    /// version n+1. Versions are never edited.
+    Set {
+        /// The policy name: lowercase letters, digits, `-`, `_`, `.`.
+        name: String,
+        #[arg(long)]
+        project: String,
+        /// Path to the rule JSON: `signals` (name -> pass | fail | ignore | reference),
+        /// `settle_secs`, and for a reference signal the `reference` comparators.
+        #[arg(long)]
+        file: String,
+    },
+    /// Every version of the project's policies, newest first within a name.
+    List {
+        #[arg(long)]
+        project: String,
+    },
 }

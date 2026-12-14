@@ -67,6 +67,14 @@ pub(crate) async fn create_label(
             "labeler is required: a human verdict with no attribution cannot be audited",
         ));
     }
+    // `outcome:` is the derive door's signature. A hand-posted label wearing it would be counted
+    // as something the world did, in the one partition that is supposed to hold no opinions.
+    if lighttrack_core::is_outcome_labeler(&req.labeler) {
+        return Err(ApiError::bad_request(
+            "labeler may not start with 'outcome:': that prefix is reserved for labels an \
+             outcome policy derives (POST /v1/projects/{id}/outcome-policies/{name}/derive)",
+        ));
+    }
     let id = match req.id {
         Some(id) => replay::client_id(id)?,
         None => new_id(),
@@ -271,6 +279,9 @@ pub(crate) async fn create_calibration(
         _ => None,
     };
     rec.dimension = rec.dimension.take().filter(|d| !d.trim().is_empty());
+    // A posted record is measured against labels the server never saw, so it cannot claim to be
+    // outcome-sourced: only `POST /v1/calibrations/compute` pairs a policy's derived labels.
+    rec.label_source = None;
     // A client-sent `trusted` is ignored and recomputed under the full rule (bar, n, class
     // balance): a `manage` key can record a measurement, not declare a verdict.
     rec.recompute_trusted();

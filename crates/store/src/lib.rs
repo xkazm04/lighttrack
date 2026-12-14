@@ -40,7 +40,7 @@ use lighttrack_core::{
     TraceSummary, UnpricedRow, UseCase,
 };
 // Track residue (M32): appended as one block.
-use lighttrack_core::{Outcome, OutcomeFilter, OutcomeSignalCount};
+use lighttrack_core::{Outcome, OutcomeFilter, OutcomePolicy, OutcomeSignalCount};
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
@@ -2321,6 +2321,38 @@ pub trait Store: Send + Sync {
         _scope: Scope<'_>,
         _f: &OutcomeFilter,
     ) -> Result<Vec<OutcomeSignalCount>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Store one version of an outcome policy. `(project, name, version)` is the key and a taken
+    /// key is a [`StoreError::Conflict`]: a version is never edited, because every label derived
+    /// under it names it.
+    fn put_outcome_policy(&self, _p: &OutcomePolicy) -> Result<()> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// One version of a policy; `version = None` is the newest. `Ok(None)` = no such policy.
+    fn get_outcome_policy(
+        &self,
+        _project: &str,
+        _name: &str,
+        _version: Option<u32>,
+    ) -> Result<Option<OutcomePolicy>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Every version of every policy in scope, by name then newest version first.
+    fn list_outcome_policies(&self, _scope: Scope<'_>) -> Result<Vec<OutcomePolicy>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// The newest calibration measured against *outcome-derived* labels for exactly this
+    /// `(project, rubric_id, judge, dimension)` — the mirror of [`Store::latest_calibration`],
+    /// which reads only human-sourced rows. Two lookups rather than one with a flag, so no caller
+    /// can get an outcome-sourced kappa by forgetting an argument.
+    fn latest_outcome_calibration(
+        &self,
+        _project: &str,
+        _rubric_id: Option<&str>,
+        _judge: &str,
+        _dimension: Option<&str>,
+    ) -> Result<Option<CalibrationRecord>> {
         Err(StoreError::Unsupported("the outcome ledger"))
     }
 }

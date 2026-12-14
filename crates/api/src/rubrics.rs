@@ -234,6 +234,7 @@ mod tests {
             provenance: Default::default(),
             dimension: None,
             evidence: None,
+            label_source: None,
             created_at: Utc::now(),
         }
     }

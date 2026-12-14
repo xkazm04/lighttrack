@@ -56,6 +56,7 @@ mod unscored;
 mod use_case_evidence;
 mod use_cases;
 // Track residue (M32): appended as one block.
+mod outcome_policies;
 mod outcomes;
 
 use crate::{Result, Store};

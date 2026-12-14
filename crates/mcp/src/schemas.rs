@@ -52,6 +52,8 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "get_prompt_quality" => list_of(prompt_quality_row()),
         // Track residue (M32): appended as one block.
         "list_outcomes" => outcomes_resp(),
+        "get_outcome_coverage" => outcome_coverage_resp(),
+        "list_outcome_policies" => outcome_policies_resp(),
         _ => return None,
     };
     Some(s)
@@ -591,6 +593,65 @@ fn outcomes_resp() -> Value {
                 "actor": {"type":["string","null"]},
                 "source": {"type":"string","description":"`sdk`, `cli` or `connector:<name>`"},
                 "observed_at": {"type":"string"}, "created_at": {"type":"string"}
+            })) }
+        }
+    })
+}
+
+/// Outcome coverage under one policy. `settled` is what a derive would decide now and `derived`
+/// what the label ledger holds; `hand_labels: 0` beside an `agreement` row means the judge was
+/// measured with no label anybody typed.
+fn outcome_coverage_resp() -> Value {
+    let count = json!({"type":"integer"});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["project_id", "answers", "outcomes", "signals", "hand_labels"],
+        "properties": {
+            "project_id": {"type":"string"},
+            "policies": {"type":"array","items":{"type":"string"}},
+            "policy": {"type":["object","null"],"description":"the policy version read under; null when the project has none"},
+            "answers": count, "outcomes": count, "hand_labels": count,
+            "signals": {"type":"array","items": obj(json!({
+                "signal": {"type":"string"}, "count": count,
+                "meaning": {"type":["string","null"],"description":"pass | fail | reference | ignore under the policy"}
+            }))},
+            "settled": count, "pending": count, "no_signal": count, "unusable": count,
+            "unresolved": count, "ambiguous": count,
+            "derived": obj(json!({"labeler": {"type":"string"}, "labels": count, "pass": count, "fail": count})),
+            "agreement": {"type":"array","items": obj(json!({
+                "judge": {"type":"string"}, "dimension": {"type":["string","null"]},
+                "kappa": {"type":"number"}, "n": count,
+                "judge_passes_corrected": {"type":["integer","null"],"description":"of the answers the outcome labels failed, how many the judge passed"},
+                "corrected": {"type":["integer","null"]},
+                "trust": {"type":"string","description":"trusted | untrusted | unknown, measured against the derived labels"},
+                "reasons": {"type":"array","items":{"type":"string"}},
+                "label_source": {"type":"string"}
+            }))},
+            "outcome_trust_mode": {"type":"string","description":"report | gate"},
+            "truncated": {"type":"boolean"}
+        }
+    })
+}
+
+/// Every version of a project's outcome policies; `rule` is the `lighttrack-outcome-policy/1`
+/// document.
+fn outcome_policies_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["policies"],
+        "properties": {
+            "policies": { "type":"array", "items": obj(json!({
+                "project_id": {"type":"string"}, "name": {"type":"string"},
+                "version": {"type":"integer"}, "created_at": {"type":"string"},
+                "rule": obj(json!({
+                    "schema": {"type":"string"},
+                    "signals": {"type":"object","description":"signal name -> pass | fail | ignore | reference"},
+                    "settle_secs": {"type":"integer"},
+                    "rubric_id": {"type":["string","null"]}, "dimension": {"type":["string","null"]},
+                    "reference": {"type":"array","description":"comparators: { answer_ptr, ref_ptr, op: normalized_equal | member_of }"}
+                }))
             })) }
         }
     })

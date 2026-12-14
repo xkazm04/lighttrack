@@ -135,6 +135,9 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     "ALTER TABLE calibrations ADD COLUMN provenance TEXT",
     "ALTER TABLE calibrations ADD COLUMN dimension TEXT",
     "ALTER TABLE calibrations ADD COLUMN evidence TEXT",
+    // Track residue (M32): which labels a calibration was measured against. Nullable — NULL is
+    // "labels a person entered", which is what every calibration before this column was.
+    "ALTER TABLE calibrations ADD COLUMN label_source TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

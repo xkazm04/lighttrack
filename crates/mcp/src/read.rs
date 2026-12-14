@@ -85,7 +85,11 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         }
         "get_judge_trust" => bind(args, "judge", |j| {
             let mut p = format!("/v1/judges/trust?judge={j}");
-            push_str_params(&mut p, args, &["project", "rubric_id", "dimension"]);
+            push_str_params(
+                &mut p,
+                args,
+                &["project", "rubric_id", "dimension", "source"],
+            );
             c.get(&p)
         }),
         "list_calibrations" => {
@@ -111,6 +115,19 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
             );
             c.get(&p)
         }
+        "get_outcome_coverage" => {
+            // No `limit`: this is one page of totals, so the path is built by hand rather than
+            // with `list_path`, which would append one.
+            let mut p = "/v1/outcomes/coverage?".to_string();
+            push_str_params(&mut p, args, &["project", "policy"]);
+            if let Some(v) = args.get("version").and_then(Value::as_u64) {
+                p.push_str(&format!("&version={v}"));
+            }
+            c.get(&p)
+        }
+        "list_outcome_policies" => bind(args, "project", |p| {
+            c.get(&format!("/v1/projects/{p}/outcome-policies"))
+        }),
         _ => return None,
     };
     Some(r)

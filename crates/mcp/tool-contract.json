@@ -309,7 +309,8 @@
       "dimension": "string",
       "judge": "string",
       "project": "string",
-      "rubric_id": "string"
+      "rubric_id": "string",
+      "source": "string"
     },
     "readOnly": true,
     "required": [
@@ -331,6 +332,15 @@
       "project": "string",
       "since": "string",
       "until": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "get_outcome_coverage": {
+    "properties": {
+      "policy": "string",
+      "project": "string",
+      "version": "integer"
     },
     "readOnly": true,
     "required": []
@@ -504,6 +514,15 @@
     ]
   },
   "list_margin_policies": {
+    "properties": {
+      "project": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "project"
+    ]
+  },
+  "list_outcome_policies": {
     "properties": {
       "project": "string"
     },

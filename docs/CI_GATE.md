@@ -92,6 +92,14 @@ regression is the judge's say-so, not a verified finding. A `passed` verdict fro
 exits `0` but prints a `caveat:` line. A `trusted` judge changes nothing. In compare mode the exit code reflects the **aggregate** verdict
 across all targets (`regressed` if any target regressed).
 
+`judge_trust.trust` is measured against labels people entered. A judge measured only against
+outcome-derived labels ([OUTCOMES.md](OUTCOMES.md)) reports that as `judge_trust.outcome_trust` and
+is still `unknown` here, so its regression exits `4`. A server started with
+`LIGHTTRACK_OUTCOME_TRUST=gate` lets that verdict stand in when no human-sourced calibration
+exists: the gate then prints `gate: judge trust 'trusted (outcome)': measured against labels
+derived by …`, the Markdown report says `trust: trusted (outcome)`, and the JSON report's `judge`
+carries `label_source`. The exit-code rule itself is unchanged.
+
 ```bash
 lt-runner bench --benchmark "$BENCHMARK_ID" --gate
 ```

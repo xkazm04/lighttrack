@@ -556,6 +556,10 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "insert_outcome",
             "list_outcomes",
             "count_outcomes_by_signal",
+            "put_outcome_policy",
+            "get_outcome_policy",
+            "list_outcome_policies",
+            "latest_outcome_calibration",
         ],
     ),
 ];

@@ -61,6 +61,7 @@ mod use_case_evidence;
 mod use_cases;
 mod util;
 // Track residue (M32): appended as one block.
+mod outcome_policies;
 mod outcomes;
 
 use chrono::{DateTime, Utc};
@@ -1036,7 +1037,12 @@ impl Store for PgStore {
         dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         self.rt.block_on(calibrations::latest(
-            &self.pool, project, rubric_id, judge, dimension,
+            &self.pool,
+            project,
+            rubric_id,
+            judge,
+            dimension,
+            calibrations::Measured::Human,
         ))
     }
     fn list_calibrations(
@@ -1122,5 +1128,40 @@ impl Store for PgStore {
     ) -> Result<Vec<lighttrack_core::OutcomeSignalCount>> {
         self.rt
             .block_on(outcomes::count_by_signal(&self.pool, scope.project(), f))
+    }
+    fn put_outcome_policy(&self, p: &lighttrack_core::OutcomePolicy) -> Result<()> {
+        self.rt.block_on(outcome_policies::put(&self.pool, p))
+    }
+    fn get_outcome_policy(
+        &self,
+        project: &str,
+        name: &str,
+        version: Option<u32>,
+    ) -> Result<Option<lighttrack_core::OutcomePolicy>> {
+        self.rt
+            .block_on(outcome_policies::get(&self.pool, project, name, version))
+    }
+    fn list_outcome_policies(
+        &self,
+        scope: Scope<'_>,
+    ) -> Result<Vec<lighttrack_core::OutcomePolicy>> {
+        self.rt
+            .block_on(outcome_policies::list(&self.pool, scope.project()))
+    }
+    fn latest_outcome_calibration(
+        &self,
+        project: &str,
+        rubric_id: Option<&str>,
+        judge: &str,
+        dimension: Option<&str>,
+    ) -> Result<Option<CalibrationRecord>> {
+        self.rt.block_on(calibrations::latest(
+            &self.pool,
+            project,
+            rubric_id,
+            judge,
+            dimension,
+            calibrations::Measured::Outcome,
+        ))
     }
 }

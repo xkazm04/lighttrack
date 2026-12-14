@@ -36,3 +36,27 @@ pub static OUTCOMES: Table = Table::new(
     I::new("idx_outcomes_project", "project_id, observed_at")
         .doc("The ledger listing and the coverage counts: one project, newest first."),
 ]);
+
+pub static OUTCOME_POLICIES: Table = Table::new(
+    "outcome_policies",
+    &[
+        C::new("project_id", Text).nn(),
+        C::new("name", Text)
+            .nn()
+            .doc("the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`"),
+        C::new("version", Int32)
+            .nn()
+            .doc("1, 2, ...: a changed rule is a new row, never an edit of an old one"),
+        C::new("rule", Json)
+            .nn()
+            .doc("core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)"),
+        C::new("created_at", Ts).nn(),
+    ],
+)
+.pk(&["project_id", "name", "version"])
+.doc(
+    "What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the \
+     reference answer, and how long a signal must stand before it counts. Versioned and \
+     append-only, because every derived label names the version that produced it: editing a rule \
+     in place would re-mean labels that were already counted.",
+);

@@ -44,6 +44,8 @@ pub(crate) fn schema_for_name(name: &str) -> Option<Value> {
         "MarginPolicy" => core::MarginPolicy,
         "ModelPriceRow" => core::ModelPriceRow,
         "Outcome" => core::Outcome,
+        "OutcomePolicy" => core::OutcomePolicy,
+        "PolicyRule" => core::PolicyRule,
         "Project" => core::Project,
         "Prompt" => core::Prompt,
         "PromptVersion" => core::PromptVersion,

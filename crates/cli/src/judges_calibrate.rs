@@ -34,6 +34,7 @@ fn body(action: &JudgesCmd) -> Result<Value> {
         kappa_bar,
         dry_run,
         project,
+        label_source,
         ..
     } = action
     else {
@@ -48,6 +49,7 @@ fn body(action: &JudgesCmd) -> Result<Value> {
         ("rubric_id", rubric_id),
         ("dimension", dimension),
         ("kind", kind),
+        ("label_source", label_source),
     ] {
         if let Some(v) = v.as_deref().filter(|s| !s.is_empty()) {
             b[k] = json!(v);
@@ -102,6 +104,25 @@ mod tests {
             b.get("rubric_id").is_none() && b.get("dry_run").is_none(),
             "{b}"
         );
+        assert!(
+            b.get("label_source").is_none(),
+            "human is the server's default: {b}"
+        );
+    }
+
+    /// M32: the judge can be measured against an outcome policy's derived labels instead.
+    #[test]
+    fn the_label_source_is_sent_when_named_and_only_with_the_server_side_form() {
+        let b = parse(&[
+            "--from-labels",
+            "--judge",
+            "opus",
+            "--label-source",
+            "outcome:github-labels",
+        ])
+        .expect("parses");
+        assert_eq!(b["label_source"], "outcome:github-labels");
+        assert!(parse(&["--file", "x.json", "--label-source", "human"]).is_err());
     }
 
     #[test]
