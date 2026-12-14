@@ -41,8 +41,11 @@ def gh_issue(repo, number):
     return json.loads(out)
 
 
-def start_api(base, state_dir):
+def start_api(base, state_dir, exe=None):
     """Start lighttrack-api on `base` over a sqlite DB inside `state_dir`; returns the process.
+
+    `exe` is the binary to run: a released `lighttrack-api` from an unpacked archive (a Lab measures
+    what users install), else the development build.
 
     Dev auth on a loopback port with a throwaway DB: the Lab's API holds nothing worth protecting
     and nothing that outlives the run except what export_recording.py reads back out of it.
@@ -57,7 +60,7 @@ def start_api(base, state_dir):
         LIGHTTRACK_ALLOW_UNAUTHENTICATED=UNAUTHENTICATED_PHRASE,
     )
     log = open(os.path.join(state_dir, "api.log"), "a", encoding="utf-8")
-    exe = os.path.join(REPO_ROOT, "target", "debug", "lighttrack-api.exe")
+    exe = exe or os.path.join(REPO_ROOT, "target", "debug", "lighttrack-api.exe")
     # cwd = repo root so the API seeds its price book from config/pricing.json.
     proc = subprocess.Popen([exe], cwd=REPO_ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(60):
@@ -70,6 +73,12 @@ def start_api(base, state_dir):
             time.sleep(0.5)
     proc.kill()
     raise SystemExit("lighttrack-api did not come up within 30s")
+
+
+def binary_version(exe):
+    """`<name> <version>` as the binary itself reports it, so a recording names the bytes that ran."""
+    out = subprocess.run([exe, "--version"], check=True, capture_output=True, text=True).stdout
+    return out.strip().split()[-1]
 
 
 def stop_api(proc):

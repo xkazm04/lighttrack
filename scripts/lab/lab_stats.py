@@ -51,6 +51,27 @@ def kappa(pairs):
     return k, (tp, fp, fn, tn)
 
 
+def judges_table(rec, expected, leaky):
+    """Schema 2: every judge's kappa on the SAME answers, beside its repeatability floor."""
+    print("\n| judge | n | kappa | judge1/human1 | judge1/human0 | judge0/human1 | judge0/human0 | flips |")
+    print("|---|---|---|---|---|---|---|---|")
+    primary = rec["judges"][0]["key"]
+    for j in rec["judges"]:
+        ps = []
+        for r in rec["results"]:
+            exp, got = expected[r["item"]], answer(r["output"])
+            h = norm(got.get("kind")) == exp["kind"] and norm(got.get("sig")) in exp["sigs"]
+            v = r["verdict"] if j["key"] == primary else (r.get("verdicts") or {}).get(j["key"])
+            score = (v or {}).get("dimensions", {}).get("triage_correct")
+            if score is not None:
+                ps.append((score >= 0.5, h))
+        k, (tp, fp, fn, tn) = kappa(ps)
+        rep = j.get("repeatability")
+        fl = f"{100 * rep['flip_rate']:.0f}% ({rep['flipped']}/{rep['items']}, {rep['repeats']} runs)" if rep else "-"
+        ks = f"{k:.3f}" if k is not None else "undefined"
+        print(f"| {j['key']} ({j.get('label', '')}) | {len(ps)} | {ks} | {tp} | {fp} | {fn} | {tn} | {fl} |")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", default=os.path.join(REPO_ROOT, "cases/issue-triage/case.json"))
@@ -117,6 +138,9 @@ def main():
         ks = f"{k:.3f}" if k is not None else "undefined"
         print(f"\njudge triage_correct>=0.5 vs human label, {name}: n={len(ps)} kappa={ks} "
               f"[judge1/human1={tp} judge1/human0={fp} judge0/human1={fn} judge0/human0={tn}]")
+    if rec.get("judges"):
+        judges_table(rec, expected, leaky)
+
     print("\ndisagreements (target, issue, judge triage_correct, human):")
     for d in disagreements:
         print(f"  {d[0]} #{d[1]} judge={d[2]} human={int(d[3])}")

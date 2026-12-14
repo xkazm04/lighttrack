@@ -11,9 +11,13 @@ Prerequisites (one time per machine):
 
 Procedure:
   python scripts/lab/run_lab.py --state <scratch>/lab --start-api --smoke   # 2 issues x 2 targets
-  python scripts/lab/run_lab.py --state <scratch>/lab --start-api --split   # the full ladder
+  python scripts/lab/run_lab.py --state <scratch>/lab --start-api          # the full ladder
+  python scripts/lab/judge_lab.py --state <scratch>/lab --start-api        # the other judges, same answers
   python scripts/lab/export_recording.py --state <scratch>/lab --start-api
   python scripts/lab/lab_stats.py
+
+On a release (Lab #2 on): add --api-bin <unpacked>/lighttrack-api.exe and --runner
+<unpacked>/lt-runner.exe to run_lab.py; the other scripts read both paths from the run state.
 
 Issue text is fetched at run time and lives only in the throwaway DB and the capture files under
 --state; an item whose `updated_at` moved since selection is excluded and counted. The capture shim
@@ -29,17 +33,19 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lab_common import REPO_ROOT, api, gh_issue, head_sha, now, start_api, stop_api  # noqa: E402
+from lab_common import (  # noqa: E402
+    REPO_ROOT, api, binary_version, gh_issue, head_sha, now, start_api, stop_api,
+)
 
+# The ladder Lab #2 ran. Lab #1 also listed codex/gpt-5.5 at low and medium; the ChatGPT seat refuses
+# that model, so those rows never produced an answer and are not attempted again.
 LADDER = [
     ("claude", "haiku", "low"),
     ("claude", "sonnet", "low"),
     ("claude", "opus", "low"),
-    ("codex", "gpt-5.5", "low"),
-    ("codex", "gpt-5.5", "medium"),
     ("codex", "gpt-5.6-sol", "low"),
 ]
-SMOKE_TARGETS = ["claude/haiku@low", "codex/gpt-5.5@low"]
+SMOKE_TARGETS = ["claude/haiku@low", "codex/gpt-5.6-sol@low"]
 REAL_CLAUDE = os.path.expandvars(r"%USERPROFILE%\.local\bin\claude.exe")
 REAL_CODEX = (
     r"C:\nvm4w\nodejs\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64"
@@ -148,6 +154,7 @@ def main():
     ap.add_argument("--runner", default=os.path.join(REPO_ROOT, "target/debug/lt-runner.exe"))
     ap.add_argument("--real-claude", default=REAL_CLAUDE)
     ap.add_argument("--real-codex", default=REAL_CODEX)
+    ap.add_argument("--api-bin", help="lighttrack-api to start (a released binary); default: the dev build")
     ap.add_argument("--start-api", action="store_true", help="start lighttrack-api on --base")
     a = ap.parse_args()
     a.state = os.path.abspath(a.state)
@@ -166,7 +173,7 @@ def main():
     capture_dir = os.path.join(a.state, f"captures-{tag}")
     os.makedirs(capture_dir, exist_ok=True)
 
-    api_proc = start_api(a.base, a.state) if a.start_api else None
+    api_proc = start_api(a.base, a.state, a.api_bin) if a.start_api else None
     try:
         kept, excluded, stripped, residual = fetch_items(case, 2 if a.smoke else 0)
         print(f"items kept {len(kept)}, excluded (edited since selection) {len(excluded)}, "
@@ -180,9 +187,12 @@ def main():
             "capture_dir": capture_dir, "started_at": now(), "runs": [],
             # The checkout the binaries were built from, taken now: HEAD can move before export.
             "lighttrack_sha": head_sha(),
+            # What the binaries say they are: the released version when the Lab runs on a release.
+            "lighttrack_version": binary_version(a.runner),
+            "runner": a.runner, "api_bin": a.api_bin,
         }
-        # --split exists because the live cost ceiling counts the seat's list-price dollars as spend:
-        # one 6-target matrix judged by a frontier model crosses the $25 default with nothing spent.
+        # --split was Lab #1's workaround for a cost ceiling that charged seat list price as spend
+        # (fixed in v0.0.10); it remains for running one target at a time.
         groups = [[t] for t in targets] if a.split else [targets]
         t0 = time.monotonic()
         state_path = os.path.join(a.state, f"lab_run-{tag}.json")
