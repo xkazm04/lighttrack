@@ -28,6 +28,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.11] — 2026-12-14
+
+A fix release cut mid-Lab: Lab #2's judge seat ran out on v0.0.10 and showed that a spent seat's
+per-model limit went unrecognised and that `calibrate` kept calling it.
+
 ### Fixed
 
 - **A spent seat's per-model limit is recognised.** `claude -p` says "You've hit your Fable limit ·
