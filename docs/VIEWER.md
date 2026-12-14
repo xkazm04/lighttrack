@@ -43,7 +43,42 @@ whole state, so a page can be bookmarked or pasted.
 
 <!-- WP3 pages -->
 
-<!-- WP2 answers -->
+## The answers on the page
+
+A case view shows the answer that was judged, from the first of these that exists:
+
+1. `score.detail.candidate.text`: the answer `lt-runner bench` kept on the score (marked
+   "truncated" past 8192 characters);
+2. the ingested event's `output` (how `lt demo`'s recorded answers arrive);
+3. the benchmark's own `dataset[i].output` (simple and rubric modes judge that text);
+4. otherwise the page says **"Answer not stored for this run"**: a missing answer means it was not
+   kept, never that the model said nothing.
+
+`lt-runner bench` keeps answers by default; `--no-store-answers` leaves `candidate` off every score of
+the run (use it when model output must not leave the machine that produced it). The API caps a posted
+`candidate` at 8192 characters on insert too, whoever posts it.
+
+| Run / score kind | `detail.candidate` |
+| --- | --- |
+| Compare mode (`compare_cell`): model targets, `http:` targets, `bench --spec` | stored |
+| Compare mode with `--gen-samples N > 1` | the **first** judged draw; the score is the mean over all N |
+| Simple and rubric mode (`bench_case`) | absent: the judged text is the case's own `output` |
+| Pairwise games (`pairwise_game`) | absent: a game weighs two answers |
+| Trace/event scoring, calibration probes, scores written before this change | absent |
+| Queued benchmark jobs (`serve` worker) | stored (the job payload has no opt-out yet) |
+
+## The diff page and the CI gate
+
+`/ui/diff` runs the CI gate's own paired per-case test (`lighttrack_core::stats::paired_compare`:
+per-case deltas paired by case id, two-sided z, alpha 0.05), so "worse" on the page and "regressed" on
+a PR comment come from one piece of code. Two honest differences:
+
+- The gate also tests the run against the benchmark's `baseline_score`, and corrects for the number of
+  targets in a compare run (Bonferroni). The page compares exactly two runs, so it can call one
+  target's change significant where a multi-target gate run would not.
+- When the runs share fewer than two cases, the page prints no mean delta at all: one difference has
+  no spread, and a number would read as a direction the test never established. A partial overlap is
+  tested on the shared cases and says so.
 
 ## Auth
 
