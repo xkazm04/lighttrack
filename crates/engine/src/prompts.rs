@@ -332,6 +332,11 @@ const NA_NOTE: &str = " May be not applicable: if nothing in the exchange gives 
 anything to judge, set \"applicable\": false (score 0) instead of guessing; otherwise set \
 \"applicable\": true and score it.";
 
+/// Appended to a `worst_case` dimension's bullet: score the worst moment, not the average.
+const WORST_NOTE: &str = " Score the worst moment, not the average: when the exchange has several \
+turns, one failing turn among many good ones scores as that turn, and the same failure repeated \
+scores no higher than once.";
+
 /// The rubric's LLM dimensions rendered as prompt bullets — shared by the single and batched prompts.
 fn narrate_dims(rubric: &Rubric) -> String {
     rubric
@@ -345,8 +350,9 @@ fn narrate_dims(rubric: &Rubric) -> String {
                 format!(" Anchors: {}", d.anchors.join("; "))
             };
             let na = if d.allow_na { NA_NOTE } else { "" };
+            let worst = if d.worst_case { WORST_NOTE } else { "" };
             format!(
-                "- {} (weight {}): {}.{}{na}",
+                "- {} (weight {}): {}.{}{na}{worst}",
                 d.key, d.weight, d.description, anchors
             )
         })

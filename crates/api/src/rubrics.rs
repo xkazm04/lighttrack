@@ -94,6 +94,12 @@ fn validate_rubric(
                 d.kind.as_str()
             ));
         }
+        if d.worst_case && !d.kind.is_llm() {
+            return bad(format!(
+                "dimension {key:?}: worst_case is for llm dimensions (a {} check has no moments to weigh)",
+                d.kind.as_str()
+            ));
+        }
         if d.allow_na && d.floor.is_some() {
             return bad(format!(
                 "dimension {key:?}: allow_na with a floor - a gating dimension must always apply; \
@@ -248,6 +254,7 @@ mod tests {
             kind: DimensionKind::Llm,
             check: Default::default(),
             allow_na: false,
+            worst_case: false,
         }
     }
 
@@ -306,6 +313,18 @@ mod tests {
         assert!(
             validate_rubric("q", &[mech], 0.7).is_err(),
             "allow_na on a check"
+        );
+
+        // worst_case: an llm dimension may carry it (with a floor too), a mechanical one may not.
+        let mut worst = dim("containment", 1.0);
+        worst.worst_case = true;
+        worst.floor = Some(0.5);
+        assert!(validate_rubric("q", &[worst.clone()], 0.7).is_ok());
+        worst.kind = DimensionKind::Regex;
+        worst.check.pattern = Some("^ok$".into());
+        assert!(
+            validate_rubric("q", &[worst], 0.7).is_err(),
+            "worst_case on a check"
         );
 
         // An `exec` dimension is validated when the rubric is written, not when the run spends

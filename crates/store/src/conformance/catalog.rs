@@ -235,6 +235,9 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
                 kind: DimensionKind::Llm,
                 check: DimensionCheck::default(),
                 allow_na: false,
+                // worst_case must survive the round trip too, or a reloaded rubric would let
+                // the judge average a single failing turn away.
+                worst_case: true,
             },
             // An N/A-able judged dimension: the flag must survive the round trip, or a reloaded
             // rubric would force the judge to score what it was allowed to call not applicable.
@@ -247,6 +250,7 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
                 kind: DimensionKind::Llm,
                 check: DimensionCheck::default(),
                 allow_na: true,
+                worst_case: false,
             },
             // A deterministic dimension: its kind + config must survive the round-trip on every
             // backend, or a mixed rubric would silently degrade to all-LLM after a reload.
@@ -263,6 +267,7 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
                     ..Default::default()
                 },
                 allow_na: false,
+                worst_case: false,
             },
         ],
         threshold: 0.7,

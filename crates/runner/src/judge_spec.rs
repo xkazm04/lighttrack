@@ -182,6 +182,7 @@ mod tests {
                 kind: Default::default(),
                 check: Default::default(),
                 allow_na: false,
+                worst_case: false,
             }],
             threshold: 0.7,
             version: 1,

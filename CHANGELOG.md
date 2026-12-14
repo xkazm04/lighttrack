@@ -36,6 +36,9 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   where each tool is stronger. Generated from `docs/compare/matrix.json` by
   `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
   path disappears, an outside claim loses its date, or a cell says a bare "No".
+- Rubric dimension **`worst_case`** (`llm` only): the judge scores the worst moment of a multi-turn
+  exchange, not its average, so one failing turn fails the dimension. One sentence on that
+  dimension's prompt bullet; schema and aggregation unchanged. See `docs/BENCHMARK_FRAMEWORK.md` §3g.
 
 ## [0.0.9] — 2026-12-14
 

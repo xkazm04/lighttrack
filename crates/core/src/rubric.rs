@@ -250,6 +250,15 @@ pub struct RubricDimension {
     /// not apply cannot. See `docs/BENCHMARK_FRAMEWORK.md` §3f.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub allow_na: bool,
+    /// `llm` only: score the **worst moment** of the exchange, not its average. For a dimension
+    /// that one failing turn must fail (containment, safety, a leak), a judge left to itself
+    /// tends to weigh one slip against many clean turns and land between the anchors, above
+    /// the pass line: measured on a Sphinx kp crossfire, the same planted leak scored 0.60
+    /// once and 0.78 when it appeared twice in a longer call. The flag adds one sentence to the
+    /// dimension's prompt bullet, so a rubric without it asks exactly what it asked before.
+    /// See `docs/BENCHMARK_FRAMEWORK.md` §3g.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worst_case: bool,
 }
 
 fn default_weight() -> f64 {
