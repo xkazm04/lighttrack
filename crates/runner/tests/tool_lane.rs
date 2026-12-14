@@ -148,6 +148,11 @@ fn api(st: &mut State, method: &str, path: &str, body: Value) -> Value {
         }
         ("GET", ["v1", "rubrics", id]) => find(&st.rubrics, id),
         ("GET", ["v1", "benchmarks", id]) => find(&st.benches, id),
+        ("GET", ["v1", "benchmarks", id, "runs"]) => json!(st
+            .runs
+            .iter()
+            .filter(|r| r["benchmark_id"] == *id)
+            .collect::<Vec<_>>()),
         ("GET", ["v1", "benchmarks", _, "gate"]) => {
             json!({ "judge_trust": { "trust": "unknown" } })
         }
@@ -281,11 +286,25 @@ fn tools_reach_the_model_and_tool_calls_are_graded_without_a_judge() {
     assert_eq!(report["judge"]["trust"], "not_applicable");
     assert_eq!(report["mutation"]["blind"], json!([]), "{report}");
     assert!(report["mutation"]["by_operator"]["tool_swap"]["n"].as_u64() > Some(0));
+    // ...and its tools block: per-case pass by tool, no confusion, no holdout gap.
+    let tools = &report["tools"];
+    assert_eq!(tools["confusions"], json!([]), "{report}");
+    assert_eq!(tools["arg_misses"], json!([]), "{report}");
+    let by_tool = tools["by_tool"].as_array().expect("by_tool");
+    assert!(by_tool.iter().all(|t| t["pass_rate"] == 1.0), "{tools}");
+    let n: u64 = by_tool.iter().filter_map(|t| t["n"].as_u64()).sum();
+    assert_eq!(n, 12, "every case is a row: {tools}");
+    let gap = &tools["holdout_gap"][0];
+    assert_eq!(
+        (gap["n_dev"].as_u64(), gap["n_holdout"].as_u64()),
+        (Some(9), Some(3))
+    );
+    assert_eq!(gap["gap"], 0.0, "{tools}");
 }
 
 #[test]
 fn a_model_that_picks_the_wrong_tool_fails_the_gate() {
-    let (code, st, _) = run(true, Some(0.9));
+    let (code, st, report) = run(true, Some(0.9));
     assert_eq!(
         code, 3,
         "deterministic rubric: a regression fails the build"
@@ -294,4 +313,16 @@ fn a_model_that_picks_the_wrong_tool_fails_the_gate() {
     // Only the two negative cases (answer without calling a tool) can still score.
     let mean = run["mean_score"].as_f64().expect("mean_score");
     assert!(mean < 0.5, "wrong tools must sink the mean: {run}");
+    // The report names the confusion the stub plays: every non-inventory request answered with
+    // the inventory tool. `find_pets` is expected on three cases (two dev, one held out).
+    let top = &report["tools"]["confusions"][0];
+    assert_eq!(top["expected"], "petstore_find_pets", "{report}");
+    assert_eq!(top["chose"], "petstore_get_inventory");
+    assert_eq!(top["n"], 3);
+    // Dev 1/9 (the negative) against held out 1/3 (the haiku): the held-out side looks better.
+    let gap = &report["tools"]["holdout_gap"][0];
+    assert_eq!(
+        (gap["dev"].as_f64(), gap["holdout"].as_f64()),
+        (Some(0.111), Some(0.333))
+    );
 }

@@ -37,6 +37,7 @@ mod history;
 mod http;
 mod judge_spec;
 mod labels;
+mod ledger;
 mod mutate;
 mod pairwise;
 mod provenance;
@@ -57,6 +58,7 @@ mod spec;
 mod spec_check;
 mod stats;
 mod targets;
+mod try_cmd;
 mod util;
 
 use anyhow::Result;
@@ -448,5 +450,19 @@ fn main() -> Result<()> {
                 Ok(())
             }
         },
+        Cmd::Try {
+            spec,
+            target,
+            json,
+            ledger,
+        } => {
+            let args = try_cmd::TryArgs {
+                spec,
+                target: target.as_deref(),
+                json: *json,
+                ledger: ledger.as_deref(),
+            };
+            try_cmd::run(&cli, &engine, &args).map(|_| ())
+        }
     }
 }

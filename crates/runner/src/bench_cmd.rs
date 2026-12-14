@@ -130,7 +130,7 @@ pub(crate) fn run(
             notes: &notes,
         });
         if let Some(s) = &loaded {
-            report::mcp::attach(&mut r, s);
+            report::mcp::attach(&mut r, s, &runs);
         }
         if let Some(f) = a.report {
             std::fs::write(f, serde_json::to_string_pretty(&r)? + "\n")

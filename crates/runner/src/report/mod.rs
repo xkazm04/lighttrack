@@ -10,6 +10,7 @@ mod md;
 mod target;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tools;
 
 use serde_json::{json, Map, Value};
 

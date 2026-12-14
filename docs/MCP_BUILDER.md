@@ -132,6 +132,27 @@ loopback stub that plays the API and an OpenAI-shaped model: a model calling the
 passes, one that picks the wrong tool exits 3. The fixture suite is
 `fixtures/mcp/lighttrack.petstore.yml` (12 cases, 3 held out, 2 negative).
 
+**The `tools` report block.** `lt-runner bench --spec … --report` adds a `tools` block to the gate
+report whenever a run case carried tool calls, and one **Tools:** line to the PR comment:
+
+```json
+"tools": {
+  "by_tool":     [{"tool": "petstore_find_pets", "n": 3, "passed": 1, "pass_rate": 0.333}],
+  "confusions":  [{"expected": "petstore_find_pets", "chose": "petstore_get_inventory", "n": 3}],
+  "arg_misses":  [{"tool": "petstore_find_pets", "arg": "status", "n": 1}],
+  "holdout_gap": [{"target": "gpt-5.4-mini", "dev": 0.889, "holdout": 0.667, "gap": 0.222,
+                   "n_dev": 9, "n_holdout": 3}]
+}
+```
+
+`by_tool` keys a case by its first expected tool (`(no call)` for a negative). A confusion pairs an
+expected tool that was not called with the tool that was called instead (`(no call)` when nothing
+was); `arg_misses` counts constraints a call to the right tool did not meet. `holdout_gap` is dev
+pass rate minus held-out pass rate per target, present when a run has both: a large positive gap
+says descriptions were tuned to the visible cases. Each run report's per-case rows carry the facts
+(`cases[].tool = {expected, called, arg_misses}`); when a run report capped its case list the block
+says `cases_truncated: true`.
+
 ## Eval suites: init, check, spec check
 
 ```text
@@ -192,6 +213,55 @@ when a case cannot be satisfied as written. `--report <file>` writes `lighttrack
 must_kill, text_cases}`. `lt-runner bench --spec … --report` adds the same `mutation` block to the
 gate report (and a line to the PR comment) whenever the spec has a case to mutate, recomputed for
 free beside the run. Text `expected` cases are not mutated in this build.
+
+## Tuning descriptions: `lt-runner try`
+
+```text
+lt-runner try --spec evals/mcp/lighttrack.yml [--target <label>] [--json] [--ledger <file>]
+```
+
+The agent's inner loop while it rewrites descriptions. A try runs **only the dev cases** (never a
+`holdout: true` case: those are for the gate), generates and scores locally with the spec's rubric
+(a deterministic rubric makes no judge call), **never writes to the API**, appends one
+`lighttrack-attempt/1` line per target to `.lighttrack/attempts/<spec-name>.jsonl`, and prints one
+compact JSON verdict (under 1,600 characters on the fixture):
+
+```json
+{"attempt":3,"budget":20,"family":"petstore-tools@b43a8182","resets":0,"tier":"dev","n":9,
+ "targets":[{"label":"gpt-5.4-mini","pass":1.0,"was":0.222,"delta":0.7778,"ci95":[0.4897,1.0],
+             "verdict":"exploratory_gain"}],
+ "alpha_used":0.0025,
+ "confusions":[],"arg_misses":[],"failing":[],"cost":{"api_usd":0.000756},
+ "next":"holdout not run here; the CI gate runs it"}
+```
+
+A dev-only run is kept out of the API on purpose: in the benchmark's history it would become the
+"previous comparable run" the CI gate compares against, and the gate runs every case.
+
+**Family.** The spec digest with each target's catalog *content* replaced by its sorted tool names.
+Editing a description or a schema is the work the loop exists for and stays one family; editing a
+case, the rubric or a target starts a new family, the attempt count restarts at 1, and `resets`
+counts every family change the ledger has seen (an agent that keeps rewriting the test to make it
+pass shows up there).
+
+**Claim.** Each try is paired, case by case, with the same target's previous try in the family.
+`delta` and `ci95` are the paired verdict's (the mean per-case change and its 95% interval, clamped
+to [-1, 1]). The *claim* is `improved` only when the gain is significant at `ALPHA / attempts`
+(`alpha_used`) and the try is within the budget (`attempts:` in the spec, default 20); otherwise the
+target's verdict is `first`, `exploratory_gain`, `exploratory_loss` or `unchanged`, and past the
+budget every claim is `refused` (the run is still recorded). The significance test takes the
+per-case deltas' variance under the null hypothesis (`Σd / √Σd²`) rather than the plug-in stderr:
+on pass/fail outcomes the plug-in stderr shrinks exactly when a try looks best, and simulated null
+sessions of 40 tries then claimed `improved` 10-16% of the time on suites of 20 cases or fewer. With
+the null variance, `crates/runner/tests/try_ledger.rs` measures at most 1.45% over 2,000 seeds at 6,
+12, 20 and 40 cases (≈ 87% for an unadjusted α of 0.05 per try). Report the **best of k** tries to
+the user, never the last one as if it were the only one.
+
+`confusions`, `arg_misses` (top 5) and `failing` (case ids, top 12, `failing_more` beyond) are the
+agent's next edit. `cost.api_usd` prices a generation the provider did not price from the compiled-in
+price book; `cost.unpriced_calls` counts the rest. `errored` counts cases whose call failed (they
+are left out of `n` and the pairing). The command exits 0 whatever the verdict: a try informs, the
+gate decides.
 
 ## The skill
 
@@ -255,6 +325,15 @@ input_schema, output_schema?, annotations}]}`. The snake_case form of a `tools/l
 One case per line: `{"id", "input", "expected": {"calls": [{"name", "args": {"<arg>": {<one
 operator>, "example"?, "ci"?}}}], "order"?, "extra"?}, "holdout"?: true}`. The spec is an ordinary
 `bench --spec` file (see [the tool-call lane](#the-tool-call-lane)).
+
+### `.lighttrack/attempts/<spec-name>.jsonl` — `lighttrack-attempt/1`
+
+One line per target per try: `{schema, family, ordinal, budget, variant, tier, n, per_case{<case
+id>: 0|1}, pass_rate, delta?, ci95?, alpha_used, claim, resets, at}`. `variant` is the target label,
+`tier` is `dev`, `claim` is `exploratory`, `improved` or `refused`, `at` is RFC 3339 seconds UTC.
+`per_case` is keyed by case `id` (else `#<position>`), so a try pairs with the previous one even
+when cases were reordered. The file is the agent's working state; commit it or ignore it as you
+prefer — nothing reads it but `try`.
 
 ## Pinned versions
 

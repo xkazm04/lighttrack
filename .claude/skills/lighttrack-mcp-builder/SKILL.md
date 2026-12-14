@@ -98,8 +98,25 @@ instead, and the spec-check kill table.
 ### 6. Improve descriptions
 
 When cases fail, the fix is almost always a description: say what the tool is for, what it is
-*not* for, and how it differs from the tool it was confused with. Change one thing at a time,
-re-capture the catalog (step 4), and re-run the gate. Never change a case to match the model.
+*not* for, and how it differs from the tool it was confused with. Loop:
+
+1. Read the last verdict's `confusions`, `arg_misses` and `failing`. Pick the top confusion.
+2. Change **one** description (or schema) to separate those two tools. Re-capture the catalog
+   (step 4) and re-run `lt mcp evals check` (a description that quotes a case is `MF-EVAL-LEAK`).
+3. `lt-runner try --spec evals/mcp/lighttrack.yml --json` — dev cases only, a compact verdict,
+   one ledger line in `.lighttrack/attempts/`. It never runs a held-out case; do not look for them.
+4. Keep the change if the target's verdict is `improved` or `exploratory_gain`; otherwise revert it.
+   Stop when the verdict says `refused` (the attempt budget is spent) or `failing` is empty.
+
+Rules: never change a case, the rubric or a constraint to make a try pass — that starts a new
+family and shows up as `resets` in the verdict, and the user will see it. `exploratory_gain` is
+not proof; only `improved` is a claim, and only within the budget. Then run the gate (step 5.3),
+which runs the held-out cases: a large `tools.holdout_gap` means the descriptions fit the visible
+cases, not the task.
+
+Report to the user: **best of k** — the best try's pass rate *and* k, the number of tries it took
+(`attempt`), the `resets` count, and the gate's held-out pass rate. Never report the best try as
+if it were the only one.
 
 ### 7. Connect to LightTrack
 

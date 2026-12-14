@@ -58,6 +58,8 @@ case's `expected` may be a JSON object of expected tool `calls` with per-argumen
 rubric: a regression exits 3 with no labels and no calibration. Cases may carry an `id` and
 `holdout: true`. Put `lt-runner spec check --spec <file>` in the same workflow before the gate: it
 makes no model call and exits 4 when the suite's checks are blind to a mistake (mutation testing).
+The report then carries a `tools` block (per-tool pass, confusions, argument misses and the
+dev-against-holdout gap) and the PR comment a **Tools:** line.
 See [MCP_BUILDER](MCP_BUILDER.md#the-tool-call-lane).
 
 ## Verdict vocabulary

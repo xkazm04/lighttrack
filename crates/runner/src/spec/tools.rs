@@ -91,7 +91,6 @@ pub(super) fn holdout(c: &Value, at: &str) -> Result<bool> {
 /// The agent loop's budget (`attempts:`) and the mutation check's settings (`mutants:`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LoopSettings {
-    #[allow(dead_code)] // read by `lt-runner try` (M4)
     pub(crate) attempts: u32,
     pub(crate) mutants: MutantSettings,
 }

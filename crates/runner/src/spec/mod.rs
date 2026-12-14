@@ -25,7 +25,7 @@ use lighttrack_core::rubric::RubricDimension;
 use lighttrack_core::{BenchTarget, BenchmarkCase};
 
 pub(crate) use baseline::{seed, write_file as write_baseline};
-pub(crate) use digest::spec_digest;
+pub(crate) use digest::{family_digest, spec_digest};
 pub(crate) use parse::load;
 pub(crate) use tools::LoopSettings;
 pub(crate) use upsert::upsert;

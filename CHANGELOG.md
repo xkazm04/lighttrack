@@ -49,6 +49,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   is not ready (`MF-EVAL-*`, including `MF-EVAL-LEAK` for descriptions that quote the test), and
   mutation-test any spec with zero model calls (tool and JSON operators, a kill table, exit
   0 / 4 / 1, a `mutation` block in the gate report).
+- **`lt-runner try`**: one budgeted try over a spec's dev cases (never its `holdout: true` cases),
+  scored locally and never written to the API, with a compact verdict (confusions, argument misses,
+  failing ids, cost) and an attempt ledger (`.lighttrack/attempts/<spec>.jsonl`,
+  `lighttrack-attempt/1`) that claims `improved` only at `ALPHA / attempts`. The gate report gains a
+  `tools` block (`by_tool`, `confusions`, `arg_misses`, `holdout_gap`) and the PR comment a
+  **Tools:** line; run reports' per-case rows carry `tool` facts.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.

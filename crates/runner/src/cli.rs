@@ -378,6 +378,23 @@ pub(crate) enum Cmd {
         #[command(subcommand)]
         action: SpecCmd,
     },
+    /// One budgeted try over a spec's dev cases (never its `holdout: true` cases), for an agent
+    /// tuning tool descriptions: runs locally, appends to `.lighttrack/attempts/<spec>.jsonl`, and
+    /// prints a compact verdict. A try claims `improved` only when significant at ALPHA/attempts
+    /// within the spec's `attempts` budget; it never writes to the API.
+    Try {
+        #[arg(long)]
+        spec: String,
+        /// Run only the target with this label (default: every target).
+        #[arg(long)]
+        target: Option<String>,
+        /// Print only the verdict JSON.
+        #[arg(long)]
+        json: bool,
+        /// The ledger file (default `.lighttrack/attempts/<spec-name>.jsonl`).
+        #[arg(long)]
+        ledger: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
