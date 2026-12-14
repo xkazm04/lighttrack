@@ -6,6 +6,11 @@ Issue TEXT is read to apply the body-length rule and then dropped: case.json car
 updated_at and the maintainers' labels, never a title or body (cases/README.md).
 
     python scripts/lab/select_issues.py [--target 36] [--out cases/issue-triage/case.json]
+                                        [--exclude <earlier case.json> ...]
+
+`--exclude` keeps a new Lab's items disjoint from an earlier Lab's: when the earlier set informed a
+change to the judge (Lab #2's ownership map came from reading Lab #1's misses), agreement measured
+on those same items would be a training score, not a measurement.
 """
 
 import argparse
@@ -123,9 +128,9 @@ def qualifies(issue, kinds, sigs):
     return {"kind": k[0], "sigs": s}
 
 
-def select(target, kinds, sigs):
+def select(target, kinds, sigs, excluded=frozenset()):
     cap = int(target * KIND_CAP_SHARE)
-    items, per_kind, seen = [], Counter(), set()
+    items, per_kind, seen = [], Counter(), set(excluded)
     stable_before = (datetime.now(timezone.utc) - timedelta(days=STABLE_DAYS)).strftime("%Y-%m-%d")
     tiers = [("closed", stable_before), ("closed", None), ("open", stable_before), ("open", None)]
     for state, before in tiers:
@@ -150,18 +155,27 @@ def main():
     ap.add_argument("--target", type=int, default=36)
     ap.add_argument("--minimum", type=int, default=30)
     ap.add_argument("--out", default="cases/issue-triage/case.json")
+    ap.add_argument("--exclude", action="append", default=[],
+                    help="an earlier case.json whose items must not be selected again (repeatable)")
     a = ap.parse_args()
 
+    excluded = set()
+    for path in a.exclude:
+        with open(path, encoding="utf-8") as f:
+            excluded |= {int(i["id"]) for i in json.load(f)["items"]}
     kinds, sigs = taxonomy()
-    items = select(a.target, kinds, sigs)
+    items = select(a.target, kinds, sigs, frozenset(excluded))
     if len(items) < a.minimum:
         sys.exit(f"only {len(items)} qualifying issues found; need at least {a.minimum}")
+    rule = RULE
+    if excluded:
+        rule += f" Excludes the {len(excluded)} items of the earlier set(s) passed with --exclude."
     case = {
         "schema": "lighttrack-case/1",
         "name": "issue-triage",
         "source": {"kind": "github-issues", "repo": REPO},
         "selection": {
-            "rule": RULE,
+            "rule": rule,
             "selected_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "taxonomy": {"kinds": kinds, "sigs": sigs},
