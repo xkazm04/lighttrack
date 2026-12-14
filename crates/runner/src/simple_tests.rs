@@ -17,6 +17,10 @@ use crate::compare::stub::{serve, Posts};
 use crate::runctl::RunControl;
 
 fn run(outputs: &[&str]) -> (String, Value) {
+    run_with(outputs, None)
+}
+
+fn run_with(outputs: &[&str], extra: Option<&Value>) -> (String, Value) {
     let mut env = EnvGuard::lock();
     let posts: Posts = Arc::default();
     let base = serve(posts.clone());
@@ -40,7 +44,7 @@ fn run(outputs: &[&str]) -> (String, Value) {
         &bench,
         &cases,
         1,
-        None,
+        extra,
         &RunControl::inert(),
     )
     .expect("one bad verdict must not end the run");
@@ -98,4 +102,28 @@ fn a_run_where_every_case_lacked_a_verdict_is_not_green() {
         !["passed", "pass"].contains(&status.as_str()),
         "no verdicts at all must never read as a pass: {status}"
     );
+}
+
+/// A targeted re-run (`--cases 1,3`) in simple mode: the judge is called for those two cases and no
+/// other — case 2 would have been an unparseable verdict, and is not even asked — and the run ends
+/// `partial` whatever the two scored.
+#[test]
+fn a_targeted_rerun_judges_only_its_cases_and_ends_partial() {
+    let extra = lighttrack_core::targeted_stamp(&[1, 3]);
+    let (status, run) = run_with(&["fine one", "BAD", "fine two", "fine three"], Some(&extra));
+    let report = &run["report"];
+    assert_eq!(status, "partial");
+    assert_eq!(run["status"], json!("partial"), "{run}");
+    assert_eq!(run["n_cases"], json!(2), "{run}");
+    assert_eq!(
+        report["unparseable_cases"],
+        json!(0),
+        "case 2 was never judged: {report}"
+    );
+    // 15 tokens a judge call, $1 a token: exactly two calls were paid for.
+    assert_eq!(run["total_tokens"].as_u64(), Some(30), "{run}");
+    assert_eq!(report["cases_run"], json!([1, 3]));
+    assert_eq!(report["partial_reason"], json!("cases"));
+    assert_eq!(report["partial"], json!(true));
+    assert_eq!(report["cases_planned"], json!(4));
 }

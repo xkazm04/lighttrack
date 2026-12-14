@@ -1,14 +1,13 @@
 //! Loading a spec file into a [`ResolvedSpec`]: keys checked, `*_file` paths read relative to the
 //! spec's own directory, targets mapped onto the API's `BenchTarget`.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 
 use lighttrack_core::rubric::{RubricDimension, DEFAULT_RUBRIC_THRESHOLD};
-use lighttrack_core::{BenchTarget, BenchmarkCase, Effort, TargetKind};
+use lighttrack_core::{BenchTarget, Effort, TargetKind};
 
 use super::keys;
 use super::{ResolvedSpec, SpecRubric};
@@ -66,12 +65,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
     if raw_cases.is_empty() {
         bail!("the spec has no cases");
     }
-    let mut ids = BTreeSet::new();
-    let cases = raw_cases
-        .iter()
-        .enumerate()
-        .map(|(i, c)| case(c, &format!("cases[{i}]"), &mut ids))
-        .collect::<Result<Vec<_>>>()?;
+    let (cases, sources) = super::case::all(&raw_cases)?;
     let opt_str = |k: &str| -> Result<Option<String>> {
         match doc.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -93,6 +87,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
         rubric,
         targets,
         cases,
+        sources,
         baseline_score,
         loop_settings: super::tools::loop_settings(&doc)?,
     })
@@ -133,8 +128,21 @@ fn d_key(d: &Value) -> Option<String> {
     d.get("key").and_then(Value::as_str).map(str::to_string)
 }
 
+/// A target's `effort`, when it states one.
+pub(super) fn effort(t: &Value, at: &str) -> Result<Option<Effort>> {
+    match t.get("effort") {
+        None | Some(Value::Null) => Ok(None),
+        Some(e) => Ok(Some(serde_json::from_value(e.clone()).with_context(
+            || format!("{at}: `effort` (low|medium|high|xhigh|max)"),
+        )?)),
+    }
+}
+
 fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
     keys::check(t, keys::TARGET, at)?;
+    if let Some(a) = t.get("agent") {
+        return super::agent::target(t, a, at);
+    }
     let s = |k: &str| t.get(k).and_then(Value::as_str).map(str::to_string);
     let system_prompt = match (s("system_prompt"), t.get("system_prompt_file")) {
         (Some(p), None) => Some(p),
@@ -145,13 +153,7 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         (Some(_), Some(_)) => bail!("{at}: `system_prompt` and `system_prompt_file` are exclusive"),
         (None, None) => None,
     };
-    let effort: Option<Effort> = match t.get("effort") {
-        None | Some(Value::Null) => None,
-        Some(e) => Some(
-            serde_json::from_value(e.clone())
-                .with_context(|| format!("{at}: `effort` (low|medium|high|xhigh|max)"))?,
-        ),
-    };
+    let effort = effort(t, at)?;
     let schema = match t.get("schema_file") {
         None => None,
         Some(f) => Some(read_doc(&rel(dir, f, &format!("{at}.schema_file"))?)?),
@@ -177,7 +179,9 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         None => {
             let need = |k: &str| {
                 s(k).filter(|v| !v.trim().is_empty())
-                    .ok_or_else(|| anyhow!("{at}: `{k}` is required (or `http:` for an endpoint)"))
+                    .ok_or_else(|| {
+                        anyhow!("{at}: `{k}` is required (or `http:` for an endpoint, `agent:` for a harness)")
+                    })
             };
             (need("provider")?, need("model")?, TargetKind::Model, label)
         }
@@ -193,27 +197,6 @@ fn target(t: &Value, dir: &Path, at: &str) -> Result<BenchTarget> {
         limits: None,
         schema,
         tools,
-    })
-}
-
-fn case(c: &Value, at: &str, ids: &mut BTreeSet<String>) -> Result<BenchmarkCase> {
-    keys::check(c, keys::CASE, at)?;
-    let text = |k: &str| -> Result<Option<String>> {
-        Ok(match c.get(k) {
-            None | Some(Value::Null) => None,
-            Some(Value::String(s)) => Some(s.clone()),
-            // YAML reads `expected: 4` as a number; the case means the text "4".
-            Some(v @ (Value::Number(_) | Value::Bool(_))) => Some(v.to_string()),
-            Some(_) => bail!("{at}: `{k}` must be text"),
-        })
-    };
-    Ok(BenchmarkCase {
-        id: super::tools::case_id(c, at, ids)?,
-        holdout: super::tools::holdout(c, at)?,
-        input: text("input")?.ok_or_else(|| anyhow!("{at}: `input` is required"))?,
-        expected: super::tools::expected(c, at)?,
-        output: None,
-        difficulty: None,
     })
 }
 

@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/projects/{id}/benchmarks",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "project", "project id"),
             br("name", JsonTy::String, "benchmark name"),
@@ -203,6 +204,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/benchmark-runs",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         body: Some(TypeRef::Named("BenchmarkRun")),
         response: TypeRef::Named("BenchmarkRun"),
         doc: "Record a finished benchmark run's scorecard; fires the run-completion alert.",
@@ -212,22 +214,53 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         id: "enqueue_benchmark",
         method: Method::Post,
         path: "/v1/benchmarks/{id}/enqueue",
-        access: Admin,
+        // `Key(Operate)`, not `Admin`: starting a stored benchmark is the one write an agent needs,
+        // and requiring the admin key for it handed every agent that could run an eval the power to
+        // rewrite labels, baselines and rubrics too. NOT a ground-truth row — it starts a
+        // measurement; the worker that records the result holds its own key.
+        access: Key(Operate),
         mutating: true,
         params: &[
             pm("id", "benchmark", "benchmark id"),
             b("samples", JsonTy::Integer, "runs per case (default 1)"),
             b("heal", JsonTy::Boolean, "attempt prompt healing on low scores (default false)"),
+            b("max_cost_usd", JsonTy::Number, "spend ceiling for this run in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost"),
+            // Track residue (M32).
+            b("cases", JsonTy::Array, "targeted re-run: only these 1-based case indexes. The run is recorded `partial` (`partial_reason: \"cases\"`) and is never a gate verdict or a baseline; an empty list, a zero or a non-integer is a 400"),
         ],
         response: TypeRef::Named("Job"),
         mcp: Some(McpTool {
             name: "enqueue_benchmark",
-            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job.",
+            description: "Queue a benchmark run (non-blocking; `lt-runner serve` executes it). Returns the job — poll it with get_job. With an operate key, `max_cost_usd` is required. `cases` (1-based indexes) makes it a targeted re-run of just those cases: cheap, recorded `partial`, and never a gate verdict or a baseline — the gate keeps reading the last whole run.",
             read_only: false,
-            args: &["id", "samples", "heal"],
+            args: &["id", "samples", "heal", "max_cost_usd", "cases"],
             ..McpTool::DEFAULT
         }),
-        doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band.",
+        doc: "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`.",
+        ..Endpoint::DEFAULT
+    },
+    // Track residue (M32): appended as one block.
+    Endpoint {
+        id: "get_benchmark_case_stats",
+        method: Method::Get,
+        path: "/v1/benchmarks/{id}/case-stats",
+        access: Key(Read),
+        params: &[
+            pm("id", "benchmark", "benchmark id"),
+            qt("runs", JsonTy::Integer, "fold the newest N comparable runs of each target (default 5, max 50)"),
+            q("label_source", "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any"),
+            qt("threshold", JsonTy::Number, "pass bar for a label that carries no explicit pass/fail (default 0.7)"),
+        ],
+        response: TypeRef::Named("BenchmarkCaseStats"),
+        mcp: Some(McpTool {
+            name: "get_benchmark_case_stats",
+            description: "Which cases of a benchmark still tell its targets apart (M32). Folds the newest comparable runs into one row per case: pass counts per target and a class — `separating` (some cell passed and some failed), `hard` (no target passed), `saturated` (every target passed in every run) — plus `judge_check` when a label on the same subject contradicts the judge's verdict. A saturated case measures nothing and is a candidate to retire; a `judge_check` case is kept whatever its class, because it is evidence about the judge. `excluded` counts the runs left out and why.",
+            args: &["id", "runs", "label_source", "threshold"],
+            ..McpTool::DEFAULT
+        }),
+        cli: Some(&["benchmarks", "case-stats"]),
+        render_kind: Some("get_benchmark_case_stats"),
+        doc: "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge.",
         ..Endpoint::DEFAULT
     },
 ];

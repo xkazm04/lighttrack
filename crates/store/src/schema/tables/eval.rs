@@ -263,6 +263,12 @@ pub static CALIBRATIONS: Table = Table::new(
         C::new("session_id", Text)
             .added("label-sprint")
             .doc("the label session this record certifies, when a sprint produced it"),
+        // Track residue (M32).
+        C::new("label_source", Text).added("residue").doc(
+            "which labels the judge was measured against: NULL = labels a person entered, \
+             `outcome:<policy>@v<n>` = labels an outcome policy derived. The human trust lookup \
+             reads only NULL rows, so an outcome-sourced kappa never answers for a human one",
+        ),
     ],
 )
 .doc("One completed judge↔human calibration (M11). Append-only: a re-measurement is a new row.")

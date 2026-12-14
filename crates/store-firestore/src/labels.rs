@@ -155,6 +155,14 @@ fn label_from(m: &Fields) -> Result<Option<Label>> {
 }
 
 pub(crate) fn insert_calibration(rest: &Rest, c: &CalibrationRecord) -> Result<()> {
+    // This backend has no outcome ledger, and its trust lookup has no label-source predicate.
+    // Storing the record with the source dropped would turn an outcome-sourced kappa into a
+    // human-sourced one on the next read, so it is refused instead.
+    if c.label_source.is_some() {
+        return Err(lighttrack_store::StoreError::Unsupported(
+            "the outcome ledger",
+        ));
+    }
     let mut m = Fields::new();
     m.insert("id".into(), json!(c.id));
     m.insert("project_id".into(), json!(c.project_id));
@@ -287,5 +295,7 @@ fn calibration_from(m: &Fields) -> Result<CalibrationRecord> {
         kappa_lo: ff64(m, "kappa_lo"),
         kappa_hi: ff64(m, "kappa_hi"),
         session_id: fstr(m, "session_id"),
+        // Never written here (see `insert_calibration`), so every stored record is human-sourced.
+        label_source: None,
     })
 }

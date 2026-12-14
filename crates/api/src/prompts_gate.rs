@@ -219,6 +219,9 @@ pub(crate) fn evidence_of(run: &BenchmarkRun) -> GateEvidence {
         // pre-flight refusal. None of them cover the full case set.
         incomplete: match run.status.as_str() {
             "cancelled" => Some("cancelled"),
+            "partial" if lighttrack_core::is_targeted_run(&run.report) => {
+                Some("a targeted re-run over chosen cases")
+            }
             "partial" => Some("halted by the run budget ceiling"),
             "aborted" => Some("aborted"),
             _ => None,

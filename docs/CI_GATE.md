@@ -183,6 +183,44 @@ mean over the rest says nothing about those; `aborted` is a run the cost pre-fli
 start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
 regression (e.g. warn instead of hard-fail).
 
+A run is also `partial` when a target's **seat or quota ran out** part-way (track residue). The
+cells it did not reach are `not_run` on the run report and on that target's entry in the gate
+report: they are not failures, no score exists for them, and they are in no paired test — but the
+run did not judge every case, so it is unverified and exits `4`, never `3`. The scorecard says
+`Seat spent — <target> did not run <n> case(s)`. Re-run when the allowance resets. (A run in which
+the seat was spent before any case was judged measured nothing and exits `1`, as any such run
+does.) An `agent` target adds one more way to have no baseline: its run is keyed by a digest of its
+config files, so the first gated run after an edit to one of them is `no_baseline` for that target
+([HARNESS_BENCH.md](HARNESS_BENCH.md)).
+
+A run is also `partial` when the spec names a case by recorded event (`source: { event, sha256 }`,
+written by `lt-runner spec apply`) and the server the run talks to cannot supply it. The case does
+not run, the report carries `unresolved: <n>` and names it under `caveats`, and the exit code is
+`4`. The Action starts an empty server, so **a spec with mined, event-sourced cases is unverified
+in the default Action**: gate it against the server that recorded the traffic, or apply the
+proposal with `--inline`. Applying a proposal also changes the spec digest, so the first gated run
+afterwards has no baseline and exits `4` (see "Mined cases" in
+[BENCHMARK_FRAMEWORK.md](BENCHMARK_FRAMEWORK.md)).
+
+### Targeted re-runs (`--cases`) are never a verdict
+
+`lt-runner bench --benchmark <id> --cases 3,7 --gate` runs only cases 3 and 7 (1-based indexes, or
+case ids where the cases carry them) and **always exits `4`**. It is the cheap second look at a red
+gate: did those flips reproduce? It is not a way to clear one. The run is recorded `partial` with
+`partial_reason: "cases"` and `cases_run: [3, 7]` on its report and on the gate report, and:
+
+- `--write-baseline` is refused beside `--cases`, as are `--pairwise` and `--batch`;
+- no later run is paired against it — the paired test of the next whole run uses the last whole
+  run, and a baseline file is still seeded when the only history is targeted runs;
+- the gate endpoint (section 2) skips it, so a red gate stays red and a green one stays green
+  until a whole run says otherwise;
+- the regression diff's default baseline skips it (`against=<run id>` may still name it).
+
+Paired figures printed for a targeted run cover only the cases it ran and say so. `POST
+/v1/benchmarks/:id/enqueue` takes the same list as `cases: [3, 7]` (indexes only); an operate key
+may send it, with `max_cost_usd`. `--cases` cannot be used while a spec has unresolved
+event-sourced cases, because the indexes would then count into a shorter list.
+
 `--gate` also reads `judge_trust` from the benchmark's `/gate` endpoint (section 2). A `regressed`
 verdict from a judge that is `untrusted` (failed its κ bar), `unknown` (never calibrated against a
 human for this rubric), or not reported by the server exits `4`, not `3`, and prints why: the
@@ -190,13 +228,50 @@ regression is the judge's say-so, not a verified finding. A `passed` verdict fro
 exits `0` but prints a `caveat:` line. A `trusted` judge changes nothing. In compare mode the exit code reflects the **aggregate** verdict
 across all targets (`regressed` if any target regressed).
 
+`judge_trust.trust` is measured against labels people entered. A judge measured only against
+outcome-derived labels ([OUTCOMES.md](OUTCOMES.md)) reports that as `judge_trust.outcome_trust` and
+is still `unknown` here, so its regression exits `4`. A server started with
+`LIGHTTRACK_OUTCOME_TRUST=gate` lets that verdict stand in when no human-sourced calibration
+exists: the gate then prints `gate: judge trust 'trusted (outcome)': measured against labels
+derived by …`, the Markdown report says `trust: trusted (outcome)`, and the JSON report's `judge`
+carries `label_source`. The exit-code rule itself is unchanged.
+
 ```bash
 lt-runner bench --benchmark "$BENCHMARK_ID" --gate
 ```
 
+## 1a. Replay exit codes — `lt-runner replay --gate`
+
+A traffic replay ([REPLAY.md](REPLAY.md)) gates on the same contract. With `--gate`,
+`lt-runner replay` exits `0` for `passed`, `3` for `regressed` and `4` for anything else
+(`no_baseline` — fewer than two requests have a verdict on both arms; `partial` — `--max-cost`
+stopped the candidate arm). Exit `1` means the replay did not run: nothing in the window was
+eligible, no scorer applied, or the API refused a write. Without `--gate` it exits `0` once the
+replay is recorded.
+
+What the verdict was scored by decides how trust enters:
+
+- **`scored_by: outcome_reference`** — both arms were compared with what an outcome recorded as the
+  right answer. There is no judge, trust is `not_applicable`, and `regressed` exits `3` as stated.
+- **`scored_by: judge`** — the trust rule of section 1 applies to the replay's own judge and rubric
+  (`replay.judge.trust`): a `regressed` from an `untrusted`, `unknown` or unreadable judge exits
+  `4` with the reason, and a `passed` prints a `caveat:` line.
+
+The second scorer's reading (`replay.also`), when there is one, never reaches the exit code. Neither
+does `aa_floor`: the self-disagreement floor is printed beside the delta and no margin is applied.
+
+```bash
+lt-runner replay --project "$PROJECT" --since 7d --name issue-triage \
+  --candidate claude/sonnet@low --gate --report replay.json
+```
+
+A replay queued through `POST /v1/replays` (`mode: "queue"`) has no process to exit; the finished
+job's `result.gate_exit_code` is the code `--gate` would have returned.
+
 ## 2. Gate endpoint — `GET /v1/benchmarks/:id/gate`
 
-Returns the verdict of the **latest finished run**, without re-running anything:
+Returns the verdict of the **latest finished run that ran the whole case list** (a targeted
+`--cases` re-run is skipped, whichever way it came out), without re-running anything:
 
 ```json
 { "status": "regressed", "run_id": "…", "mean": 0.5, "baseline": 0.8, "n": 30 }

@@ -88,6 +88,12 @@ pub(crate) async fn progress(st: &AppState, s: &LabelSession) -> Result<Progress
             limit: LabelFilter::MAX_LIMIT,
             ..Default::default()
         })?;
+        // The sprint's κ is a human measurement: partition before pairing, as every label
+        // statistic does (an outcome-derived label never carries a session, so this is a guard).
+        let labels: Vec<Label> = labels
+            .into_iter()
+            .filter(|l| lighttrack_core::LabelSource::Human.admits(&l.labeler))
+            .collect();
         Ok((scores, labels))
     })
     .await?;
@@ -192,6 +198,8 @@ pub(crate) fn record(s: &LabelSession, p: &Progress, stopped: bool) -> Option<Ca
         kappa_lo: interval.map(|(lo, _)| lo),
         kappa_hi: interval.map(|(_, hi)| hi),
         session_id: Some(s.id.clone()),
+        // A sprint's answers are labels people entered.
+        label_source: None,
         created_at: Utc::now(),
     };
     rec.recompute_trusted();

@@ -28,6 +28,7 @@ from .client import BLOCKED_TAG, GuardResult, LightTrack, RelayError, Span, guar
 from .journal import unsettled
 from .otel_json import JsonSpanExporter
 from .limits import BindingScope, LimitView, parse_limit_view
+from .outcome import OutcomeError, outcome_body
 from .pii import PII_RULES
 from .instrument import (
     current_span_id,
@@ -68,5 +69,7 @@ __all__ = [
     "current_trace_id",
     "current_span_id",
     "JsonSpanExporter",
+    "OutcomeError",
+    "outcome_body",
 ]
 __version__ = "0.1.0"

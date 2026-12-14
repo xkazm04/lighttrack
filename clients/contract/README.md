@@ -24,6 +24,7 @@ Shared vectors turn "we believe these agree" into a test.
 | `fixtures/journal.json` | A journal file body -> its unsettled records. |
 | `fixtures/limits.json` | Ingest responses / 429s -> the parsed limit view. |
 | `fixtures/diagnostics.json` | HTTP status -> rate-limiting bucket + the load-bearing hint text. |
+| `fixtures/outcomes.json` | `outcome()` arguments -> the `POST /v1/outcomes` body, or the error **key** that stops the send. |
 | `fixtures/pii.json` | **Generated** from `crates/anon` by `cargo test -p lighttrack-anon`. |
 
 Runners: `clients/rust/tests/contract.rs`, `clients/typescript/src/contract.test.ts`,

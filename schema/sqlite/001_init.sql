@@ -735,6 +735,49 @@ CREATE TABLE IF NOT EXISTS judge_trials (
 );
 CREATE INDEX IF NOT EXISTS idx_judge_trials_split ON judge_trials(split_id, created_at);
 
+-- One observation about what happened to a served answer (M32). An observation, not a verdict:
+-- nothing here is a pass or a fail until an outcome policy says which signals mean which. The
+-- subject is two columns for the reason `labels` splits its own, and may be a trace id because
+-- that is the only id a gateway caller is handed.
+CREATE TABLE IF NOT EXISTS outcomes (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  -- event | trace
+  subject_kind TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  -- free vocabulary: labels_applied, sent_edited, merged, reverted, thumb, ...; an outcome
+  -- policy names the signals it reads
+  signal TEXT NOT NULL,
+  -- the reference when there is one; read whole, never filtered
+  value TEXT,
+  actor TEXT,
+  -- sdk | cli | connector:<name>
+  source TEXT NOT NULL,
+  -- when it happened, as the application saw it; a policy settles on this
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+-- Deriving labels reads every outcome on one event or trace.
+CREATE INDEX IF NOT EXISTS idx_outcomes_subject ON outcomes(subject_kind, subject_id);
+-- The ledger listing and the coverage counts: one project, newest first.
+CREATE INDEX IF NOT EXISTS idx_outcomes_project ON outcomes(project_id, observed_at);
+
+-- What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the
+-- reference answer, and how long a signal must stand before it counts. Versioned and
+-- append-only, because every derived label names the version that produced it: editing a rule
+-- in place would re-mean labels that were already counted.
+CREATE TABLE IF NOT EXISTS outcome_policies (
+  project_id TEXT NOT NULL,
+  -- the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`
+  name TEXT NOT NULL,
+  -- 1, 2, ...: a changed rule is a new row, never an edit of an old one
+  version INTEGER NOT NULL,
+  -- core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)
+  rule TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, name, version)
+);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT
@@ -789,3 +832,4 @@ CREATE INDEX IF NOT EXISTS idx_judge_trials_split ON judge_trials(split_id, crea
 --   ALTER TABLE calibrations ADD COLUMN kappa_lo REAL
 --   ALTER TABLE calibrations ADD COLUMN kappa_hi REAL
 --   ALTER TABLE calibrations ADD COLUMN session_id TEXT
+--   ALTER TABLE calibrations ADD COLUMN label_source TEXT

@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/labels",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         params: &[
             br("subject", JsonTy::String, "'<kind>:<id>' with kind one of event, dataset_item, score"),
             br("value", JsonTy::Number, "overall quality 0-1, on the same scale a judge verdict normalizes to"),
@@ -76,6 +77,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/calibrations",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         body: Some(TypeRef::Named("CalibrationRecord")),
         response: TypeRef::Named("CalibrationRecord"),
         cli: Some(&["judges", "calibrate"]),
@@ -89,6 +91,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/calibrations/compute",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         params: &[
             br("judge", JsonTy::String, "the judge as `[provider/]model`; matched and recorded under its canonical `provider/model` key (a bare name is an Anthropic model)"),
             b("project_id", JsonTy::String, "project id (required with an admin key)"),
@@ -98,17 +101,19 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             b("threshold", JsonTy::Number, "pass threshold both sides are binarized at. The overall verdict of a stored rubric uses that rubric's own threshold: omit it, and a different value is a 400 (`threshold_not_rubric`) unless `dry_run`. Otherwise default 0.7"),
             b("kappa_bar", JsonTy::Number, "kappa bar (default 0.6, never below 0.6)"),
             b("dry_run", JsonTy::Boolean, "compute and answer without recording"),
+            b("label_source", JsonTy::String, "which labels to measure against: `human` (default: every label a policy did not derive) or `outcome:<policy>[@v<n>]` (one outcome policy version's derived labels; no version = the newest). Never mixed in one kappa"),
         ],
         response: TypeRef::Untyped(
             "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, \
              pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, \
              threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, \
              superseded_verdicts, verdict_missing_dimension, label_missing_dimension, \
-             unanchored_verdicts }, scanned: { verdicts, labels }, truncated, \
+             unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, \
              interval?: { lo, hi, decided, labels_to_decide?, method }, \
              calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by \
              `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval \
-             on kappa, resampled by case.",
+             on kappa, resampled by case. `label_source` is `human` or the pinned \
+             `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
         ),
         cli: Some(&["judges", "calibrate"]),
         doc: "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.",
@@ -152,19 +157,23 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
             qr("judge", "the judge model, e.g. anthropic/claude-haiku-4-5; a bare name is looked up as `anthropic/<name>`"),
             q("rubric_id", "omit for the freeform (rubric-less) judge; a rubric never inherits that trust"),
             q("dimension", "one rubric dimension; omit for the overall verdict. Never inherited either way"),
+            q("source", "`human` (default) or `outcome`: answer with the verdict measured against outcome-derived labels instead"),
         ],
         response: TypeRef::Untyped(
             "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: \
              CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, \
-             labels_to_decide?, method } } — `unknown` is 'never measured', never 'failed'; \
-             `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, \
-             insufficient_class, no_class_counts). `interval` qualifies the verdict and never \
-             changes it.",
+             labels_to_decide?, method }, label_source?: human|outcome:<policy>@v<n>, \
+             outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is \
+             'never measured', never 'failed'; `reasons` are `code: sentence` blockers \
+             (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` \
+             qualifies the verdict and never changes it. `trust` is measured against labels \
+             people entered; `outcome_trust` is the same question against an outcome policy's \
+             derived labels, reported beside it and merged into it never.",
         ),
         mcp: Some(McpTool {
             name: "get_judge_trust",
             description: "Whether a judge may be believed for a rubric: `trusted` | `untrusted` | `unknown`, with the calibration record that decided it. `unknown` is NOT `untrusted` — a judge nobody has measured has taken no check, not failed one. Ask this before reading a benchmark gate's green badge as evidence.",
-            args: &["project", "judge", "rubric_id", "dimension"],
+            args: &["project", "judge", "rubric_id", "dimension", "source"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["judges", "trust"]),

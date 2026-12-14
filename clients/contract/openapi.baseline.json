@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.583469Z",
+            "default": "2026-12-14T18:54:21.121751300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "131a4974-b5c1-4bea-bd6a-ef27bb2c9747",
+            "default": "41503de0-f5af-4b86-a775-54fa98efd003",
             "type": "string"
           },
           "kind": {
@@ -181,7 +181,28 @@
                 ],
                 "description": "The rung this case was graded at (M27), carried over from the `DatasetItem` it came from so\na run's stored `dataset` still says which cases were the hard ones. `None` is ungraded, not\nmedium — see [`crate::dataset::Difficulty`].\n\nTolerant on the way in from storage, strict on the way in from an operator: an inline case\nposted to `create_benchmark` with a rung this ladder does not name refuses the whole request\n(`lighttrack-api`'s `difficulty_input`), because that is where the 8-of-18 silently-ungraded\nbenchmark came from. Reading the stored `dataset` column back still degrades."
               },
+              "env": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Literal environment added to this case's `exec` checks, on top of the rubric's `check.env`\n(the case wins a clash). Names answer to [`crate::case_env::validate_case_env`].",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "expected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "holdout": {
+                "description": "A case the agent's inner loop (`lt-runner try`) never runs and the gate always does — the\nspec's `holdout: true`. Absent means a dev case; `false` is never written.",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "A stable name for the case, unique within its benchmark: what a proposal, a run report's\n`cases[].id` and the case statistics call it once the list has been edited and positions\nhave moved.",
                 "type": [
                   "string",
                   "null"
@@ -195,12 +216,57 @@
                   "string",
                   "null"
                 ]
+              },
+              "ref": {
+                "description": "The revision a task-shaped case's workspace starts at. Read by an `agent` target, which\nchecks it out into a throwaway worktree; absent means `HEAD`. Other target kinds ignore it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_event_id": {
+                "description": "The recorded event this case's `input` was taken from (a spec's `source.event`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tier": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CaseClass"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What the case measured when it was mined. Exactly [`crate::CaseClass`]'s three values;\nwhether an agent may see a case is a different axis under a different key."
               }
             },
             "required": [
               "input"
             ],
             "type": "object"
+          },
+          "CaseClass": {
+            "description": "What a case still measures, over the runs that were folded.",
+            "oneOf": [
+              {
+                "const": "separating",
+                "description": "Some cell passed and some cell failed: the case tells targets (or runs) apart.",
+                "type": "string"
+              },
+              {
+                "const": "hard",
+                "description": "No target passed it in any run.",
+                "type": "string"
+              },
+              {
+                "const": "saturated",
+                "description": "Every target passed it in every run.",
+                "type": "string"
+              }
+            ]
           },
           "Difficulty": {
             "description": "How hard one case is meant to be, on a fixed ladder that is **totally ordered**.\n\nThe ordering is the whole reason this is not another entry in `DatasetItem::tags`. A free-text\ntag can group cases and cannot rank them, so it cannot answer the question the benchmark layer\nexists for: *this model handles the easy and medium variants of my use case; only the hard ones\nneed the expensive config.* That is a routing decision, and it needs `<`.\n\nThe second thing a tier buys is **discrimination**. A rung every target passes carries no\ninformation, and neither does one every target fails; a corpus that cannot see which of its\nrungs is doing the separating is spending money to learn nothing. Both readings need the rungs\nto be comparable, and comparable is a property of a closed ordered set, not of a string.\n\nThree rungs, not four. A fourth is easy to add and hard to *use*: an operator who cannot tell\ntwo adjacent rungs apart consistently produces a grading that is noise, and noise on the axis\nthe routing decision reads is worse than a coarser axis. Add one when a corpus demonstrably\nsaturates the top rung, not before.",
@@ -224,7 +290,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.583573600Z",
+            "default": "2026-12-14T18:54:21.121881600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +309,7 @@
             ]
           },
           "id": {
-            "default": "3cd9683e-9c0f-474a-8d24-a8619d051fb1",
+            "default": "089d706d-1b19-4c95-8d84-76f4717f3427",
             "type": "string"
           },
           "judge_model": {
@@ -285,6 +351,237 @@
         "title": "Benchmark",
         "type": "object"
       },
+      "BenchmarkCaseStats": {
+        "$defs": {
+          "CaseClass": {
+            "description": "What a case still measures, over the runs that were folded.",
+            "oneOf": [
+              {
+                "const": "separating",
+                "description": "Some cell passed and some cell failed: the case tells targets (or runs) apart.",
+                "type": "string"
+              },
+              {
+                "const": "hard",
+                "description": "No target passed it in any run.",
+                "type": "string"
+              },
+              {
+                "const": "saturated",
+                "description": "Every target passed it in every run.",
+                "type": "string"
+              }
+            ]
+          },
+          "CaseStat": {
+            "description": "One case, folded.",
+            "properties": {
+              "case": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "class": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/CaseClass"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`None` when a target in the fold never judged this case: with a cell missing, \"every\ntarget passes\" and \"no target passes\" are both unknown, and guessing either would retire\nor condemn a case on evidence nobody has."
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "judge_check": {
+                "description": "A label contradicts the verdict on at least one cell of this case. Such a case is kept\nwhatever its class: the thing to fix is the judge, and the case is the evidence.",
+                "type": "boolean"
+              },
+              "judge_check_sources": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "targets": {
+                "items": {
+                  "$ref": "#/$defs/TargetCell"
+                },
+                "type": "array"
+              },
+              "unmeasured": {
+                "description": "Targets in the fold with no cell on this case.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unstable": {
+                "default": false,
+                "description": "One target both passed and failed this case across runs. A flag, not a class: the case\nseparates runs of one configuration, which is noise to measure before reading a delta.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "case",
+              "judge_check",
+              "targets"
+            ],
+            "type": "object"
+          },
+          "CaseStatsRun": {
+            "description": "One run the fold read.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "target",
+              "status"
+            ],
+            "type": "object"
+          },
+          "ClassCounts": {
+            "description": "How many cases fell in each class.",
+            "properties": {
+              "hard": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "judge_check": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "saturated": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "separating": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unclassified": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "separating",
+              "hard",
+              "saturated",
+              "unclassified",
+              "judge_check"
+            ],
+            "type": "object"
+          },
+          "TargetCell": {
+            "description": "One target's record on one case.",
+            "properties": {
+              "passes": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "runs": {
+                "description": "Cells observed (one per run that judged this case for this target).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "target",
+              "runs",
+              "passes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "`GET /v1/benchmarks/{id}/case-stats`: the fold plus which runs it was taken over.",
+        "properties": {
+          "benchmark_id": {
+            "type": "string"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/$defs/CaseStat"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/$defs/ClassCounts"
+          },
+          "excluded": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "default": {},
+            "description": "Runs left out, by reason (`unfinished`, `pairwise`, `instrument_moved`, `dataset_version`,\n`case_count`). A count, never silence: a fold over fewer runs than asked must say why.",
+            "type": "object"
+          },
+          "label_source": {
+            "description": "Which labels could raise `judge_check`: `any`, `human`, or `outcome:<policy>[@v<n>]`.",
+            "type": "string"
+          },
+          "labels_truncated": {
+            "description": "The project holds more labels than one request reads, so only the newest were consulted\nand a `judge_check` may be missing. Absent means every label was read.",
+            "type": "boolean"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/$defs/CaseStatsRun"
+            },
+            "type": "array"
+          },
+          "runs_requested": {
+            "description": "The `runs=N` asked for: the newest N comparable runs **per target**.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "benchmark_id",
+          "runs_requested",
+          "runs",
+          "label_source",
+          "targets",
+          "counts",
+          "cases"
+        ],
+        "title": "BenchmarkCaseStats",
+        "type": "object"
+      },
       "BenchmarkRun": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "One execution of a [`Benchmark`].",
@@ -305,7 +602,7 @@
             ]
           },
           "id": {
-            "default": "bd10eb4d-dfd8-471f-8df4-af5e33312eb9",
+            "default": "ac8d2235-9ff0-4652-a52e-b0d8f402157c",
             "type": "string"
           },
           "mean_score": {
@@ -348,7 +645,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T15:25:21.583623200Z",
+            "default": "2026-12-14T18:54:21.122149900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -452,7 +749,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.583759900Z",
+            "default": "2026-12-14T18:54:21.122266200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -491,7 +788,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "f7229277-691d-4587-889b-adf66abba01e",
+            "default": "8e5fa874-9246-4872-8e9f-f274e880d337",
             "type": "string"
           },
           "judge": {
@@ -519,6 +816,13 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "label_source": {
+            "description": "Which labels the judge was measured against (track residue, M32). `None` = human labels,\nwhich is every record written before outcomes existed; otherwise\n`outcome:<policy>@v<n>`. The trust lookup a gate makes reads `None` rows only, so an\noutcome-sourced measurement can never stand in for a human-sourced one by being newer.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -732,7 +1036,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T15:25:21.583847Z",
+            "default": "2026-12-14T18:54:21.122354200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -803,7 +1107,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.583986400Z",
+            "default": "2026-12-14T18:54:21.122502300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -826,7 +1130,7 @@
             "type": "string"
           },
           "id": {
-            "default": "793e0cc2-71d1-452c-bf6a-1c86ffa34d57",
+            "default": "2afb1f14-2cc0-4f02-a5b9-6530ab3ad0ab",
             "type": "string"
           },
           "projects_excluded": {
@@ -900,7 +1204,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.584056Z",
+            "default": "2026-12-14T18:54:21.122573800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -909,7 +1213,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "dc98c46a-5ddd-40d5-b568-56383c39a68c",
+            "default": "464db073-556e-42fd-bd17-a891a12cf0b1",
             "type": "string"
           },
           "name": {
@@ -992,7 +1296,7 @@
             ]
           },
           "id": {
-            "default": "8815f8d2-3884-4ca6-9c5e-ec0f22b81405",
+            "default": "d232c12f-0cc1-4845-9260-fba68e5c4de1",
             "type": "string"
           },
           "input": {
@@ -1051,12 +1355,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.584162Z",
+            "default": "2026-12-14T18:54:21.122670700Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "1f43bcb5-fbd8-44ce-bfa3-eae73a33d3e7",
+            "default": "372b3912-8040-4731-9e08-b8dbb4aa38a8",
             "type": "string"
           },
           "key_hash": {
@@ -1118,7 +1422,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.584228600Z",
+            "default": "2026-12-14T18:54:21.122724200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1136,7 +1440,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "2aa7cad8-b951-4c21-8d80-bc06a486c0fc",
+            "default": "d3d8fb1e-2391-455f-b14b-08ea7e49c008",
             "type": "string"
           },
           "max_attempts": {
@@ -1177,7 +1481,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:25:21.584231200Z",
+            "default": "2026-12-14T18:54:21.122726400Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1412,7 +1716,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.584409Z",
+            "default": "2026-12-14T18:54:21.122866900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1424,7 +1728,7 @@
             "type": "array"
           },
           "id": {
-            "default": "e4fa5625-6d3e-43a0-afaf-3745bfc6a5be",
+            "default": "d4a29afc-ea13-4ad0-9caf-0a4b44fa2c86",
             "type": "string"
           },
           "labeler": {
@@ -1582,7 +1886,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.584598900Z",
+            "default": "2026-12-14T18:54:21.123076200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1604,7 +1908,7 @@
             ]
           },
           "id": {
-            "default": "98eb95e4-c514-40a7-9b50-a67230dc85a8",
+            "default": "59bd47a8-ad35-4357-8851-e2d4d94dca7b",
             "type": "string"
           },
           "judge": {
@@ -2085,7 +2389,7 @@
             ]
           },
           "id": {
-            "default": "dd774d93-0138-42f1-83ed-81f09a3f0981",
+            "default": "d5e56d71-d181-483f-9bf2-ca6612c2d2cd",
             "type": "string"
           },
           "input": {
@@ -2159,7 +2463,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T15:25:21.584903700Z",
+            "default": "2026-12-14T18:54:21.123378800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2321,7 +2625,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T15:25:21.585122200Z",
+            "default": "2026-12-14T18:54:21.123588900Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2369,6 +2673,354 @@
           "output_per_mtok"
         ],
         "title": "ModelPriceRow",
+        "type": "object"
+      },
+      "Outcome": {
+        "$defs": {
+          "OutcomeSubject": {
+            "description": "'event:<id>' or 'trace:<id>'",
+            "pattern": "^(event|trace):\\S+$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One recorded fact about what happened to a served answer.",
+        "properties": {
+          "actor": {
+            "description": "Who did it, when the application knows. Provenance only; never used to decide anything.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "default": "2026-12-14T18:54:21.123719900Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "default": "0871014f-dc4a-4346-a235-3e41153b7f48",
+            "type": "string"
+          },
+          "observed_at": {
+            "default": "2026-12-14T18:54:21.123712Z",
+            "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "project_id": {
+            "default": "",
+            "description": "Defaulted so a keyed poster can omit it (the API derives it from the API key).",
+            "type": "string"
+          },
+          "signal": {
+            "description": "What happened, in the application's own vocabulary: `labels_applied`, `sent_edited`,\n`merged`, `reverted`, `thumb`. Free on purpose — the policy names the signals it reads.",
+            "type": "string"
+          },
+          "source": {
+            "default": "sdk",
+            "description": "Which door it came through: `sdk`, `cli` or `connector:<name>`.",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/$defs/OutcomeSubject"
+          },
+          "value": {
+            "description": "The detail of the signal. For a signal a policy treats as a *reference* this is the correct\nanswer as the world recorded it (the labels a maintainer applied, the text that was sent)."
+          }
+        },
+        "required": [
+          "subject",
+          "signal"
+        ],
+        "title": "Outcome",
+        "type": "object"
+      },
+      "OutcomePolicy": {
+        "$defs": {
+          "Comparator": {
+            "description": "One comparison. Both pointers are RFC 6901 (`\"\"` is the whole document, `/kind` a field).",
+            "properties": {
+              "answer_ptr": {
+                "description": "Into the served answer, read as JSON (see [`answer_json`]).",
+                "type": "string"
+              },
+              "op": {
+                "$ref": "#/$defs/CompareOp"
+              },
+              "ref_ptr": {
+                "description": "Into the outcome's `value`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer_ptr",
+              "ref_ptr",
+              "op"
+            ],
+            "type": "object"
+          },
+          "CompareOp": {
+            "description": "How one field of the answer is compared with one field of the reference.",
+            "oneOf": [
+              {
+                "const": "normalized_equal",
+                "description": "Equal after normalization: strings trimmed, lower-cased and whitespace-collapsed; arrays\nand objects compared member by member under the same rule.",
+                "type": "string"
+              },
+              {
+                "const": "member_of",
+                "description": "The answer's value is one of the reference's values. The reference field is an array; a\nscalar there is read as a set of one.",
+                "type": "string"
+              }
+            ]
+          },
+          "PolicyRule": {
+            "description": "The rule document, `lighttrack-outcome-policy/1`.",
+            "properties": {
+              "dimension": {
+                "description": "The rubric dimension the derived labels score (`triage_correct`). Omitted = the overall\nverdict only.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "precedence": {
+                "$ref": "#/$defs/Precedence",
+                "default": "latest"
+              },
+              "reference": {
+                "description": "How a `reference` signal's value is compared with the served answer. Every comparator must\nhold. Required when any signal is a reference, refused otherwise.",
+                "items": {
+                  "$ref": "#/$defs/Comparator"
+                },
+                "type": "array"
+              },
+              "rubric_id": {
+                "description": "The rubric the derived labels are formed under, when the policy grades one rubric.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "schema": {
+                "default": "lighttrack-outcome-policy/1",
+                "type": "string"
+              },
+              "settle_secs": {
+                "default": 0,
+                "description": "How long after the deciding outcome an answer stays **pending**. An outcome is often\nfollowed by a correction (a label applied, then changed); settling gives it time to arrive.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "signals": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/SignalMeaning"
+                },
+                "description": "Signal name -> meaning. A signal the rule does not name is not read.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "signals"
+            ],
+            "type": "object"
+          },
+          "Precedence": {
+            "description": "Which outcome decides when an answer has several. One value today; a field rather than a\nconstant so a second rule (`first`, `any_fail`) is a new variant and not a silent change.",
+            "oneOf": [
+              {
+                "const": "latest",
+                "description": "The newest outcome by `observed_at` whose signal the rule reads.",
+                "type": "string"
+              }
+            ]
+          },
+          "SignalMeaning": {
+            "description": "What a signal means to a policy.",
+            "oneOf": [
+              {
+                "const": "pass",
+                "description": "The answer was accepted as it was.",
+                "type": "string"
+              },
+              {
+                "const": "fail",
+                "description": "The answer was rejected.",
+                "type": "string"
+              },
+              {
+                "const": "ignore",
+                "description": "Recorded, never read. The same as leaving the signal out, said on purpose.",
+                "type": "string"
+              },
+              {
+                "const": "reference",
+                "description": "The outcome's `value` is the correct answer; the served answer passes when it matches it\nunder the rule's `reference` comparators.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
+        "properties": {
+          "created_at": {
+            "default": "2026-12-14T18:54:21.123885700Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "default": "",
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/$defs/PolicyRule"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "rule"
+        ],
+        "title": "OutcomePolicy",
+        "type": "object"
+      },
+      "PolicyRule": {
+        "$defs": {
+          "Comparator": {
+            "description": "One comparison. Both pointers are RFC 6901 (`\"\"` is the whole document, `/kind` a field).",
+            "properties": {
+              "answer_ptr": {
+                "description": "Into the served answer, read as JSON (see [`answer_json`]).",
+                "type": "string"
+              },
+              "op": {
+                "$ref": "#/$defs/CompareOp"
+              },
+              "ref_ptr": {
+                "description": "Into the outcome's `value`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "answer_ptr",
+              "ref_ptr",
+              "op"
+            ],
+            "type": "object"
+          },
+          "CompareOp": {
+            "description": "How one field of the answer is compared with one field of the reference.",
+            "oneOf": [
+              {
+                "const": "normalized_equal",
+                "description": "Equal after normalization: strings trimmed, lower-cased and whitespace-collapsed; arrays\nand objects compared member by member under the same rule.",
+                "type": "string"
+              },
+              {
+                "const": "member_of",
+                "description": "The answer's value is one of the reference's values. The reference field is an array; a\nscalar there is read as a set of one.",
+                "type": "string"
+              }
+            ]
+          },
+          "Precedence": {
+            "description": "Which outcome decides when an answer has several. One value today; a field rather than a\nconstant so a second rule (`first`, `any_fail`) is a new variant and not a silent change.",
+            "oneOf": [
+              {
+                "const": "latest",
+                "description": "The newest outcome by `observed_at` whose signal the rule reads.",
+                "type": "string"
+              }
+            ]
+          },
+          "SignalMeaning": {
+            "description": "What a signal means to a policy.",
+            "oneOf": [
+              {
+                "const": "pass",
+                "description": "The answer was accepted as it was.",
+                "type": "string"
+              },
+              {
+                "const": "fail",
+                "description": "The answer was rejected.",
+                "type": "string"
+              },
+              {
+                "const": "ignore",
+                "description": "Recorded, never read. The same as leaving the signal out, said on purpose.",
+                "type": "string"
+              },
+              {
+                "const": "reference",
+                "description": "The outcome's `value` is the correct answer; the served answer passes when it matches it\nunder the rule's `reference` comparators.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The rule document, `lighttrack-outcome-policy/1`.",
+        "properties": {
+          "dimension": {
+            "description": "The rubric dimension the derived labels score (`triage_correct`). Omitted = the overall\nverdict only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precedence": {
+            "$ref": "#/$defs/Precedence",
+            "default": "latest"
+          },
+          "reference": {
+            "description": "How a `reference` signal's value is compared with the served answer. Every comparator must\nhold. Required when any signal is a reference, refused otherwise.",
+            "items": {
+              "$ref": "#/$defs/Comparator"
+            },
+            "type": "array"
+          },
+          "rubric_id": {
+            "description": "The rubric the derived labels are formed under, when the policy grades one rubric.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schema": {
+            "default": "lighttrack-outcome-policy/1",
+            "type": "string"
+          },
+          "settle_secs": {
+            "default": 0,
+            "description": "How long after the deciding outcome an answer stays **pending**. An outcome is often\nfollowed by a correction (a label applied, then changed); settling gives it time to arrive.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "signals": {
+            "additionalProperties": {
+              "$ref": "#/$defs/SignalMeaning"
+            },
+            "description": "Signal name -> meaning. A signal the rule does not name is not read.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "signals"
+        ],
+        "title": "PolicyRule",
         "type": "object"
       },
       "Project": {
@@ -2489,7 +3141,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T15:25:21.585247400Z",
+                "default": "2026-12-14T18:54:21.124443500Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2537,12 +3189,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.585258600Z",
+            "default": "2026-12-14T18:54:21.124460200Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "0b7d6277-2d5d-43e3-b620-ad8f65a3d0cc",
+            "default": "b7a6af87-8068-4302-be63-81f71af2c67d",
             "type": "string"
           },
           "label_history": {
@@ -2571,7 +3223,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:25:21.585262Z",
+            "default": "2026-12-14T18:54:21.124464700Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2594,12 +3246,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.585348300Z",
+            "default": "2026-12-14T18:54:21.124620300Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "c26bae3f-7c70-4843-8b43-0568169f3ad5",
+            "default": "bf1f6ec5-2d29-4308-82f2-6986a390d99f",
             "type": "string"
           },
           "note": {
@@ -2692,7 +3344,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.585436100Z",
+            "default": "2026-12-14T18:54:21.124776800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2717,7 +3369,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "4b6f2de5-9612-46e9-8a8a-e7ed877c43a5",
+            "default": "11807dff-40bb-48e6-872d-aa943284d869",
             "type": "string"
           },
           "idempotency_key": {
@@ -2750,7 +3402,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T15:25:21.585431100Z",
+            "default": "2026-12-14T18:54:21.124767600Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -2794,7 +3446,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:25:21.585451300Z",
+            "default": "2026-12-14T18:54:21.124781400Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2891,7 +3543,7 @@
             ]
           },
           "id": {
-            "default": "3d44252d-8d04-44ec-855b-32fa66e5abed",
+            "default": "5d4e31a5-8067-4993-8211-0170665a2bc1",
             "type": "string"
           },
           "kind": {
@@ -2930,7 +3582,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T15:25:21.585542Z",
+            "default": "2026-12-14T18:54:21.124957200Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2978,6 +3630,17 @@
                   "string",
                   "null"
                 ]
+              },
+              "part": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ToolCallPart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`tool_call` only: which part of the call this dimension scores."
               },
               "path": {
                 "description": "JSON Pointer (RFC 6901, e.g. `/data/answer`) selecting the part of a JSON output to check.\nUnset = check the whole output.",
@@ -3067,6 +3730,11 @@
                 "const": "grounding",
                 "description": "Support by evidence, scored claim by claim: the judge model cuts the output into standalone\nclaims, gives each one a supported/unsupported verdict against the case's evidence passages,\nand the dimension scores supported over claims **issued**.\n\nModel-judged and sampled like `llm` (two calls per sample), but not a mechanical check and\nnot narrated in the rubric prompt. Refused by name when the case carries no evidence; an\noutput with zero claims leaves the dimension **unscored** (voided), never 1.0 and never 0.0.\nSee `docs/BENCHMARK_FRAMEWORK.md` §3e.",
                 "type": "string"
+              },
+              {
+                "const": "tool_call",
+                "description": "A tool-use check: the candidate's rendered calls (`{\"tool_calls\":[…]}`) against the case's\n`expected` calls ([`crate::tool_expect::ExpectedCalls`]). Mechanical, local and free like the\ntext kinds. `check.part` picks what is scored: `name` (the right tools were called), `args`\n(their arguments satisfy the case's constraints) or `extra` (nothing else was called).",
+                "type": "string"
               }
             ]
           },
@@ -3120,13 +3788,33 @@
               "description"
             ],
             "type": "object"
+          },
+          "ToolCallPart": {
+            "description": "Which part of a tool call a `tool_call` dimension scores.",
+            "oneOf": [
+              {
+                "const": "name",
+                "description": "1 iff the expected tools were called (in order, under `order: exact`); for a negative case,\niff nothing was called.",
+                "type": "string"
+              },
+              {
+                "const": "args",
+                "description": "The fraction of argument constraints the matched calls satisfy; 0 when `name` failed.",
+                "type": "string"
+              },
+              {
+                "const": "extra",
+                "description": "0 when the candidate called more than was expected under `extra: forbid`.",
+                "type": "string"
+              }
+            ]
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.585670700Z",
+            "default": "2026-12-14T18:54:21.125195900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3137,7 +3825,7 @@
             "type": "array"
           },
           "id": {
-            "default": "935bf4dc-ed26-4297-a249-a443e6052897",
+            "default": "5f0d450c-9af7-415b-90b9-95bf7c22a29d",
             "type": "string"
           },
           "name": {
@@ -3179,7 +3867,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:25:21.585842200Z",
+            "default": "2026-12-14T18:54:21.125504200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3188,7 +3876,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "8d4fa0bc-6c74-4f0e-bc06-e6bb2f05a98a",
+            "default": "af250e41-7727-4c64-a6b0-9a8914dbecd8",
             "type": "string"
           },
           "interval_secs": {
@@ -3676,7 +4364,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.586046900Z",
+            "default": "2026-12-14T18:54:21.125831500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3698,7 +4386,7 @@
             ]
           },
           "id": {
-            "default": "abd2760d-fb82-4f69-9f10-41ee26ee86b4",
+            "default": "c8c9a0a4-c7a3-414f-8e39-97674ad78f6e",
             "type": "string"
           },
           "kind": {
@@ -3847,7 +4535,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:25:21.586314100Z",
+            "default": "2026-12-14T18:54:21.126168700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3866,7 +4554,7 @@
             "type": "array"
           },
           "id": {
-            "default": "f282faac-cc0e-4629-8815-608d15889400",
+            "default": "fefa1595-c29a-4369-b572-a1db48e5774b",
             "type": "string"
           },
           "key": {
@@ -3897,7 +4585,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T15:25:21.586316700Z",
+            "default": "2026-12-14T18:54:21.126172400Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4366,7 +5054,7 @@
     },
     "/v1/benchmark-runs": {
       "post": {
-        "description": "Record a finished benchmark run's scorecard; fires the run-completion alert.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Record a finished benchmark run's scorecard; fires the run-completion alert.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "post_benchmark_run",
         "requestBody": {
           "content": {
@@ -4399,7 +5087,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Record a finished benchmark run's scorecard; fires the run-completion alert."
+        "summary": "Record a finished benchmark run's scorecard; fires the run-completion alert.",
+        "x-ground-truth": true
       }
     },
     "/v1/benchmarks/{id}": {
@@ -4440,6 +5129,76 @@
           }
         },
         "summary": "One benchmark by id, scoped to the caller's project."
+      }
+    },
+    "/v1/benchmarks/{id}/case-stats": {
+      "get": {
+        "description": "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_benchmark_case_stats",
+        "parameters": [
+          {
+            "description": "benchmark id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "benchmark id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "fold the newest N comparable runs of each target (default 5, max 50)",
+            "in": "query",
+            "name": "runs",
+            "required": false,
+            "schema": {
+              "description": "fold the newest N comparable runs of each target (default 5, max 50)",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any",
+            "in": "query",
+            "name": "label_source",
+            "required": false,
+            "schema": {
+              "description": "which labels may raise judge_check: human, or outcome:<policy>[@v<n>]; omit for any",
+              "type": "string"
+            }
+          },
+          {
+            "description": "pass bar for a label that carries no explicit pass/fail (default 0.7)",
+            "in": "query",
+            "name": "threshold",
+            "required": false,
+            "schema": {
+              "description": "pass bar for a label that carries no explicit pass/fail (default 0.7)",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkCaseStats"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Per-case pass record over the newest comparable runs, classed separating | hard | saturated, with judge_check where a label contradicts the judge."
       }
     },
     "/v1/benchmarks/{id}/corrected": {
@@ -4506,7 +5265,7 @@
     },
     "/v1/benchmarks/{id}/enqueue": {
       "post": {
-        "description": "Queue a `bench_run` job for this benchmark; a runner executes it out of band.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`.\n\nAn admin, or a project key carrying the `operate` capability.",
         "operationId": "enqueue_benchmark",
         "parameters": [
           {
@@ -4525,9 +5284,17 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "cases": {
+                    "description": "targeted re-run: only these 1-based case indexes. The run is recorded `partial` (`partial_reason: \"cases\"`) and is never a gate verdict or a baseline; an empty list, a zero or a non-integer is a 400",
+                    "type": "array"
+                  },
                   "heal": {
                     "description": "attempt prompt healing on low scores (default false)",
                     "type": "boolean"
+                  },
+                  "max_cost_usd": {
+                    "description": "spend ceiling for this run in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost",
+                    "type": "number"
                   },
                   "samples": {
                     "description": "runs per case (default 1)",
@@ -4561,7 +5328,7 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Queue a `bench_run` job for this benchmark; a runner executes it out of band."
+        "summary": "Queue a `bench_run` job for this benchmark; a runner executes it out of band. An operate key may call it and must state `max_cost_usd`."
       }
     },
     "/v1/benchmarks/{id}/gate": {
@@ -4658,7 +5425,7 @@
         "summary": "A benchmark's comparison-matrix verdicts, newest first."
       },
       "post": {
-        "description": "Record a finished comparison's matrix-level verdict; append-only.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Record a finished comparison's matrix-level verdict; append-only.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "post_benchmark_matrix",
         "parameters": [
           {
@@ -4731,7 +5498,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Record a finished comparison's matrix-level verdict; append-only."
+        "summary": "Record a finished comparison's matrix-level verdict; append-only.",
+        "x-ground-truth": true
       }
     },
     "/v1/benchmarks/{id}/matrices/{matrix_id}": {
@@ -4995,7 +5763,7 @@
         "summary": "Judge-human calibration history, newest first."
       },
       "post": {
-        "description": "Record a completed judge-human calibration — the row a trust verdict is decided from.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Record a completed judge-human calibration — the row a trust verdict is decided from.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "post_calibration",
         "requestBody": {
           "content": {
@@ -5028,12 +5796,13 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Record a completed judge-human calibration — the row a trust verdict is decided from."
+        "summary": "Record a completed judge-human calibration — the row a trust verdict is decided from.",
+        "x-ground-truth": true
       }
     },
     "/v1/calibrations/compute": {
       "post": {
-        "description": "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "compute_calibration",
         "requestBody": {
           "content": {
@@ -5058,6 +5827,10 @@
                   },
                   "kind": {
                     "description": "only verdicts of this kind (e.g. `trace`)",
+                    "type": "string"
+                  },
+                  "label_source": {
+                    "description": "which labels to measure against: `human` (default: every label a policy did not derive) or `outcome:<policy>[@v<n>]` (one outcome policy version's derived labels; no version = the newest). Never mixed in one kappa",
                     "type": "string"
                   },
                   "project_id": {
@@ -5088,7 +5861,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, interval?: { lo, hi, decided, labels_to_decide?, method }, calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval on kappa, resampled by case.",
+                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, interval?: { lo, hi, decided, labels_to_decide?, method }, calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval on kappa, resampled by case. `label_source` is `human` or the pinned `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
                   "type": "object"
                 }
               }
@@ -5105,7 +5878,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`."
+        "summary": "Pair a judge's stored verdicts with stored labels (overall or one dimension), compute the agreement server-side, and record it as `server_computed`.",
+        "x-ground-truth": true
       }
     },
     "/v1/capabilities": {
@@ -5712,7 +6486,7 @@
     },
     "/v1/datasets/{id}/fork": {
       "post": {
-        "description": "Fork a frozen dataset into the next version of its name, labels and all.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Fork a frozen dataset into the next version of its name, labels and all.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "fork_dataset",
         "parameters": [
           {
@@ -5747,12 +6521,13 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Fork a frozen dataset into the next version of its name, labels and all."
+        "summary": "Fork a frozen dataset into the next version of its name, labels and all.",
+        "x-ground-truth": true
       }
     },
     "/v1/datasets/{id}/freeze": {
       "post": {
-        "description": "Freeze a dataset so a finished run's input half stays fixed.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Freeze a dataset so a finished run's input half stays fixed.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "freeze_dataset",
         "parameters": [
           {
@@ -5787,7 +6562,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Freeze a dataset so a finished run's input half stays fixed."
+        "summary": "Freeze a dataset so a finished run's input half stays fixed.",
+        "x-ground-truth": true
       }
     },
     "/v1/datasets/{id}/items": {
@@ -5848,7 +6624,7 @@
         "summary": "The cases in one dataset, optionally narrowed to one difficulty tier."
       },
       "post": {
-        "description": "Append one case; 409 if the dataset is frozen.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Append one case; 409 if the dataset is frozen.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "add_dataset_item",
         "parameters": [
           {
@@ -5925,12 +6701,13 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Append one case; 409 if the dataset is frozen."
+        "summary": "Append one case; 409 if the dataset is frozen.",
+        "x-ground-truth": true
       }
     },
     "/v1/datasets/{id}/items/from-label": {
       "post": {
-        "description": "Promote a labelled production event into a golden case, copying the human verdict onto it.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Promote a labelled production event into a golden case, copying the human verdict onto it.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "dataset_item_from_label",
         "parameters": [
           {
@@ -5984,12 +6761,13 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Promote a labelled production event into a golden case, copying the human verdict onto it."
+        "summary": "Promote a labelled production event into a golden case, copying the human verdict onto it.",
+        "x-ground-truth": true
       }
     },
     "/v1/datasets/{id}/items/import": {
       "post": {
-        "description": "Mine stored events or verdicts into an unfrozen dataset; 409 if it is frozen.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Mine stored events or verdicts into an unfrozen dataset; 409 if it is frozen.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "import_dataset_items",
         "parameters": [
           {
@@ -6089,7 +6867,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Mine stored events or verdicts into an unfrozen dataset; 409 if it is frozen."
+        "summary": "Mine stored events or verdicts into an unfrozen dataset; 409 if it is frozen.",
+        "x-ground-truth": true
       }
     },
     "/v1/datasets/{id}/labels": {
@@ -6659,7 +7438,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }
@@ -7083,7 +7863,7 @@
         "summary": "Every trial tried against a split, oldest first."
       },
       "post": {
-        "description": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_judge_trials",
         "requestBody": {
           "content": {
@@ -7147,7 +7927,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half."
+        "summary": "Try pass thresholds, or a candidate judge's posted verdicts, on a split's train half.",
+        "x-ground-truth": true
       }
     },
     "/v1/judges/trust": {
@@ -7193,6 +7974,16 @@
               "description": "one rubric dimension; omit for the overall verdict. Never inherited either way",
               "type": "string"
             }
+          },
+          {
+            "description": "`human` (default) or `outcome`: answer with the verdict measured against outcome-derived labels instead",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "description": "`human` (default) or `outcome`: answer with the verdict measured against outcome-derived labels instead",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7201,7 +7992,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, labels_to_decide?, method } } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` qualifies the verdict and never changes it.",
+                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, labels_to_decide?, method }, label_source?: human|outcome:<policy>@v<n>, outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` qualifies the verdict and never changes it. `trust` is measured against labels people entered; `outcome_trust` is the same question against an outcome policy's derived labels, reported beside it and merged into it never.",
                   "type": "object"
                 }
               }
@@ -7272,7 +8063,7 @@
         "summary": "A project's label sessions, newest first."
       },
       "post": {
-        "description": "Open a label session: sample a fixed queue from a comparison's cells and pin its order.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Open a label session: sample a fixed queue from a comparison's cells and pin its order.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_label_session",
         "requestBody": {
           "content": {
@@ -7343,7 +8134,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Open a label session: sample a fixed queue from a comparison's cells and pin its order."
+        "summary": "Open a label session: sample a fixed queue from a comparison's cells and pin its order.",
+        "x-ground-truth": true
       }
     },
     "/v1/label-sessions/{id}": {
@@ -7399,7 +8191,7 @@
     },
     "/v1/label-sessions/{id}/finish": {
       "post": {
-        "description": "End a label session if it can be ended. Writes a calibration only when the whole queue is answered blind, or when the judge can no longer clear the bar (`untrusted`); calling it again returns the same record.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "End a label session if it can be ended. Writes a calibration only when the whole queue is answered blind, or when the judge can no longer clear the bar (`untrusted`); calling it again returns the same record.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "finish_label_session",
         "parameters": [
           {
@@ -7452,7 +8244,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "End a label session if it can be ended. Writes a calibration only when the whole queue is answered blind, or when the judge can no longer clear the bar (`untrusted`); calling it again returns the same record."
+        "summary": "End a label session if it can be ended. Writes a calibration only when the whole queue is answered blind, or when the judge can no longer clear the bar (`untrusted`); calling it again returns the same record.",
+        "x-ground-truth": true
       }
     },
     "/v1/label-sessions/{id}/next": {
@@ -7518,7 +8311,7 @@
     },
     "/v1/label-splits": {
       "post": {
-        "description": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_label_split",
         "requestBody": {
           "content": {
@@ -7575,7 +8368,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case."
+        "summary": "Cut a (rubric, judge)'s labelled pairs into a train half and a sealed half by a rule on the case.",
+        "x-ground-truth": true
       }
     },
     "/v1/label-splits/{id}": {
@@ -7631,7 +8425,7 @@
     },
     "/v1/label-splits/{id}/accept": {
       "post": {
-        "description": "Mint the rubric version a better threshold earned on the sealed half.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Mint the rubric version a better threshold earned on the sealed half.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "accept_label_split",
         "parameters": [
           {
@@ -7684,7 +8478,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Mint the rubric version a better threshold earned on the sealed half."
+        "summary": "Mint the rubric version a better threshold earned on the sealed half.",
+        "x-ground-truth": true
       }
     },
     "/v1/label-splits/{id}/items": {
@@ -7740,7 +8535,7 @@
     },
     "/v1/label-splits/{id}/unseal": {
       "post": {
-        "description": "Read a split's sealed half once: the stock judge and one chosen candidate.\n\nAn admin, or a project key carrying the `manage` capability.",
+        "description": "Read a split's sealed half once: the stock judge and one chosen candidate.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "unseal_label_split",
         "parameters": [
           {
@@ -7800,7 +8595,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Read a split's sealed half once: the stock judge and one chosen candidate."
+        "summary": "Read a split's sealed half once: the stock judge and one chosen candidate.",
+        "x-ground-truth": true
       }
     },
     "/v1/labels": {
@@ -7892,7 +8688,7 @@
         "summary": "The human verdict ledger, newest first."
       },
       "post": {
-        "description": "Record one human verdict; `labeler` is required so a calibration stays auditable.\n\nAn admin, or a project key carrying the `manage` capability.\n\nReplay-safe, keyed by `id`, when the client sends one: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.",
+        "description": "Record one human verdict; `labeler` is required so a calibration stays auditable.\n\nAn admin, or a project key carrying the `manage` capability.\n\nReplay-safe, keyed by `id`, when the client sends one: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "post_label",
         "requestBody": {
           "content": {
@@ -7974,7 +8770,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Record one human verdict; `labeler` is required so a calibration stays auditable."
+        "summary": "Record one human verdict; `labeler` is required so a calibration stays auditable.",
+        "x-ground-truth": true
       }
     },
     "/v1/limits/preview": {
@@ -8706,6 +9503,207 @@
         "summary": "Per-day revenue/cost/margin series for the top keys of a dimension."
       }
     },
+    "/v1/outcomes": {
+      "get": {
+        "description": "The outcome ledger, newest observed first.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
+        "operationId": "list_outcomes",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'event:<id>' or 'trace:<id>'",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "description": "'event:<id>' or 'trace:<id>'",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only outcomes carrying exactly this signal",
+            "in": "query",
+            "name": "signal",
+            "required": false,
+            "schema": {
+              "description": "only outcomes carrying exactly this signal",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 `observed_at` lower bound (inclusive)",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 `observed_at` lower bound (inclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 `observed_at` upper bound (exclusive)",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 `observed_at` upper bound (exclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "opaque keyset cursor from a previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "opaque keyset cursor from a previous page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ outcomes: [Outcome], next_cursor } — the cursor rides in the body here, not a header.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "The outcome ledger, newest observed first."
+      },
+      "post": {
+        "description": "Report one outcome — what happened to an answer after it was served. The signal is a neutral fact; a policy, not the reporter, decides what it means.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by `id`, when the client sends one: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "post_outcome",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Outcome"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "409": {
+            "description": "A different body under a key that is already stored (see the replay rule)."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Report one outcome — what happened to an answer after it was served. The signal is a neutral fact; a policy, not the reporter, decides what it means.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/outcomes/coverage": {
+      "get": {
+        "description": "Outcome coverage for one project under one policy: arrived, settled, derived, and the judge's agreement with the result.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_outcome_coverage",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the outcome policy to read under; omit for the project's most recently written one",
+            "in": "query",
+            "name": "policy",
+            "required": false,
+            "schema": {
+              "description": "the outcome policy to read under; omit for the project's most recently written one",
+              "type": "string"
+            }
+          },
+          {
+            "description": "that policy's version; omit for the newest",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "description": "that policy's version; omit for the newest",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ project_id, policies: [name], policy: OutcomePolicy|null, answers, outcomes, signals: [{ signal, count, meaning }], hand_labels, outcome_trust_mode: report|gate, truncated } and, when a policy exists: answers_with_outcomes, settled, settled_pass, settled_fail, pending, no_signal, unusable, unusable_reasons[], unresolved, ambiguous, derived: { labeler, labels, pass, fail }, agreement: [{ judge, rubric_id, dimension, kappa, n, kappa_bar, judge_passes_corrected, corrected, trust, reasons[], label_source, calibration_id, created_at }]. `settled` is what a derive would decide now; `derived` is what the label ledger holds.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Outcome coverage for one project under one policy: arrived, settled, derived, and the judge's agreement with the result."
+      }
+    },
     "/v1/prices": {
       "get": {
         "description": "The rate in force today for every model in the DB-backed price book.\n\nAn admin, or a project key carrying the `read` capability.",
@@ -9334,7 +10332,7 @@
         "summary": "A project's benchmark definitions."
       },
       "post": {
-        "description": "Define a benchmark: a dataset, a rubric, a judge, and optionally a target matrix.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Define a benchmark: a dataset, a rubric, a judge, and optionally a target matrix.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_benchmark",
         "parameters": [
           {
@@ -9558,7 +10556,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Define a benchmark: a dataset, a rubric, a judge, and optionally a target matrix."
+        "summary": "Define a benchmark: a dataset, a rubric, a judge, and optionally a target matrix.",
+        "x-ground-truth": true
       }
     },
     "/v1/projects/{id}/datasets": {
@@ -9604,7 +10603,7 @@
         "summary": "A project's datasets."
       },
       "post": {
-        "description": "Create a dataset — version 1, unfrozen, the root of its own lineage.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Create a dataset — version 1, unfrozen, the root of its own lineage.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_dataset",
         "parameters": [
           {
@@ -9662,7 +10661,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Create a dataset — version 1, unfrozen, the root of its own lineage."
+        "summary": "Create a dataset — version 1, unfrozen, the root of its own lineage.",
+        "x-ground-truth": true
       }
     },
     "/v1/projects/{id}/datasets/versions": {
@@ -10244,6 +11244,182 @@
           }
         },
         "summary": "Remove a margin policy; the rules it created are reaped by the sweep, not here."
+      }
+    },
+    "/v1/projects/{id}/outcome-policies": {
+      "get": {
+        "description": "Every version of a project's outcome policies.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_outcome_policies",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ policies: [OutcomePolicy] } — every version of every policy, by name, newest version first.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Every version of a project's outcome policies."
+      }
+    },
+    "/v1/projects/{id}/outcome-policies/{name}": {
+      "put": {
+        "description": "Write an outcome policy: what each signal means. A rule equal to the newest stored one answers that version; any other rule becomes version n+1. A version is never edited, because every derived label names the one that produced it.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "put_outcome_policy",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "policy name: lowercase letters, digits, '-', '_', '.'; it becomes the `<policy>` in the labeler `outcome:<policy>@v<n>`",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "policy name: lowercase letters, digits, '-', '_', '.'; it becomes the `<policy>` in the labeler `outcome:<policy>@v<n>`",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomePolicy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Write an outcome policy: what each signal means. A rule equal to the newest stored one answers that version; any other rule becomes version n+1. A version is never edited, because every derived label names the one that produced it.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/projects/{id}/outcome-policies/{name}/derive": {
+      "post": {
+        "description": "Derive one label per settled answer from its outcomes under one policy version: labeler `outcome:<name>@v<n>`, a deterministic id, the reference in `note`. Idempotent, and never rewrites a label.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "derive_outcome_labels",
+        "parameters": [
+          {
+            "description": "project id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "project id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "policy name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "policy name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dry_run": {
+                    "description": "count what would be written and write nothing",
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "description": "the policy version to derive under; omit for the newest",
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ project_id, policy, version, labeler, dry_run, outcomes, answers_with_outcomes, settled, pass, fail, written, unchanged, superseded, pending, no_signal, unusable, unusable_reasons[], unresolved, ambiguous, truncated } — `written` labels are new, `unchanged` were already derived, `superseded` are answers whose stored label a later outcome now contradicts (the label stands; a new policy version re-derives).",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Derive one label per settled answer from its outcomes under one policy version: labeler `outcome:<name>@v<n>`, a deterministic id, the reference in `note`. Idempotent, and never rewrites a label.",
+        "x-ground-truth": true
       }
     },
     "/v1/projects/{id}/prompts": {
@@ -10876,7 +12052,7 @@
         "summary": "A project's structured rubrics."
       },
       "post": {
-        "description": "Create a structured rubric at generation 1.\n\nAdmin (or dev-mode) principals only.\n\nReplay-safe, keyed by `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions`: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.",
+        "description": "Create a structured rubric at generation 1.\n\nAdmin (or dev-mode) principals only.\n\nReplay-safe, keyed by `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions`: an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_rubric",
         "parameters": [
           {
@@ -11044,7 +12220,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Create a structured rubric at generation 1."
+        "summary": "Create a structured rubric at generation 1.",
+        "x-ground-truth": true
       }
     },
     "/v1/projects/{id}/schedules": {
@@ -11133,7 +12310,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }
@@ -11640,7 +12818,7 @@
     },
     "/v1/relay/actions/{action_type}/dataset": {
       "post": {
-        "description": "Snapshot an action's succeeded runs into a dataset so a benchmark can gate its prompt.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Snapshot an action's succeeded runs into a dataset so a benchmark can gate its prompt.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "snapshot_relay_action_dataset",
         "parameters": [
           {
@@ -11704,7 +12882,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Snapshot an action's succeeded runs into a dataset so a benchmark can gate its prompt."
+        "summary": "Snapshot an action's succeeded runs into a dataset so a benchmark can gate its prompt.",
+        "x-ground-truth": true
       }
     },
     "/v1/relay/devices": {
@@ -12370,6 +13549,243 @@
         "summary": "A device reports a run's outcome; a landed report also writes the run's usage event."
       }
     },
+    "/v1/replays": {
+      "get": {
+        "description": "Traffic replays of a project, newest first.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_replays",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only replays of this name (use case or route)",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "description": "only replays of this name (use case or route)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "newest N (default 50, max 500)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "description": "newest N (default 50, max 500)",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ replays: [{ id, served_run_id, benchmark_id, name, started_at, finished_at, status, n_cases, candidate, served_targets{}, scored_by, delta, p, transitions{}, manifest_sha256, aa, aa_floor }] } — newest first; `id` is the candidate-arm run id.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Traffic replays of a project, newest first."
+      },
+      "post": {
+        "description": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under. `mode: \"queue\"` also enqueues the `replay_run` job that runs it; an operate key may call it and must then state `max_cost_usd`.\n\nAn admin, or a project key carrying the `operate` capability.",
+        "operationId": "start_replay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "aa": {
+                    "description": "queue mode: replay the served configuration against itself and record its self-disagreement; later replays of this name and served target report it as `aa_floor`",
+                    "type": "boolean"
+                  },
+                  "candidate": {
+                    "description": "the configuration under test: 'provider/model[@effort]' (or, with the admin key only, an http(s) target URL). Required unless `aa`.",
+                    "type": "string"
+                  },
+                  "judge_model": {
+                    "description": "the judge spec '[provider/]model[@effort]' recorded on the replay benchmark",
+                    "type": "string"
+                  },
+                  "max_cost_usd": {
+                    "description": "queue mode: ceiling on what the candidate arm may spend generating, in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost. The judge is not budgeted.",
+                    "type": "number"
+                  },
+                  "mode": {
+                    "description": "'caller' (default): the caller runs both arms and records the runs. 'queue': a `replay_run` job is enqueued for `lt-runner serve`, and the fields below say what it replays.",
+                    "enum": [
+                      "caller",
+                      "queue"
+                    ],
+                    "type": "string"
+                  },
+                  "n": {
+                    "description": "queue mode: how many eligible requests to replay (default 100, max 1000) — one candidate call each, at most",
+                    "type": "integer"
+                  },
+                  "name": {
+                    "description": "the replay's name — the use case or gateway route it is drawn from, or 'all' for every request. One replay benchmark exists per (project, name).",
+                    "type": "string"
+                  },
+                  "policy": {
+                    "description": "queue mode: the outcome policy to score by, when the project has more than one with a reference",
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "the project whose traffic is replayed; forced to the key's own project for a project key",
+                    "type": "string"
+                  },
+                  "rubric_id": {
+                    "description": "the stored rubric the judge scores both arms under. Needed for a judge-scored replay; beside an outcome-scored one it adds the judge's reading.",
+                    "type": "string"
+                  },
+                  "score_by": {
+                    "description": "queue mode: `auto` (default) scores by outcome reference when a policy with a reference covers every sampled request, else by the judge; `outcome` / `judge` name one",
+                    "enum": [
+                      "auto",
+                      "outcome",
+                      "judge"
+                    ],
+                    "type": "string"
+                  },
+                  "served": {
+                    "description": "queue mode: only requests served by this 'provider/model'",
+                    "type": "string"
+                  },
+                  "since": {
+                    "description": "queue mode, required: start of the window — `7d`, `36h`, `90m` back from when the worker runs it, or an RFC3339 timestamp",
+                    "type": "string"
+                  },
+                  "store_answers": {
+                    "description": "queue mode: keep both arms' answer text on the report's flips (default true)",
+                    "type": "boolean"
+                  },
+                  "strategy": {
+                    "description": "queue mode: how the requests are drawn (default recent; stratified is by served target)",
+                    "enum": [
+                      "recent",
+                      "random",
+                      "stratified"
+                    ],
+                    "type": "string"
+                  },
+                  "system_prompt": {
+                    "description": "queue mode: text that replaces every request's own system prompt for the candidate",
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "queue mode: end of the window (same forms; default now)",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ replay_id, served_run_id, benchmark_id, project_id, name, mode } — `replay_id` is the id the candidate-arm run is recorded under, `served_run_id` the served arm's. In queue mode also `job` (the enqueued `replay_run` Job) and `max_n`.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under. `mode: \"queue\"` also enqueues the `replay_run` job that runs it; an operate key may call it and must then state `max_cost_usd`."
+      }
+    },
+    "/v1/replays/{id}": {
+      "get": {
+        "description": "One traffic replay: both arms and the `replay` report block.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_replay",
+        "parameters": [
+          {
+            "description": "replay id (its candidate-arm run id)",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "replay id (its candidate-arm run id)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ id, benchmark_id, project_id, name, started_at, finished_at, status, n_cases, served: { run_id, mean_score, pass_rate }, candidate: { run_id, mean_score, pass_rate, cost_usd }, replay: { arm, pair_run, window { since, until, name, sampled, eligible, of, ineligible{}, scrubbed, strategy }, manifest_sha256, manifest[], served { targets{}, calls }, candidate { target, calls, system_prompt_sha256, cost_usd }, scored_by, policy, judge { model, rubric_id, trust, label_source, calls, reused, identical }, paired { n, delta, z, p, mcnemar_p, source }, transitions {}, flips { lost[], gained[] }, aa_floor { run_id, disagreement, n }, aa, also { scored_by, policy, judge, paired, transitions, lost[], gained[], status }, status, claim } } — or, for a replay queued and not yet recorded, { id, project_id, name, status, pending: true, job { id, status, progress, error }, replay: null }.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "One traffic replay: both arms and the `replay` report block."
+      }
+    },
     "/v1/revenue": {
       "post": {
         "description": "Record one revenue event (manual post, or a billing sync) for profit tracking.\n\nAdmin (or dev-mode) principals only.",
@@ -12619,7 +14035,7 @@
     },
     "/v1/rubrics/{id}/versions": {
       "post": {
-        "description": "Mint the next generation of a rubric as a new row, so stored verdicts keep their meaning.\n\nAdmin (or dev-mode) principals only.",
+        "description": "Mint the next generation of a rubric as a new row, so stored verdicts keep their meaning.\n\nAdmin (or dev-mode) principals only.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "create_rubric_version",
         "parameters": [
           {
@@ -12777,7 +14193,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Mint the next generation of a rubric as a new row, so stored verdicts keep their meaning."
+        "summary": "Mint the next generation of a rubric as a new row, so stored verdicts keep their meaning.",
+        "x-ground-truth": true
       }
     },
     "/v1/schedules": {
@@ -12904,7 +14321,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }
@@ -13114,7 +14532,7 @@
         "summary": "Judge verdicts, newest first; narrowable to one run, rubric, kind, or the review queue."
       },
       "post": {
-        "description": "Record one judge verdict; the rolling quality-regression window sees it.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by `id` (the server mints one when it is omitted): an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.",
+        "description": "Record one judge verdict; the rolling quality-regression window sees it.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by `id` (the server mints one when it is omitted): an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "post_score",
         "requestBody": {
           "content": {
@@ -13150,7 +14568,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Record one judge verdict; the rolling quality-regression window sees it."
+        "summary": "Record one judge verdict; the rolling quality-regression window sees it.",
+        "x-ground-truth": true
       }
     },
     "/v1/storage/status": {
@@ -13181,6 +14600,202 @@
           }
         },
         "summary": "Disk accounting per table and index, per-family latency, and the maintenance ledger."
+      }
+    },
+    "/v1/tool-calls": {
+      "get": {
+        "description": "Observed MCP tool calls, newest first; keyset pagination through `X-Next-Cursor`.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
+        "operationId": "list_tool_calls",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the MCP server (its OTel service.name)",
+            "in": "query",
+            "name": "server",
+            "required": false,
+            "schema": {
+              "description": "the MCP server (its OTel service.name)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "exact tool name",
+            "in": "query",
+            "name": "tool",
+            "required": false,
+            "schema": {
+              "description": "exact tool name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "keep only calls of this outcome",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "keep only calls of this outcome",
+              "enum": [
+                "success",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "only calls in this trace",
+            "in": "query",
+            "name": "trace_id",
+            "required": false,
+            "schema": {
+              "description": "only calls in this trace",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 lower bound on the call's start (inclusive)",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 lower bound on the call's start (inclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 upper bound on the call's start (exclusive)",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 upper bound on the call's start (exclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "max calls (default 50, max 1000)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "description": "max calls (default 50, max 1000)",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "keyset cursor from a prior call's next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "keyset cursor from a prior call's next_cursor",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "[{ id, project_id, trace_id, span_id, parent_span_id, ts, received_at, latency_ms, server, tool, mcp_method, protocol_version, transport, status, error_type, arguments?, result?, source, api_key_id, metadata }], newest first. arguments and result are present only when the server opted into capture, and are redacted.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Observed MCP tool calls, newest first; keyset pagination through `X-Next-Cursor`."
+      }
+    },
+    "/v1/tool-calls/stats": {
+      "get": {
+        "description": "Per-tool call counts, error rate and latency percentiles.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_tool_call_stats",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "the MCP server (its OTel service.name)",
+            "in": "query",
+            "name": "server",
+            "required": false,
+            "schema": {
+              "description": "the MCP server (its OTel service.name)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 lower bound on the call's start (inclusive)",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 lower bound on the call's start (inclusive)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC3339 upper bound on the call's start (exclusive)",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "description": "RFC3339 upper bound on the call's start (exclusive)",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "[{ server, tool, calls, errors, error_rate, p50_ms?, p95_ms?, last_seen }], most called first. Percentiles are nearest-rank over the calls that reported a latency.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Per-tool call counts, error rate and latency percentiles."
       }
     },
     "/v1/traces": {
@@ -13288,14 +14903,14 @@
         "summary": "Traces (events grouped by trace_id), newest first."
       },
       "post": {
-        "description": "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path.\n\nAn admin, or a project key carrying the `ingest` capability.",
+        "description": "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path; MCP tool spans become tool calls.\n\nAn admin, or a project key carrying the `ingest` capability.",
         "operationId": "post_traces_otlp",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "additionalProperties": true,
-                "description": "An OTLP/HTTP JSON `ExportTraceServiceRequest`; OTel GenAI spans become events.",
+                "description": "An OTLP/HTTP JSON `ExportTraceServiceRequest`; OTel GenAI spans become events, and MCP `tools/call` / `execute_tool` spans become tool calls.",
                 "type": "object"
               }
             }
@@ -13308,7 +14923,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ accepted, rejected, invalid, results: […] } — as the batch door.",
+                  "description": "{ accepted, rejected, invalid, tool_calls_accepted, results: […] } — as the batch door; a tool span's result carries kind: \"tool_call\".",
                   "type": "object"
                 }
               }
@@ -13325,7 +14940,7 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path."
+        "summary": "OTLP/HTTP JSON export door: GenAI spans fan into the native batch write path; MCP tool spans become tool calls."
       }
     },
     "/v1/traces/{id}": {
@@ -13350,7 +14965,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ trace: {…totals}, spans: [ …tree… ], scores: [Score] } — one trace's rollup, its span tree, and the verdicts recorded within it.",
+                  "description": "{ trace: {…totals}, spans: [ …tree… ], scores: [Score], tool_calls?: [ToolCallSpan] } — one trace's rollup, its span tree, the verdicts recorded within it, and the MCP tool calls recorded in it.",
                   "type": "object"
                 }
               }
@@ -13372,7 +14987,7 @@
     },
     "/v1/traces/{id}/score": {
       "post": {
-        "description": "Score a whole trace, anchored to its root span.\n\nAn admin, or a project key carrying the `ingest` capability.",
+        "description": "Score a whole trace, anchored to its root span.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
         "operationId": "score_trace",
         "parameters": [
           {
@@ -13463,7 +15078,8 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Score a whole trace, anchored to its root span."
+        "summary": "Score a whole trace, anchored to its root span.",
+        "x-ground-truth": true
       }
     },
     "/v1/usecases": {

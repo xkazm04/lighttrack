@@ -66,6 +66,7 @@ impl TargetAcc {
             p50,
             p95,
             errored: self.errored,
+            not_run: self.not_run,
             agreement: mean_agree,
             judged: self.judged,
             gen_unpriced: self.gen_unpriced,
@@ -127,6 +128,12 @@ impl TargetAcc {
         // completed run. `partial` is that honest status (the `--gate` contract treats it as
         // unverified, like `no_baseline`).
         let status = halt_status(cancelled, self.skipped, self.errored, sig.status);
+        // Track residue (M32): a spec with cases this server could not resolve did not run whole.
+        let status = if crate::spec::holds_partial(cx.p.report_extra, status) {
+            "partial"
+        } else {
+            status
+        };
         match &self.latch {
             Some(Latch::Refused { kind, detail }) => println!(
                 "  REFUSED ({}): this target's configuration cannot run — {detail}. {} of {n_c}                  case(s) were not attempted after the first refusal. This says nothing about the                  provider's health and no breaker was involved; fix or drop the target and re-run.",
@@ -134,8 +141,12 @@ impl TargetAcc {
                 self.latched_skips,
             ),
             Some(Latch::Exhausted { wait, detail }) => println!(
-                "  EXHAUSTED: this target's seat is spent — {detail}. {} of {n_c} case(s) were not                  attempted after the first exhausted call. Provider-stated wait: {}. This row is                  PARTIAL because the allowance ran out, not because the provider was down or the                  target scored badly; re-run once it resets.",
-                self.latched_skips,
+                "  EXHAUSTED: this target's seat is spent — {detail}. NOT RUN: {} of {n_c} case(s) \
+                 — each call that met the limit and every case not started by then. They are not \
+                 failures: no score was written for them and they are in no paired test. \
+                 Provider-stated wait: {}. This row is PARTIAL because the allowance ran out, not \
+                 because the provider was down or the target scored badly; re-run once it resets.",
+                self.not_run,
                 wait.map_or_else(
                     || "none stated".to_string(),
                     |w| format!("{}s", w.as_secs())
@@ -160,7 +171,8 @@ impl TargetAcc {
         }
         // Budget/cancel skips are what the two lines below are about; a health-filtered cell has
         // already reported it
-        let halted = self.skipped - self.filtered - self.latched_skips;
+        let halted =
+            self.skipped - self.filtered - self.latched_skips - self.unselected - self.seat_stops;
         if halted > 0 && cancelled {
             println!(
                 "  CANCELLED: {halted} of {n_c} case(s) were never run — an operator stopped this \
@@ -171,7 +183,7 @@ impl TargetAcc {
                 "  BUDGET HALT: {halted} of {n_c} case(s) were never run — the run's ${:.4} spend \
                  reached --max-cost ${:.2}. Results below are PARTIAL.",
                 budget.spent_usd(),
-                cli.max_cost,
+                budget.limit_usd().unwrap_or(cli.max_cost),
             );
         }
         if let (Some(d), Some(p)) = (sig.mean_delta, sig.p_value) {

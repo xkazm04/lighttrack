@@ -209,6 +209,11 @@ fn consequence(s: Surface) -> &'static str {
              Labels can still be written one at a time and calibrated with `lt judges calibrate \
              --from-labels`, but nothing owns the queue or the stopping rule."
         }
+        Surface::Outcomes => {
+            "POST/GET /v1/outcomes are unavailable — this deployment cannot record what happened \
+             to a served answer, so a judge here can only be checked against labels somebody \
+             entered by hand."
+        }
         Surface::DatasetLineage => {
             "POST /v1/datasets/{id}/fork, POST /v1/datasets/{id}/items/import and the version walk \
              are unavailable — a frozen dataset is terminal here, `version` stays 1 forever, and \

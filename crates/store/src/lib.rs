@@ -41,6 +41,8 @@ use lighttrack_core::{
     TraceSummary, UnpricedRow, UseCase,
 };
 use lighttrack_core::{ToolCall, ToolCallStats};
+// Track residue (M32): appended as one block.
+use lighttrack_core::{Outcome, OutcomeFilter, OutcomePolicy, OutcomeSignalCount};
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
@@ -2417,6 +2419,64 @@ pub trait Store: Send + Sync {
     ) -> Result<Vec<ToolCallStats>>;
     /// One trace's tool calls, oldest first.
     fn trace_tool_calls(&self, project: Scope<'_>, trace_id: &str) -> Result<Vec<ToolCall>>;
+    // --- the outcome ledger (track residue, M32) ---
+    //
+    // Every method refuses by default, for the reason the label ledger's do: an empty
+    // `list_outcomes` would read as "nothing ever happened to these answers", and a policy derived
+    // over that settles every event as having no outcome — a coverage of zero that looks measured.
+
+    /// Record one observation. `id` is the caller's; a duplicate is a [`StoreError::Conflict`],
+    /// which is what makes a re-delivered webhook a replay rather than a second vote.
+    fn insert_outcome(&self, _o: &Outcome) -> Result<()> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Outcomes newest-first by `observed_at`, narrowed by [`OutcomeFilter`] and keyset-paged on
+    /// `(observed_at, id)`.
+    fn list_outcomes(&self, _f: &OutcomeFilter) -> Result<Vec<Outcome>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// How many outcomes carry each signal, largest first — the coverage read. `scope` confines
+    /// it; the filter narrows by subject, signal and the observed window (its `project`, `limit`
+    /// and `cursor` are not consulted: this is a total, not a page).
+    fn count_outcomes_by_signal(
+        &self,
+        _scope: Scope<'_>,
+        _f: &OutcomeFilter,
+    ) -> Result<Vec<OutcomeSignalCount>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Store one version of an outcome policy. `(project, name, version)` is the key and a taken
+    /// key is a [`StoreError::Conflict`]: a version is never edited, because every label derived
+    /// under it names it.
+    fn put_outcome_policy(&self, _p: &OutcomePolicy) -> Result<()> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// One version of a policy; `version = None` is the newest. `Ok(None)` = no such policy.
+    fn get_outcome_policy(
+        &self,
+        _project: &str,
+        _name: &str,
+        _version: Option<u32>,
+    ) -> Result<Option<OutcomePolicy>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// Every version of every policy in scope, by name then newest version first.
+    fn list_outcome_policies(&self, _scope: Scope<'_>) -> Result<Vec<OutcomePolicy>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    /// The newest calibration measured against *outcome-derived* labels for exactly this
+    /// `(project, rubric_id, judge, dimension)` — the mirror of [`Store::latest_calibration`],
+    /// which reads only human-sourced rows. Two lookups rather than one with a flag, so no caller
+    /// can get an outcome-sourced kappa by forgetting an argument.
+    fn latest_outcome_calibration(
+        &self,
+        _project: &str,
+        _rubric_id: Option<&str>,
+        _judge: &str,
+        _dimension: Option<&str>,
+    ) -> Result<Option<CalibrationRecord>> {
+        Err(StoreError::Unsupported("the outcome ledger"))
+    }
 }
 
 /// One bucket of [`Store::score_summary_by_dimension`]: every verdict attributed to one value of the

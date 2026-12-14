@@ -28,6 +28,10 @@ pub(crate) struct Cli {
     /// Pass --bare to claude (cheap: skips ~40k token context load, but needs ANTHROPIC_API_KEY).
     #[arg(long)]
     pub(crate) bare: bool,
+    /// The git checkout `agent` targets cut their throwaway worktrees from and read working-tree
+    /// config from (docs/HARNESS_BENCH.md). Defaults to the checkout the runner is started in.
+    #[arg(long, env = "LIGHTTRACK_AGENT_REPO")]
+    pub(crate) agent_repo: Option<String>,
     /// Max concurrent judge/generation calls for `bench` / `compare` / `score` / `calibrate`. The
     /// judge is unbudgeted, so bounded parallelism just cuts wall-clock; `1` = fully sequential and
     /// byte-identical output. Defaults to 4.
@@ -222,6 +226,12 @@ pub(crate) enum Cmd {
         /// targets and print a win/loss/tie matrix + win-rate ranking (alongside the per-target table).
         #[arg(long)]
         pairwise: bool,
+        /// Targeted re-run: run only these cases — 1-based indexes, or case ids, comma-separated
+        /// (`--cases 3,7`). The cheap second look at a red gate, and never a verdict: the run is
+        /// recorded `partial` (`partial_reason: "cases"`), `--gate` answers exit 4, and it is never
+        /// used as a baseline. Run the whole benchmark to get a verdict.
+        #[arg(long, conflicts_with_all = ["pairwise", "batch", "write_baseline"])]
+        cases: Option<String>,
         /// Do not keep the answer each case was judged on. By default compare mode stores every
         /// generated answer on its score (`detail.candidate`, capped at 8192 chars) so a reader can
         /// see what the target said; use this when answers must not leave the machine that made them.
@@ -404,7 +414,9 @@ pub(crate) enum Cmd {
         #[arg(long, value_delimiter = ',')]
         providers: Vec<String>,
     },
-    /// Work on a spec file without running it: `check` proves its checks catch real mistakes.
+    /// Work on a spec file without running it. Residue (M32): `propose`, `apply` and `explain`
+    /// review its case list from evidence. mcp-forge: `check` proves its checks catch real
+    /// mistakes.
     Spec {
         #[command(subcommand)]
         action: SpecCmd,
@@ -425,6 +437,71 @@ pub(crate) enum Cmd {
         /// The ledger file (default `.lighttrack/attempts/<spec-name>.jsonl`).
         #[arg(long)]
         ledger: Option<String>,
+    },
+    /// Replay recorded traffic against a candidate and score both arms the same way.
+    ///
+    /// The served arm is what production already answered (no generation calls); the candidate
+    /// arm asks `--candidate` each recorded request again, directly through the engine. Nothing is
+    /// written as an event. The global `--model` is the judge and the global `--max-cost` is the
+    /// ceiling on what the candidate arm may spend. Needs the admin key: registering, recording
+    /// verdicts and recording runs are three scopes no project key holds together.
+    Replay {
+        /// The project whose traffic is replayed.
+        #[arg(long)]
+        project: String,
+        /// Start of the window: `7d`, `36h`, `90m` back from now, or an RFC3339 timestamp.
+        #[arg(long)]
+        since: String,
+        /// End of the window (same forms). Defaults to now.
+        #[arg(long)]
+        until: Option<String>,
+        /// Only events with this name — a use case or a gateway route. Also the replay's name;
+        /// without it the replay is filed under `all`.
+        #[arg(long)]
+        name: Option<String>,
+        /// Only events served by this `provider/model`.
+        #[arg(long)]
+        served: Option<String>,
+        /// The configuration under test: `provider/model[@effort]`, or an http(s) target URL.
+        /// Required unless `--aa`.
+        #[arg(long)]
+        candidate: Option<String>,
+        /// Replace every request's own system prompt with this file's contents.
+        #[arg(long)]
+        system_prompt_file: Option<String>,
+        /// How many eligible events to replay.
+        #[arg(long, default_value_t = 100)]
+        n: usize,
+        /// How to draw them: `recent` | `random` | `stratified` (by served target).
+        #[arg(long, default_value = "recent")]
+        strategy: String,
+        /// How both arms are scored: `auto` | `outcome` | `judge`. `auto` takes the outcome
+        /// reference when a policy with a reference covers every sampled request, else the judge.
+        #[arg(long, default_value = "auto")]
+        score_by: String,
+        /// The stored rubric both arms are judged under. With an outcome-scored replay it adds
+        /// the judge's reading beside the verdict.
+        #[arg(long)]
+        rubric: Option<String>,
+        /// Write the replay (the `GET /v1/replays/{id}` body) here as JSON.
+        #[arg(long)]
+        report: Option<String>,
+        /// Write the Markdown view here.
+        #[arg(long)]
+        report_md: Option<String>,
+        /// Do not keep either arm's answer text on the report's flips or the candidate's scores.
+        #[arg(long)]
+        no_store_answers: bool,
+        /// The outcome policy to score by, when the project has more than one with a reference.
+        #[arg(long)]
+        policy: Option<String>,
+        /// Replay the served configuration against itself and record how often it disagrees with
+        /// its own answers. Later replays of this name and served target print it as `aa_floor`.
+        #[arg(long)]
+        aa: bool,
+        /// Exit by the verdict, as `bench --gate` does: 0 passed, 3 regressed, 4 unverified.
+        #[arg(long)]
+        gate: bool,
     },
 }
 
@@ -533,8 +610,76 @@ pub(crate) enum BillingCmd {
     },
 }
 
+// Track residue (M32): appended as one block.
 #[derive(Subcommand)]
 pub(crate) enum SpecCmd {
+    /// Write a proposal file: which cases to add, which to retire, and which to keep because a
+    /// label contradicts the judge on them. Never edits the benchmark or a spec — the file is for
+    /// a person to review, and holds event ids and hashes, never traffic text.
+    ///
+    /// A case every target passed in every folded run is `saturated`: it costs a call per target
+    /// per run and separates nothing, so it is proposed for retirement — unless a human or outcome
+    /// label disagrees with the judge's verdict on it, in which case it is kept and says why. A
+    /// served answer the judge passed and an outcome failed becomes a case to add, with a proof
+    /// that the answer fails it.
+    Propose {
+        /// The benchmark ID whose history is mined.
+        #[arg(long)]
+        benchmark: Option<String>,
+        /// A spec file instead: the newest benchmark it was upserted as is the one mined.
+        #[arg(long)]
+        spec: Option<String>,
+        /// Fold the newest N comparable runs per target (1-50).
+        #[arg(long, default_value_t = 5)]
+        runs: u32,
+        /// Evidence to mine, comma-separated: `stats` (retire/keep from per-case statistics),
+        /// `outcomes` (judge passed, outcome failed), `replays` (events a replay lost),
+        /// `regression` (the benchmark's regression dataset).
+        #[arg(long, default_value = "stats,outcomes,replays,regression")]
+        from: String,
+        /// The bar a judge's value is cut at when it is compared with an outcome. Defaults to the
+        /// threshold of the rubric those verdicts were given under.
+        #[arg(long)]
+        threshold: Option<f64>,
+        /// Where to write the proposal. Defaults to `evals/<benchmark name>.proposal.json`.
+        #[arg(long)]
+        out: Option<String>,
+        /// Also write a Markdown review copy here.
+        #[arg(long)]
+        md: Option<String>,
+    },
+    /// Edit a spec's case list from a reviewed proposal: append its `add` entries, remove its
+    /// `retire` entries. Writes the spec (or its `cases_file`) and nothing on the server.
+    ///
+    /// An added case names its event and hash and carries no text, so it only runs against a
+    /// server that holds the event. Applying changes the spec's digest: the next gated run has no
+    /// baseline and exits 4 until a new one is written.
+    Apply {
+        /// The proposal file (`lighttrack-spec-proposal/1`).
+        proposal: String,
+        /// The spec whose case list is edited.
+        #[arg(long)]
+        spec: String,
+        /// Fetch each added case's input, scrub it, and write the text into the spec — for a
+        /// repository that may hold it. Without it the spec gets ids and hashes only.
+        #[arg(long)]
+        inline: bool,
+    },
+    /// One case's story: its class over past runs, each target's record, what mined it, its proof.
+    Explain {
+        /// The case: its `id`, or its 1-based position in the benchmark's case list.
+        case: String,
+        /// The benchmark the case belongs to.
+        #[arg(long)]
+        benchmark: String,
+        /// Fold the newest N comparable runs per target (1-50).
+        #[arg(long, default_value_t = 5)]
+        runs: u32,
+        /// The proposal that mined the case. Defaults to `evals/<benchmark name>.proposal.json`
+        /// when that file exists.
+        #[arg(long)]
+        proposal: Option<String>,
+    },
     /// Mutation-test a spec with zero model calls: build each case's known-good answer from its
     /// constraints, break it one way at a time, and count which mistakes the deterministic rubric
     /// catches. Exit 0 when every operator reaches `mutants.must_kill`, 4 (unverified) when one is

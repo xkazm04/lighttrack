@@ -812,6 +812,223 @@ enforced mode is **typed into the page and kept in `sessionStorage`** for that t
 `Authorization: Bearer` on its own requests, never in a URL, a cookie or the served HTML. Details
 and the security headers: [VIEWER.md](VIEWER.md).
 
+## D-residue-1 — A fourth key scope, `operate`, and the first rule of the form "this scope forbids" (2026-12-14)
+*Default, owner to confirm (contract §2, O2). The host numbers this entry at the merge.*
+Scopes were three capabilities and "deliberately not RBAC". They still are capabilities on a key —
+no roles, no inheritance, no per-resource grants — but the three could not express the key an agent
+should hold. Starting a benchmark over MCP needed the **admin** key, so any agent that could run an
+eval could also write labels, scores, baselines and rubrics: the thing being measured could edit the
+measurement, and the only defence was the agent's manners. *Decision:* a fourth scope, **`operate`**
+— start a stored benchmark, start a replay, and nothing that writes. Two rules define the key rather
+than the enum variant alone. **Minting:** `operate` is accepted alone or beside `read`; any other
+combination is a 400, because a key holds a *set* of scopes and `operate + manage` would be the hole
+again. **Refusal:** every contract row carries `ground_truth: bool` — can a call change what "correct"
+means or what was measured — and a principal *carrying* `operate` is refused on every flagged row
+with 403 `ground_truth`, before the scope check and whatever access the row declares. That is the
+first rule here of the form "this scope forbids", and it is deliberate: enforcement by key scope in
+the access layer, not by the free-text `labeler` on a label, which establishes nobody's identity.
+*Held at build time, not by review:* a contract test (no `Key(Operate)` row is `ground_truth`; every
+write on the `labels`, `calibrations` and `outcomes` surfaces is) and a derived probe that drives
+every flagged row through the real router with an operate key. The number those two hold is **0
+ground-truth routes reachable by an operate key**. `LIGHTTRACK_MCP_ALLOW_WRITES=operate` is the same
+line drawn in `lt-mcp`. A later scope is a one-line addition on top; a new mutating route has to
+answer the ground-truth question on the row where its access is decided.
+
+## D-residue-2 — `enqueue_benchmark` moves from admin to `operate`, with a stated spend ceiling (2026-12-14)
+*Default, owner to confirm (contract §2, O3). The host numbers this entry at the merge.*
+An operate key that starts runs spends the operator's seats and API budget. `--max-cost` bounds one
+run; nothing bounds the number of runs. *Decision:* lower `POST /v1/benchmarks/:id/enqueue` to
+`Key(Operate)` anyway — the alternative keeps the admin key in every agent's environment, which is
+the larger risk — and make the bound explicit where it can be: a **project key must send
+`max_cost_usd`** (400 without it, 400 when it is not positive), an operator may omit it, and the
+worker runs the job under `min(--max-cost, max_cost_usd)`, so the enqueuer can lower the operator's
+ceiling and never raise it. A run that reaches it is recorded `partial`, as a budget halt always was.
+A `manage` key does **not** gain the route: configuring a project and spending its budget are
+different capabilities, and before this change neither could do it. *Not done, and said so:* a
+per-key limit on the number of runs. Until it exists, revoking the key is the control.
+
+## D-residue-3 — Outcomes are posted with an **ingest** key; a `manage` policy decides what they mean (2026-12-14)
+*Default, owner to confirm (contract §2, O4). The host numbers this entry at the merge.*
+The label door refuses ingest keys on purpose: a key embedded in a shipped app that could quietly
+move ground truth would let the thing being measured edit the measurement. Outcomes are the
+ground truth that only the application sees — the label a maintainer applied, the reply as sent, the
+merge — so a door the application's own key cannot open collects nothing. *Decision:* `POST
+/v1/outcomes` is `Key(Ingest)`, and the ledger is built so that is safe to say: an outcome row holds
+a **fact** (`signal`, `value`, `actor`, `source`, `observed_at`) and no verdict — there is no `pass`
+column to forge. What a signal counts as is a separate, `manage`-scoped artifact (the outcome
+policy), so the principal that may report "the user edited the reply" is not the principal that may
+decide "and that is a fail". The row is still `ground_truth` on the contract: a key carrying
+`operate` is refused 403 `ground_truth`, because the agent under evaluation is exactly the party
+that must not report its own results. `tool_call:` is reserved as a subject kind and refused by
+name (contract §1.9). *Accepted, and said so:* an application can post facts that did not happen.
+An outcome is as trustworthy as the app that reports it; `source` and `actor` record who that was,
+and a number derived from outcomes names its label source so it is never read as a human-labelled
+one. *The alternative* — require `manage` — keeps forged facts out and also keeps every client app
+out, which leaves the ledger empty for the users it was built for.
+
+## D-residue-4 — Outcome-sourced judge trust is reported, and does not verify a gate unless the operator says so (2026-12-14)
+*Default, owner to confirm (contract §2, O1). The host numbers this entry at the merge.*
+A judge can now be measured against labels an outcome policy derived, with nobody labelling
+anything. The question is whether a `trusted` earned that way may do what a human-sourced `trusted`
+does: let a `regressed` verdict fail a build (exit 3) and satisfy `require_trusted_judge`.
+*Decision:* not by default. `GET /v1/judges/trust` and the benchmark gate keep `trust` computed from
+human-sourced calibrations only (`calibrations.label_source IS NULL`, which is every row that
+existed before) and report the outcome-sourced answer beside it as `outcome_trust: { trust,
+reasons, calibration, label_source }`. `LIGHTTRACK_OUTCOME_TRUST=gate` on the API changes one
+thing: when **no** human-sourced calibration exists for the judge, rubric and dimension, `trust`
+becomes the outcome-sourced verdict and `label_source` names the policy version. A human-sourced
+calibration, trusted or not, is never overruled, in either mode. The `JudgeTrust` enum, the trust
+rule and `gate::decide` are not changed; the runner only prints `trusted (outcome)`.
+*Why the cautious default:* a policy is a person's claim about what a signal means, and the audit
+that would check that claim against a human sample is deferred. Until it exists, an outcome-sourced
+κ measures agreement with the policy, and the policy has been checked by nobody. Letting that open
+a gate silently would move the trust decision from "a person labelled these" to "a person wrote a
+rule", without anyone having chosen to. *Cost, and said so:* a project with outcomes and no hand
+labels sees its judge's outcome trust on every page and still exits 4 on a regression until the
+operator sets the variable. *Two rules that hold either way:* the partition is by the label's
+`labeler` (`outcome:` is a reserved prefix the label door refuses), and a calibration record names
+the exact policy version it was measured against, so a later version cannot change what an old κ
+meant.
+
+
+## D-residue-5 — A replay is two benchmark runs, and its id is the candidate arm's run id (2026-12-14)
+*The host numbers this entry at the merge.*
+A traffic replay (`docs/REPLAY.md`) needs somewhere to live: a cohort, two arms, a verdict. A table
+of its own would have meant a `Store` method on three backends, a capability surface, and a second
+place where "a run" is defined — for something the runs page, the diff page, the gate endpoint and
+the completion webhook already know how to show. *Decision:* no table. A replay is two
+`BenchmarkRun` rows (served arm, candidate arm) under one benchmark per `(project, name)` whose
+`target` is `{"replay": {"name": …}}`; `replay` joins the reserved `target` keys, and `POST
+/v1/replays` is its only writer. Each run's report carries the whole `replay` block with `arm` and
+`pair_run`, so either row is readable alone. The reads (`GET /v1/replays`, `GET /v1/replays/{id}`)
+are projections over `list_benchmarks` and `list_benchmark_runs`, which every backend already
+serves. *The id:* `POST /v1/benchmark-runs` has always accepted a caller-chosen `id`, so
+`POST /v1/replays` mints both run ids at registration and the replay's id **is** the candidate-arm
+run id — known before anything is replayed, and the same string in `lt replays show`, the runs
+page and the scores' `run_id`. The alternative the design left open (the served-arm id, had the run
+door refused a chosen one) was not needed. *Cost, and said so:* `GET /v1/replays/{id}` finds a run
+by scanning the project's replay benchmarks, which is linear in the project's replay runs — fine at
+tens of replays per name, and the first thing to index if that stops being true. The benchmark's
+own `rubric_id` and `judge_model` are those of the first replay registered under the name; the
+block on each run is the authority for what that replay was scored with. *Access:* registration is
+`operate` and not ground truth (it starts a measurement); the run door keeps `manage` and the score
+door keeps `ingest`, so the key that may start a replay cannot record its result.
+
+## D-residue-6 — What bounds a replay an operate key starts (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+`POST /v1/replays` with `mode: "queue"` lets an operate key — an agent's key — make a worker spend:
+one candidate generation per sampled request, plus judge calls. D-residue-2 set the pattern for
+benchmark runs (a stated ceiling); a replay has two properties a benchmark run does not, so the
+bound is three rules, all enforced at the door (400) before a job or a benchmark row exists.
+*Calls:* `n` is capped at 1000 (default 100). It is the only bound that holds for every candidate.
+*Dollars:* a project key must send `max_cost_usd`; the worker runs the candidate arm under
+`min(--max-cost, max_cost_usd)`, checks it before each call, and records a replay it stops as
+`partial` (gates unverified). An operator may omit it. *Where the requests go:* a project key may
+not queue an `http(s)` candidate. A replay sends recorded production requests to its candidate, and
+a URL candidate would make "start a measurement" into "post this project's prompts wherever I say"
+from the worker's network position — an exfiltration and SSRF door behind a key that is meant to be
+safe to hand to an agent. The admin key may queue one, and anyone holding it can run
+`lt-runner replay --candidate <url>` directly. *Not bounded, and said so in `docs/REPLAY.md`:* the
+judge (unbudgeted by invariant; at most `2 × n` calls per judge-scored reading), a candidate the
+price book cannot price (its spend reads as $0, so `n` is the bound), and the number of replays a
+key starts — the same open item D-residue-2 left for runs, with the same control: revoke the key.
+*Also decided here:* `auto` takes the outcome reference only at full coverage of the sampled
+requests (a partial-coverage verdict is a different cohort; `--score-by outcome` opts into it), the
+second scorer's reading never decides status or the gate, an A/A floor is matched on name, served
+targets **and** scorer, and a served verdict derived from an outcome is never written as a score.
+
+## D-residue-7 — A proposal file is `lighttrack-spec-proposal/1` and holds ids and hashes only (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*The name.* The file a case proposal is written to is `lighttrack-spec-proposal/1`, and the verbs
+are `lt-runner spec propose | apply | explain`. The eval-as-code file is a **spec** everywhere else
+(`bench --spec`, `spec_digest`, `crates/runner/src/spec/`), so the thing that proposes edits to it
+takes the same noun; a second noun ("suite") for the same file would be a second thing to learn and
+no second thing to mean. *The rule.* An `add` entry is `{ id, source: { event, sha256 }, expected,
+tier, mined, proof }`: an event id, the sha256 its input must hash to, and never the input or the
+answer. A proposal is reviewed in a pull request, and a pull request is published; the traffic a
+case was mined from belongs to whoever sent it. So the text stays on the server, a spec case written
+by `spec apply` names its event and is resolved when the spec runs, and `--inline` (scrubbed) is the
+explicit opt-in for a repository that may hold it. `expected` is the one field that could carry
+text, so the reference is copied only when it is label-shaped (strings of at most 64 characters,
+512 bytes in all) and is otherwise replaced by its hash. *What that costs, and it is stated in the
+docs:* a mined spec is unverified wherever the events are not — the Action's throwaway server
+counts every mined case `unresolved`, the run is `partial`, and the gate exits 4. *Also decided
+here:* the judge-failed, outcome-passed direction is reported (`evidence.withheld`) and not
+proposed, because the served answer passes the case and a proof must say it fails; a spec's digest
+covers an event-sourced case as the file states it (event and hash), so it does not depend on which
+server a run reached; `mined` is provenance and is not in the digest; and applying a proposal
+changes the digest, so the next gated run has no baseline — by design, not by omission.
+
+## D-residue-8 — An agent target runs with edit acceptance in a throwaway workspace and no host shell (2026-12-14)
+*Default, owner to confirm (contract §2, O5). The host numbers this entry at the merge.*
+*The question.* A Harness Bench task is run unattended, so the harness needs at least its file edits
+accepted without a prompt; a task that must run commands would need a shell on the operator's
+machine. The engine's seam makes both a stated choice: `Mode::Edit` requires an explicit workspace
+and permission mode, and `bypassPermissions` needs its own opt-in. *The decision.* An `agent` target
+runs `claude -p` in `Mode::Edit` with `--permission-mode acceptEdits`, the workspace — a detached
+git worktree in the temp directory, removed when the cell ends — as its working directory, no tool
+on the allow list, and `--disallowedTools Bash PowerShell`. `bypassPermissions` is never used, and
+`--bare` is refused because it skips the files under test. *Why a deny list and not only the
+permission mode.* `acceptEdits` does not approve a shell command, but an allow rule can, and the
+config under test may carry one in `.claude/settings.json`; a deny outranks every allow, so the
+settings being measured cannot grant the run a shell. The seam gained `disallowed_tools` for this
+(rendered before the allow list, both variadic and last; a tool on both lists, or a deny list on a
+completion, is a posture error before any spawn). *What it costs.* A task that needs a command — run
+the tests, install a package — cannot be done by the harness; tasks are written as read-and-edit
+work and the check runs the tests afterwards, in the sandbox. *What it is not.* The posture is
+stated with flags and enforced by the harness, not by LightTrack: the process runs on the
+operator's machine as the operator, reads the operator's user-level configuration, and starts any
+hook or MCP server an overlaid settings file names. Only the check is sandboxed; a hermetic agent
+run is deferred, and `docs/HARNESS_BENCH.md` says all of this where an operator reads it. *Also
+decided here.* An agent target is refused from the job queue — an `operate` key that can enqueue a
+benchmark must not thereby be able to start a harness editing a worker's checkout — and under
+`--pairwise`. The candidate is the difference between two trees of the workspace (staged before
+and after the run), so new files are in it and the config overlay is not, and the listed config
+paths are excluded from it. A case's literal `env` is merged into its `exec` checks as a rubric
+value rather than threaded through the judge path, so both sandbox runners and the
+credential-shaped-name refusal apply to it unchanged. The second harness is deferred; it will be
+whichever CLI the engine already drives.
+
+## D-residue-9 — An agent target is keyed by its config digest and its model; a spent seat is `not_run`, not a failure (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*The question.* A run is filed under its target's label, and the previous run a paired test reads
+is looked up by that label. For an agent target the label says nothing about the thing under test:
+edit `CLAUDE.md`, keep the label, and the new instructions are gated against a baseline the old ones
+earned. Separately, a harness that meets its usage limit part-way through a run left one errored
+case and some skipped ones behind, which reads as the target failing a task. *The decision, part
+one.* An agent target's run key is `agent:<harness>@<digest>/<model>[@effort]`. The digest is 12 hex
+of a sha256 over the config files — sorted path, a NUL, the length, the bytes with `\r\n` folded to
+`\n` — read from the same place the workspace overlay reads them (the working tree, or the commit
+`config_ref` resolved to at pre-flight; cells use that commit, not the ref again). The key is the
+report's `target`, the score label and the history lookup, so an edited config has no baseline to
+inherit and a reverted one gets its history back. The label stays on the report for the reader.
+*Why the model is in the key.* The scope's identity is `agent:<harness>@<digest>`; that string is
+on the report as `agent.identity`. As the run key it would file the same instructions on two models
+under one name and pair one model's run against the other's history, so the key adds the model
+(and effort). *Why 12 hex.* 48 bits: no realistic chance of two configs of one benchmark meeting,
+and short enough to read in a table. It is an identity within a benchmark's history, not a
+security boundary. *What the digest does not cover.* Files the harness loads that the target did
+not list (user-level configuration), the harness's version, and the model behind an alias.
+*Two targets, one config.* Refusing them was the first design; it was dropped because the shipped
+example is exactly that until the operator edits a file, and an A/A is a measurement worth having.
+Both run; the later key takes `#2` and records `twin_of`. *The decision, part two.* A cell whose
+generation failed as `FailureClass::Exhausted`, and every cell of that target the latch then
+skipped, is `not_run`: counted in the report under that key and in `skipped_cases`, never in
+`errored_cases`, never scored, and absent from every paired test by the existing
+intersection-by-case rule. The run stays `partial`, which the unchanged gate reads as unverified
+(exit 4). *Why every target kind.* The latch and the class are the engine's, shared by model, HTTP
+and agent targets; a model target's spent quota is the same fact, and a rule that held for one
+kind only would make `errored_cases` mean two things in one matrix. *Why not `Refused`.* A refused
+configuration (a missing credential, an unsupported setting) is a fact about the target that a
+re-run will not change; it stays an errored first cell and `latched_cases`. *What it costs.*
+`errored_cases` drops by one on a seat-stopped model target (the changelog says so), and a run in
+which the seat was spent before anything was scored still exits 1 through the existing
+nothing-was-judged rule. *Also decided here.* An agent cell's `exec` checks do not trim the
+candidate: a patch is a byte-exact artifact, and the default trim removed the final newline `git
+apply` requires. *Not built.* A gate on A against B (the paired test between two configs is
+reported, the exit code is each target against its own baseline); waiting out a seat window; a
+power statement for small task counts (the calibration track's).
+
 ## D-calibration-1 — An interval qualifies a trust verdict and never decides it (2026-12-14)
 Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
 trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this

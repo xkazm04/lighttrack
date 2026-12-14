@@ -366,6 +366,41 @@ mod tests_use_case_evidence;
 #[cfg(test)]
 mod tests_verdict_identity;
 
+// Track residue (M32): appended as one block, per docs/design/README.md.
+mod benchmarks_case_stats;
+mod outcome_policies;
+mod outcome_trust;
+mod outcomes;
+mod outcomes_coverage;
+mod outcomes_derive;
+mod outcomes_survey;
+#[cfg(test)]
+mod tests_agent_targets;
+#[cfg(test)]
+mod tests_case_stats;
+#[cfg(test)]
+mod tests_lab_fixture;
+#[cfg(test)]
+mod tests_mined_cases;
+#[cfg(test)]
+mod tests_operate;
+#[cfg(test)]
+mod tests_outcomes;
+#[cfg(test)]
+mod tests_outcomes_derive;
+#[cfg(test)]
+mod tests_outcomes_lab;
+#[cfg(test)]
+mod tests_outcomes_policy;
+#[cfg(test)]
+mod tests_targeted_run;
+#[cfg(test)]
+mod tests_traffic_replays;
+#[cfg(test)]
+mod tests_traffic_replays_queue;
+mod traffic_replays;
+mod traffic_replays_start;
+
 use std::sync::{Arc, RwLock};
 
 use axum::{
@@ -517,6 +552,7 @@ async fn main() -> anyhow::Result<()> {
         maintenance_desc: maintenance_desc.clone(),
         policy_cooldowns: Default::default(),
         boot,
+        outcome_trust: outcome_trust::OutcomeTrustMode::from_env(),
     };
 
     let sweep = forecast_sweep::SweepConfig::from_env();
@@ -994,6 +1030,33 @@ pub(crate) fn build_router(state: AppState) -> Router {
             "/v1/alert-channels/{id}/rotate-secret",
             post(alerts::rotation::rotate_secret),
         )
+        // Track residue (M32): appended as one block.
+        .route(
+            "/v1/outcomes",
+            post(outcomes::create_outcome).get(outcomes::list_outcomes),
+        )
+        .route("/v1/outcomes/coverage", get(outcomes_coverage::coverage))
+        .route(
+            "/v1/projects/{id}/outcome-policies",
+            get(outcome_policies::list_policies),
+        )
+        .route(
+            "/v1/projects/{id}/outcome-policies/{name}",
+            put(outcome_policies::put_policy),
+        )
+        .route(
+            "/v1/projects/{id}/outcome-policies/{name}/derive",
+            post(outcomes_derive::derive_labels),
+        )
+        .route(
+            "/v1/benchmarks/{id}/case-stats",
+            get(benchmarks_case_stats::benchmark_case_stats),
+        )
+        .route(
+            "/v1/replays",
+            post(traffic_replays_start::start_replay).get(traffic_replays::list_replays),
+        )
+        .route("/v1/replays/{id}", get(traffic_replays::get_replay))
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule
         // BEFORE any extractor runs, which is what lets an unauthenticated POST be told 401 rather

@@ -7,6 +7,7 @@ const KINDS: &[&str] = &[
     "dataset_sample",
     "calibrate",
     "contribute",
+    "replay_run",
 ];
 
 /// `parse_kind` accepts every `JobKind`, and the 400 names that vocabulary. A kind missing here

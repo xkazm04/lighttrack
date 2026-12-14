@@ -283,6 +283,7 @@ fn a_plan_prints_a_row_per_target_and_calls_nothing() {
         report_md: None,
         project: None,
         store_answers: true,
+        cases: None,
     };
     let (def, history) = gather(&cli, &http, &args).expect("gather");
     assert!(history.is_empty());
@@ -351,6 +352,7 @@ fn a_plan_reads_the_baseline_file_a_run_would_seed() {
         report_md: None,
         project: None,
         store_answers: true,
+        cases: None,
     };
     let (def, history) = gather(&cli, &http, &args).expect("gather");
     assert!(

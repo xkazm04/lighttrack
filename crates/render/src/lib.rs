@@ -30,6 +30,7 @@ mod limits;
 mod margin;
 mod margin_policies;
 mod md;
+mod not_run;
 mod prices;
 mod projects;
 mod prompts;
@@ -41,6 +42,12 @@ mod scores;
 mod tool_calls;
 mod traces;
 mod unpriced;
+// Track residue (M32): appended as one block.
+mod case_stats;
+mod outcome_status;
+mod outcomes;
+mod replays;
+mod replays_also;
 
 /// One renderer: the logical kind it answers to, and the function that renders it.
 type Renderer = (&'static str, fn(&Value) -> Option<String>);
@@ -96,6 +103,13 @@ const RENDERERS: &[Renderer] = &[
     ("get_collective_leaderboard", collective::leaderboard),
     ("get_collective_digest", collective::digest),
     ("get_collective_contributions", collective::contributions),
+    // Track residue (M32): appended as one block.
+    ("list_outcomes", outcomes::list),
+    ("get_outcome_coverage", outcome_status::coverage),
+    ("list_outcome_policies", outcome_status::policies),
+    ("get_benchmark_case_stats", case_stats::report),
+    ("list_replays", replays::list),
+    ("get_replay", replays::detail),
 ];
 
 #[cfg(test)]

@@ -150,11 +150,27 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
     let budget = s.loop_settings.attempts;
     let digest = spec::family_digest(&s, &cli.model);
     let family = format!("{}@{}", s.name, &digest[..8]);
+    // A case that names a recorded event (track residue) has no input in the file; only a run
+    // against the server fetches it, so a local try leaves it to the gate, as it does a holdout.
+    let sourced: Vec<usize> = s.sources.iter().map(|c| c.case).collect();
     let dev: Vec<usize> = (0..s.cases.len())
-        .filter(|i| !s.cases[*i].holdout)
+        .filter(|i| !s.cases[*i].holdout && !sourced.contains(i))
         .collect();
-    if dev.is_empty() {
+    if dev.is_empty() && sourced.is_empty() {
         bail!("every case is `holdout: true`; try runs only dev cases (the gate runs the rest)");
+    }
+    if dev.is_empty() {
+        bail!(
+            "no dev case carries its input in the file: try runs locally and cannot fetch an \
+             event-sourced case (`source.event`); `bench --spec` against the server runs them"
+        );
+    }
+    if !sourced.is_empty() && !a.json {
+        eprintln!(
+            "  {} event-sourced case(s) not run here (their input is on the server); the gate \
+             runs them",
+            sourced.len()
+        );
     }
     let targets: Vec<&BenchTarget> = s
         .targets

@@ -276,6 +276,7 @@ mod tests {
             expected: None,
             output: output.map(|o| o.to_string()),
             difficulty: None,
+            ..Default::default()
         }
     }
 

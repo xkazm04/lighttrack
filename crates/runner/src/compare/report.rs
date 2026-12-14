@@ -56,7 +56,7 @@ impl TargetAcc {
             // report must be able to tell which of the two it certified.
             "effort": t.resolved_effort().map(|e| e.as_str()),
             "prompt_label": t.label, "gen_cost_usd": self.gen_cost, "judge_cost_usd": self.judge_cost,
-            "target_kind": if t.http_url().is_some() { "http" } else { "model" },
+            "target_kind": t.kind.as_str(),
             "target_resolved_prompt_version": rt.resolved_version,
             "gen_tokens": self.gen_tokens, "judge_tokens": self.judge_tokens,
             "errored_cases": self.errored, "gen_samples": ng, "judge_samples": samples,
@@ -69,7 +69,9 @@ impl TargetAcc {
             // answerable from the run alone.
             "partial": self.skipped > 0,
             "cancelled": cancelled,
-            "budget_halted": self.skipped > self.filtered + self.latched_skips && !cancelled,
+            "budget_halted": self.skipped
+                > self.filtered + self.latched_skips + self.unselected + self.seat_stops
+                && !cancelled,
             "skipped_cases": self.skipped,
             // Rendered as distinctly as `partial` and `budget_halted`: a missing row because the
             // provider was down must not read like a missing row because the money ran out.
@@ -77,6 +79,12 @@ impl TargetAcc {
             // A refused configuration or a spent seat is reported as itself, never folded into the
             // health filter: the first is a fact about the target, the second about its allowance.
             "latched_cases": self.latched_skips,
+            // A targeted re-run's own count: cases nobody asked this run for (track residue).
+            "unselected_cases": self.unselected,
+            // Cells a spent seat kept from running: the call that met the limit and those never
+            // started after it. Not failures — absent from `errored_cases`, from the scores and
+            // from every pairing (track residue).
+            "not_run": self.not_run,
             "breaker_overrides": self.overrides,
             "cases_planned": n_c,
             "budget_limit_usd": budget.limit_usd(),
@@ -95,6 +103,10 @@ impl TargetAcc {
             report["limits"] = json!(l);
             report["limit_breach_cases"] = json!(self.limit_breach_cases);
             report["limits_unchecked_cases"] = json!(self.limits_unchecked_cases);
+        }
+        // What an agent target is: its identity and the digest of the config files behind it.
+        if let Some(agent) = self.agent.take() {
+            report["agent"] = agent;
         }
         match &self.latch {
             Some(Latch::Refused { kind, detail }) => {
@@ -128,7 +140,9 @@ impl TargetAcc {
         // `cases` was unbounded — a big dataset wrote a report blob that grew with it. It is now a
         // bounded preview carrying its own truncation signal; the complete per-case record is the
         // run's scores (`GET /v1/scores?run=<id>`).
-        crate::bench::attach_cases(&mut report, "cases", std::mem::take(&mut self.case_reports));
+        let mut case_reports = std::mem::take(&mut self.case_reports);
+        crate::bench::stamp_case_ids(&mut case_reports, cx.p.cases);
+        crate::bench::attach_cases(&mut report, "cases", case_reports);
         annotate_significance(&mut report, &summary, scalar_fallback);
         annotate_verdict(&mut report, &sig);
         // Per-tier means and counts go on the PERSISTED run report, so a CI gate, `get_benchmark_runs`

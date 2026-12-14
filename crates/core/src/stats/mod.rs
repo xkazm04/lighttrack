@@ -12,6 +12,8 @@
 //! - [`compare`] — two runs compared case by case, as the viewer's diff page prints it.
 //! - [`power`] — the smallest drop a paired test could have seen, and the cases a smaller one needs.
 //! - [`corrected`] — a pass rate restated from the labels on some of its cells, with an interval.
+//! - [`mcnemar`] — the exact test on pass/fail flips (track residue, M32).
+//! - [`paired_delta`] — the paired delta anchored to labels or outcomes (track residue, M32).
 
 pub mod cases;
 pub mod compare;
@@ -20,6 +22,9 @@ pub mod normal;
 pub mod paired;
 pub mod power;
 pub mod summary;
+// Track residue (M32): appended as one block.
+pub mod mcnemar;
+pub mod paired_delta;
 
 pub use cases::{paired_deltas_by_case, values, CaseScore, PairedByCase, Unpairable};
 pub use compare::{paired_compare, Direction, PairedComparison};
@@ -29,3 +34,6 @@ pub use corrected::{
 pub use paired::{paired_deltas, paired_z, ALPHA};
 pub use power::{cases_for, detectable_delta, PowerBlock, PLANNING_DROPS, POWER};
 pub use summary::{Summary, EPS, Z_95};
+// Track residue (M32): appended as one block.
+pub use mcnemar::mcnemar_exact_p;
+pub use paired_delta::{anchored_paired_delta, AnchorSource, AnchoredDelta};

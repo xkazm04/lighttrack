@@ -68,6 +68,12 @@ facts ride on `x-lighttrack-served-by` and `x-lighttrack-fell-back` headers.
 
 `GET /v1/models` lists the routes; `GET /health` shows which seats are on hold.
 
+A successful response also carries `x-lighttrack-request-id`. That value is the `trace_id` every
+event of the request was recorded under, and it is the handle for reporting what happened to the
+answer later: `POST /v1/outcomes` with `subject: "trace:<request id>"` (`docs/OUTCOMES.md`). The
+gateway mints one event id per attempt and does not return them, so the trace — not an event — is
+the subject a gateway caller names.
+
 ## Failover
 Each failure is classified by what it says about the **seat**, not the call:
 

@@ -13,6 +13,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/label-splits",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         cli: Some(&["judges", "forge"]),
         params: &[
             br("rubric_id", JsonTy::String, "the rubric whose labelled verdicts are split"),
@@ -53,6 +54,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/label-splits/{id}/unseal",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         cli: Some(&["judges", "forge"]),
         params: &[
             p("id", "label split id"),
@@ -77,6 +79,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         // Minting a rubric version is admin on its own route; a second door must not be wider.
         access: Admin,
         mutating: true,
+        ground_truth: true,
         cli: Some(&["judges", "forge"]),
         params: &[
             p("id", "label split id"),
@@ -98,6 +101,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/judge-trials",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         cli: Some(&["judges", "forge"]),
         params: &[
             br("split_id", JsonTy::String, "the split whose train half the candidates are tried on"),

@@ -104,17 +104,20 @@ pub enum JobKind {
     /// (one cycle). Hash-gated: an unchanged digest is a no-op, so a schedule of this kind is not
     /// a machine for tripping a hub's `min_interval`.
     Contribute,
+    /// Replay recorded traffic against a candidate and record both arms (track residue, M32).
+    ReplayRun,
 }
 
 impl JobKind {
     /// Every kind, so consumers can enumerate/validate the closed vocabulary.
-    pub const ALL: [JobKind; 6] = [
+    pub const ALL: [JobKind; 7] = [
         JobKind::BenchRun,
         JobKind::ScoreEvents,
         JobKind::ScoreTraces,
         JobKind::DatasetSample,
         JobKind::Calibrate,
         JobKind::Contribute,
+        JobKind::ReplayRun,
     ];
 
     /// The persisted/wire literal for this kind.
@@ -126,6 +129,7 @@ impl JobKind {
             JobKind::DatasetSample => "dataset_sample",
             JobKind::Calibrate => "calibrate",
             JobKind::Contribute => "contribute",
+            JobKind::ReplayRun => "replay_run",
         }
     }
 
@@ -244,6 +248,7 @@ mod tests {
             JobKind::DatasetSample,
             JobKind::Calibrate,
             JobKind::Contribute,
+            JobKind::ReplayRun,
         ];
         for k in listed {
             match k {
@@ -252,7 +257,8 @@ mod tests {
                 | JobKind::ScoreTraces
                 | JobKind::DatasetSample
                 | JobKind::Calibrate
-                | JobKind::Contribute => {}
+                | JobKind::Contribute
+                | JobKind::ReplayRun => {}
             }
         }
         crate::vocab_check::assert_exhaustive(&JobKind::ALL, &listed);

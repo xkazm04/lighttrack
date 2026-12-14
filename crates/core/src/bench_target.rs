@@ -68,6 +68,16 @@ impl PromptRef {
 /// `Model` is the historical (and default) shape: call a provider's model. `Http` posts the case to
 /// an endpoint the operator owns and reads the answer back — which is how a benchmark reaches a RAG
 /// pipeline, an agent, or anything else whose quality does not live in a single model call.
+///
+/// `Served` (track residue, M32) generates nothing: its answers are the outputs production already
+/// stored on events, read back by a traffic replay (`lt-runner replay`). It exists so the served
+/// arm of a replay is a target like any other in a report, and so a reader can tell "this arm cost
+/// zero generation calls" from the kind rather than from a zero that could also mean a failure.
+///
+/// `Agent` (track residue, M32) is a coding harness run on a task: its candidate is the **patch**
+/// the harness left in a throwaway checkout, not a completion. `config` lists the instruction files
+/// under test (repository-relative), and `config_ref` the git ref they are read from — absent means
+/// the working tree. The rules for those fields live in [`crate::agent_target`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TargetKind {
@@ -76,11 +86,33 @@ pub enum TargetKind {
     Http {
         url: String,
     },
+    Served,
+    Agent {
+        harness: String,
+        #[serde(default)]
+        config: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        config_ref: Option<String>,
+    },
 }
 
 impl TargetKind {
     pub fn is_model(&self) -> bool {
         matches!(self, TargetKind::Model)
+    }
+
+    pub fn is_agent(&self) -> bool {
+        matches!(self, TargetKind::Agent { .. })
+    }
+
+    /// The word a run report carries as `target_kind`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TargetKind::Model => "model",
+            TargetKind::Http { .. } => "http",
+            TargetKind::Served => "served",
+            TargetKind::Agent { .. } => "agent",
+        }
     }
 }
 
@@ -141,7 +173,7 @@ impl BenchTarget {
     pub fn http_url(&self) -> Option<&str> {
         match &self.kind {
             TargetKind::Http { url } => Some(url.as_str()),
-            TargetKind::Model => None,
+            TargetKind::Model | TargetKind::Served | TargetKind::Agent { .. } => None,
         }
     }
 

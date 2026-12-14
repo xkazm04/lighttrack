@@ -16,7 +16,7 @@ use lighttrack_engine::EngineConfig;
 
 use crate::cli::Cli;
 use crate::http::get;
-use crate::{bench, gate, report, runctl, spec};
+use crate::{bench, case_subset, gate, gate_outcome, report, runctl, spec};
 
 /// The `bench` subcommand's arguments, borrowed from the parsed CLI.
 pub(crate) struct BenchArgs<'a> {
@@ -35,6 +35,8 @@ pub(crate) struct BenchArgs<'a> {
     pub(crate) project: Option<&'a str>,
     /// Keep each generated answer on its score (`detail.candidate`); `--no-store-answers` clears it.
     pub(crate) store_answers: bool,
+    /// `--cases`: a targeted re-run over these selectors (`crate::case_subset`).
+    pub(crate) cases: Option<&'a str>,
 }
 
 /// Run the command and return the process exit code.
@@ -45,17 +47,47 @@ pub(crate) fn run(
     a: &BenchArgs,
 ) -> Result<i32> {
     let mut notes: Vec<String> = Vec::new();
+    // Parsed before anything is upserted or fetched: a mistyped flag must cost nothing.
+    let selectors = a.cases.map(case_subset::parse_selectors).transpose()?;
     // An explicitly named baseline that was not used forces the decision (see `gate::unused_baseline`).
     let mut unused: Option<String> = None;
     // Kept for the report's spec-derived blocks (`mutation`), which cost no call.
     let mut loaded: Option<spec::ResolvedSpec> = None;
+    // Cases the spec names by event that this server could not supply (track residue).
+    let mut unresolved: Vec<spec::Unresolved> = Vec::new();
     let (bench, project, digest) = match (a.spec, a.benchmark) {
         (Some(path), _) => {
-            let s = spec::load(path)?;
+            let mut s = spec::load(path)?;
             let judge = s.judge_or(&cli.model).to_string();
+            // Before the inputs are fetched: the digest is of the file, not of what was reachable.
             let digest = spec::spec_digest(&s, &cli.model);
+            unresolved = spec::resolve_sources(cli, http, &mut s);
+            for u in &unresolved {
+                eprintln!("spec: {} not run - event {}: {}", u.name(), u.event, u.why);
+            }
+            if !unresolved.is_empty() {
+                notes.push(unresolved_note(&unresolved));
+            }
+            if s.cases.is_empty() {
+                eprintln!(
+                    "spec: none of the spec's cases could be resolved from this server; nothing \
+                     ran and nothing was recorded (unverified)"
+                );
+                return Ok(if a.gate {
+                    gate::EXIT_NO_BASELINE
+                } else {
+                    gate::EXIT_ERROR
+                });
+            }
             let up = spec::upsert(cli, http, &s, a.project, &judge)?;
-            if let Some(f) = a.baseline {
+            if let (Some(f), false) = (a.baseline, unresolved.is_empty()) {
+                // The baseline measured the whole case list; this run has fewer cases at shifted
+                // positions, and pairing the two would compare different cases under one number.
+                unused = Some(format!(
+                    "baseline {f} was not seeded because {} case(s) of the spec did not run",
+                    unresolved.len()
+                ));
+            } else if let Some(f) = a.baseline {
                 let out = spec::seed(
                     cli,
                     http,
@@ -82,6 +114,20 @@ pub(crate) fn run(
         .filter_map(|r| r["id"].as_str().map(str::to_string))
         .collect();
 
+    let mut extra = spec::unresolved_extra(unresolved.len());
+    if let Some(sel) = selectors {
+        // An unresolved case is absent from the list the indexes count into, so every index after
+        // it would name a different case than the one the spec shows.
+        if !unresolved.is_empty() {
+            anyhow::bail!(
+                "--cases cannot be used while {} event-sourced case(s) are unresolved: the case \
+                 indexes would not match the spec",
+                unresolved.len()
+            );
+        }
+        extra = Some(case_subset::with_request(extra, sel));
+        notes.push(TARGETED_NOTE.to_string());
+    }
     let status = bench::run_benchmark(
         cli,
         http,
@@ -93,10 +139,16 @@ pub(crate) fn run(
         a.heal,
         a.pairwise,
         cli.jobs,
-        None,
+        extra.as_ref(),
         &runctl::RunControl::inert(),
         a.store_answers,
     )?;
+    // Every mode already ends such a run `partial`; this holds it for one that names no status.
+    let status = if spec::holds_partial(extra.as_ref(), &status) {
+        "partial".to_string()
+    } else {
+        status
+    };
     let wants_outputs = a.gate || a.report.is_some() || a.report_md.is_some();
     if !wants_outputs && a.write_baseline.is_none() {
         return Ok(0);
@@ -154,6 +206,9 @@ pub(crate) fn run(
     if let Some(r) = &decision.reason {
         eprintln!("gate: {r}");
     }
+    if let Some(n) = gate_outcome::note(trust.trust.as_deref(), trust.label_source.as_deref()) {
+        eprintln!("gate: {n}");
+    }
     if decision.code != 0 {
         eprintln!(
             "gate: benchmark verdict '{status}' — failing build (exit {})",
@@ -163,6 +218,26 @@ pub(crate) fn run(
         println!("gate: benchmark verdict '{status}' — ok");
     }
     Ok(decision.code)
+}
+
+/// The caveat a targeted re-run's report carries.
+const TARGETED_NOTE: &str = "targeted re-run (--cases): only the named cases ran. The run is \
+     partial by construction and is never a gate verdict or a baseline; run the whole benchmark \
+     for a verdict";
+
+/// The caveat a report carries for cases that did not run, naming each one.
+fn unresolved_note(unresolved: &[spec::Unresolved]) -> String {
+    let named: Vec<String> = unresolved
+        .iter()
+        .map(|u| format!("{} (event {}: {})", u.name(), u.event, u.why))
+        .collect();
+    format!(
+        "{} event-sourced case(s) could not be resolved from this server and did not run: {}. \
+         The run is partial; a mined spec is verified only against a server that holds the events \
+         it names",
+        unresolved.len(),
+        named.join("; ")
+    )
 }
 
 /// Why this run may not become a baseline, or `None` when it may: it must have finished whole.

@@ -56,14 +56,21 @@ pub(crate) async fn card(
         DimPick::Overall => None,
         DimPick::Named(d) => Some(d.to_string()),
     };
-    let mut history: Vec<CalibrationRecord> = records(ledger, judge, rubric_id)
-        .filter(|c| c.dimension == dimension)
-        .cloned()
-        .collect();
-    history.reverse();
     let verdict = r
         .trust(project, judge, rubric_id, dimension.as_deref())
         .await?;
+    // M32: the ledger also holds calibrations measured against outcome-derived labels. The series
+    // drawn behind a verdict is the series of that verdict's own label source, so an
+    // outcome-sourced κ never appears as a point in the human one.
+    let source = verdict
+        .calibration
+        .as_ref()
+        .and_then(|c| c.label_source.clone());
+    let mut history: Vec<CalibrationRecord> = records(ledger, judge, rubric_id)
+        .filter(|c| c.dimension == dimension && c.label_source == source)
+        .cloned()
+        .collect();
+    history.reverse();
     let rubric_name = match rubric_id {
         Some(id) => r.rubric_name(id).await?,
         None => None,

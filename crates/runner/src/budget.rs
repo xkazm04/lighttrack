@@ -34,9 +34,10 @@ const EST_JUDGE_IN: u64 = 1_500;
 const EST_JUDGE_OUT: u64 = 400;
 
 /// How a target's generations are metered: a model target as the engine routes its provider, an
-/// HTTP target as paid (the operator's own endpoint reports its own dollars).
+/// agent target (track residue) as its harness's provider, since the harness is that provider's
+/// CLI, and an HTTP target as paid (the operator's own endpoint reports its own dollars).
 pub(crate) fn metering_of_target(routing: Routing, t: &BenchTarget) -> Metering {
-    if t.kind.is_model() {
+    if t.kind.is_model() || t.kind.is_agent() {
         routing.metering_of(&t.provider)
     } else {
         Metering::Paid

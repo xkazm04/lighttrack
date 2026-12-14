@@ -268,6 +268,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/relay/actions/{action_type}/dataset",
         access: Admin,
         mutating: true,
+        ground_truth: true,
         params: &[
             p("action_type", "the namespaced action type; its `/` is percent-encoded in the path"),
             br("project_id", JsonTy::String, "the project whose succeeded runs are snapshotted"),

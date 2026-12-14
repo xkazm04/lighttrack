@@ -4,6 +4,7 @@
 
 use std::io::Write;
 
+use lighttrack_contract::mcp::Writes;
 use serde_json::{json, Value};
 
 use crate::client::Client;
@@ -14,7 +15,7 @@ use crate::{errors, prompts, resources, rpc, tools};
 /// A line that is not JSON is a `-32700` parse error with a null id (the id could not be read), not
 /// something to drop: a client that sent it is otherwise left waiting on a reply that never comes.
 /// JSON that is not a request object (a bare value, or the unsupported batch array) is `-32600`.
-pub(crate) fn handle_line(c: &Client, allow_writes: bool, line: &str, out: &mut impl Write) {
+pub(crate) fn handle_line(c: &Client, writes: Writes, line: &str, out: &mut impl Write) {
     let msg: Value = match serde_json::from_str(line) {
         Ok(v) => v,
         Err(e) => {
@@ -49,8 +50,8 @@ pub(crate) fn handle_line(c: &Client, allow_writes: bool, line: &str, out: &mut 
 
     match method {
         "initialize" => rpc::send_result(out, id, rpc::initialize_result(&params)),
-        "tools/list" => rpc::send_result(out, id, tools::list(allow_writes)),
-        "tools/call" => match tools::call(c, allow_writes, &params) {
+        "tools/list" => rpc::send_result(out, id, tools::list(writes)),
+        "tools/call" => match tools::call(c, writes, &params) {
             Ok(v) => rpc::send_result(out, id, v),
             Err((code, m)) => rpc::send_error(out, id, code, &m),
         },
@@ -83,7 +84,7 @@ mod tests {
 
     fn reply(line: &str) -> Option<Value> {
         let mut out = Vec::new();
-        handle_line(&Client::for_test(), false, line, &mut out);
+        handle_line(&Client::for_test(), Writes::Off, line, &mut out);
         let s = String::from_utf8(out).expect("utf8");
         (!s.trim().is_empty()).then(|| serde_json::from_str(s.trim()).expect("one JSON line"))
     }

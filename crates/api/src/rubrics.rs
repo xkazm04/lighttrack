@@ -237,6 +237,7 @@ mod tests {
             kappa_lo: None,
             kappa_hi: None,
             session_id: None,
+            label_source: None,
             created_at: Utc::now(),
         }
     }

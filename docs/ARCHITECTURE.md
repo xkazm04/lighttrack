@@ -360,13 +360,25 @@ request will succeed shortly.
 - **API keys per project** for ingest (`Authorization: Bearer lt_<prefix>_<secret>`); only a salted hash is
   stored. An **admin key** guards management endpoints.
 - **Scoped keys.** A key carries a set of capabilities — `ingest` (the event / batch / OTLP doors),
-  `read` (the project's GETs), `manage` (its configuration writes). Three capabilities on a key, **not
+  `read` (the project's GETs), `manage` (its configuration writes), `operate` (start a stored
+  benchmark or a replay). Four capabilities on a key, **not
   RBAC**: no roles, no inheritance, no per-resource grants — that non-goal still stands. What it buys is
   the case that used to be unaddressable: an ingest key embedded in a shipped client app could read back
   every prompt and completion stored for its project, because a project key had exactly one shape.
   `POST /v1/projects/:id/keys {"scopes": ["ingest"]}` (or `lt keys create --scope ingest`) fixes that.
   A key minted before scopes existed reads as `["ingest","read"]` — the permissive back-compat default
   for **one release**; the documented next default is `["ingest"]`.
+- **The operate key is the key an agent holds** (D-residue-1). `operate` is minted alone or beside
+  `read` and with nothing else (400 otherwise), and it is the one scope that also *forbids*: a key
+  carrying it is refused with 403 `ground_truth` on every route the contract flags `ground_truth` —
+  labels, outcomes, outcome policies, calibrations, scores, baseline runs, datasets, rubrics, benchmark
+  definitions. The list is generated into [API.md](API.md) ("Ground-truth routes") from the same table
+  the access layer enforces, and two build-time tests hold it: no `operate` route is a ground-truth
+  route, and every ground-truth route refuses an operate key through the real router. What it opens is
+  `POST /v1/benchmarks/:id/enqueue` (which used to need the admin key, so an agent that could run an
+  eval could also rewrite what it was graded against) and, for a project key, only with a stated
+  `max_cost_usd` (D-residue-2). `lt-mcp` has the matching switch: `LIGHTTRACK_MCP_ALLOW_WRITES=operate`
+  lists and runs only the tools an operate key may call.
 - **Key expiry and rotation.** A key may carry `expires_at`; past it, it authenticates as nothing
   (401 `key_expired`). `POST /v1/projects/:id/keys/:kid/rotate {"grace_secs": 3600}` mints a successor with
   the same name and scopes and stamps the predecessor's expiry, so a fleet gets a window to redeploy

@@ -200,7 +200,8 @@ pub(crate) async fn benchmark_corrected(
     })?;
     let threshold = threshold.unwrap_or(DEFAULT_RUBRIC_THRESHOLD);
 
-    let (labels, labels_truncated) = crate::calibrations_compute::all_labels(&st, &project).await?;
+    let (labels, labels_truncated) =
+        crate::calibrations_compute::human_labels(&st, &project).await?;
     let human = human_calls(&labels, threshold);
     let cells: Vec<TargetCells> = matrix
         .run_ids

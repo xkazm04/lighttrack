@@ -149,7 +149,9 @@
   "enqueue_benchmark": {
     "properties": {
       "benchmark": "string",
+      "cases": "array",
       "heal": "boolean",
+      "max_cost_usd": "number",
       "samples": "integer"
     },
     "readOnly": false,
@@ -188,6 +190,18 @@
   "get_benchmark": {
     "properties": {
       "benchmark": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "benchmark"
+    ]
+  },
+  "get_benchmark_case_stats": {
+    "properties": {
+      "benchmark": "string",
+      "label_source": "string",
+      "runs": "integer",
+      "threshold": "number"
     },
     "readOnly": true,
     "required": [
@@ -319,7 +333,8 @@
       "dimension": "string",
       "judge": "string",
       "project": "string",
-      "rubric_id": "string"
+      "rubric_id": "string",
+      "source": "string"
     },
     "readOnly": true,
     "required": [
@@ -341,6 +356,15 @@
       "project": "string",
       "since": "string",
       "until": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "get_outcome_coverage": {
+    "properties": {
+      "policy": "string",
+      "project": "string",
+      "version": "integer"
     },
     "readOnly": true,
     "required": []
@@ -377,6 +401,16 @@
     "readOnly": true,
     "required": [
       "task"
+    ]
+  },
+  "get_replay": {
+    "properties": {
+      "project": "string",
+      "replay": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "replay"
     ]
   },
   "get_rubric": {
@@ -532,6 +566,28 @@
       "project"
     ]
   },
+  "list_outcome_policies": {
+    "properties": {
+      "project": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "project"
+    ]
+  },
+  "list_outcomes": {
+    "properties": {
+      "cursor": "string",
+      "limit": "integer",
+      "project": "string",
+      "signal": "string",
+      "since": "string",
+      "subject": "string",
+      "until": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
   "list_price_history": {
     "properties": {
       "model": "string",
@@ -574,6 +630,15 @@
       "limit": "integer",
       "project": "string",
       "status": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "list_replays": {
+    "properties": {
+      "limit": "integer",
+      "name": "string",
+      "project": "string"
     },
     "readOnly": true,
     "required": []
@@ -782,6 +847,28 @@
       "rubric",
       "trace",
       "value"
+    ]
+  },
+  "start_replay": {
+    "properties": {
+      "aa": "boolean",
+      "candidate": "string",
+      "max_cost_usd": "number",
+      "n": "integer",
+      "name": "string",
+      "policy": "string",
+      "project_id": "string",
+      "rubric_id": "string",
+      "score_by": "string",
+      "served": "string",
+      "since": "string",
+      "strategy": "string",
+      "system_prompt": "string",
+      "until": "string"
+    },
+    "readOnly": false,
+    "required": [
+      "name"
     ]
   },
   "update_limit": {

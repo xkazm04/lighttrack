@@ -72,6 +72,9 @@ const TABLES_ADDED_SINCE_FREEZE: &[&str] = &[
     "label_splits",
     "judge_trials",
     "tool_calls",
+    // Track residue (M32): the outcome ledger.
+    "outcomes",
+    "outcome_policies",
 ];
 
 /// Indexes the frozen path could not know about: those of [`TABLES_ADDED_SINCE_FREEZE`], and those
@@ -96,6 +99,9 @@ const INDEXES_ADDED_SINCE_FREEZE: &[&str] = &[
     "idx_label_sessions_project",
     "idx_label_splits_rubric",
     "idx_judge_trials_split",
+    // Track residue (M32): the outcome ledger.
+    "idx_outcomes_subject",
+    "idx_outcomes_project",
 ];
 
 /// The rendered tables, minus the ones the frozen path could not know about.

@@ -38,6 +38,12 @@ pub(crate) use usage::{
 pub(crate) use use_cases::UseCasesCmd;
 pub(crate) use work::{JobsCmd, SchedulesCmd};
 
+// Track residue (M32): appended as one block.
+mod outcomes;
+pub(crate) use outcomes::{OutcomePolicyCmd, OutcomesCmd};
+mod replays;
+pub(crate) use replays::ReplaysCmd;
+
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
@@ -270,6 +276,18 @@ pub(crate) enum Cmd {
     Mcp {
         #[command(subcommand)]
         action: McpCmd,
+    },
+    // Track residue (M32): appended as one block.
+    /// Outcomes (M32) — what happened to an answer after it was served.
+    Outcomes {
+        #[command(subcommand)]
+        action: OutcomesCmd,
+    },
+    /// Traffic replays (M32) — recorded requests re-answered by a candidate. Read verbs;
+    /// `lt-runner replay` runs one.
+    Replays {
+        #[command(subcommand)]
+        action: ReplaysCmd,
     },
 }
 

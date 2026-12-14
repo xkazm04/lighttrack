@@ -278,7 +278,9 @@ docs/                   architecture, data model, packaging, roadmap, decisions
 forecast, scores, limits, prices, projects, benchmarks and their CI gate, datasets, rubrics, the prompt
 registry, jobs, the relay fleet and the collective leaderboard. Writes are **off by default**, gated
 behind `LIGHTTRACK_MCP_ALLOW_WRITES=1` on top of the API's admin checks; key-minting is deliberately not
-exposed.
+exposed. For an agent, set `LIGHTTRACK_MCP_ALLOW_WRITES=operate` and give it a key minted with
+`lt keys create --scope read --scope operate`: it can start a stored benchmark and read the result,
+and it is refused (403 `ground_truth`) on every route that writes labels, scores, baselines or rubrics.
 
 The exact catalog — every tool, the route behind it, and the `lt` verb and renderer beside it — is
 generated from the endpoint contract into **[docs/API.md](docs/API.md)**, with the counts at the top.
@@ -296,11 +298,49 @@ powers the `lt` CLI (tables on a TTY; `--json` to opt out) and the `lt-runner be
 **Slash commands.** The server ships MCP prompts that Claude Code surfaces as slash commands:
 `/lighttrack:cost-report`, `/lighttrack:limit-check`, `/lighttrack:benchmark-leaderboard`,
 `/lighttrack:score-triage`, `/lighttrack:recent-activity`, `/lighttrack:price-book`,
-`/lighttrack:margin-report`.
+`/lighttrack:margin-report`. Those seven name read tools only.
+
+Three more are operator journeys (track residue), and they are not all read-only:
+
+- `/lighttrack:why-red <benchmark> [run]` reads the gate, the regression diff, the case statistics
+  and, for a replay benchmark, the replay, then names the targeted re-run to request
+  (`enqueue_benchmark` with `cases`, or `lt-runner bench --benchmark <id> --cases … --gate`). It
+  does not start it, and it says that a targeted re-run is never a verdict.
+- `/lighttrack:replay-my-change <project> <name> <candidate> <since>` **starts a paid job**: it
+  asks the agent to call `start_replay` with a spend ceiling and then poll `get_replay`. The tool
+  is listed only under `LIGHTTRACK_MCP_ALLOW_WRITES=operate` (or `=1`); in a read-only session the
+  prompt tells the agent to hand you the `lt-runner replay` line instead.
+- `/lighttrack:propose-cases <benchmark>` reads the case statistics and asks for `lt-runner spec
+  propose`. The agent cannot apply the result: a proposal is a file you review in git, and an
+  operate key is refused on every ground-truth route.
+
+A prompt is text. Whether a write can happen is decided by the tool list and the key, not by the
+prompt.
 
 - Windows path is `target/debug/lt-mcp.exe`; on Linux/macOS change it to `target/debug/lt-mcp`.
 - In `enforced` auth mode, add `"LIGHTTRACK_KEY": "<admin-or-project-key>"` to the server's `env`.
 - Equivalent manual registration: `claude mcp add lighttrack -- <abs-path-to>/lt-mcp.exe`.
+
+## What the traffic already knows (track residue)
+
+Five features that use what a running application has already recorded, instead of a hand-built
+dataset:
+
+- **Outcome ledger.** Post what happened to an answer after it was served (accepted, edited,
+  escalated); a policy turns outcomes into labels, and the judge is checked against them.
+  [`docs/OUTCOMES.md`](docs/OUTCOMES.md)
+- **Traffic replay.** Re-ask recorded requests of a candidate model or prompt and compare it with
+  what production served, scored by outcomes where they exist and by the judge where they do not.
+  [`docs/REPLAY.md`](docs/REPLAY.md)
+- **Mined cases.** Case statistics say which cases still tell targets apart; `lt-runner spec
+  propose` drafts cases from outcome disagreements and replay losses as a file you review.
+  [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md)
+- **The operate key.** A key scope for an agent: it can start a run or a replay under a stated
+  spend ceiling and cannot write a label, a calibration, a policy or a baseline.
+  [`docs/API.md`](docs/API.md)
+- **Harness Bench.** Run a coding harness on your tasks under two versions of its instruction
+  files and check each patch in a sandbox; a target is keyed by a digest of its config, so an
+  edited `CLAUDE.md` is a new target. [`docs/HARNESS_BENCH.md`](docs/HARNESS_BENCH.md)
 
 ## Key facts to remember
 - **Claude Code billing changes 2026-06-15:** headless `claude -p` no longer draws on the normal

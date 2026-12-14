@@ -14,7 +14,9 @@ pub(crate) mod tools;
 
 use serde_json::{json, Map, Value};
 
-use lighttrack_core::{Benchmark, BenchmarkRun};
+use lighttrack_core::{
+    Benchmark, BenchmarkRun, CASES_RUN_KEY, PARTIAL_REASON_CASES, PARTIAL_REASON_KEY,
+};
 
 use crate::gate::{GateDecision, JudgeTrust, EXIT_REGRESSED, TRUST_NOT_APPLICABLE};
 
@@ -79,6 +81,16 @@ pub(crate) fn build(i: &ReportInput) -> Value {
         json!({ "code": i.decision.code, "verdict": verdict, "reason": reason(i, verdict, &targets) }),
     );
     r.insert("partial".into(), json!(partial));
+    // Track residue (M32): cases the spec named and this server could not supply. Absent at zero.
+    let unresolved = unresolved(i);
+    if unresolved > 0 {
+        r.insert("unresolved".into(), json!(unresolved));
+    }
+    // Track residue (M32): a targeted re-run says why it is partial and which cases it ran.
+    if let Some(ran) = cases_run(i) {
+        r.insert(PARTIAL_REASON_KEY.into(), json!(PARTIAL_REASON_CASES));
+        r.insert(CASES_RUN_KEY.into(), ran.clone());
+    }
     r.insert("targets".into(), json!(targets));
     r.insert("dimensions".into(), json!(dimensions(i)));
     r.insert("caveats".into(), json!(caveats(i)));
@@ -90,10 +102,41 @@ pub(crate) fn build(i: &ReportInput) -> Value {
     Value::Object(r)
 }
 
+/// How many of the spec's cases did not run because their event could not be fetched: every
+/// target's run of one invocation carries the same count.
+fn unresolved(i: &ReportInput) -> u64 {
+    i.runs
+        .iter()
+        .filter_map(|r| r.report["unresolved"].as_u64())
+        .max()
+        .unwrap_or(0)
+}
+
+/// The cases a targeted re-run (`--cases`) ran, when this invocation was one.
+fn cases_run<'a>(i: &'a ReportInput) -> Option<&'a Value> {
+    i.runs
+        .iter()
+        .find_map(|r| r.report.get(CASES_RUN_KEY).filter(|v| !v.is_null()))
+}
+
 /// One sentence: the gate's own reason when it qualified the outcome, else what the status means.
 fn reason(i: &ReportInput, verdict: &str, targets: &[Value]) -> String {
     if let Some(r) = &i.decision.reason {
         return r.clone();
+    }
+    let unresolved = unresolved(i);
+    if unresolved > 0 && verdict == "unverified" {
+        return format!(
+            "{unresolved} case(s) the spec names by event could not be resolved from this server \
+             and did not run; unverified, not passed"
+        );
+    }
+    if let (Some(ran), "unverified", "partial") = (cases_run(i), verdict, i.status) {
+        let n = ran.as_array().map_or(0, Vec::len);
+        return format!(
+            "targeted re-run over {n} chosen case(s): a subset is never a verdict; unverified — \
+             run the whole benchmark to gate"
+        );
     }
     let named = |v: &str| {
         targets
@@ -189,6 +232,16 @@ fn judge(i: &ReportInput) -> Value {
     // The interval qualifies a measured judge; an unmeasured or inapplicable one has none.
     if let (Some(iv), "trusted" | "untrusted") = (&i.trust.interval, trust) {
         j.insert("interval".into(), iv.clone());
+    }
+    // M32: only when the trust was measured against outcome-derived labels, so a report over a
+    // human-sourced verdict is byte-for-byte what it was.
+    if let Some(src) = i
+        .trust
+        .label_source
+        .as_deref()
+        .filter(|s| crate::gate_outcome::is_outcome(Some(s)))
+    {
+        j.insert("label_source".into(), json!(src));
     }
     Value::Object(j)
 }

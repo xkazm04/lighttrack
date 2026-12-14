@@ -55,6 +55,13 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "get_prompt_quality" => list_of(prompt_quality_row()),
         "list_tool_calls" => list_of(tool_calls::tool_call()),
         "get_tool_call_stats" => list_of(tool_calls::tool_call_stats()),
+        // Track residue (M32): appended as one block.
+        "list_outcomes" => outcomes_resp(),
+        "get_outcome_coverage" => outcome_coverage_resp(),
+        "get_benchmark_case_stats" => case_stats_resp(),
+        "list_outcome_policies" => outcome_policies_resp(),
+        "list_replays" => replays_resp(),
+        "get_replay" => replay_resp(),
         _ => return None,
     };
     Some(s)
@@ -624,6 +631,217 @@ fn collective_row() -> Value {
         "mixed_rigor": {"type":"boolean"},
         "n_contributors": {"type":"integer"}, "n_runs": {"type":"integer"}, "n_cases": {"type":"integer"}
     }))
+}
+
+// Track residue (M32): appended as one block.
+/// The outcome ledger page. An outcome is a neutral fact (`signal` + `value`) about an event or a
+/// trace; no field here says whether it was good — a policy decides that, not the ledger.
+fn outcomes_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["outcomes"],
+        "properties": {
+            "next_cursor": {"type":["string","null"]},
+            "outcomes": { "type":"array", "items": obj(json!({
+                "id": {"type":"string"}, "project_id": {"type":"string"},
+                "subject": {"type":"string","description":"'event:<id>' or 'trace:<id>'"},
+                "signal": {"type":"string"},
+                "value": {"description":"any JSON the signal carries; absent when it carries none"},
+                "actor": {"type":["string","null"]},
+                "source": {"type":"string","description":"`sdk`, `cli` or `connector:<name>`"},
+                "observed_at": {"type":"string"}, "created_at": {"type":"string"}
+            })) }
+        }
+    })
+}
+
+/// Outcome coverage under one policy. `settled` is what a derive would decide now and `derived`
+/// what the label ledger holds; `hand_labels: 0` beside an `agreement` row means the judge was
+/// measured with no label anybody typed.
+fn outcome_coverage_resp() -> Value {
+    let count = json!({"type":"integer"});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["project_id", "answers", "outcomes", "signals", "hand_labels"],
+        "properties": {
+            "project_id": {"type":"string"},
+            "policies": {"type":"array","items":{"type":"string"}},
+            "policy": {"type":["object","null"],"description":"the policy version read under; null when the project has none"},
+            "answers": count, "outcomes": count, "hand_labels": count,
+            "signals": {"type":"array","items": obj(json!({
+                "signal": {"type":"string"}, "count": count,
+                "meaning": {"type":["string","null"],"description":"pass | fail | reference | ignore under the policy"}
+            }))},
+            "settled": count, "pending": count, "no_signal": count, "unusable": count,
+            "unresolved": count, "ambiguous": count,
+            "derived": obj(json!({"labeler": {"type":"string"}, "labels": count, "pass": count, "fail": count})),
+            "agreement": {"type":"array","items": obj(json!({
+                "judge": {"type":"string"}, "dimension": {"type":["string","null"]},
+                "kappa": {"type":"number"}, "n": count,
+                "judge_passes_corrected": {"type":["integer","null"],"description":"of the answers the outcome labels failed, how many the judge passed"},
+                "corrected": {"type":["integer","null"]},
+                "trust": {"type":"string","description":"trusted | untrusted | unknown, measured against the derived labels"},
+                "reasons": {"type":"array","items":{"type":"string"}},
+                "label_source": {"type":"string"}
+            }))},
+            "outcome_trust_mode": {"type":"string","description":"report | gate"},
+            "truncated": {"type":"boolean"}
+        }
+    })
+}
+
+/// Per-case pass record over a benchmark's newest comparable runs (M32).
+fn case_stats_resp() -> Value {
+    let count = json!({"type":"integer"});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["benchmark_id", "runs", "targets", "counts", "cases"],
+        "properties": {
+            "benchmark_id": {"type":"string"},
+            "runs_requested": count,
+            "runs": {"type":"array","items": obj(json!({
+                "id": {"type":"string"}, "target": {"type":"string"}, "status": {"type":"string"}
+            }))},
+            "excluded": {"type":"object","description":"runs left out, counted by reason: unfinished | pairwise | instrument_moved | dataset_version | case_count"},
+            "label_source": {"type":"string","description":"which labels could raise judge_check: any | human | outcome:<policy>[@v<n>]"},
+            "labels_truncated": {"type":"boolean","description":"present and true when only the newest labels were read, so a judge_check may be missing"},
+            "targets": {"type":"array","items":{"type":"string"}},
+            "counts": obj(json!({
+                "separating": count, "hard": count, "saturated": count,
+                "unclassified": count, "judge_check": count
+            })),
+            "cases": {"type":"array","items": obj(json!({
+                "case": {"type":"integer","description":"1-based case index"},
+                "id": {"type":"string"},
+                "class": {"type":["string","null"],"description":"separating | hard | saturated; null when a target never judged the case"},
+                "judge_check": {"type":"boolean","description":"a label on the same subject contradicts the judge"},
+                "judge_check_sources": {"type":"array","items":{"type":"string"}},
+                "unstable": {"type":"boolean","description":"one target both passed and failed it across runs"},
+                "targets": {"type":"array","items": obj(json!({
+                    "target": {"type":"string"}, "runs": count, "passes": count
+                }))},
+                "unmeasured": {"type":"array","items":{"type":"string"}}
+            }))}
+        }
+    })
+}
+
+/// Every version of a project's outcome policies; `rule` is the `lighttrack-outcome-policy/1`
+/// document.
+fn outcome_policies_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["policies"],
+        "properties": {
+            "policies": { "type":"array", "items": obj(json!({
+                "project_id": {"type":"string"}, "name": {"type":"string"},
+                "version": {"type":"integer"}, "created_at": {"type":"string"},
+                "rule": obj(json!({
+                    "schema": {"type":"string"},
+                    "signals": {"type":"object","description":"signal name -> pass | fail | ignore | reference"},
+                    "settle_secs": {"type":"integer"},
+                    "rubric_id": {"type":["string","null"]}, "dimension": {"type":["string","null"]},
+                    "reference": {"type":"array","description":"comparators: { answer_ptr, ref_ptr, op: normalized_equal | member_of }"}
+                }))
+            })) }
+        }
+    })
+}
+
+/// The gross transition counts a replay reports: one per sampled request, never netted.
+fn replay_transitions() -> Value {
+    let count = json!({"type":"integer"});
+    obj(json!({
+        "stable_pass": count, "stable_fail": count,
+        "lost": {"type":"integer","description":"passed as served, fails with the candidate"},
+        "gained": {"type":"integer","description":"failed as served, passes with the candidate"},
+        "void": {"type":"integer","description":"an arm has no verdict; nothing can be said"}
+    }))
+}
+
+/// Traffic replays, newest first. `id` is the candidate-arm run id.
+fn replays_resp() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["replays"],
+        "properties": {
+            "replays": { "type":"array", "items": obj(json!({
+                "id": {"type":"string"}, "served_run_id": {"type":["string","null"]},
+                "benchmark_id": {"type":"string"}, "name": {"type":["string","null"]},
+                "started_at": {"type":"string"}, "finished_at": {"type":["string","null"]},
+                "status": {"type":"string","description":"passed | regressed | no_baseline"},
+                "n_cases": {"type":"integer"},
+                "candidate": {"type":["string","null"]},
+                "served_targets": {"type":["object","null"],"description":"provider/model → sampled requests it served"},
+                "scored_by": {"type":["string","null"]},
+                "delta": {"type":["number","null"],"description":"candidate − served, mean paired difference"},
+                "p": {"type":["number","null"]},
+                "transitions": replay_transitions(),
+                "manifest_sha256": {"type":["string","null"]}
+            })) }
+        }
+    })
+}
+
+/// One replay. `served.calls` is 0 by construction; `policy`, `paired.mcnemar_p` and `aa_floor`
+/// are null when not measured — never 0.
+fn replay_resp() -> Value {
+    let count = json!({"type":"integer"});
+    let arm = obj(json!({
+        "run_id": {"type":"string"}, "mean_score": {"type":["number","null"]},
+        "pass_rate": {"type":["number","null"]}, "cost_usd": {"type":["number","null"]}
+    }));
+    let flip = json!({"type":"array","items": obj(json!({
+        "event_id": {"type":"string"},
+        "also": {"type":"array","items":{"type":"string"},"description":"other events with the same input that flipped the same way"},
+        "input_sha256": {"type":"string"},
+        "served_score": {"type":"number"}, "candidate_score": {"type":"number"},
+        "served_answer": {"type":"string"}, "candidate_answer": {"type":"string"}
+    }))});
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["id", "status", "replay"],
+        "properties": {
+            "id": {"type":"string"}, "benchmark_id": {"type":"string"},
+            "project_id": {"type":"string"}, "name": {"type":["string","null"]},
+            "started_at": {"type":"string"}, "finished_at": {"type":["string","null"]},
+            "status": {"type":"string"}, "n_cases": count,
+            "served": {"anyOf":[arm.clone(),{"type":"null"}]}, "candidate": arm,
+            "replay": obj(json!({
+                "arm": {"type":"string"}, "pair_run": {"type":"string"},
+                "window": obj(json!({
+                    "since": {"type":"string"}, "until": {"type":["string","null"]},
+                    "name": {"type":["string","null"]},
+                    "sampled": count, "eligible": count, "of": count,
+                    "ineligible": {"type":"object","description":"events that could not be replayed, counted per reason"},
+                    "scrubbed": count, "strategy": {"type":"string"}
+                })),
+                "manifest_sha256": {"type":"string","description":"identity of the pinned cohort: sha256 over the sorted sampled event ids"},
+                "manifest": {"type":"array","items":{"type":"string"}},
+                "served": obj(json!({ "targets": {"type":"object"}, "calls": count })),
+                "candidate": obj(json!({
+                    "target": {"type":"string"}, "calls": count,
+                    "system_prompt_sha256": {"type":["string","null"]},
+                    "cost_usd": {"type":"number"}
+                })),
+                "scored_by": {"type":"string"},
+                "policy": {"type":["string","null"]},
+                "judge": {"type":["object","null"],"description":"model, rubric_id, trust, label_source, calls, reused, identical"},
+                "paired": {"type":["object","null"],"description":"n, delta (candidate − served), z, p, mcnemar_p; null when fewer than two requests have a verdict on both arms"},
+                "transitions": replay_transitions(),
+                "flips": obj(json!({ "lost": flip.clone(), "gained": flip })),
+                "aa_floor": {"type":["object","null"],"description":"null = not measured"},
+                "status": {"type":"string"},
+                "claim": {"type":"string"}
+            }))
+        }
+    })
 }
 
 #[cfg(test)]

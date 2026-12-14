@@ -1,7 +1,6 @@
 //! The tool lane's spec keys: a target's `tools_file`, a case's structured `expected`, and the
-//! case keys `id` and `holdout`.
+//! case key `holdout`. A case's `id` is residue's, read with its other keys in [`super::case`].
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -62,21 +61,6 @@ pub(super) fn expected(c: &Value, at: &str) -> Result<Option<String>> {
             Some(text)
         }
     })
-}
-
-/// A case's `id`: a non-empty string, unique within the spec (`seen` collects them).
-pub(super) fn case_id(c: &Value, at: &str, seen: &mut BTreeSet<String>) -> Result<Option<String>> {
-    match c.get("id") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(s)) if !s.trim().is_empty() => {
-            let id = s.trim().to_string();
-            if !seen.insert(id.clone()) {
-                bail!("{at}: case id `{id}` is used twice; ids are unique within a spec");
-            }
-            Ok(Some(id))
-        }
-        Some(_) => bail!("{at}: `id` must be a non-empty string"),
-    }
 }
 
 /// A case's `holdout`: `true` marks a case `lt-runner try` never runs; absent (or `false`) is dev.

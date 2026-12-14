@@ -35,15 +35,22 @@ pub(crate) const TARGET: &[&str] = &[
     "system_prompt_file",
     "schema_file",
     "http",
+    // Track residue (M32) appended `agent`; other tracks append after it.
+    "agent",
     // mcp-forge: the tools the target's model may call (a `lighttrack-tool-catalog/1` file).
     "tools_file",
 ];
+/// A target's `agent`: the harness, the config files under test, and the ref they are read from.
+pub(crate) const TARGET_AGENT: &[&str] = &["harness", "config", "config_ref"];
+// Track residue (M32) appended `id` … `env`, in this order; other tracks append after them.
+// mcp-forge appended `holdout`: a case `lt-runner try` never runs and the gate always does.
 pub(crate) const CASE: &[&str] = &[
-    "input", "expected",
-    // residue's spelling and validation (a non-empty string, unique within the spec).
-    "id", // mcp-forge: a case `lt-runner try` never runs and the gate always does.
-    "holdout",
+    "input", "expected", "id", "source", "tier", "mined", "ref", "env", "holdout",
 ];
+/// A case's `source`: the recorded event its input is, and the sha256 that input must hash to.
+pub(crate) const CASE_SOURCE: &[&str] = &["event", "sha256"];
+/// A case's `mined`: provenance a proposal wrote. Read and checked, never run on.
+pub(crate) const CASE_MINED: &[&str] = &["signal", "at"];
 /// The `mutants:` block (`lt-runner spec check`).
 pub(crate) const MUTANTS: &[&str] = &["operators", "per_case", "must_kill"];
 const RUBRIC: &[&str] = &["name", "threshold", "dimensions"];

@@ -78,6 +78,7 @@ fn setup_k(
         policy_cooldowns: Default::default(),
         boot: crate::credential_boundary::Boot::Open,
         maintenance_desc: "test fixture (no sweep task is spawned)".to_string(),
+        outcome_trust: Default::default(),
     };
     (state, store)
 }
@@ -431,6 +432,7 @@ async fn digest_includes_only_consenting_projects() {
                 expected: None,
                 output: None,
                 difficulty: None,
+                ..Default::default()
             }],
             baseline_score: None,
             use_case: None,

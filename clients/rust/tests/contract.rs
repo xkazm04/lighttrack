@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use lighttrack_client::{
     diagnostic_kind, extract_anthropic, extract_gemini, extract_openai, guard, parse_limit_view,
     send_failure_message, shed_ticket, AdmissionCache, Extracted, FailureContext, GuardRules,
+    OutcomeReport,
 };
 use serde_json::Value;
 
@@ -304,6 +305,47 @@ fn pre_spend_admission_verdicts() {
             e["stale"].as_bool().unwrap_or(false),
             "{name}: stale"
         );
+    }
+}
+
+// ---- outcomes ---------------------------------------------------------------
+
+#[test]
+fn outcome_bodies() {
+    if !supports("outcome") {
+        return;
+    }
+    let text = |v: &Value| v.as_str().map(str::to_string);
+    for case in cases("outcomes", "outcomes") {
+        let name = case["name"].as_str().unwrap_or("?");
+        let a = &case["args"];
+        let report = OutcomeReport {
+            signal: a["signal"].as_str().unwrap_or("").to_string(),
+            event_id: text(&a["event_id"]),
+            trace_id: text(&a["trace_id"]),
+            value: a.get("value").cloned(),
+            actor: text(&a["actor"]),
+            observed_at: a["observed_at"]
+                .as_str()
+                .map(|s| s.parse().expect("fixture timestamps are RFC3339")),
+            id: text(&a["id"]),
+            project: text(&a["project"]),
+        };
+        let got = report.body(case["client"]["project"].as_str());
+        let expect = &case["expect"];
+        if let Some(key) = expect["error"].as_str() {
+            assert_eq!(got.map_err(|e| e.key()), Err(key), "{name}: {}", why(&case));
+            continue;
+        }
+        let mut body = got.unwrap_or_else(|e| panic!("{name}: unexpected {e}"));
+        if expect["mints_id"].as_bool() == Some(true) {
+            let minted = body.as_object_mut().and_then(|m| m.remove("id"));
+            assert!(
+                minted.is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty())),
+                "{name}: a client-minted id"
+            );
+        }
+        assert_eq!(body, expect["body"], "{name}: {}", why(&case));
     }
 }
 

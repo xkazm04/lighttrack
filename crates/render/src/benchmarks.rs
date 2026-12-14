@@ -57,7 +57,10 @@ pub(crate) fn runs(v: &Value) -> Option<String> {
     let mut means: Vec<f64> = Vec::new();
     for r in rows {
         let status = s(r, "status");
-        if let Some(m) = opt_f(r, "mean_score") {
+        // Track residue (M32): a targeted re-run measured a chosen subset. Its row says so, and
+        // its mean stays out of the trend, which is a trend of whole runs.
+        let targeted = targeted_cases(r);
+        if let (Some(m), None) = (opt_f(r, "mean_score"), &targeted) {
             means.push(m);
         }
         let finished = s(r, "finished_at");
@@ -68,7 +71,10 @@ pub(crate) fn runs(v: &Value) -> Option<String> {
         });
         t.row(vec![
             when,
-            format!("{} {status}", status_glyph(status)),
+            match &targeted {
+                Some(c) => format!("{} {status} · targeted (cases {c})", status_glyph(status)),
+                None => format!("{} {status}", status_glyph(status)),
+            },
             opt_f(r, "mean_score")
                 .map(|m| format!("{m:.2}"))
                 .unwrap_or_else(|| "—".into()),
@@ -90,6 +96,17 @@ pub(crate) fn runs(v: &Value) -> Option<String> {
         header.push_str(&format!(" · mean trend `{}`", sparkline(&trend)));
     }
     Some(format!("{header}\n\n{}", t.render()))
+}
+
+/// The cases a targeted re-run ran (`report.cases_run`), as `3, 7`; `None` for a whole run.
+fn targeted_cases(run: &Value) -> Option<String> {
+    let ran = run.get("report")?.get("cases_run")?.as_array()?;
+    Some(
+        ran.iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join(", "),
+    )
 }
 
 pub(crate) fn detail(v: &Value) -> Option<String> {
@@ -169,8 +186,31 @@ pub(crate) fn list(v: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::gate;
+    use super::{gate, runs};
     use serde_json::json;
+
+    /// A targeted re-run is named in its row, and its two-case mean is not a point on the trend.
+    #[test]
+    fn a_targeted_rerun_is_marked_and_kept_out_of_the_mean_trend() {
+        let run = |mean: f64, report: serde_json::Value| {
+            json!({ "status": "partial", "mean_score": mean, "n_cases": 2,
+                    "started_at": "2026-12-14T00:00:00Z", "report": report })
+        };
+        let md = runs(&json!([
+            run(
+                0.1,
+                json!({ "cases_run": [3, 7], "partial_reason": "cases" })
+            ),
+            run(0.9, json!({})),
+        ]))
+        .unwrap();
+        assert!(md.contains("partial · targeted (cases 3, 7)"), "{md}");
+        assert!(
+            !md.contains("mean trend"),
+            "one whole run is not a trend: {md}"
+        );
+        assert_eq!(md.matches("targeted").count(), 1, "{md}");
+    }
 
     /// Every verdict the contract documents for `check_benchmark_gate` has a headline of its own;
     /// `partial` used to fall through to the anonymous arm and render as `· **partial**`.

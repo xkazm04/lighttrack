@@ -145,6 +145,8 @@ pub(crate) fn previous_run<'a>(
         .iter()
         .filter(|r| {
             r.finished_at.is_some()
+                // A targeted re-run (`--cases`) measured a chosen subset: never a baseline.
+                && !lighttrack_core::is_targeted_run(&r.report)
                 && r.report.get("mode").and_then(Value::as_str) == Some("compare")
                 && r.report.get("target").and_then(Value::as_str) == Some(target)
                 // Only reject on a dataset-version *mismatch*: a legacy run that recorded none is
@@ -343,6 +345,33 @@ mod tests {
         // Reports predating per-case detail, and empty ones, yield nothing.
         assert!(case_scores(&json!({ "mode": "compare" })).is_none());
         assert!(case_scores(&json!({ "cases": [] })).is_none());
+    }
+
+    /// A targeted re-run (`--cases`) is newer and shares cases with this run, which is exactly what
+    /// used to qualify a run as the baseline. It is skipped; the whole run behind it is taken.
+    #[test]
+    fn a_targeted_rerun_is_never_the_previous_run() {
+        let mut targeted = compare_report("t", &[(3, 0.1), (7, 0.1)], None);
+        if let (Some(r), Value::Object(stamp)) = (
+            targeted.as_object_mut(),
+            lighttrack_core::targeted_stamp(&[3, 7]),
+        ) {
+            r.extend(stamp);
+        }
+        let whole_run = run(compare_report("t", &whole(&[0.9; 8]), None), 10);
+        let runs = vec![whole_run.clone(), run(targeted.clone(), 20)];
+        let current = cs(&whole(&[0.8; 8]));
+        let c = Comparable {
+            target: "t",
+            current: &current,
+            dsv: None,
+            instrument: &Instrument::default(),
+        };
+        let (picked, scores) = previous_run(&runs, &c).expect("a baseline");
+        assert_eq!(picked.id, whole_run.id);
+        assert_eq!(scores.len(), 8);
+        // With nothing else in history there is no baseline at all, rather than a two-case one.
+        assert!(previous_run(&[run(targeted, 20)], &c).is_none());
     }
 
     #[test]

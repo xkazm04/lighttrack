@@ -7,6 +7,7 @@
 //! per-project [`limits`] evaluation, and the [`score`] / benchmark types. One file per data type;
 //! `lib.rs` is the module list and the re-exports, nothing heavier.
 
+pub mod agent_target;
 pub mod alert;
 pub mod alert_channel;
 pub mod alert_sign;
@@ -18,6 +19,7 @@ pub mod calibration_pairs;
 pub mod calibration_record;
 pub mod calibration_trust;
 pub mod candidate;
+pub mod case_env;
 pub mod case_key;
 pub mod case_limits;
 pub mod collective;
@@ -80,6 +82,22 @@ mod vocab_check;
 
 #[cfg(any(test, feature = "lab-fixture"))]
 pub mod lab_fixture;
+
+// Track residue (M32): appended as one block.
+pub mod case_stats;
+pub mod job_replay;
+pub mod label_source;
+pub mod outcome;
+pub mod outcome_compare;
+pub mod outcome_derive;
+pub mod outcome_policy;
+mod outcome_subject;
+pub mod outcome_trust;
+pub mod replay;
+pub mod replay_also;
+pub mod replay_fold;
+pub mod targeted_run;
+
 #[cfg(any(test, feature = "test-env"))]
 pub mod test_env;
 
@@ -99,7 +117,7 @@ pub use calibration_pairs::{
     pair as pair_for_calibration, PairAnchor, PairSkips, PairSpec, Paired,
 };
 pub use calibration_record::{
-    certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict,
+    certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict, OutcomeTrust,
 };
 pub use calibration_trust::{
     trust_blockers, CalibrationEvidence, CalibrationProvenance, MIN_CLASS_N, MIN_TRUST_N,
@@ -173,8 +191,8 @@ pub use model_id::{canonicalize, canonicalize_with, judge_family, ModelId};
 pub use price_row::{parse_price_date, ModelPriceRow, PriceBookPosture, DEFAULT_PRICE_STALE_DAYS};
 pub use pricing::{ModelPrice, PriceBook, PricingMode};
 pub use project::{
-    decode_scopes, default_scopes, encode_scopes, ApiKey, Project, Redaction, RedactionStamp,
-    Scope, REDACTION_KEY,
+    decode_scopes, default_scopes, encode_scopes, operate_set_is_valid, ApiKey, Project, Redaction,
+    RedactionStamp, Scope, REDACTION_KEY,
 };
 pub use prompt::{Prompt, PromptVersion};
 pub use prompt_canary::{
@@ -190,7 +208,8 @@ pub use relay_verdict::{RelayCancel, RelaySettle};
 pub use revenue::{RevenueEvent, RevenueKind};
 pub use rollup::{Dimension, RollupQuery, RollupRow, Storage, TimeKey, MAX_GROUP_BY};
 pub use rubric::{
-    DimensionCheck, DimensionKind, Rubric, RubricDimension, ToolCallPart, DEFAULT_RUBRIC_THRESHOLD,
+    credential_shaped_env, DimensionCheck, DimensionKind, Rubric, RubricDimension, ToolCallPart,
+    DEFAULT_RUBRIC_THRESHOLD,
 };
 pub use schedule::{Schedule, MIN_INTERVAL_SECS as SCHEDULE_MIN_INTERVAL_SECS};
 pub use score::reserved_target_keys_in;
@@ -216,6 +235,40 @@ pub use usage_split::SubcountOverflow;
 pub use use_case::{UseCase, UseCaseKind, UseCaseStatus};
 pub use use_case_evidence::{
     age_days, assess_models, is_stale, ModelAgreement, DEFAULT_EVIDENCE_MAX_AGE_DAYS,
+};
+
+// Track residue (M32): appended as one block.
+pub use case_stats::{
+    BenchmarkCaseStats, CaseClass, CaseObservation, CaseStat, CaseStats, CaseStatsRun, ClassCounts,
+    Disposition, TargetCell,
+};
+pub use job_replay::{ReplayRegistration, ReplayRunPayload, MAX_REPLAY_N};
+pub use label_source::{
+    is_outcome_labeler, labeler_for, valid_policy_name, LabelSource, OUTCOME_LABELER_PREFIX,
+};
+pub use outcome::{
+    Outcome, OutcomeFilter, OutcomeSignalCount, OutcomeSubject, MAX_OUTCOME_TEXT,
+    MAX_OUTCOME_VALUE_BYTES, RESERVED_SUBJECT_KIND,
+};
+pub use outcome_compare::{answer_json, canonical_json, compare, Comparator, CompareOp};
+pub use outcome_derive::{
+    derive, derived_label, derived_label_id, score_against_reference, Derivation, OutcomeDecision,
+};
+pub use outcome_policy::{
+    OutcomePolicy, PolicyRule, Precedence, SignalMeaning, OUTCOME_POLICY_SCHEMA,
+};
+pub use replay::{
+    AaFloor, ReplayAlso, ReplayArm, ReplayBlock, ReplayCandidate, ReplayFlip, ReplayFlips,
+    ReplayJudge, ReplayPaired, ReplayServed, ReplayWindow, Transition, Transitions, REPLAY_CLAIM,
+    REPLAY_KEY, SCORED_BY_JUDGE, SCORED_BY_OUTCOME,
+};
+pub use replay_fold::{
+    fold as fold_replay, manifest as replay_manifest, manifest_sha256, ArmVerdict, FlipGroup,
+    ReplayCase, ReplayFold,
+};
+pub use targeted_run::{
+    check_in_range, is_targeted_run, normalize_cases, targeted_stamp, CASES_RUN_KEY,
+    MAX_TARGETED_CASES, PARTIAL_REASON_CASES, PARTIAL_REASON_KEY,
 };
 
 /// Convenience: a fresh UUIDv4 as a `String` (our canonical id form).

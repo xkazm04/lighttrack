@@ -201,6 +201,265 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `baseline_instrument_changed:`; with no older run by the same instrument the target is
   `no_baseline` for that one run.
 
+### Track residue (M32): outcomes, replay, case mining, the operate key, harness bench
+
+One section per track so three parallel branches merge without interleaving. Decisions are
+`D-residue-*` in `docs/DECISIONS.md`; the brief is `docs/design/M32-residue.md`.
+
+**Added**
+
+- **Key scope `operate`** (track residue, D-residue-1): the key an agent holds. `POST
+  /v1/projects/:id/keys {"scopes": ["read","operate"]}` (or `lt keys create --scope read --scope
+  operate`). `operate` combines only with `read`; any other combination is a 400.
+- **Error code `ground_truth`** (HTTP 403): a key carrying `operate` called a route that writes
+  ground truth. The routes are listed in `docs/API.md` ("Ground-truth routes") and marked
+  `x-ground-truth: true` in `/openapi.json`. SDKs that `match` on error codes gain one string.
+- `POST /v1/benchmarks/:id/enqueue` accepts `max_cost_usd`; the worker runs the job under
+  `min(--max-cost, max_cost_usd)`. MCP tool `enqueue_benchmark` gains the argument.
+- `lt-mcp`: `LIGHTTRACK_MCP_ALLOW_WRITES=operate` lists and runs only the tools an operate key may
+  call. `1|true|yes|on` behave as before.
+- **Outcome ledger** (track residue, D-residue-3, `docs/OUTCOMES.md`): `POST /v1/outcomes` records
+  what happened to an answer after it was served — `{ subject: "event:<id>" | "trace:<id>", signal,
+  value?, actor?, observed_at?, id? }` — with an **ingest** key; `GET /v1/outcomes` lists them
+  (`subject`, `signal`, `since`, `until`, `limit`, `cursor`). A client `id` makes the write
+  replay-safe (identical 200, changed 409). A key carrying `operate` is refused 403 `ground_truth`.
+  Subject kind `tool_call:` is reserved and answers 400.
+- `lt outcomes add` and `lt outcomes list`; MCP read tool `list_outcomes`.
+- SDKs: `outcome()` in the Python, TypeScript and Rust clients (fire-and-forget, returns the
+  outcome's id), pinned by the shared fixture `clients/contract/fixtures/outcomes.json`.
+- Store surface `outcomes` (table `outcomes`): SQLite and Postgres serve it; Firestore refuses it
+  and both routes answer 501 there. Existing databases gain the table on start; no data changes.
+- **Outcome policies and derived labels** (`docs/OUTCOMES.md`): `PUT
+  /v1/projects/:id/outcome-policies/:name` stores a versioned rule (`lighttrack-outcome-policy/1`:
+  signals mapped to `pass | fail | ignore | reference`, `settle_secs`, reference comparators
+  `normalized_equal | member_of` over JSON pointers) with a **manage** key; `GET
+  /v1/projects/:id/outcome-policies` lists every version. `POST
+  /v1/projects/:id/outcome-policies/:name/derive` writes one label per settled answer, labeler
+  `outcome:<name>@v<n>`, under a deterministic id, so deriving again is a replay.
+- `GET /v1/outcomes/coverage`: answers, outcomes per signal, settled / pending / unresolved,
+  derived pass and fail, the judge's agreement with the derived labels, and the hand-label count.
+- `POST /v1/calibrations/compute` accepts `label_source`: `human` (default) or
+  `outcome:<policy>[@v<n>]`. Calibration records gain `label_source` (absent = human).
+- `GET /v1/judges/trust` accepts `source=human|outcome`, and its response (also `judge_trust` on
+  `GET /v1/benchmarks/:id/gate`) gains `label_source` and `outcome_trust: { trust, reasons,
+  calibration, label_source }`.
+- `lighttrack-api`: `LIGHTTRACK_OUTCOME_TRUST=report|gate`, default `report` (D-residue-4). Under
+  `gate`, an outcome-sourced verdict stands in for `trust` only when no human-sourced calibration
+  exists.
+- `lt outcomes status`, `lt outcomes derive`, `lt outcomes policy set|list`; `lt judges calibrate
+  --label-source`; `lt judges trust --source`. MCP read tools `get_outcome_coverage` and
+  `list_outcome_policies`.
+- Store: table `outcome_policies` and column `calibrations.label_source`, added on start on SQLite
+  and Postgres. Existing rows read as human-sourced; no stored result changes.
+- **Case statistics** (`docs/BENCHMARK_FRAMEWORK.md`, "Which cases still tell the targets apart"):
+  `GET /v1/benchmarks/:id/case-stats?runs=N` (read key) classes every case over the newest N
+  comparable runs per target as `separating`, `hard` or `saturated` (`null` when a target never
+  judged it), with pass counts per target, and sets `judge_check` where a human or outcome label
+  contradicts the judge's verdict. Query: `runs` (default 5, 1-50), `label_source`, `threshold`.
+  Runs left out are counted by reason in `excluded`. No store change.
+- `lt benchmarks case-stats <id> [--runs N] [--label-source ...]`; MCP read tool
+  `get_benchmark_case_stats`.
+- `lt-runner spec propose --benchmark <id> [--runs 5] [--out evals/<name>.proposal.json] [--md
+  <file>]` writes a `lighttrack-spec-proposal/1` file: `retire` lists saturated cases, `keep` lists
+  saturated cases a label holds against the judge. The command edits nothing.
+- **Traffic replay, judge-scored** (`docs/REPLAY.md`, D-residue-5): `lt-runner replay --project <p>
+  --since 7d --candidate <provider/model[@effort]> --rubric <id> [--until] [--name] [--served]
+  [--system-prompt-file] [--n 100] [--strategy recent|random|stratified] [--score-by auto|judge]
+  [--report] [--report-md] [--no-store-answers]` re-asks recorded requests of a candidate and
+  scores the served and candidate answers with the same rubric judge. The served arm makes no
+  generation call; the candidate is called directly through the engine. No event is written and a
+  candidate verdict carries no `event_id`. Needs the admin key. Zero eligible events is exit 1 with
+  the reason named.
+- `POST /v1/replays` (**operate** key; not a ground-truth route) registers a replay and returns the
+  two run ids; `mode` accepts only `caller`. `GET /v1/replays` and `GET /v1/replays/{id}` (read key)
+  list replays and return one with its `replay` report block. No store change: a replay is two
+  benchmark runs under a benchmark whose `target` carries `replay`.
+- `lt replays list|show`; MCP read tools `list_replays` and `get_replay`.
+- Target kind `{"type":"served"}`: the served arm of a replay, on a run report's `target_kind`.
+- **Outcome-scored replay** (`docs/REPLAY.md`): `lt-runner replay --score-by auto|outcome|judge
+  [--policy <name>]`. `auto` scores by **outcome reference** when a policy with a reference signal
+  covers every sampled request — both arms compared with the same reference, no judge call,
+  `scored_by: "outcome_reference"`, `policy: "<name>@v<n>"` — and by the judge otherwise. An outcome
+  scores only the answer it was about: a candidate is scored by the reference comparator, or takes
+  the served verdict when byte-identical. With both scorers available the other reading is reported
+  under `replay.also` and never decides the status.
+- `replay.paired.mcnemar_p`: the exact two-sided McNemar p on the pass/fail flips, on every replay.
+  `replay.paired.source` is `outcome` on an outcome-scored one.
+- **`lt-runner replay --aa`** replays the served configuration against itself and records the
+  self-disagreement rate; later replays of the same name, served target and scorer report it as
+  `replay.aa_floor { run_id, disagreement, n }`. Without one the field is `null` ("not measured").
+- **`lt-runner replay --gate`**: exit 0 `passed`, 3 `regressed`, 4 unverified, by the `bench --gate`
+  contract (`docs/CI_GATE.md`). An outcome-scored verdict gates as stated; a judge-scored
+  `regressed` needs a trusted judge to exit 3.
+- The global `--max-cost` now bounds a replay's candidate arm; a replay it stops is recorded
+  `partial`.
+- **Queued replays** (D-residue-6): `POST /v1/replays` accepts `mode: "queue"` with `since`,
+  `until`, `served`, `n`, `strategy`, `score_by`, `policy`, `system_prompt`, `aa`, `store_answers`
+  and `max_cost_usd`, enqueues a **`replay_run`** job for `lt-runner serve` and returns it beside
+  the registration. A project key must send `max_cost_usd`, may ask for at most 1000 requests and
+  may not name an `http(s)` candidate. `GET /v1/replays/{id}` answers `{ pending: true, job, … }`
+  until the run is recorded.
+- Job kind `replay_run` (`POST /v1/jobs`, schedules, `lt-runner serve`).
+- MCP write tool **`start_replay`** (listed under `LIGHTTRACK_MCP_ALLOW_WRITES=operate`).
+- `GET /v1/replays` rows gain `aa` and `aa_floor`.
+- **Mined case proposals** (`docs/BENCHMARK_FRAMEWORK.md`, "Mined cases"; D-residue-7): `lt-runner
+  spec propose --benchmark <id> | --spec <file> [--from stats,outcomes,replays,regression]
+  [--threshold]` now fills `add`: one entry per distinct input for served answers the judge passed
+  and an outcome label failed (`judge_vs_outcome`, with a `proof` that the served answer fails the
+  case and the reference passes it), events a replay lost (`replay_lost`) and events in the
+  benchmark's regression dataset (`regression`; both `proof: null`). Entries hold event ids and
+  sha256 hashes, never input or answer text. The file gains an `evidence` block: rows and distinct
+  inputs, per signal, and what was withheld or skipped.
+- `lt-runner spec apply <proposal.json> --spec <file> [--inline]` appends a proposal's `add` cases
+  to a spec's case list and removes its `retire` cases, in the spec or its `cases_file`. It never
+  removes a case carrying `holdout` and writes nothing to the server. `--inline` writes the scrubbed
+  input text instead of leaving the case event-sourced.
+- `lt-runner spec explain <case> --benchmark <id> [--proposal <file>]` prints one case's class,
+  per-target record, mining signal and proof.
+- Spec case keys `id`, `source { event, sha256 }`, `tier`, `mined { signal, at }`, `ref`, `env`.
+  `BenchmarkCase` (the `dataset` of `POST /v1/projects/:id/benchmarks` and of a stored benchmark)
+  gains the optional fields `id`, `source_event_id`, `tier`, `ref`, `env`, absent when unset. A
+  case with only `input` and `expected` serialises and digests as before.
+- **Event-sourced cases**: a spec case with `source.event` and no `input` is fetched from the
+  server when `bench --spec` runs and checked against `source.sha256`. A case that cannot be
+  fetched does not run: the run report carries `unresolved` and `partial: true`, the run's status
+  is `partial`, the gate report (`lighttrack-gate-report/1`) carries `unresolved`, and `--gate`
+  exits 4.
+- Run reports name a case by `cases[].id` when the case has one, and
+  `GET /v1/benchmarks/:id/case-stats` fills `cases[].id` from the benchmark's own case list.
+- **Targeted re-run** (`docs/CI_GATE.md`, "Targeted re-runs"): `lt-runner bench --cases 3,7`
+  (1-based indexes or case ids) runs only those cases, in every bench mode. `POST
+  /v1/benchmarks/:id/enqueue` accepts `cases: [int]` and the MCP tool `enqueue_benchmark` gains the
+  argument; an empty list, a zero, a non-integer, or an index past an inline case list is a 400,
+  and `cases` with `pairwise` is refused. The run is recorded `partial`: its report carries
+  `cases_run`, `partial: true` and `partial_reason: "cases"` (compare mode also
+  `unselected_cases`), `--gate` exits 4, and `--write-baseline`, `--batch` and `--pairwise` are
+  refused beside `--cases`. The gate report (`lighttrack-gate-report/1`) gains `cases_run` and
+  `partial_reason` on such a run. `cases_planned` and the case indexes in the report stay those of
+  the whole case list.
+- A targeted re-run is never read as a whole run: the runner's paired baseline, the baseline-file
+  seed, `GET /v1/benchmarks/:id/gate`, the default `against` of `GET
+  /v1/benchmarks/:id/regression` and the dashboard's previous-run pick all skip it. `against=<id>`
+  may still name one. `get_benchmark_runs` and `lt benchmarks runs` mark its row and leave its mean
+  out of the trend line.
+- MCP prompts `why-red` (args `benchmark`, `run`), `replay-my-change` (`project`, `name`,
+  `candidate`, `since`, `system_prompt`) and `propose-cases` (`benchmark`). `why-red` and
+  `propose-cases` name read tools only, apart from the `enqueue_benchmark` call `why-red` proposes
+  and does not make. `replay-my-change` asks the agent to call `start_replay`.
+- **Agent targets** (`docs/HARNESS_BENCH.md`, D-residue-8): a spec target `agent: { harness:
+  claude-code, config: [CLAUDE.md, .claude/skills], config_ref?: <ref> }` beside `model` (and
+  optional `label`, `effort`) runs a coding harness on each case as a task. For every (task,
+  target) `lt-runner bench` cuts a detached git worktree at the case's `ref` (default `HEAD`) in
+  the temp directory, replaces the listed config paths with the target's (from the working tree,
+  or from `config_ref`), runs the harness there on the case's `input`, takes the change — new files
+  included, the config overlay excluded — as a binary-safe patch, and removes the worktree on every
+  exit path. The patch is the cell's candidate: scored by the rubric (an `exec` dimension applies
+  it in the sandbox), stored on the score as `detail.candidate` (8192-character cap; the check
+  receives the whole patch), and reported with `target_kind: "agent"`. `--gen-samples` runs each
+  task again in a fresh worktree.
+- The harness runs in edit mode with `--permission-mode acceptEdits` and `--disallowedTools Bash
+  PowerShell`: edits inside the workspace are accepted, nothing is pre-approved, the host shells
+  are denied, and `bypassPermissions` is never used. Only `claude-code` is accepted as a harness.
+- An agent run is refused, before any harness run, when the rubric has an `exec` dimension and no
+  `--sandbox` was passed, under `--pairwise`, under `--bare`, from the job queue, outside a git
+  checkout, or when a `ref`, `config_ref` or config path does not exist.
+- `lt-runner --agent-repo <dir>` (`LIGHTTRACK_AGENT_REPO`): the checkout agent workspaces are cut
+  from; default, the one the runner is started in. `LIGHTTRACK_AGENT_TIMEOUT_SECS` (default 1800)
+  bounds one harness run.
+- Target kind `{"type":"agent","harness","config","config_ref"?}` on `BenchTarget`, accepted in the
+  `targets` of `POST /v1/projects/:id/benchmarks` when a runner could run it (400 otherwise).
+- Spec case key `env` is now read: its pairs are added to that case's `exec` checks
+  (`check.env`), the case winning a clash. Spec target key `agent`.
+- `examples/harness-bench/`: a spec, a one-dimension `exec` rubric and a three-task fixture with
+  its check image.
+- **Agent target identity** (`docs/HARNESS_BENCH.md`, "Identity"; D-residue-9): an agent target's
+  run is keyed by `agent:<harness>@<digest>/<model>[@effort]`, where the digest is the first 12 hex
+  characters of a sha256 over the config files' sorted paths and line-ending-normalised bytes, read
+  from the working tree or from the commit `config_ref` names. That key is the run report's
+  `target`, the score label and the matrix row. The run report gains an `agent` block: `identity`
+  (`agent:<harness>@<digest>`), `config_digest`, `harness`, `config`, `config_ref`,
+  `config_commit`, `label`, and `twin_of` on the second of two identical targets.
+- Two agent targets reading byte-identical config are an A/A: both run, the later one's key takes
+  `#2`, and the run says so before it starts.
+- **`not_run`** on every compare-mode run report: the cells a spent seat or quota kept from running
+  — each call that met the limit, and every cell of that target not started afterwards. The matrix
+  summary's target rows carry `not_run` when it is above zero, the rendered comparison names those
+  rows under the table, and the gate report (`lighttrack-gate-report/1`) carries `not_run` on a
+  target that has any.
+
+**Changed**
+
+- `POST /v1/benchmarks/:id/enqueue` moves from **admin** to **`operate`** (D-residue-2). The admin
+  key still works and needs no change. A project key carrying `operate` may now call it and **must**
+  send `max_cost_usd`. A `manage` key is still refused.
+- `POST /v1/labels` refuses a `labeler` that starts with `outcome:` (any case) with a 400: the
+  prefix is reserved for labels an outcome policy derives. A script that posts such a labeler by
+  hand must rename it.
+- `lt-runner replay`: `--candidate` is no longer required when `--aa` is given; `--rubric` is no
+  longer required when an outcome policy scores the replay. A replay with neither a covering
+  policy nor `--rubric` now exits 1 before generating, naming what is missing. The default
+  `--max-cost` ($25) applies to the candidate arm: pass `--max-cost 0` for the previous unbounded
+  behaviour.
+- `POST /v1/replays`: an unknown `mode` is still a 400, with a new message naming both modes; in
+  queue mode `candidate` may be omitted with `aa: true`.
+- `replay.paired.mcnemar_p` was always `null` and is now a number on new replays. A candidate-arm
+  run report's `judge_model` is `null` when no judge scored the replay.
+- `POST /v1/projects/:id/benchmarks` refuses a `target` object carrying the key `replay` (400): the
+  key is reserved for replay benchmarks, which `POST /v1/replays` registers. A caller keeping its
+  own note under that name must rename it. A `served` target in a comparison matrix is also a 400.
+- `POST /v1/calibrations` ignores a client-sent `label_source`.
+- `lt-runner spec propose`: `--from` now defaults to `stats,outcomes,replays,regression` (was
+  `stats`), so a default run reads the project's labels, outcome policies and replays and fails if
+  the store cannot serve them (Firestore has no outcome ledger: pass `--from stats`). `--benchmark`
+  is no longer required when `--spec` is given. With no finished run the command no longer fails
+  when a source other than `stats` was asked for.
+- `POST /v1/projects/:id/benchmarks` refuses a `dataset` case whose `tier` is not `separating`,
+  `hard` or `saturated` (422). The key did not exist before.
+- **An agent target's run report `target` is its identity key, not its label** (it was the spec
+  `label`, or `agent:<harness>/<model>`, for the one milestone agent targets existed). The label is
+  still on the report as `prompt_label` and `agent.label`. A history recorded under a label is not
+  found by the new key, so the first run after upgrading has no baseline (`--gate` exits 4), as
+  does the first run after any edit to a config file. Agent targets were unreleased before this.
+- **A cell stopped by an exhausted seat or quota is no longer an errored case**, for every target
+  kind. Before: the call that met the limit counted in `errored_cases` (1) and the cells after it
+  in `skipped_cases` and `latched_cases`. Now: `errored_cases` does not count it; `not_run` and
+  `skipped_cases` count it and the cells after it; `latched_cases` is unchanged (the cells after
+  it). The run's status was `partial` and still is, `--gate` still exits 4, no score was or is
+  written for those cells, and `exhausted: {wait_secs, detail}` is unchanged. A reader that summed
+  `errored_cases` to detect a seat stop should read `not_run`. A **refused** target is unchanged.
+- An agent target's patch reaches its `exec` check byte for byte: `check.trim` (default `true`)
+  is not applied to it. It was, which removed the patch's final newline and made `git apply`
+  reject every patch (found by the first `--sandbox docker` run of the example; no released
+  version had agent targets).
+- The console line of an exhausted target now reads `NOT RUN: <n> of <cases>` (the count includes
+  the call that met the limit; it was the count of cells after it).
+- Applying a proposal changes the spec digest: the next `bench --spec --gate` has no baseline and
+  exits 4 until a new baseline is written, as after any edit to a spec's cases.
+- Firestore: `insert_calibration` refuses a record that carries `label_source` (501) instead of
+  storing it without the field.
+- MCP `prompts/list` returns ten prompts, not seven, and "prompts never trigger writes" no longer
+  describes all of them: `replay-my-change` steers to the write tool `start_replay`, which is listed
+  only under `LIGHTTRACK_MCP_ALLOW_WRITES=operate` (or the full switch). In a read-only session the
+  prompt still resolves and tells the agent to hand the operator a command instead.
+- Compare-mode run reports gain `unselected_cases` (0 on a whole run).
+- A `dataset` case whose `env` carries a name that is not a variable name, or one that looks like a
+  credential (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `COOKIE`), is now refused: by
+  `bench --spec` when the spec is read and by `POST /v1/projects/:id/benchmarks` (400). `env` was
+  stored and unused until now, so no run changes; a spec carrying such a name must rename it. A
+  case `ref` that git would read as an option or a range is refused the same way.
+- A case's `env` is now **used**: in compare mode (a benchmark with targets) it is added to that
+  case's `exec` checks, for every target kind. A benchmark with targets, `exec` dimensions and
+  cases that already carried `env` hands its checks those variables from this release on. A
+  benchmark with no targets (stored outputs) does not apply it.
+- `target_kind` on a compare-mode run report is the target's own kind word (`model`, `http`,
+  `served`, `agent`); it was `model` for anything that was not `http`.
+- **Calibration's label statistics read human labels only** (this merge, contract §1.4/§1.5). The
+  label-sprint κ, `GET /v1/benchmarks/{id}/corrected`, the judge forge's train and sealed halves
+  and the label-session queue now partition labels with `LabelSource::Human` before pairing, the
+  rule `POST /v1/calibrations/compute` already follows, so an outcome policy's derived labels never
+  enter a human measurement. `GET /v1/judges/trust` and the gate look the outcome-sourced record up
+  under the canonical judge key too, as they do the human one.
+
 ## [0.0.9] — 2026-12-14
 
 The viewer release: a read-only web viewer served by `lighttrack-api` at `/ui/` (overview, runs,

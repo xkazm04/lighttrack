@@ -1,0 +1,112 @@
+{
+  "$schema": "../schema.json",
+  "note": "outcome() arguments -> the POST /v1/outcomes body, or the error key that stops the send. An outcome is a neutral fact about an answer the app already served: a signal name and an optional value, against the event or the trace. The SDK never sends a verdict, and never sends `source` (the server stamps `sdk`; the client's own `source` setting names the app, which is a different thing). Error keys are contract, messages are prose.",
+  "outcomes": [
+    {
+      "name": "event-subject-minimal",
+      "why": "The common call: the app kept the event id it tracked with, and reports what happened to that answer.",
+      "args": { "signal": "merged", "event_id": "e-1", "id": "o-1" },
+      "expect": { "body": { "id": "o-1", "subject": "event:e-1", "signal": "merged" } }
+    },
+    {
+      "name": "trace-subject-with-every-field",
+      "why": "A whole agent run is judged by what happened to its result, so the subject may be the trace. Every optional field has one wire name in every language. The timestamp is written in the store's fixed-width form (nanoseconds, Z): a string passes through untouched, and a client that holds a typed instant renders exactly this.",
+      "args": {
+        "signal": "labels_applied",
+        "trace_id": "t-9",
+        "value": ["bug", "p1"],
+        "actor": "maintainer-7",
+        "observed_at": "2026-12-01T10:00:00.000000000Z",
+        "id": "o-2",
+        "project": "p-a"
+      },
+      "expect": {
+        "body": {
+          "id": "o-2",
+          "project_id": "p-a",
+          "subject": "trace:t-9",
+          "signal": "labels_applied",
+          "value": ["bug", "p1"],
+          "actor": "maintainer-7",
+          "observed_at": "2026-12-01T10:00:00.000000000Z"
+        }
+      }
+    },
+    {
+      "name": "client-project-is-the-default",
+      "why": "Dev mode and admin keys need a project on the body; the client's configured one fills it, exactly as it does for events.",
+      "client": { "project": "p-env" },
+      "args": { "signal": "merged", "event_id": "e-1", "id": "o-3" },
+      "expect": { "body": { "id": "o-3", "project_id": "p-env", "subject": "event:e-1", "signal": "merged" } }
+    },
+    {
+      "name": "call-project-overrides-the-client",
+      "client": { "project": "p-env" },
+      "args": { "signal": "merged", "event_id": "e-1", "id": "o-4", "project": "p-call" },
+      "expect": { "body": { "id": "o-4", "project_id": "p-call", "subject": "event:e-1", "signal": "merged" } }
+    },
+    {
+      "name": "a-zero-value-is-a-value",
+      "why": "`value: 0` (a thumbs-down) is the most informative thing an app can report. A truthiness check drops it and the ledger records a thumb with no direction.",
+      "args": { "signal": "thumb", "event_id": "e-1", "value": 0, "id": "o-5" },
+      "expect": { "body": { "id": "o-5", "subject": "event:e-1", "signal": "thumb", "value": 0 } }
+    },
+    {
+      "name": "a-false-value-is-a-value",
+      "args": { "signal": "accepted", "event_id": "e-1", "value": false, "id": "o-6" },
+      "expect": { "body": { "id": "o-6", "subject": "event:e-1", "signal": "accepted", "value": false } }
+    },
+    {
+      "name": "an-empty-string-value-is-a-value",
+      "why": "The text that was actually sent may be empty; that is a fact, not an absence.",
+      "args": { "signal": "sent_edited", "event_id": "e-1", "value": "", "id": "o-7" },
+      "expect": { "body": { "id": "o-7", "subject": "event:e-1", "signal": "sent_edited", "value": "" } }
+    },
+    {
+      "name": "the-client-source-is-not-the-outcome-source",
+      "why": "The client's `source` names the app (`checkout-service`); an outcome's `source` is the door it came through and the server only accepts `sdk`, `cli` or `connector:<name>`. Forwarding the app name would turn every outcome into a 400.",
+      "client": { "source": "checkout-service" },
+      "args": { "signal": "merged", "event_id": "e-1", "id": "o-8" },
+      "expect": { "body": { "id": "o-8", "subject": "event:e-1", "signal": "merged" } }
+    },
+    {
+      "name": "the-signal-is-trimmed",
+      "args": { "signal": "  merged ", "event_id": "e-1", "id": "o-9" },
+      "expect": { "body": { "id": "o-9", "subject": "event:e-1", "signal": "merged" } }
+    },
+    {
+      "name": "an-id-is-minted-when-none-is-given",
+      "why": "The id is the replay key: a retried POST of the same outcome is answered with the stored row instead of written twice. So the client always sends one.",
+      "args": { "signal": "merged", "event_id": "e-1" },
+      "expect": { "body": { "subject": "event:e-1", "signal": "merged" }, "mints_id": true }
+    },
+    {
+      "name": "no-subject",
+      "why": "A fact about nothing cannot be joined to an answer. Refused before the send, because the server's 400 arrives on a background thread nobody reads.",
+      "args": { "signal": "merged" },
+      "expect": { "error": "subject_required" }
+    },
+    {
+      "name": "an-empty-id-is-no-subject",
+      "args": { "signal": "merged", "event_id": "" },
+      "expect": { "error": "subject_required" }
+    },
+    {
+      "name": "both-subjects",
+      "why": "One outcome is about one thing. Picking one silently would file the fact where the caller may not look for it.",
+      "args": { "signal": "merged", "event_id": "e-1", "trace_id": "t-1" },
+      "expect": { "error": "subject_ambiguous" }
+    },
+    {
+      "name": "a-blank-signal",
+      "args": { "signal": "   ", "event_id": "e-1" },
+      "expect": { "error": "signal_invalid" }
+    },
+    {
+      "name": "a-signal-is-one-token",
+      "why": "A policy matches signals by exact name; `sent edited` and `sent_edited` would be two signals. The server refuses whitespace, so the client does too.",
+      "args": { "signal": "sent edited", "event_id": "e-1" },
+      "expect": { "error": "signal_invalid" }
+    }
+  ]
+}

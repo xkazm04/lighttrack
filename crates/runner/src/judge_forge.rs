@@ -142,6 +142,10 @@ pub(crate) fn run(
             expected: it.expected.clone(),
             output: None,
             difficulty: None,
+            source_event_id: None,
+            tier: None,
+            git_ref: None,
+            env: None,
         };
         judge_output(
             engine,

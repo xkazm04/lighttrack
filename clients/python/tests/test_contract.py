@@ -26,6 +26,7 @@ from lighttrack import AdmissionCache, guard, parse_limit_view, shed_ticket, uns
 from lighttrack.journal import started_ms
 from lighttrack.client import _extract_anthropic, _extract_gemini, _extract_openai
 from lighttrack.diagnostics import diagnostic_kind, send_failure_message
+from lighttrack.outcome import OutcomeError, outcome_body
 from lighttrack.pii import PII_RULES
 
 # tests/ -> clients/python -> clients
@@ -255,6 +256,27 @@ class Diagnostics(unittest.TestCase):
                 # ASCII only. These lines land in whatever console the host app has, and a cp1252
                 # Windows terminal turns a stray em dash into mojibake.
                 self.assertTrue(msg.isascii(), f"message must be ASCII: {msg}")
+
+
+
+class Outcomes(unittest.TestCase):
+    @unittest.skipUnless(supports("outcome"), "outcome is not_supported in this SDK")
+    def test_outcome_bodies(self):
+        for case in fixture("outcomes")["outcomes"]:
+            with self.subTest(case["name"]):
+                args = dict(case["args"])
+                signal = args.pop("signal")
+                args["project"] = args.get("project") or case.get("client", {}).get("project")
+                expect = case["expect"]
+                if "error" in expect:
+                    with self.assertRaises(OutcomeError) as ctx:
+                        outcome_body(signal, **args)
+                    self.assertEqual(ctx.exception.key, expect["error"], case.get("why", ""))
+                    continue
+                body = outcome_body(signal, **args)
+                if expect.get("mints_id"):
+                    self.assertTrue(body.pop("id"), "a client-minted id")
+                self.assertEqual(body, expect["body"], case.get("why", ""))
 
 
 if __name__ == "__main__":

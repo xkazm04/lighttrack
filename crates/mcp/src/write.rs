@@ -23,9 +23,37 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "enqueue_benchmark" => match need(args, "benchmark") {
             Ok(b) => c.post(
                 &format!("/v1/benchmarks/{b}/enqueue"),
-                &pick(args, &["samples", "heal"]),
+                &pick(args, &["samples", "heal", "max_cost_usd", "cases"]),
             ),
             Err(e) => Err(e),
+        },
+        // Always `queue`: the MCP server runs nothing itself, and an agent's key cannot record a
+        // run. The API validates the rest (the window, the ceiling, the candidate).
+        "start_replay" => match missing(args, &["name", "since"]) {
+            Some(e) => Err(e),
+            None => {
+                let mut body = pick(
+                    args,
+                    &[
+                        "project_id",
+                        "name",
+                        "candidate",
+                        "since",
+                        "until",
+                        "served",
+                        "n",
+                        "strategy",
+                        "score_by",
+                        "policy",
+                        "rubric_id",
+                        "system_prompt",
+                        "aa",
+                        "max_cost_usd",
+                    ],
+                );
+                body["mode"] = json!("queue");
+                c.post("/v1/replays", &body)
+            }
         },
         "enqueue_job" => match need(args, "type") {
             Ok(_) => c.post("/v1/jobs", &pick(args, &["type", "payload"])),

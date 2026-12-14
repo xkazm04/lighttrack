@@ -180,6 +180,14 @@ pub enum Surface {
     /// own surface because tool calls are never events: a backend can serve every event method and
     /// have no `tool_calls` table, and must say so rather than report that no tool was called.
     ToolCalls,
+    /// The outcome ledger (track residue, M32): what somebody did with a served answer, and the
+    /// versioned policies that turn those observations into labels.
+    ///
+    /// Its own surface rather than part of [`Surface::Labels`], because a backend can store human
+    /// verdicts and have nowhere to put the raw observations they are derived from. The answer
+    /// that must never be accidental is the empty one: a coverage of "no outcomes" on a backend
+    /// that simply dropped them reads as "nobody ever did anything with these answers".
+    Outcomes,
 }
 
 impl Surface {
@@ -218,6 +226,8 @@ impl Surface {
         Surface::LabelSessions,
         Surface::JudgeForge,
         Surface::ToolCalls,
+        // Track residue (M32): appended as one block.
+        Surface::Outcomes,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -256,6 +266,7 @@ impl Surface {
             Surface::LabelSessions => "label_sessions",
             Surface::JudgeForge => "judge_forge",
             Surface::ToolCalls => "tool_calls",
+            Surface::Outcomes => "outcomes",
         }
     }
 
@@ -592,6 +603,19 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "list_tool_calls",
             "tool_call_stats",
             "trace_tool_calls",
+        ],
+    ),
+    // Track residue (M32): appended as one block.
+    (
+        Surface::Outcomes,
+        &[
+            "insert_outcome",
+            "list_outcomes",
+            "count_outcomes_by_signal",
+            "put_outcome_policy",
+            "get_outcome_policy",
+            "list_outcome_policies",
+            "latest_outcome_calibration",
         ],
     ),
 ];

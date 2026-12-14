@@ -21,6 +21,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/label-sessions",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         cli: Some(&["labels", "sprint"]),
         params: &[
             br("benchmark_id", JsonTy::String, "the benchmark whose comparison is labelled"),
@@ -95,6 +96,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/label-sessions/{id}/finish",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         idempotent: true,
         cli: Some(&["labels", "sprint"]),
         params: &[

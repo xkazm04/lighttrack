@@ -303,6 +303,19 @@ fn an_http_target_is_never_a_seat() {
     );
 }
 
+/// An agent target (track residue) runs its harness's CLI, so it is metered as that provider:
+/// the `claude-code` harness is a seat with no key and paid with one, never paid by default.
+#[test]
+fn an_agent_target_is_metered_as_its_harness_provider() {
+    let agent: BenchTarget = serde_json::from_value(json!({
+        "provider": "claude", "model": "sonnet",
+        "kind": { "type": "agent", "harness": "claude-code", "config": ["CLAUDE.md"] },
+    }))
+    .unwrap();
+    assert_eq!(metering_of_target(SEATED, &agent), Metering::Seat);
+    assert_eq!(metering_of_target(KEYED, &agent), Metering::Paid);
+}
+
 /// The Lab's own matrix: Claude targets and a Claude judge with no API key in the environment.
 /// Every call is a seat call, and the same matrix under a key is every dollar of it paid.
 #[test]

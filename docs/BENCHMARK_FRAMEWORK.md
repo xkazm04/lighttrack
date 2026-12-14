@@ -81,7 +81,9 @@ population**, which a caller that has already fetched a page has thrown away.
   itself is refused with the field to send instead. `target` is otherwise the caller's to fill, and
   a reserved key a caller may write is not reserved: the runner reads it as policy whoever wrote
   it, and the next key this product carves out of `target` would capture whatever callers already
-  keep under that name.
+  keep under that name. A third reserved key, `replay`, marks a traffic-replay benchmark; it has no
+  field on this request at all, because `POST /v1/replays` is its only writer
+  ([REPLAY.md](REPLAY.md)).
 - CLI: `lt datasets versions|fork|import`, `lt-runner dataset build --strategy --from --below
   --dedupe` and `lt-runner dataset import|versions|fork`. MCP: `fork_dataset` and
   `import_dataset_items`, both write-gated behind `LIGHTTRACK_MCP_ALLOW_WRITES`.
@@ -224,6 +226,26 @@ DatasetItem × target, the framework **generates** an output, then **judges** it
   - Its **family** for the self-preference control (§3) is its **host**, never the declared
     `provider`. Whatever answers at `rag.acme.com` is opaque to us, so it can neither read as the
     judge's own family nor as any other.
+
+  A third kind, `{"type":"served"}`, generates nothing: it is the **served arm of a traffic
+  replay**, whose answers are the outputs production already stored on events
+  ([REPLAY.md](REPLAY.md)). It appears on a replay run's report as `target_kind` and nowhere else —
+  a `served` target in a stored comparison matrix is a 400, because no run could fill that row.
+
+  A fourth kind, `{"type":"agent","harness":"claude-code","config":[…],"config_ref"?:…}`, is a
+  **coding harness run on a task** (track residue, M32 — [HARNESS_BENCH.md](HARNESS_BENCH.md)). Its
+  candidate is not a completion but the **patch** the harness left in a throwaway git worktree cut
+  at the case's `ref`, with the target's `config` files laid over it; the patch is then scored like
+  any other output, normally by an `exec` dimension (§3d) that applies it in the sandbox and runs
+  the task's check. In a spec it is written `agent: { harness, config, config_ref? }` beside
+  `model`. A stored matrix accepts one only if a runner could run it — a harness this build drives,
+  config paths that stay inside the checkout, and no `system_prompt`, `prompt_ref` or `schema`
+  (its instructions are the config files) — and refuses anything else with a 400. It runs from
+  `lt-runner bench` in a checkout, never from the job queue, and never under `--pairwise`.
+  Its run is keyed by what it is, not by its label: `agent:<harness>@<12-hex digest of the config
+  files>/<model>`, so an edited config is a new target with no inherited baseline, and two targets
+  that differ in `config_ref` are the A and B of the matrix's paired test
+  ([HARNESS_BENCH.md](HARNESS_BENCH.md), "Identity").
 
 ### 2a. Earning the words "B beats A" — the statistical contract
 A benchmark tool's entire value is a verdict you can act on, so every claim it prints is now backed by a
@@ -1213,12 +1235,18 @@ A queued benchmark is paid, long-running work, so it is stoppable and observable
   - **Exhausted** — the seat or quota is spent (usage limit, a rate limit that outlived the engine's
     retry ladder, a logged-out CLI). Latched the same way and reported as `exhausted: {wait_secs,
     detail}` with the provider's stated wait when it gave one (`null` when it did not). A Codex
-    "usage limit" is not retried as transient.
+    "usage limit" is not retried as transient. The cells it cost — each call that met the limit and
+    every cell not started afterwards — are **`not_run`** on the run report (track residue, M32):
+    counted there and in `skipped_cases`, never in `errored_cases`, never scored, and so absent
+    from every paired test, which pairs by case on what both sides judged. The printed row says
+    `EXHAUSTED … NOT RUN: n of N`. This holds for every target kind.
   - **Transient / terminal** — a call failed for a reason that may repeat (5xx, timeout, an
     unparseable endpoint body). These, and only these, feed the per-target breaker: after 3
     consecutive failures it opens and the row prints `HEALTH FILTER` (`health_filtered_cases`).
   A refused or exhausted row is `partial`, never a verdict, and is counted apart from budget halts
-  and health-filtered cells so none of the three reads as another.
+  and health-filtered cells so none of the three reads as another. The two are not the same fact
+  either: a refusal's first cell is an errored case (the configuration failed), a spent seat's is
+  not (nothing was measured).
 
 ### 4c. Leases: is the holder still alive, and may it still write?
 
@@ -1959,3 +1987,278 @@ always present:
 
 Both SQLite and Postgres implement `list_benchmarks_for_use_case` and `use_case_evidence`
 (surface `use_cases`); Firestore does not serve the registry and answers `501`.
+
+## Which cases still tell the targets apart (track residue, M32)
+
+A benchmark's cases age at different rates. Some stop separating anything because every target
+passes them; some never separated anything because no target does; a few are where the judge itself
+is in doubt. A run's mean hides all three. `GET /v1/benchmarks/{id}/case-stats` answers per case,
+from what is already stored.
+
+**The three classes.** Over the newest `runs=N` comparable runs of **each target** (default 5,
+1-50), a case is:
+
+| class | rule | what it means |
+|---|---|---|
+| `separating` | some judged cells pass and some fail | it still tells targets, or runs, apart |
+| `hard` | no target passed it in any folded run | nothing clears it; a ceiling, or a broken case |
+| `saturated` | every target passed it in every folded run | it costs a call per target per run and separates nothing |
+
+There is no fourth value: `class` is one of the three or `null`. `null` (counted as `unclassified`)
+means at least one target has no pass/fail on that case in the folded runs, and the response names
+which (`unmeasured`). "Three of four targets passed it" is not "every target passed it", and the
+fold does not round the first up to the second. A case inside one target that passed in some runs
+and failed in others carries `unstable: true`; it is `separating`, but what it separates is one
+model from itself.
+
+This is a computed class, not the `difficulty` a person grades a case with in §1b (`easy < medium <
+hard`). The two share one word and nothing else: `difficulty` is authored and stored on the case;
+the class is recomputed from runs every time it is asked for.
+
+**Which runs are folded.** A run is folded when it finished, was scored by the judge and rubric the
+benchmark uses now (the gate's own comparability rule), and recorded the same `dataset_version` and
+`cases_planned` as the newest such run, wherever both recorded one. Everything else is left out and
+**counted by reason** in `excluded`: `unfinished`, `pairwise` (a game has a winner, not a per-target
+pass), `instrument_moved`, `dataset_version`, `case_count`. A comparison run is one stored run per
+target, so `runs=5` is five comparisons, not five rows. A single-target run folds under the target
+name `(benchmark)`.
+
+A case is identified by its **1-based index** in the case list (`case`); `id` is present only when
+the case carries one. Index identity holds exactly as long as the list does not move, which is what
+the `dataset_version` and case-count checks protect. An edit that replaces a case and keeps the
+count is invisible here, as it is to the gate.
+
+**`judge_check`.** A class is the judge's opinion, repeated. `judge_check: true` marks a case where,
+on at least one folded cell, a label on the same subject contradicts the judge's verdict: the label
+and the verdict disagree on pass/fail, or the judge's normalised value is 0.25 or more away from the
+label's. That is the review queue's own definition (`human_pass_mismatch`, `human_disagreement`),
+applied to labels on the score or on the event it judged. `judge_check_sources` says which kind of
+label did it: `human`, or `outcome:<policy>@v<n>` for a label an outcome policy derived
+(`docs/OUTCOMES.md`). By default both kinds can raise the flag; `label_source=human` or
+`label_source=outcome:<policy>[@v<n>]` narrows it. `label_source` never changes a class, only the
+flag. `threshold` is the pass bar for a label that carries no explicit pass/fail. When a project
+holds more labels than one request reads, the response carries `labels_truncated: true` rather than
+reporting an incomplete check as a complete one.
+
+Read key. CLI: `lt benchmarks case-stats <id> [--runs N] [--label-source human]`. MCP read tool:
+`get_benchmark_case_stats`. No `Store` method was added: the classes are a pure fold
+(`lighttrack_core::case_stats::fold`) above the trait, so two backends cannot disagree on them. A
+backend that does not serve labels answers `501` rather than `judge_check: false` everywhere.
+
+### `lt-runner spec propose`: the retire half
+
+```
+lt-runner spec propose --benchmark <id> --from stats [--runs 5] [--out evals/<name>.proposal.json] [--md review.md]
+```
+
+writes a proposal file and changes nothing else: not the benchmark, not a spec. The format is
+**`lighttrack-spec-proposal/1`** (the name the eval-file noun `spec` gives it; there is no
+`suite-proposal` format):
+
+```json
+{
+  "schema": "lighttrack-spec-proposal/1",
+  "benchmark": { "id": "…", "name": "issue-triage" },
+  "generated_at": "2026-12-14T09:00:00.000000000Z",
+  "runs": [ { "id": "…", "target": "claude/opus@low", "status": "passed" } ],
+  "stats": { "runs_requested": 5, "label_source": "any", "targets": ["…"], "cases": 36,
+             "counts": { "separating": 13, "hard": 1, "saturated": 22, "unclassified": 0, "judge_check": 19 } },
+  "add": [],
+  "retire": [ { "case": 4, "class": "saturated", "reason": "saturated",
+                "evidence": [ { "target": "claude/opus@low", "runs": 1, "passes": 1 } ] } ],
+  "keep":   [ { "case": 9, "class": "saturated", "reason": "judge_check",
+                "sources": ["outcome:github-labels@v1"], "detail": "…" } ]
+}
+```
+
+- **`retire`** is every `saturated` case with no `judge_check`.
+- **`keep`** is every `saturated` case **with** `judge_check`, and says why. A case every target
+  passes while a label says the judge was wrong about it is evidence about the judge; retiring it
+  on the judge's word would delete the evidence. `separating`, `hard` and unclassified cases are in
+  neither list: nothing is proposed about them.
+- **`add`** is mined from what the project recorded (next section). It is empty, and the file has
+  no `evidence` block, when `--from stats` is the only source asked for.
+- With no finished comparable run and `--from stats` alone, the command fails and writes nothing:
+  an empty proposal would read as "nothing to retire", which no run supports. With other sources
+  asked for it prints that nothing was folded and still mines them.
+
+On the Lab #1 recording (36 issues, four targets, one comparison, `cases/issue-triage/`) the judge
+calls 22 cases saturated; outcome labels contradict it on 8 of them, so the proposal retires 14 and
+keeps 8. Scored against the maintainers' triage instead of the judge, the same recording is 17
+separating, 4 hard and 15 saturated, of which one carries a judge check. Both readings are pinned
+by tests (`crates/api/src/tests_case_stats.rs`, `crates/core/src/case_stats/lab_tests.rs`).
+
+### Mined cases: `spec propose`, `spec apply`, `spec explain`
+
+```
+lt-runner spec propose --benchmark <id> | --spec <file> [--runs 5]
+                       [--from stats,outcomes,replays,regression] [--threshold <0..1>]
+                       [--out evals/<name>.proposal.json] [--md review.md]
+lt-runner spec apply <proposal.json> --spec <file> [--inline]
+lt-runner spec explain <case> --benchmark <id> [--runs 5] [--proposal <file>]
+```
+
+`--spec <file>` names the benchmark by the spec it was upserted from (the newest benchmark of that
+name in the spec's project); it does not create one. `--from` defaults to all four sources and an
+unknown one is refused by name.
+
+**What `add` is mined from.** Three signals, each a reading of rows that already exist:
+
+| `mined.signal` | An input is proposed when | Proof |
+|---|---|---|
+| `judge_vs_outcome` | a served answer got a pass from the judge and a fail from a derived outcome label (`outcomes`, newest version of each policy) | yes, when the policy compares against a reference; `null` for a pass/fail-only policy |
+| `replay_lost` | a recorded replay lists the event under `flips.lost` (`replays`; A/A replays and pending ones are skipped) | `null` |
+| `regression` | the event is in the benchmark's `regression_dataset` (`regression`) | `null` |
+
+The verdicts an outcome is compared with are the ones stored under the policy's `rubric_id` (the
+benchmark's own when the policy names none): the judge production was watched by, which is not
+necessarily the benchmark's. The judge's value is cut at `--threshold`, which defaults to that
+rubric's own threshold; the comparison is on the policy's `dimension` when it names one.
+An input the benchmark already has a case for — by case `id` or by source event — is not proposed
+again (`evidence.skipped.already_in_benchmark`). The reverse disagreement — the
+judge failed an answer the outcome accepted — is **reported and not proposed**
+(`evidence.withheld`). That answer passes the case its input would make, so the case would have
+been green on the day it was mined; it is evidence about the judge, and the place to act on it is
+the judge's calibration.
+
+**One entry per distinct input.** Four answers to one input are one case. Rows are folded by input
+fingerprint (the function a dataset item's `input_hash` is: case-folded, whitespace-collapsed
+sha256), and the file counts both: `evidence.add = { rows, inputs }`, and the same per signal.
+
+```json
+"add": [ {
+  "id": "mined-0df4081af0cd",
+  "source": { "event": "lab-144060-claude-haiku-low", "sha256": "8d1a2f16…" },
+  "also": ["lab-144060-claude-opus-low", "lab-144060-claude-sonnet-low"],
+  "rows": 3,
+  "expected": { "kind": "failing-test", "sigs": ["api-machinery"] },
+  "tier": "separating",
+  "mined": { "signal": "judge_vs_outcome", "at": "2026-12-14T09:00:00.000000000Z",
+             "policy": "github-labels@v1", "dimension": "triage_correct" },
+  "proof": { "policy": "github-labels@v1", "served": "fail", "reference": "pass", "served_answers": 3 }
+} ],
+"evidence": { "sources": ["stats","outcomes","replays","regression"],
+              "add": { "rows": 21, "inputs": 11 },
+              "signals": { "judge_vs_outcome": { "rows": 21, "inputs": 11 } },
+              "withheld": [ { "event": "…", "also": ["…"], "reason": "served_answer_passes_reference" } ] }
+```
+
+- **Ids and hashes only.** An entry names a recorded event and the sha256 of its input. The file
+  never holds an input or an answer: it is written into a repository, and the traffic it was mined
+  from is not the repository's to publish. `id` is `mined-` plus twelve hex digits of the input
+  fingerprint, so mining the same input twice proposes the same id.
+- **`proof`** says the answer that was served **fails** the case and the reference passes it. Both
+  are computed with the policy's own comparator (`lighttrack_core::score_against_reference`, the
+  function a derived label and an outcome-scored replay use). A case the broken answer already
+  passes proves nothing, so an input none of whose served answers fails the reference is left out
+  (`evidence.skipped.served_answer_passes_reference`), and so is one whose reference cannot satisfy
+  its own comparators (`reference_unsatisfiable`). `served` is therefore always `fail` and
+  `reference` always `pass`; `served_answers` is how many answers were checked and failed. A
+  judge-only signal has `proof: null`: nothing but a judge says the served answer was wrong.
+- **`expected`** is the reference the outcome carried, copied only when it is label-shaped — every
+  string in it at most 64 characters on one line, at most 512 bytes in all. A longer reference is
+  text somebody wrote, so the entry carries `expected: null` and `expected_sha256` instead and the
+  count is in `evidence.skipped.expected_withheld`.
+- **`tier`** is what the input measured across every served answer to it that has an outcome label:
+  `hard` (none passed), `separating` (some did), `saturated`. Absent when no outcome label exists,
+  and on every entry when the project has more than 2,000 outcome-labelled answers (classing an
+  input reads each one's event; the file says so under `evidence.notes`).
+  It is exactly `separating | hard | saturated`; a proposal never writes `holdout`.
+- Entries are ordered by signal (proofs first), then by the dimension the outcome contradicted,
+  then by id. There is no clustering.
+
+On the Lab #1 recording the judge passed 21 answers the maintainers' triage failed. They are 11
+distinct issues, so `add` has 11 entries — 4 `hard`, 7 `separating`, every one with `proof.served
+== "fail"` — and one issue is withheld because the judge failed two answers the triage accepted.
+The test plants a sentinel in every event's input and answer and scans the file and its Markdown
+for it (`crates/runner/src/mine/tests_lab.rs`). That test runs the real command against a stub
+server loaded from the recording; the labels are built by core's `derived_label`, not by the API's
+derive route.
+
+**Case keys.** A spec case accepts, beside `input` and `expected`:
+
+| Key | Meaning |
+|---|---|
+| `id` | A non-empty name, unique within the spec. Run reports carry it as `cases[].id` (`failing_cases[].id` in rubric mode), and case statistics as `cases[].id`. |
+| `source: { event, sha256 }` | The recorded event the input is. With no `input`, the input is fetched when the spec runs (below) and `sha256` is required. |
+| `tier` | `separating`, `hard` or `saturated`. Any other value is refused. |
+| `mined: { signal, at }` | Provenance. Checked, never stored, and not part of the digest. |
+| `ref` | The git ref a task's workspace starts at: a branch, tag or sha (a value git would read as an option or a range is refused). Read by an `agent` target ([HARNESS_BENCH.md](HARNESS_BENCH.md)); absent means `HEAD`. Other target kinds ignore it. |
+| `env` | Literal `NAME: value` pairs added to this case's `exec` checks, on top of the rubric's `check.env` (the case wins a clash), so one rubric command can dispatch on which case it is checking. Applied in compare mode (a benchmark with targets), for every target kind; a benchmark that judges outputs already stored on its cases does not apply it. A name that is not a variable name, or that looks like a credential (the `check.env` rule, §3d), is refused — in the spec, at `POST /v1/projects/:id/benchmarks`, and when the sandbox job is built. Never read from the host environment. |
+
+A case with only `input` and `expected` is the case it always was: the added fields are absent
+from the wire when unset, and the digest of `examples/eval-gate/lighttrack.yml` is pinned to the
+value it had before these keys existed (`crates/runner/src/spec/tests_cases.rs`). An unknown case
+key is still refused by name.
+
+**Event-sourced cases.** `spec apply` writes an added case as `id`, `expected`, `source`, `tier`
+and `mined`, with no `input`. When `bench --spec` runs, each such case's input is fetched with
+`GET /v1/events/{id}` from the server the run talks to, immediately before the benchmark is
+upserted, and hashed. The input is the event's stored input when that is a string, its single user
+turn when it is chat-shaped, and otherwise the stored value as JSON text. A case whose event is
+missing, has no input, or does not hash to `source.sha256` **does not run and is not hidden**: it
+is dropped from that run's case list, the run report carries `unresolved: <n>` and `partial: true`,
+the run's status is `partial`, the gate report carries `unresolved` and names each case in
+`caveats`, and `--gate` exits 4. A `--baseline` is not seeded into such a run. If no case can be
+resolved nothing is run or recorded and `--gate` exits 4 (without `--gate`, 1).
+
+So **a mined spec in the default CI Action is unverified, by construction**: the Action starts an
+empty server, which holds none of the events. A mined spec is verified against the server that
+recorded the traffic, or with `--inline`. The spec digest is computed from the file — the event id
+and hash, not the fetched text — so it is the same on both servers.
+
+`spec apply --inline` fetches each added case's input, checks it against the proposal's hash, runs
+it through `lighttrack_anon::scrub`, and writes the scrubbed text as `input`; `source.sha256` then
+records the original input's hash and is not checked again. Use it only in a repository that may
+hold the text. A withheld `expected` is not fetched by either form.
+
+**What `apply` edits.** Only the spec's case list, in the place the spec keeps it: a `cases_file`
+that is JSONL keeps every surviving line byte for byte and gains one line per added case; a JSON
+array file is rewritten; inline `cases:` has that one top-level block re-emitted (comments inside
+it are lost, everything outside it is kept). A retire entry with an `id` removes the case with
+that id. One without removes by position, and only while the spec has as many cases as the
+proposal was folded over; otherwise it is skipped and says so. A case that carries a `holdout` key
+is never removed, and no key `apply` does not write is changed. Applying twice adds nothing twice.
+Nothing is written to the server.
+
+**Applying a proposal orphans the baseline.** The edited spec measures something else, so its
+digest changes, the upsert creates a new benchmark, and a baseline file written for the old case
+list is refused as "recorded for a different spec": the next gated run exits 4 until a new
+baseline is written on a trusted run. This is the rule that stops a retired case turning a red
+gate green, and it is pinned by a test (`crates/runner/src/mine/tests_apply.rs`). Pairing by case
+`id` across an edit is not built. A replay's benchmark is a separate benchmark and never seeds an
+authored spec's history.
+
+`spec explain <case>` takes a case `id` or a 1-based position and prints its class over the folded
+runs, each target's passes, whether a label contradicts the judge on it, and — from the proposal
+file, since a benchmark stores what a case is and not the argument for adding it — the signal that
+mined it and its proof. Without `--proposal` it reads `evals/<benchmark name>.proposal.json` when
+that file exists.
+
+### Targeted re-run: `bench --cases` (track residue, M32)
+
+```
+lt-runner bench --benchmark <id> --cases 3,7[,<case id>] [--gate] [--report <file>]
+```
+
+Runs the named cases and nothing else, in simple, rubric and compare mode. A selector is a 1-based
+index into the benchmark's case list (inline cases first, then the referenced dataset's items) or a
+case `id`; duplicates collapse, order does not matter, and an index past the end or an id no case
+carries fails before any paid call. The cost pre-flight and the live `--max-cost` ceiling cover
+only the named cases.
+
+What the run records: status `partial`; on the report `cases_run` (ascending indexes), `partial:
+true`, `partial_reason: "cases"`; in compare mode `unselected_cases` beside the existing
+`skipped_cases`, and `budget_halted: false` unless the money did run out. `cases_planned` stays the
+size of the whole list and every logged case keeps its own index, so a per-case reader
+(`case-stats`, the regression diff) lines a targeted run up with whole runs case by case.
+
+What it can never be: a gate verdict (`--gate` exits 4), a baseline (`--write-baseline` is refused;
+the paired test, the baseline seed, the gate endpoint and the regression diff's default all skip
+it), or a pairwise tournament. The paired figures a compare-mode targeted run prints are computed
+over the cases it shares with the previous whole run, which is at most the cases named, and the
+output says "subset". See [CI_GATE.md](CI_GATE.md), "Targeted re-runs".
+
+A queued run takes the same list as `cases: [3, 7]` on `POST /v1/benchmarks/:id/enqueue` (indexes
+only, because the door validates them before a worker sees the case list). Rubric mode judges a
+targeted run case by case even when a batch size was asked for.

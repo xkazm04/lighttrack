@@ -79,7 +79,8 @@ pub use providers::{
     generate, generate_chat, generate_deterministic, wire_output_ceiling, Metering, Routing,
 };
 pub use sandbox::{
-    run_exec, ContreeCli, DockerCli, ExecOutcome, ExecVerdict, SandboxJob, SandboxRunner,
+    rubric_with_case_env, run_exec, ContreeCli, DockerCli, ExecOutcome, ExecVerdict, SandboxJob,
+    SandboxRunner,
 };
 pub use scorers::needs_sandbox;
 /// The `tool_call` kind's matcher and part scores, for callers that score tool calls offline (the

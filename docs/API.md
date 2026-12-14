@@ -10,13 +10,13 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 155 |
-| Distinct `/v1` routes | 122 |
-| MCP tools | 75 (53 read, 22 write) |
-| CLI verbs | 113 |
-| Endpoints with a Markdown renderer | 49 |
+| Endpoints (method × path) | 165 |
+| Distinct `/v1` routes | 130 |
+| MCP tools | 82 (59 read, 23 write) |
+| CLI verbs | 122 |
+| Endpoints with a Markdown renderer | 55 |
 | Machine doors (SDK / device / provider) | 19 |
-| Paged reads | 7 |
+| Paged reads | 8 |
 | Reachable from neither MCP nor CLI | 0 |
 
 ## Endpoints
@@ -104,7 +104,8 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | GET | `/v1/benchmarks/{id}/gate` | `read` | `check_benchmark_gate` |  | `check_benchmark_gate` |
 | GET | `/v1/benchmarks/{id}/corrected` | `read` | `get_benchmark_corrected` | `lt benchmarks corrected` | `get_benchmark_corrected` |
 | POST | `/v1/benchmark-runs` | `manage` | 🔒 |  |  |
-| POST | `/v1/benchmarks/{id}/enqueue` | admin | `enqueue_benchmark` |  |  |
+| POST | `/v1/benchmarks/{id}/enqueue` | `operate` | `enqueue_benchmark` |  |  |
+| GET | `/v1/benchmarks/{id}/case-stats` | `read` | `get_benchmark_case_stats` | `lt benchmarks case-stats` | `get_benchmark_case_stats` |
 | POST | `/v1/benchmarks/{id}/matrices` | `manage` | 🔒 |  |  |
 | GET | `/v1/benchmarks/{id}/matrices` | `read` |  | `lt benchmarks matrices` |  |
 | GET | `/v1/benchmarks/{id}/matrices/{matrix_id}` | `read` | `get_benchmark_matrix` | `lt benchmarks matrix` |  |
@@ -183,6 +184,15 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | DELETE | `/v1/projects/{id}/alert-channels/{cid}` | admin |  | `lt alerts channels delete` |  |
 | POST | `/v1/alert-channels/{id}/test` | admin |  | `lt alerts channels test` |  |
 | POST | `/v1/alert-channels/{id}/rotate-secret` | admin |  | `lt alerts channels rotate` |  |
+| POST | `/v1/outcomes` | `ingest` |  | `lt outcomes add` |  |
+| GET | `/v1/outcomes` | `read` | `list_outcomes` | `lt outcomes list` | `list_outcomes` |
+| GET | `/v1/outcomes/coverage` | `read` | `get_outcome_coverage` | `lt outcomes status` | `get_outcome_coverage` |
+| PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |  | `lt outcomes policy set` |  |
+| GET | `/v1/projects/{id}/outcome-policies` | `read` | `list_outcome_policies` | `lt outcomes policy list` | `list_outcome_policies` |
+| POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |  | `lt outcomes derive` |  |
+| POST | `/v1/replays` | `operate` | `start_replay` |  |  |
+| GET | `/v1/replays` | `read` | `list_replays` | `lt replays list` | `list_replays` |
+| GET | `/v1/replays/{id}` | `read` | `get_replay` | `lt replays show` | `get_replay` |
 
 ## Replays
 
@@ -198,11 +208,50 @@ acknowledged, never double-counted.
 | POST | `/v1/scores` | `id` (the server mints one when it is omitted) |
 | POST | `/v1/labels` | `id`, when the client sends one |
 | POST | `/v1/projects/{id}/rubrics` | `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions` |
+| POST | `/v1/outcomes` | `id`, when the client sends one |
+
+## Ground-truth routes
+
+A call to one of these can change what "correct" means or what was measured: a label, an
+outcome, an outcome policy, a calibration, a score, a baseline run, an expected answer, a
+rubric. A key that carries the `operate` scope is refused on every one of them with `403`
+`ground_truth`, whatever else it carries, so the key an agent holds can start a run and
+read it and cannot edit what the run is graded against. The routes an operate key *may*
+call are the ones whose scope reads `operate` in the table above.
+
+| Method | Path | Scope |
+|---|---|---|
+| POST | `/v1/traces/{id}/score` | `ingest` |
+| POST | `/v1/scores` | `ingest` |
+| POST | `/v1/projects/{id}/datasets` | admin |
+| POST | `/v1/datasets/{id}/items` | admin |
+| POST | `/v1/datasets/{id}/freeze` | admin |
+| POST | `/v1/datasets/{id}/items/from-label` | admin |
+| POST | `/v1/datasets/{id}/fork` | admin |
+| POST | `/v1/datasets/{id}/items/import` | admin |
+| POST | `/v1/labels` | `manage` |
+| POST | `/v1/calibrations` | `manage` |
+| POST | `/v1/calibrations/compute` | `manage` |
+| POST | `/v1/label-sessions` | `manage` |
+| POST | `/v1/label-sessions/{id}/finish` | `manage` |
+| POST | `/v1/label-splits` | `manage` |
+| POST | `/v1/label-splits/{id}/unseal` | `manage` |
+| POST | `/v1/label-splits/{id}/accept` | admin |
+| POST | `/v1/judge-trials` | `manage` |
+| POST | `/v1/projects/{id}/rubrics` | admin |
+| POST | `/v1/rubrics/{id}/versions` | admin |
+| POST | `/v1/projects/{id}/benchmarks` | admin |
+| POST | `/v1/benchmark-runs` | `manage` |
+| POST | `/v1/benchmarks/{id}/matrices` | `manage` |
+| POST | `/v1/relay/actions/{action_type}/dataset` | admin |
+| POST | `/v1/outcomes` | `ingest` |
+| PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |
+| POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |
 
 ## Response types
 
-66 of 155 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 88 build their body with
+69 of 165 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 95 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

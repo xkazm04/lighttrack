@@ -16,6 +16,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/benchmarks/{id}/matrices",
         access: Key(Manage),
         mutating: true,
+        ground_truth: true,
         params: &[
             pm("id", "benchmark", "benchmark id"),
             b("id", JsonTy::String, "the matrix id the runner minted at the start of the comparison"),

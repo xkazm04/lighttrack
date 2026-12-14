@@ -38,6 +38,7 @@
 //!   lt mcp lint --catalog raw-tools.json --write evals/mcp/tools.json
 //!   lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp   |   lt mcp evals check evals/mcp/lighttrack.yml
 //!   lt mcp skill install --dir .
+//!   lt outcomes add --subject event:<id> --signal merged   |   lt outcomes list --signal merged
 //!
 //! Layout: `cli` (args, one module per domain), `http` (API client + output), `query` (query-string
 //! building), then one module per domain — `platform` (the deployment's own doors), `projects`
@@ -76,6 +77,9 @@ mod schedules;
 mod ui;
 mod usage;
 mod use_cases;
+// Track residue (M32): appended as one block.
+mod outcomes;
+mod replays;
 
 use anyhow::Result;
 use clap::Parser;
@@ -146,5 +150,8 @@ fn main() -> Result<()> {
         Cmd::Collective { action } => collective::run(&cli, action),
         Cmd::Relay { action } => relay::run(&cli, action),
         Cmd::Mcp { action } => mcp::run(&cli, action),
+        // Track residue (M32): appended as one block.
+        Cmd::Outcomes { action } => outcomes::run(&cli, action),
+        Cmd::Replays { action } => replays::run(&cli, action),
     }
 }

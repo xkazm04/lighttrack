@@ -206,6 +206,10 @@ pub(crate) enum JudgesCmd {
         /// One rubric dimension (e.g. `containment`); omit for the overall verdict.
         #[arg(long)]
         dimension: Option<String>,
+        /// `human` (default) or `outcome`: answer with the verdict measured against an outcome
+        /// policy's derived labels instead of labels people entered.
+        #[arg(long)]
+        source: Option<String>,
     },
     /// The project's calibration history, newest first — the series a drift check reads.
     History {
@@ -258,5 +262,9 @@ pub(crate) enum JudgesCmd {
         /// Project id — required with an admin key, which cannot derive one.
         #[arg(long)]
         project: Option<String>,
+        /// Which labels to measure against (with `--from-labels`): `human` (default) or
+        /// `outcome:<policy>[@v<n>]`, one outcome policy version's derived labels.
+        #[arg(long, requires = "from_labels")]
+        label_source: Option<String>,
     },
 }

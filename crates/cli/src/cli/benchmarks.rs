@@ -1,4 +1,4 @@
-//! `lt benchmarks` — a comparison run's stored cross-target verdict.
+//! `lt benchmarks` — a comparison run's stored cross-target verdict, and the per-case statistics.
 
 use clap::Subcommand;
 
@@ -34,5 +34,20 @@ pub(crate) enum BenchmarksCmd {
         /// A target to test the others against, paired on the cases labelled for both.
         #[arg(long)]
         baseline: Option<String>,
+    },
+    // Track residue (M32): appended.
+    /// Which cases still tell the targets apart: each case's pass record over the newest
+    /// comparable runs, classed `separating` | `hard` | `saturated`, with `judge_check` where a
+    /// label contradicts the judge.
+    CaseStats {
+        /// Benchmark id.
+        id: String,
+        /// Fold the newest N comparable runs of each target (default 5, max 50).
+        #[arg(long)]
+        runs: Option<u32>,
+        /// Which labels may raise `judge_check`: `human`, or `outcome:<policy>[@v<n>]`. Omitted =
+        /// any label.
+        #[arg(long)]
+        label_source: Option<String>,
     },
 }

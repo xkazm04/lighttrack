@@ -47,6 +47,18 @@ lt.close()                                  # flush at shutdown (auto-runs at ex
 `with LightTrack() as lt:` flushes on exit. `lt.span(provider, model)` times a call and tracks it
 automatically. See `example.py` for a runnable demo and the repo's `clients/README.md` for details.
 
+### Report what happened next
+
+```python
+lt.track("openai", "gpt-4o", event_id=eid, input_tokens=812, output_tokens=96)
+lt.outcome("labels_applied", event_id=eid, value=["bug", "p1"])   # or trace_id=...
+```
+
+`outcome(signal, ...)` reports a fact about an answer already served — a merge, an edit, a
+thumbs-down — against the event or the trace. It is not a verdict (a server-side policy decides what
+a signal counts as), it returns the outcome's id, and like `track` it never blocks or raises: a
+malformed call is reported on stderr and sends nothing. See `docs/OUTCOMES.md` in the repo.
+
 ### Calls that die mid-flight
 
 An event carries usage and an outcome, so it is sent when the call *finishes*. That alone would mean

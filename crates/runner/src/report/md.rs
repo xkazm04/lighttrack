@@ -38,12 +38,30 @@ pub(crate) fn render(r: &Value) -> String {
         String::new(),
         d["reason"].as_str().unwrap_or("").to_string(),
     ];
-    if partial {
+    if let Some(ran) = r["cases_run"].as_array() {
+        let list: Vec<String> = ran.iter().map(Value::to_string).collect();
+        out.push(String::new());
+        out.push(format!(
+            "**Targeted re-run** — only case(s) {} ran. Every figure below covers that subset; \
+             this is never a gate verdict or a baseline.",
+            list.join(", ")
+        ));
+    } else if partial {
         out.push(String::new());
         out.push(
             "**Partial run** — some cases were never judged; this is not a finished measurement."
                 .into(),
         );
+    }
+    for t in r["targets"].as_array().into_iter().flatten() {
+        if let Some(k) = t["not_run"].as_u64().filter(|k| *k > 0) {
+            out.push(String::new());
+            out.push(format!(
+                "**Seat spent** — `{}` did not run {k} case(s). They are not failures: no score \
+                 was written for them and they are in no paired test.",
+                t["target"].as_str().unwrap_or("?"),
+            ));
+        }
     }
     out.push(String::new());
     out.push("| target | n | mean [95% CI] | Δ vs baseline (paired p) | pass rate | $ |".into());
@@ -183,6 +201,8 @@ fn judge_line(j: &Value) -> String {
         .flatten()
         .filter_map(Value::as_str)
         .collect();
+    // Track residue (M32): `trusted (outcome)` when the trust rests on outcome-derived labels.
+    let trust = crate::gate_outcome::shown(trust, j["label_source"].as_str());
     let mut s = format!(
         "**Judge:** `{}` — trust: {trust}",
         j["model"].as_str().unwrap_or("?")

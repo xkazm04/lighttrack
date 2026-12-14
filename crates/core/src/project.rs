@@ -51,8 +51,8 @@ pub struct RedactionStamp {
     pub rules: String,
 }
 
-/// What a key is allowed to do. Three capabilities on a key, deliberately **not** RBAC: no roles,
-/// no inheritance, no per-resource grants — just the three doors an API key can be handed
+/// What a key is allowed to do. Four capabilities on a key, deliberately **not** RBAC: no roles,
+/// no inheritance, no per-resource grants — just the doors an API key can be handed
 /// (`docs/ARCHITECTURE.md` §9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -63,6 +63,11 @@ pub enum Scope {
     Read,
     /// Configure the project: limits, prompts, benchmarks, datasets, rubrics.
     Manage,
+    /// Start measurements without being able to change what they are measured against: run a stored
+    /// benchmark, start a replay. The key an agent holds. It is the one scope that also *forbids* —
+    /// a principal carrying it is refused on every ground-truth row (`Endpoint.ground_truth`),
+    /// which is why it may only be minted alone or beside `read` ([`operate_set_is_valid`]).
+    Operate,
 }
 
 impl Scope {
@@ -72,6 +77,7 @@ impl Scope {
             Scope::Ingest => "ingest",
             Scope::Read => "read",
             Scope::Manage => "manage",
+            Scope::Operate => "operate",
         }
     }
 
@@ -81,12 +87,23 @@ impl Scope {
             "ingest" => Some(Scope::Ingest),
             "read" => Some(Scope::Read),
             "manage" => Some(Scope::Manage),
+            "operate" => Some(Scope::Operate),
             _ => None,
         }
     }
 
     /// Every scope, for exhaustive tests and `--help` text.
-    pub const ALL: [Scope; 3] = [Scope::Ingest, Scope::Read, Scope::Manage];
+    pub const ALL: [Scope; 4] = [Scope::Ingest, Scope::Read, Scope::Manage, Scope::Operate];
+}
+
+/// May these scopes sit on one key? `operate` combines only with `read`: a key that could both
+/// start a run and write labels, outcomes or baselines would let the thing being measured edit the
+/// measurement, which is the hole the scope exists to close. Any set without `operate` is valid.
+pub fn operate_set_is_valid(scopes: &[Scope]) -> bool {
+    !scopes.contains(&Scope::Operate)
+        || scopes
+            .iter()
+            .all(|s| matches!(s, Scope::Operate | Scope::Read))
 }
 
 /// What a key with no recorded scopes is granted. Permissive for **one release**, so that a key
@@ -220,6 +237,20 @@ mod tests {
             assert_eq!(Scope::parse(&s.as_str().to_uppercase()), Some(s));
         }
         assert_eq!(Scope::parse("admin"), None);
+    }
+
+    /// `operate` is the agent's key: it sits alone or beside `read`, never beside a scope that
+    /// can write traffic or configuration.
+    #[test]
+    fn operate_combines_only_with_read() {
+        use Scope::*;
+        assert!(operate_set_is_valid(&[Operate]));
+        assert!(operate_set_is_valid(&[Read, Operate]));
+        assert!(!operate_set_is_valid(&[Operate, Manage]));
+        assert!(!operate_set_is_valid(&[Ingest, Read, Operate]));
+        // A set without it is none of this rule's business.
+        assert!(operate_set_is_valid(&[Ingest, Read, Manage]));
+        assert!(operate_set_is_valid(&[]));
     }
 
     /// The backfill sentinel: a key row written before the column existed must keep working.

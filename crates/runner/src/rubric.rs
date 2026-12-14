@@ -109,7 +109,13 @@ pub(crate) fn run_rubric_benchmark(
     // A cancellation stops the run at a case boundary: not-yet-started cases are skipped (never
     // interrupted mid-call), and what was judged is kept and marked partial.
     let n_cases = cases.len();
-    let results: Vec<CaseResult> = if batch > 1 {
+    let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
+    if let Some(b) = subset.banner(n_cases) {
+        println!("{b}");
+    }
+    let planned = subset.count(n_cases);
+    // A targeted re-run judges case by case: a batch is cut from the whole list.
+    let results: Vec<CaseResult> = if batch > 1 && !subset.is_targeted() {
         let (results, orphan) = crate::batch::judge_batched(
             engine, &jp, &jm, &rubric, cases, samples, jobs, batch, ctl,
         );
@@ -117,7 +123,7 @@ pub(crate) fn run_rubric_benchmark(
         results
     } else {
         parallel_map(n_cases, jobs, |i| {
-            if ctl.cancelled() {
+            if ctl.cancelled() || !subset.runs(i + 1) {
                 return CaseResult::NoOutput;
             }
             let r = match &cases[i].output {
@@ -137,7 +143,7 @@ pub(crate) fn run_rubric_benchmark(
                     Err(f) => CaseResult::Errored(Box::new(f)),
                 },
             };
-            ctl.tick(n_cases);
+            ctl.tick(planned);
             r
         })
     };
@@ -145,6 +151,8 @@ pub(crate) fn run_rubric_benchmark(
 
     for (i, result) in results.into_iter().enumerate() {
         let o = match result {
+            // Not asked for is not skipped: a targeted re-run says which cases it ran, once.
+            CaseResult::NoOutput if !subset.runs(i + 1) => continue,
             CaseResult::NoOutput => {
                 // A case that HAS an output but produced no verdict was skipped by the
                 // cancellation, not by missing data — don't blame the dataset for an operator stop.
@@ -410,6 +418,11 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     // rest says nothing about it (the gate reads `partial` as unverified).
     let unverified_run = tally.cases() > 0;
     let status = tally.run_status(cancelled, verdict_status);
+    let status = if crate::spec::holds_partial(report_extra, status) {
+        "partial"
+    } else {
+        status
+    };
 
     let mut report = json!({
         "rubric": rubric.name, "threshold": rubric.threshold, "samples": samples,
@@ -426,6 +439,7 @@ clarifications) targeting the weakest dimensions. Return only the bullets.",
     stamp_determinism(&mut report, None, (judged > 0).then_some(determinism));
     // Bounded, with the truncation signal beside it — an unbounded array here is a report blob that
     // grows with the dataset. The complete per-case record is the run's scores.
+    crate::bench::stamp_case_ids(&mut failing, cases);
     crate::bench::attach_cases(&mut report, "failing_cases", failing);
     if let Some(h) = &healing {
         report["healing"] = json!(h);

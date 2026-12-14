@@ -14,8 +14,10 @@ use axum::{
 use chrono::Utc;
 use serde::Deserialize;
 
-use lighttrack_core::{new_id, validate_payload, Job, JobKind};
+use lighttrack_core::{new_id, validate_payload, Job, JobKind, Scope};
 
+use crate::auth::Principal;
+use crate::auth_scopes::ensure_scope;
 use crate::benchmarks::load_benchmark_authorized;
 use crate::error::ApiError;
 use crate::guards::{authenticate, ensure_can_admin};
@@ -27,6 +29,39 @@ pub(crate) struct EnqueueReq {
     samples: u32,
     #[serde(default)]
     heal: bool,
+    /// Spend ceiling for this one run. Optional for an operator, required of a project key.
+    #[serde(default)]
+    max_cost_usd: Option<f64>,
+    /// A targeted re-run: only these 1-based cases. Untyped here on purpose — the job payload's
+    /// own validation is the one place a bad list is refused, as a 400 naming what is wrong.
+    #[serde(default)]
+    cases: Option<serde_json::Value>,
+}
+
+/// The ceiling an enqueue carries, checked for the caller.
+///
+/// An operate key spends the operator's seats and API budget, so it must say how much one run may
+/// cost (decision O3); `0` would mean "no ceiling" to the worker and is refused for the same
+/// reason. An operator may omit it — the worker's own `--max-cost` still applies — and the value
+/// never raises that flag, only lowers it.
+pub(crate) fn checked_ceiling(
+    p: &Principal,
+    max_cost_usd: Option<f64>,
+) -> Result<Option<f64>, ApiError> {
+    if let Some(c) = max_cost_usd {
+        if !c.is_finite() || c <= 0.0 {
+            return Err(ApiError::bad_request(
+                "max_cost_usd must be a positive number of US dollars",
+            ));
+        }
+    }
+    if matches!(p, Principal::Project { .. }) && max_cost_usd.is_none() {
+        return Err(ApiError::bad_request(
+            "max_cost_usd is required when a project key enqueues a run: state the spend ceiling \
+             for this run in US dollars (the worker stops at it and records the run as partial)",
+        ));
+    }
+    Ok(max_cost_usd)
 }
 
 fn default_samples() -> u32 {
@@ -40,15 +75,24 @@ pub(crate) async fn enqueue_benchmark(
     Json(req): Json<EnqueueReq>,
 ) -> Result<Json<Job>, ApiError> {
     let p = authenticate(&st, &headers).await?;
-    ensure_can_admin(&p)?;
+    ensure_scope(&p, Scope::Operate)?;
+    let ceiling = checked_ceiling(&p, req.max_cost_usd)?;
+    // A project key reads only its own project's benchmarks, so a foreign id is a 404 here.
     let bench = load_benchmark_authorized(&st, &p, &id).await?;
-    let job = enqueue_bench_run(
-        &st,
-        Some(&bench.project_id),
-        &bench.id,
-        serde_json::json!({ "samples": req.samples, "heal": req.heal }),
-    )
-    .await?;
+    let mut extra = serde_json::json!({ "samples": req.samples, "heal": req.heal });
+    if let Some(c) = ceiling {
+        extra["max_cost_usd"] = serde_json::json!(c);
+    }
+    if let Some(cases) = req.cases.filter(|c| !c.is_null()) {
+        // Inline cases are countable here; a referenced dataset's are checked by the worker.
+        let listed: Option<Vec<u32>> = serde_json::from_value(cases.clone()).ok();
+        if let (Some(l), None) = (&listed, &bench.dataset_ref) {
+            lighttrack_core::check_in_range(l, bench.dataset.len())
+                .map_err(ApiError::bad_request)?;
+        }
+        extra["cases"] = cases;
+    }
+    let job = enqueue_bench_run(&st, Some(&bench.project_id), &bench.id, extra).await?;
     Ok(Json(job))
 }
 

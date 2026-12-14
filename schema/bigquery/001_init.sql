@@ -640,7 +640,11 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.calibrations` (
   kappa_lo FLOAT64,
   kappa_hi FLOAT64,
   -- the label session this record certifies, when a sprint produced it
-  session_id STRING
+  session_id STRING,
+  -- which labels the judge was measured against: NULL = labels a person entered,
+  -- `outcome:<policy>@v<n>` = labels an outcome policy derived. The human trust lookup reads
+  -- only NULL rows, so an outcome-sourced kappa never answers for a human one
+  label_source STRING
 );
 
 -- The declared inventory of places this project calls an LLM. Deliberately NOT a foreign key on
@@ -775,5 +779,43 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.judge_trials` (
   evidence STRING,
   -- 0 for a threshold: no judge was called
   cost_usd FLOAT64,
+  created_at STRING NOT NULL
+);
+
+-- One observation about what happened to a served answer (M32). An observation, not a verdict:
+-- nothing here is a pass or a fail until an outcome policy says which signals mean which. The
+-- subject is two columns for the reason `labels` splits its own, and may be a trace id because
+-- that is the only id a gateway caller is handed.
+CREATE TABLE IF NOT EXISTS `${DATASET}.outcomes` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  -- event | trace
+  subject_kind STRING NOT NULL,
+  subject_id STRING NOT NULL,
+  -- free vocabulary: labels_applied, sent_edited, merged, reverted, thumb, ...; an outcome
+  -- policy names the signals it reads
+  signal STRING NOT NULL,
+  -- the reference when there is one; read whole, never filtered
+  value STRING,
+  actor STRING,
+  -- sdk | cli | connector:<name>
+  source STRING NOT NULL,
+  -- when it happened, as the application saw it; a policy settles on this
+  observed_at STRING NOT NULL,
+  created_at STRING NOT NULL
+);
+
+-- What a project's outcome signals mean (M32): which are a pass, which a fail, which carry the
+-- reference answer, and how long a signal must stand before it counts. Versioned and
+-- append-only, because every derived label names the version that produced it: editing a rule
+-- in place would re-mean labels that were already counted.
+CREATE TABLE IF NOT EXISTS `${DATASET}.outcome_policies` (
+  project_id STRING NOT NULL,
+  -- the policy's name; the `<policy>` in a derived label's `outcome:<policy>@v<n>`
+  name STRING NOT NULL,
+  -- 1, 2, ...: a changed rule is a new row, never an edit of an old one
+  version INT64 NOT NULL,
+  -- core::PolicyRule as JSON (`lighttrack-outcome-policy/1`)
+  rule STRING NOT NULL,
   created_at STRING NOT NULL
 );

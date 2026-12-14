@@ -137,9 +137,12 @@ mod tests {
             "label_splits",
             "judge_trials",
             "tool_calls",
+            // Track residue (M32).
+            "outcomes",
+            "outcome_policies",
         ] {
             assert!(names.contains(&want), "{want} is missing from the model");
         }
-        assert_eq!(names.len(), 31, "a table was added or removed: {names:?}");
+        assert_eq!(names.len(), 33, "a table was added or removed: {names:?}");
     }
 }

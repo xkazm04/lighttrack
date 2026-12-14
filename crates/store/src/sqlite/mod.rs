@@ -50,6 +50,9 @@ mod unscored;
 mod usage_cache;
 mod use_case_evidence;
 mod use_cases;
+// Track residue (M32): appended as one block.
+mod outcome_policies;
+mod outcomes;
 
 #[cfg(test)]
 mod bench;
@@ -1241,7 +1244,14 @@ impl Store for SqliteStore {
         dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         self.read_op(DbOp::ScoresRead, |c| {
-            calibrations::latest(c, project, rubric_id, judge, dimension)
+            calibrations::latest(
+                c,
+                project,
+                rubric_id,
+                judge,
+                dimension,
+                calibrations::Measured::Human,
+            )
         })
     }
     fn list_calibrations(
@@ -1379,6 +1389,65 @@ impl Store for SqliteStore {
         trace_id: &str,
     ) -> Result<Vec<lighttrack_core::ToolCall>> {
         self.read(|c| tool_calls::for_trace(c, project.project(), trace_id))
+    }
+
+    // --- the outcome ledger (track residue, M32) ---
+    fn insert_outcome(&self, o: &lighttrack_core::Outcome) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| outcomes::insert(c, o))
+    }
+    fn list_outcomes(
+        &self,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::Outcome>> {
+        self.read_op(DbOp::ScoresRead, |c| outcomes::list(c, f))
+    }
+    fn count_outcomes_by_signal(
+        &self,
+        scope: Scope<'_>,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::OutcomeSignalCount>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            outcomes::count_by_signal(c, scope.project(), f)
+        })
+    }
+    fn put_outcome_policy(&self, p: &lighttrack_core::OutcomePolicy) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| outcome_policies::put(c, p))
+    }
+    fn get_outcome_policy(
+        &self,
+        project: &str,
+        name: &str,
+        version: Option<u32>,
+    ) -> Result<Option<lighttrack_core::OutcomePolicy>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            outcome_policies::get(c, project, name, version)
+        })
+    }
+    fn list_outcome_policies(
+        &self,
+        scope: Scope<'_>,
+    ) -> Result<Vec<lighttrack_core::OutcomePolicy>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            outcome_policies::list(c, scope.project())
+        })
+    }
+    fn latest_outcome_calibration(
+        &self,
+        project: &str,
+        rubric_id: Option<&str>,
+        judge: &str,
+        dimension: Option<&str>,
+    ) -> Result<Option<CalibrationRecord>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            calibrations::latest(
+                c,
+                project,
+                rubric_id,
+                judge,
+                dimension,
+                calibrations::Measured::Outcome,
+            )
+        })
     }
 }
 

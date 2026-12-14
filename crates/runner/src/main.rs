@@ -13,6 +13,7 @@
 //! Layout: `cli` (args), `http` (API client), `util` (helpers), `judge_spec` (the `--rubric` /
 //! `--rubric-id` contract), `score`, `dataset`, `bench` (+`compare`, `rubric`), `serve`.
 
+mod agent_target;
 mod answers;
 mod batch;
 mod bench;
@@ -24,6 +25,9 @@ mod calibrate_batch;
 mod calibrate_watch;
 mod calibration_post;
 mod case_spend;
+mod case_subset;
+#[cfg(test)]
+mod case_subset_tests;
 mod cli;
 mod compare;
 mod cycle;
@@ -32,6 +36,7 @@ mod dataset_import;
 mod dispatch;
 mod enqueue;
 mod gate;
+mod gate_outcome;
 mod gen_report;
 mod history;
 mod http;
@@ -39,11 +44,13 @@ mod judge_forge;
 mod judge_spec;
 mod labels;
 mod ledger;
+mod mine;
 mod mutate;
 mod pairwise;
 mod plan;
 mod provenance;
 mod regression;
+mod replay_traffic;
 mod report;
 mod rubric;
 mod runctl;
@@ -71,7 +78,24 @@ use lighttrack_core::JobKind;
 use lighttrack_engine::EngineConfig;
 use serde_json::{json, Map, Value};
 
+/// Stack for the thread the command runs on. The dispatch below is one function over every
+/// subcommand's arguments, and an unoptimised build gives each arm its own slots: its frame is
+/// larger than the 1 MiB a Windows main thread gets, so a debug `lt-runner` overflowed its stack
+/// before parsing `--version`. A thread's stack is the one size the process chooses for itself.
+const COMMAND_STACK_BYTES: usize = 32 * 1024 * 1024;
+
 fn main() -> Result<()> {
+    let command = std::thread::Builder::new()
+        .name("lt-runner".into())
+        .stack_size(COMMAND_STACK_BYTES)
+        .spawn(run)?;
+    match command.join() {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+fn run() -> Result<()> {
     let _ = dotenvy::dotenv(); // load .env (GEMINI_API_KEY, OPENAI_API_KEY, LIGHTTRACK_*) if present
     let cli = Cli::parse();
     let engine = EngineConfig {
@@ -214,6 +238,7 @@ fn main() -> Result<()> {
             project,
             no_store_answers,
             plan,
+            cases,
         } => {
             let args = bench_cmd::BenchArgs {
                 benchmark: benchmark.as_deref(),
@@ -230,6 +255,7 @@ fn main() -> Result<()> {
                 report_md: report_md.as_deref(),
                 project: project.as_deref(),
                 store_answers: !*no_store_answers,
+                cases: cases.as_deref(),
             };
             let code = if *plan {
                 plan::run(&cli, &http, &args)?
@@ -464,7 +490,57 @@ fn main() -> Result<()> {
                 )
             }
         }
+        // Track residue (M32): appended as one block.
         Cmd::Spec { action } => match action {
+            cli::SpecCmd::Propose {
+                benchmark,
+                spec,
+                runs,
+                from,
+                threshold,
+                out,
+                md,
+            } => mine::propose(
+                &cli,
+                &http,
+                &mine::ProposeArgs {
+                    benchmark: benchmark.as_deref(),
+                    spec: spec.as_deref(),
+                    runs: *runs,
+                    from,
+                    threshold: *threshold,
+                    out: out.as_deref(),
+                    md: md.as_deref(),
+                },
+            ),
+            cli::SpecCmd::Apply {
+                proposal,
+                spec,
+                inline,
+            } => mine::apply(
+                &cli,
+                &http,
+                &mine::ApplyArgs {
+                    proposal,
+                    spec,
+                    inline: *inline,
+                },
+            ),
+            cli::SpecCmd::Explain {
+                case,
+                benchmark,
+                runs,
+                proposal,
+            } => mine::explain(
+                &cli,
+                &http,
+                &mine::ExplainArgs {
+                    case,
+                    benchmark,
+                    runs: *runs,
+                    proposal: proposal.as_deref(),
+                },
+            ),
             cli::SpecCmd::Check { spec, report } => {
                 let code = spec_check::run(&cli, spec, report.as_deref())?;
                 if code != 0 {
@@ -486,6 +562,52 @@ fn main() -> Result<()> {
                 ledger: ledger.as_deref(),
             };
             try_cmd::run(&cli, &engine, &args).map(|_| ())
+        }
+        Cmd::Replay {
+            project,
+            since,
+            until,
+            name,
+            served,
+            candidate,
+            system_prompt_file,
+            n,
+            strategy,
+            score_by,
+            rubric,
+            report,
+            report_md,
+            no_store_answers,
+            policy,
+            aa,
+            gate,
+        } => {
+            let args = replay_traffic::ReplayArgs {
+                project,
+                since,
+                until: until.as_deref(),
+                name: name.as_deref(),
+                served: served.as_deref(),
+                candidate: candidate.as_deref(),
+                system_prompt_file: system_prompt_file.as_deref(),
+                system_prompt: None,
+                n: *n,
+                strategy,
+                score_by,
+                policy: policy.as_deref(),
+                rubric: rubric.as_deref(),
+                aa: *aa,
+                max_cost: cli.max_cost,
+                registered: None,
+                report: report.as_deref(),
+                report_md: report_md.as_deref(),
+                store_answers: !*no_store_answers,
+            };
+            let code = replay_traffic::command(&cli, &http, &engine, &args, *gate)?;
+            if code != 0 {
+                std::process::exit(code);
+            }
+            Ok(())
         }
     }
 }

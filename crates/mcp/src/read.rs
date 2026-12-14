@@ -72,6 +72,17 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
             push_str_params(&mut p, args, &["against"]);
             c.get(&p)
         }),
+        "get_benchmark_case_stats" => bind(args, "benchmark", |b| {
+            let mut p = format!("/v1/benchmarks/{b}/case-stats?");
+            push_str_params(&mut p, args, &["label_source"]);
+            if let Some(v) = args.get("runs").and_then(Value::as_u64) {
+                p.push_str(&format!("&runs={v}"));
+            }
+            if let Some(v) = args.get("threshold").and_then(Value::as_f64) {
+                p.push_str(&format!("&threshold={v}"));
+            }
+            c.get(&p)
+        }),
         "get_usecases" => c.get(&usecases_path(args)),
         "query_rollup" => c.get(&rollup_path(args)),
         "list_datasets" => bind(args, "project", |p| {
@@ -92,7 +103,11 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         }
         "get_judge_trust" => bind(args, "judge", |j| {
             let mut p = format!("/v1/judges/trust?judge={j}");
-            push_str_params(&mut p, args, &["project", "rubric_id", "dimension"]);
+            push_str_params(
+                &mut p,
+                args,
+                &["project", "rubric_id", "dimension", "source"],
+            );
             c.get(&p)
         }),
         "list_calibrations" => {
@@ -109,6 +124,43 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
         "get_collective_leaderboard" => c.get(&collective_path(args)),
         "get_collective_digest" => c.get(&collective_digest_path(args)),
         "get_tool_call_stats" => c.get(&tool_call_stats_path(args)),
+        // Track residue (M32): appended as one block.
+        "list_outcomes" => {
+            let mut p = list_path("/v1/outcomes", args);
+            push_str_params(
+                &mut p,
+                args,
+                &["subject", "signal", "since", "until", "cursor"],
+            );
+            c.get(&p)
+        }
+        "get_outcome_coverage" => {
+            // No `limit`: this is one page of totals, so the path is built by hand rather than
+            // with `list_path`, which would append one.
+            let mut p = "/v1/outcomes/coverage?".to_string();
+            push_str_params(&mut p, args, &["project", "policy"]);
+            if let Some(v) = args.get("version").and_then(Value::as_u64) {
+                p.push_str(&format!("&version={v}"));
+            }
+            c.get(&p)
+        }
+        "list_outcome_policies" => bind(args, "project", |p| {
+            c.get(&format!("/v1/projects/{p}/outcome-policies"))
+        }),
+        "list_replays" => {
+            // The route's own default page (50) applies unless the agent names one.
+            let mut p = "/v1/replays?".to_string();
+            push_str_params(&mut p, args, &["project", "name"]);
+            if let Some(v) = args.get("limit").and_then(Value::as_u64) {
+                p.push_str(&format!("&limit={v}"));
+            }
+            c.get(&p)
+        }
+        "get_replay" => bind(args, "replay", |id| {
+            let mut p = format!("/v1/replays/{id}?");
+            push_str_params(&mut p, args, &["project"]);
+            c.get(&p)
+        }),
         _ => return None,
     };
     Some(r)
@@ -422,7 +474,7 @@ mod tests {
     /// output shape an agent branches on (`unsupported`).
     #[test]
     fn get_capabilities_is_a_listed_read_only_tool() {
-        let t = crate::tools::list(false)["tools"]
+        let t = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()
@@ -441,7 +493,7 @@ mod tests {
     /// a window to get an answer.
     #[test]
     fn the_unpriced_ledger_is_a_read_only_tool_with_no_required_arguments() {
-        let t = crate::tools::list(false)["tools"]
+        let t = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()
@@ -604,7 +656,7 @@ mod tests {
 
     #[test]
     fn new_read_tools_are_registered_with_schemas() {
-        let names: Vec<String> = crate::tools::list(false)["tools"]
+        let names: Vec<String> = crate::tools::list(lighttrack_contract::mcp::Writes::Off)["tools"]
             .as_array()
             .expect("tools array")
             .iter()

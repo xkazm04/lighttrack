@@ -76,7 +76,7 @@ pub(crate) async fn population(
         Ok(out)
     })
     .await?;
-    let (labels, _) = crate::calibrations_compute::all_labels(st, project).await?;
+    let (labels, _) = crate::calibrations_compute::human_labels(st, project).await?;
     let labelled: HashSet<&str> = labels
         .iter()
         .filter_map(|l| match &l.subject {

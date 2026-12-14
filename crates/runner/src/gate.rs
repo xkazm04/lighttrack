@@ -46,6 +46,9 @@ pub(crate) struct JudgeTrust {
     pub(crate) interval: Option<serde_json::Value>,
     /// `GET /gate`'s `caveat`: why the stored baseline could not be compared, when it could not.
     pub(crate) gate_caveat: Option<String>,
+    /// Which labels the trust was measured against (M32): absent or `human`, or
+    /// `outcome:<policy>@v<n>`. Printed, never decided on — see [`crate::gate_outcome`].
+    pub(crate) label_source: Option<String>,
 }
 
 /// Whether anything model-judged decides this benchmark's score: a freeform benchmark (no stored
@@ -86,6 +89,9 @@ pub(crate) fn fetch_judge_trust(
                 .unwrap_or_default(),
             interval: Some(v["judge_trust"]["interval"].clone()).filter(|i| i.is_object()),
             gate_caveat: v["caveat"].as_str().map(str::to_string),
+            label_source: v["judge_trust"]["label_source"]
+                .as_str()
+                .map(str::to_string),
         },
         Err(e) => {
             eprintln!("gate: could not read judge trust ({e:#})");
@@ -96,6 +102,7 @@ pub(crate) fn fetch_judge_trust(
         out.trust = Some(TRUST_NOT_APPLICABLE.to_string());
         out.reasons.clear();
         out.interval = None;
+        out.label_source = None;
     }
     out
 }

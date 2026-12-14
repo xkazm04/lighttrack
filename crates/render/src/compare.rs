@@ -225,7 +225,8 @@ pub(crate) fn leaderboard(v: &Value) -> Option<String> {
         let label = s(r, "label");
         let mean = f(r, "mean");
         let errored = u(r, "errored");
-        if errored < n_cases && best.is_none_or(|(_, bm)| mean > bm) {
+        // A cell the seat never reached is no more a measurement than an errored one.
+        if errored + u(r, "not_run") < n_cases && best.is_none_or(|(_, bm)| mean > bm) {
             best = Some((label, mean));
         }
         let mut cells = vec![label.to_string()];
@@ -290,6 +291,9 @@ pub(crate) fn leaderboard(v: &Value) -> Option<String> {
              nothing was billed for them and they did not count against the spend ceiling._\n",
             money(seat)
         ));
+    }
+    if let Some(line) = crate::not_run::note(targets) {
+        out.push_str(&line);
     }
     // Unpriced models make every $ column a lower bound. Surfaced here rather than only inside each
     // run report's nested array, which nobody reading the table ever opens.

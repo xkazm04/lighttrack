@@ -11,7 +11,8 @@
     "guard": "supported",
     "relay": "not_supported",
     "admit": "supported",
-    "batch": "not_supported"
+    "batch": "not_supported",
+    "outcome": "supported"
   },
   "notes": {
     "span": "The builder emits only on send(); there is no timed span type, so latency is caller-measured.",

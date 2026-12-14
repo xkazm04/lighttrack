@@ -12,6 +12,7 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         path: "/v1/scores",
         access: Key(Ingest),
         mutating: true,
+        ground_truth: true,
         // `project_id`/`event_id` are the wire names; MCP pins the shorter agent-facing ones.
         params: &[
             Param {

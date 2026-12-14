@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::calibration::Agreement;
 use crate::kappa_interval::TrustInterval;
+pub use crate::outcome_trust::OutcomeTrust;
 
 /// One completed judge↔human calibration, stored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -77,6 +78,12 @@ pub struct CalibrationRecord {
     /// The label session this record certifies, when a sprint produced it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
+    /// Which labels the judge was measured against (track residue, M32). `None` = human labels,
+    /// which is every record written before outcomes existed; otherwise
+    /// `outcome:<policy>@v<n>`. The trust lookup a gate makes reads `None` rows only, so an
+    /// outcome-sourced measurement can never stand in for a human-sourced one by being newer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_source: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
@@ -179,6 +186,7 @@ impl CalibrationRecord {
             kappa_lo: None,
             kappa_hi: None,
             session_id: None,
+            label_source: None,
             created_at: Utc::now(),
         })
     }
@@ -249,6 +257,14 @@ pub struct JudgeTrustVerdict {
     /// `undecided` interval beside a `trusted` verdict says the next sprint could reverse it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interval: Option<TrustInterval>,
+    /// Which labels `trust` rests on: `human`, or `outcome:<policy>@v<n>` when the deployment lets
+    /// outcome-sourced trust stand in (`LIGHTTRACK_OUTCOME_TRUST=gate`). Omitted when unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_source: Option<String>,
+    /// The same question answered from outcome-derived labels, reported beside `trust` and never
+    /// merged into it. Omitted when no outcome-sourced calibration exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome_trust: Option<Box<OutcomeTrust>>,
 }
 
 impl JudgeTrustVerdict {
@@ -272,6 +288,13 @@ impl JudgeTrustVerdict {
             }
             _ => Vec::new(),
         };
+        // The source the deciding record was measured against; `human` for every record that
+        // predates the column. No record, no source.
+        let label_source = record.as_ref().map(|r| {
+            r.label_source
+                .clone()
+                .unwrap_or_else(|| "human".to_string())
+        });
         Self {
             trust: record
                 .as_ref()
@@ -280,6 +303,8 @@ impl JudgeTrustVerdict {
             reasons,
             interval: record.as_ref().and_then(CalibrationRecord::interval),
             calibration: record,
+            label_source,
+            outcome_trust: None,
         }
     }
 
@@ -289,6 +314,8 @@ impl JudgeTrustVerdict {
             reasons: Vec::new(),
             calibration: None,
             interval: None,
+            label_source: None,
+            outcome_trust: None,
         }
     }
 }

@@ -143,6 +143,11 @@ fn a_target_with_no_credential_is_refused_on_first_sight_not_health_filtered() {
     );
     assert_eq!(r["latched_cases"], json!(5), "{r}");
     assert_eq!(
+        r["not_run"],
+        json!(0),
+        "a configuration that cannot run is not a seat that ran out: {r}"
+    );
+    assert_eq!(
         r["health_filtered_cases"],
         json!(0),
         "no breaker involved: {r}"
@@ -164,6 +169,13 @@ fn a_spent_seat_is_reported_exhausted_with_the_stated_wait() {
     );
     assert_eq!(r["health_filtered_cases"], json!(0), "{r}");
     assert_eq!(r["latched_cases"], json!(5), "{r}");
+    // Whatever the target's kind: the call that met the limit and the five after it did not run,
+    // and none of the six is an errored case or a budget halt.
+    assert_eq!(r["not_run"], json!(6), "{r}");
+    assert_eq!(r["errored_cases"], json!(0), "{r}");
+    assert_eq!(r["skipped_cases"], json!(6), "{r}");
+    assert_eq!(r["budget_halted"], json!(false), "{r}");
+    assert_eq!(r["verdict"], json!("partial"), "{r}");
     assert!(r.get("refused").is_none());
 }
 

@@ -95,6 +95,40 @@ fn presents_device_credential(st: &AppState, headers: &axum::http::HeaderMap) ->
     }
 }
 
+/// The one rule of the form "this scope forbids": a key carrying `operate` writes no ground truth.
+///
+/// Checked **before** the scope check on purpose. The minting rule already keeps `operate` away
+/// from `ingest` and `manage`, so a well-formed operate key would be refused by `ensure_scope`
+/// anyway — with a message that tells it to mint a key with the missing scope. That advice is
+/// exactly wrong here: the point is that the agent's key cannot be widened into this row. And a
+/// key row written past the minting rule (a restore, a hand edit, a later scope that combines
+/// differently) must still stop at this line.
+fn refuse_ground_truth(
+    p: &crate::auth::Principal,
+    row: &lighttrack_contract::Endpoint,
+) -> Result<(), ApiError> {
+    if !row.ground_truth {
+        return Ok(());
+    }
+    match p {
+        crate::auth::Principal::Project { key_id, scopes, .. }
+            if scopes.contains(&Scope::Operate) =>
+        {
+            Err(ApiError::new(
+                crate::error::ErrorCode::GroundTruth,
+                format!(
+                    "key '{key_id}' carries 'operate': an operate key cannot write labels, \
+                     outcomes, policies, baselines or calibrations ({} {} is a ground-truth \
+                     route). It may start a stored benchmark or a replay and read the result.",
+                    row.method.as_str().to_ascii_uppercase(),
+                    row.path
+                ),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(crate) async fn enforce(
     State(st): State<AppState>,
     mut req: Request,
@@ -146,6 +180,7 @@ pub(crate) async fn enforce(
         }
         Access::Admin => {
             let p = authenticate_within_deadline(&st, req.headers()).await?;
+            refuse_ground_truth(&p, row)?;
             ensure_can_admin(&p)?;
             req.extensions_mut().insert(p);
         }
@@ -164,6 +199,7 @@ pub(crate) async fn enforce(
                     ))
                 })?;
             let p = authenticate_within_deadline(&st, req.headers()).await?;
+            refuse_ground_truth(&p, row)?;
             ensure_scope(&p, want)?;
             req.extensions_mut().insert(p);
         }
@@ -181,6 +217,32 @@ mod tests {
         assert_eq!(contract_method(&HttpMethod::HEAD), Some(Method::Get));
         assert_eq!(contract_method(&HttpMethod::GET), Some(Method::Get));
         assert_eq!(contract_method(&HttpMethod::DELETE), Some(Method::Delete));
+    }
+
+    fn project_key(scopes: &[Scope]) -> crate::auth::Principal {
+        crate::auth::Principal::Project {
+            project_id: "p".into(),
+            key_id: "k".into(),
+            scopes: scopes.to_vec(),
+        }
+    }
+
+    /// The refusal keys on the scope a principal *carries*, not on what the row asks for: a key
+    /// that somehow holds `operate` beside `manage` is still stopped, and admin never is.
+    #[test]
+    fn a_principal_carrying_operate_is_refused_on_a_ground_truth_row_only() {
+        let gt = lighttrack_contract::endpoint("post_label").expect("post_label");
+        let plain = lighttrack_contract::endpoint("list_labels").expect("list_labels");
+        assert!(gt.ground_truth && !plain.ground_truth);
+
+        let widened = project_key(&[Scope::Read, Scope::Manage, Scope::Operate]);
+        let err = refuse_ground_truth(&widened, gt).expect_err("must refuse");
+        assert_eq!(err.code(), crate::error::ErrorCode::GroundTruth);
+        assert!(err.to_string().contains("POST /v1/labels"), "{err}");
+        assert!(refuse_ground_truth(&widened, plain).is_ok());
+
+        assert!(refuse_ground_truth(&project_key(&[Scope::Manage]), gt).is_ok());
+        assert!(refuse_ground_truth(&crate::auth::Principal::Admin, gt).is_ok());
     }
 
     /// A verb the contract cannot express must fall through to the router's own `405`, never be

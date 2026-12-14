@@ -1,8 +1,10 @@
 //! What a project key is allowed to do, per route.
 //!
-//! Three capabilities on a key — `ingest`, `read`, `manage` — and deliberately **not** RBAC: there
-//! are no roles, no inheritance, and no per-resource grants (the non-goal in `docs/DECISIONS.md`
-//! stands). The point is narrower and concrete: an ingest key embedded in a shipped client app used
+//! Four capabilities on a key — `ingest`, `read`, `manage`, `operate` — and deliberately **not**
+//! RBAC: there are no roles, no inheritance, and no per-resource grants (the non-goal in
+//! `docs/DECISIONS.md` stands). `operate` is the one that also forbids: a key carrying it is
+//! refused on every ground-truth row by `access_layer`, so the key an agent holds can start a run
+//! and cannot edit what the run is graded against. The point is narrower and concrete: an ingest key embedded in a shipped client app used
 //! to be able to read every stored prompt and completion in its project, because there was exactly
 //! one shape of project principal.
 //!
@@ -114,6 +116,7 @@ mod tests {
             "every_guarded_row_refuses_a_missing_credential",
             "every_declared_row_is_wired_with_its_declared_method",
             "the_matrix_covers_every_access_variant",
+            "every_ground_truth_row_refuses_an_operate_key",
         ] {
             assert!(
                 matrix.contains(needle),
@@ -191,6 +194,10 @@ mod tests {
         assert!(
             ensure_scope(&k, Scope::Manage).is_err(),
             "the default is permissive, not unlimited — config writes still need `manage`"
+        );
+        assert!(
+            ensure_scope(&k, Scope::Operate).is_err(),
+            "and starting runs needs `operate`, which no default key carries"
         );
     }
 }

@@ -195,3 +195,49 @@ fn seat_runs_strip_the_billing_key_and_bare_runs_demand_it() {
         Err(EngineError::Posture(_))
     ));
 }
+
+/// Track residue (M32): an edit run may deny tools outright. The deny list is what says "no host
+/// shell" about a workspace whose own settings are the thing under test.
+#[test]
+fn an_edit_run_can_deny_the_shell_and_both_tool_lists_stay_last() {
+    let inv = Invocation::edit("fix", "sonnet")
+        .with_cwd("/repo")
+        .with_permission_mode(Some("acceptEdits"))
+        .with_disallowed_tools(["Bash", "PowerShell"]);
+    let args = args_of(&inv);
+    let at = args.iter().position(|a| a == "--disallowedTools").unwrap();
+    assert_eq!(&args[at + 1..], &["Bash", "PowerShell"], "nothing follows");
+    assert!(!args.iter().any(|a| a == "--allowedTools"));
+
+    // With an allowlist too: deny first, allow last, each list ended by the next flag or the end.
+    let args = args_of(&inv.clone().with_allowed_tools(["Read"]));
+    let deny = args.iter().position(|a| a == "--disallowedTools").unwrap();
+    let allow = args.iter().position(|a| a == "--allowedTools").unwrap();
+    assert_eq!(&args[deny + 1..allow], &["Bash", "PowerShell"]);
+    assert_eq!(&args[allow + 1..], &["Read"]);
+}
+
+#[test]
+fn a_contradictory_or_malformed_deny_list_is_refused_before_a_spawn() {
+    let edit = || {
+        Invocation::edit("x", "m")
+            .with_cwd("/repo")
+            .with_permission_mode(Some("acceptEdits"))
+    };
+    // Allowed and denied at once, including through a narrowed spec.
+    for allowed in ["Bash", "Bash(git status:*)"] {
+        let inv = edit()
+            .with_allowed_tools([allowed])
+            .with_disallowed_tools(["Bash"]);
+        assert!(
+            matches!(plan(&inv), Err(EngineError::Posture(_))),
+            "{allowed}"
+        );
+    }
+    // A "tool" that the CLI would read as a flag.
+    let inv = edit().with_disallowed_tools(["--permission-mode"]);
+    assert!(matches!(plan(&inv), Err(EngineError::Posture(_))));
+    // A completion has no tools, so a deny list on one is a caller confused about its mode.
+    let inv = Invocation::generate("x", "m").with_disallowed_tools(["Bash"]);
+    assert!(matches!(plan(&inv), Err(EngineError::Posture(_))));
+}

@@ -392,12 +392,8 @@ impl Score {
 
 /// One case in a benchmark dataset. `output` is the candidate to judge; `expected` is an optional
 /// reference answer the judge can compare against.
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct BenchmarkCase {
-    /// A stable case id from the spec (`id:`), unique within it. `None` keeps the 1-based index as
-    /// the case's identity, which is what every case had before ids existed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<String>,
     pub input: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected: Option<String>,
@@ -421,6 +417,28 @@ pub struct BenchmarkCase {
     /// spec's `holdout: true`. Absent means a dev case; `false` is never written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub holdout: bool,
+    // Track residue (M32): appended as one block. Every key is absent from the wire when unset,
+    // so a case that names none of them serialises, and therefore digests, as it did before.
+    /// A stable name for the case, unique within its benchmark: what a proposal, a run report's
+    /// `cases[].id` and the case statistics call it once the list has been edited and positions
+    /// have moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The recorded event this case's `input` was taken from (a spec's `source.event`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_event_id: Option<String>,
+    /// What the case measured when it was mined. Exactly [`crate::CaseClass`]'s three values;
+    /// whether an agent may see a case is a different axis under a different key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<crate::case_stats::CaseClass>,
+    /// The revision a task-shaped case's workspace starts at. Read by an `agent` target, which
+    /// checks it out into a throwaway worktree; absent means `HEAD`. Other target kinds ignore it.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub git_ref: Option<String>,
+    /// Literal environment added to this case's `exec` checks, on top of the rubric's `check.env`
+    /// (the case wins a clash). Names answer to [`crate::case_env::validate_case_env`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<std::collections::BTreeMap<String, String>>,
 }
 
 /// Reserved key under a benchmark's free-form `target` object carrying its opt-in recurrence
@@ -449,7 +467,12 @@ pub const REGRESSION_DATASET_KEY: &str = "regression_dataset";
 /// keep under that name. Enumeration is the weaker of the two available reservations — it can only
 /// protect names already invented — so the door refuses the listed names with the repair spelled
 /// out, and each reserved key gets a request field of its own so the host stays the only writer.
-pub const RESERVED_TARGET_KEYS: &[&str] = &[RECURRENCE_KEY, REGRESSION_DATASET_KEY];
+pub const RESERVED_TARGET_KEYS: &[&str] = &[
+    RECURRENCE_KEY,
+    REGRESSION_DATASET_KEY,
+    // Track residue (M32): `POST /v1/replays` is the only writer.
+    crate::replay::REPLAY_KEY,
+];
 
 /// The reserved keys a `target` value occupies, in [`RESERVED_TARGET_KEYS`] order.
 ///

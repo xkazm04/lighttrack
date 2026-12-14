@@ -52,6 +52,7 @@ pub(crate) fn process_job(
         JobKind::DatasetSample => dataset_sample(cli, http, engine, parse(p)?, ctl),
         JobKind::Calibrate => calibrate(cli, http, engine, parse(p)?, ctl),
         JobKind::Contribute => contribute(cli, http, parse(p)?, ctl),
+        JobKind::ReplayRun => crate::replay_traffic::job(cli, http, engine, parse(p)?, ctl),
     }
 }
 
@@ -67,6 +68,7 @@ fn bench_run(
     ctl: &RunControl,
 ) -> Result<Value> {
     ctl.note(&format!("running benchmark {}", p.benchmark_id));
+    ctl.set_cost_ceiling(p.effective_max_cost(cli.max_cost));
     // Provenance passthrough: a version-triggered enqueue (prompts::maybe_enqueue) tags its job
     // payload with the prompt + version being scored; stamp them into the run report so the
     // promotion gate can find the run that scored THAT version.
@@ -82,7 +84,12 @@ fn bench_run(
     if let Some(n) = &p.prompt_name {
         extra.insert("prompt_name".into(), json!(n));
     }
-    let extra = (!extra.is_empty()).then_some(Value::Object(extra));
+    let mut extra = (!extra.is_empty()).then_some(Value::Object(extra));
+    // A targeted re-run (`cases` on the enqueue): partial by construction, never a verdict.
+    if let Some(c) = &p.cases {
+        let sel = c.iter().map(|n| json!(n)).collect();
+        extra = Some(crate::case_subset::with_request(extra, sel));
+    }
     let status = run_benchmark(
         cli,
         http,
@@ -106,7 +113,7 @@ fn bench_run(
         "benchmark_id": p.benchmark_id,
         "status": status,
         "cancelled": ctl.cancelled(),
-        "partial": ctl.cancelled(),
+        "partial": ctl.cancelled() || p.cases.is_some(),
     });
     // A comparison's cross-target verdict (frontier, recommendation) is stored beside its runs; the
     // job result points at it instead of carrying it, and says so plainly when nothing was stored.

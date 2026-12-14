@@ -15,6 +15,8 @@
 //! `LIGHTTRACK_PIN_TOOL_CONTRACT=1 cargo test -p lighttrack-mcp tool_contract`.
 
 #[cfg(test)]
+use lighttrack_contract::mcp::Writes;
+#[cfg(test)]
 use serde_json::{json, Map, Value};
 
 /// The dependable shape of one tool: name, read-only hint, `property -> type`, required args.
@@ -64,8 +66,8 @@ fn shape(tool: &Value) -> (String, Value) {
 /// Every listed tool reduced to its pinned shape, keyed by name (so the file is stable under
 /// reordering — where a tool appears in the list is not part of the contract).
 #[cfg(test)]
-fn surface(allow_writes: bool) -> Value {
-    let listed = crate::tools::list(allow_writes);
+fn surface(writes: Writes) -> Value {
+    let listed = crate::tools::list(writes);
     let mut out = Map::new();
     for t in listed["tools"].as_array().into_iter().flatten() {
         let (name, s) = shape(t);
@@ -85,7 +87,7 @@ mod tests {
 
     #[test]
     fn the_tool_surface_matches_its_pinned_contract() {
-        let current = surface(true);
+        let current = surface(Writes::All);
         if std::env::var("LIGHTTRACK_PIN_TOOL_CONTRACT").is_ok() {
             let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tool-contract.json");
             let mut s = serde_json::to_string_pretty(&current).expect("json");
@@ -135,7 +137,7 @@ mod tests {
     /// renderer, because that is exactly when `tool_rendered` puts `structuredContent` in the result.
     #[test]
     fn a_tool_declares_an_output_schema_exactly_when_its_endpoint_has_a_renderer() {
-        for t in crate::tools::list(true)["tools"]
+        for t in crate::tools::list(Writes::All)["tools"]
             .as_array()
             .into_iter()
             .flatten()
@@ -151,11 +153,50 @@ mod tests {
         }
     }
 
+    /// Operate mode is the agent's setting: the run-starting tools and not one that writes ground
+    /// truth. Derived from the contract, with a floor, so a row re-graded later cannot widen it.
+    #[test]
+    fn operate_mode_lists_only_the_tools_an_operate_key_may_call() {
+        let all = surface(Writes::All);
+        let operate = surface(Writes::Operate);
+        let operate = operate.as_object().expect("object");
+        let mut writes = Vec::new();
+        for (name, shape) in operate {
+            assert_eq!(
+                all.get(name),
+                Some(shape),
+                "'{name}' changes shape in operate mode"
+            );
+            if shape["readOnly"] != true {
+                writes.push(name.as_str());
+            }
+        }
+        assert!(writes.contains(&"enqueue_benchmark"), "{writes:?}");
+        for forbidden in [
+            "record_label",
+            "record_score",
+            "score_trace",
+            "create_rubric",
+        ] {
+            assert!(
+                !operate.contains_key(forbidden),
+                "'{forbidden}' writes ground truth and is listed in operate mode"
+            );
+        }
+        for name in writes {
+            let e = lighttrack_contract::mcp::endpoint_for_tool(name).expect("endpoint");
+            assert!(
+                !e.ground_truth,
+                "'{name}' is a ground-truth write listed in operate mode"
+            );
+        }
+    }
+
     /// Read-only mode must be a *subset*: gating writes may not change a read tool's shape.
     #[test]
     fn read_only_mode_lists_a_subset_with_identical_shapes() {
-        let all = surface(true);
-        let reads = surface(false);
+        let all = surface(Writes::All);
+        let reads = surface(Writes::Off);
         let all = all.as_object().expect("object");
         for (name, shape) in reads.as_object().expect("object") {
             assert_eq!(

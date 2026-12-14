@@ -64,6 +64,9 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         Some(rid) => Some(get(cli, http, &format!("/v1/rubrics/{rid}"))?),
         None => None,
     };
+    // Agent targets (track residue): every reason such a run could not be scored is refused here,
+    // before the estimate and long before a harness spends seat time on an ungradeable patch.
+    let agents = crate::agent_target::preflight(p, rubric.as_ref())?;
     // For providers whose API doesn't return a $ cost (e.g. Gemini/OpenAI), price by tokens from the DB.
     let prices: Vec<ModelPriceRow> = crate::bench::fetch_prices(cli, http);
 
@@ -80,11 +83,16 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         .is_none_or(|r| r.dimensions.iter().any(|d| d.kind.is_llm()));
     // Which calls a subscription seat answers, decided once for the whole run.
     let routing = Routing::current();
+    // A targeted re-run (`--cases`) pays for, and is estimated over, only the cases it names.
+    let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
+    if let Some(b) = subset.banner(cases.len()) {
+        println!("  {b}");
+    }
     let estimate = estimate_compare(
         routing,
         &prices,
         &bench_targets,
-        cases.len(),
+        subset.count(cases.len()),
         (ng, samples),
         (&jp, &jm),
         model_judged,
@@ -98,12 +106,15 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
             join_csv(&estimate.unpriced)
         );
     }
-    if estimate.over(cli.max_cost) {
+    // A queued job may carry its own, lower ceiling (an operate key must state one). The ceiling
+    // binds paid dollars only; seat calls carry a list price and no bill.
+    let max_cost = ctl.max_cost(cli.max_cost);
+    if estimate.over(max_cost) {
         println!(
             "  ABORT (compare): estimated ${:.2} exceeds --max-cost ${:.2}. Re-run with \
              --max-cost {:.2} to proceed, or reduce targets/cases/--gen-samples.",
             estimate.usd,
-            cli.max_cost,
+            max_cost,
             // 10% headroom: the estimate is nominal, so a ceiling set to exactly it would halt the
             // very run the operator just approved.
             (estimate.usd * 1.1).max(0.01),
@@ -112,7 +123,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     }
     // The live ceiling. The pre-flight is an estimate over nominal token counts; this is the real
     // money, checked at every case boundary.
-    let budget = Budget::new(cli.max_cost);
+    let budget = Budget::new(max_cost);
     let history: Vec<BenchmarkRun> =
         get(cli, http, &format!("/v1/benchmarks/{}/runs", bench.id)).unwrap_or_default();
     let dsv = report_extra
@@ -140,16 +151,20 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         routing,
         ctl,
         health: &health,
+        agents: agents.as_ref(),
     };
     // Generate + judge the WHOLE (target, case) matrix with up to `jobs` concurrency. Cells are
     // folded below in (target, case) order, so aggregation is byte-identical at any `--jobs`; see
     // `cell_matrix_is_order_independent`.
     let cells: Vec<Cell> = parallel_map(total_cells, jobs, |idx| {
         let (ti, ci) = (idx / n_c.max(1), idx % n_c.max(1));
+        if !subset.runs(ci + 1) {
+            return Cell::unselected();
+        }
         let cell = compute_cell(&cell_cx, &targets[ti], &cases[ci], ti);
         // Live progress: the job's status line used to be written once at claim time and never
         // again, so a 500-case run looked identical at second 1 and minute 40.
-        ctl.tick(total_cells);
+        ctl.tick(targets.len() * subset.count(n_c));
         cell
     });
     let cancelled = ctl.cancelled();
@@ -198,10 +213,17 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         run_ids: Vec::new(),
     };
 
-    for rt in targets {
+    for (ti, rt) in targets.iter().enumerate() {
         let t = &rt.target;
-        let label = t.display_label();
-        println!("\n-- target {label} --");
+        // An agent target is keyed by what it is — harness, config digest, model — not by what the
+        // spec called it: this one string is the run's `target`, the score label and the key the
+        // previous run is looked up under, so an edited config starts with no baseline to inherit.
+        let agent = agents.as_ref().and_then(|a| a.identity(ti));
+        let label = agent.map_or_else(|| t.display_label(), |id| id.key.clone());
+        match agent {
+            Some(_) => println!("\n-- target {label} ({}) --", t.display_label()),
+            None => println!("\n-- target {label} --"),
+        }
         // One run per target, so the run id is minted per target — before judging, so every case
         // posted is run-scoped even if this target's run post later fails.
         let run_id = lighttrack_core::new_id();
@@ -224,6 +246,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
 
         let mut acc = TargetAcc {
             self_preference,
+            agent: agent.map(|id| id.report(t)),
             ..Default::default()
         };
         // This target's slice of the matrix, folded in case order so cost/latency/agreement

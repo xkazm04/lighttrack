@@ -26,7 +26,7 @@ use serde_json::{json, Value};
 
 use lighttrack_core::{
     agreement, canonical_judge_key, pair_for_calibration, CalibrationProvenance, CalibrationRecord,
-    Label, LabelFilter, PairSpec, Score, DEFAULT_RUBRIC_THRESHOLD,
+    Label, LabelFilter, LabelSource, PairSpec, Score, DEFAULT_RUBRIC_THRESHOLD,
 };
 use lighttrack_store::ScoreFilter;
 
@@ -70,6 +70,11 @@ pub(crate) struct ComputeReq {
     /// Compute and answer without recording.
     #[serde(default)]
     dry_run: bool,
+    /// Which labels to measure against (M32): `human` (the default: every label a policy did not
+    /// derive) or `outcome:<policy>[@v<n>]` (one policy version's derived labels; no version = the
+    /// newest). The two are never mixed in one kappa.
+    #[serde(default)]
+    label_source: Option<String>,
 }
 
 pub(crate) async fn compute_calibration(
@@ -137,7 +142,15 @@ pub(crate) async fn compute_calibration(
         Ok(scores)
     })
     .await?;
+    let source = label_source(&st, &project, req.label_source.as_deref()).await?;
     let (labels, labels_truncated) = all_labels(&st, &project).await?;
+    // The partition, before anything is paired: `pair_for_calibration` keeps the newest label per
+    // subject whoever wrote it, so a derived label and a hand label on the same answer would
+    // otherwise shadow each other by timestamp.
+    let labels: Vec<Label> = labels
+        .into_iter()
+        .filter(|l| source.admits(&l.labeler))
+        .collect();
 
     let spec = PairSpec {
         dimension: dimension.clone(),
@@ -153,6 +166,7 @@ pub(crate) async fn compute_calibration(
         "rubric_id": rubric_id,
         "dimension": dimension,
         "provenance": CalibrationProvenance::ServerComputed.as_str(),
+        "label_source": source.to_wire(),
         "metrics": {
             "n": a.n, "kappa": a.cohen_kappa, "pearson": a.pearson, "mae": a.mae, "rmse": a.rmse,
             "bias": a.bias, "agreement": a.agreement_rate,
@@ -196,6 +210,7 @@ pub(crate) async fn compute_calibration(
     if let Some((lo, hi)) = lighttrack_core::kappa_interval::bootstrap_interval(&grouped, None) {
         (rec.kappa_lo, rec.kappa_hi) = (Some(lo), Some(hi));
     }
+    rec.label_source = source.stored();
     rec.recompute_trusted();
     if let Some(why) = rec.refusal() {
         return Err(ApiError::bad_request(why));
@@ -255,6 +270,25 @@ async fn bound_threshold(
     }
 }
 
+/// The label source a request names, with an unversioned `outcome:<policy>` pinned to that
+/// policy's newest version — so the record says exactly which labels it was measured against, and
+/// a later version of the policy cannot retroactively become what an old kappa meant.
+async fn label_source(
+    st: &AppState,
+    project: &str,
+    wire: Option<&str>,
+) -> Result<LabelSource, ApiError> {
+    let source = LabelSource::parse(wire.unwrap_or("human")).map_err(ApiError::bad_request)?;
+    let LabelSource::Outcome { policy, version } = source else {
+        return Ok(source);
+    };
+    let found = crate::outcome_policies::resolve(st, project, &policy, version).await?;
+    Ok(LabelSource::Outcome {
+        policy,
+        version: Some(found.version),
+    })
+}
+
 /// Every label in the project, newest first, up to [`MAX_LABEL_PAGES`] pages. The bool says the
 /// cap was hit.
 pub(crate) async fn all_labels(
@@ -285,6 +319,22 @@ pub(crate) async fn all_labels(
         }
     }
     Ok((out, true))
+}
+
+/// [`all_labels`] with only the labels people entered ([`LabelSource::Human`]). Every statistic
+/// that is not explicitly outcome-sourced reads this — a label sprint's κ, the corrected rate,
+/// the forge's split — so an outcome policy's derived labels can never enter one by being newer
+/// or by sitting on the same subject. The bool still says the page cap was hit.
+pub(crate) async fn human_labels(
+    st: &AppState,
+    project: &str,
+) -> Result<(Vec<Label>, bool), ApiError> {
+    let (labels, truncated) = all_labels(st, project).await?;
+    let human = labels
+        .into_iter()
+        .filter(|l| LabelSource::Human.admits(&l.labeler))
+        .collect();
+    Ok((human, truncated))
 }
 
 #[cfg(test)]

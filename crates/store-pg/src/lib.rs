@@ -63,6 +63,9 @@ mod unscored;
 mod use_case_evidence;
 mod use_cases;
 mod util;
+// Track residue (M32): appended as one block.
+mod outcome_policies;
+mod outcomes;
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -191,6 +194,9 @@ impl PgStore {
         // Observed MCP tool calls (mcp-forge). Served here because this is where a deployed MCP
         // server's telemetry lands; a refusal would leave the connector laptop-only.
         Surface::ToolCalls,
+        // Track residue (M32): the outcome ledger. Served here because this is the backend with
+        // real users behind the answers, which is the only place an outcome comes from.
+        Surface::Outcomes,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1044,7 +1050,12 @@ impl Store for PgStore {
         dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         self.rt.block_on(calibrations::latest(
-            &self.pool, project, rubric_id, judge, dimension,
+            &self.pool,
+            project,
+            rubric_id,
+            judge,
+            dimension,
+            calibrations::Measured::Human,
         ))
     }
     fn list_calibrations(
@@ -1234,6 +1245,59 @@ impl Store for PgStore {
             &self.pool,
             project.project(),
             trace_id,
+        ))
+    }
+    // --- the outcome ledger (track residue, M32) ---
+    fn insert_outcome(&self, o: &lighttrack_core::Outcome) -> Result<()> {
+        self.rt.block_on(outcomes::insert(&self.pool, o))
+    }
+    fn list_outcomes(
+        &self,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::Outcome>> {
+        self.rt.block_on(outcomes::list(&self.pool, f))
+    }
+    fn count_outcomes_by_signal(
+        &self,
+        scope: Scope<'_>,
+        f: &lighttrack_core::OutcomeFilter,
+    ) -> Result<Vec<lighttrack_core::OutcomeSignalCount>> {
+        self.rt
+            .block_on(outcomes::count_by_signal(&self.pool, scope.project(), f))
+    }
+    fn put_outcome_policy(&self, p: &lighttrack_core::OutcomePolicy) -> Result<()> {
+        self.rt.block_on(outcome_policies::put(&self.pool, p))
+    }
+    fn get_outcome_policy(
+        &self,
+        project: &str,
+        name: &str,
+        version: Option<u32>,
+    ) -> Result<Option<lighttrack_core::OutcomePolicy>> {
+        self.rt
+            .block_on(outcome_policies::get(&self.pool, project, name, version))
+    }
+    fn list_outcome_policies(
+        &self,
+        scope: Scope<'_>,
+    ) -> Result<Vec<lighttrack_core::OutcomePolicy>> {
+        self.rt
+            .block_on(outcome_policies::list(&self.pool, scope.project()))
+    }
+    fn latest_outcome_calibration(
+        &self,
+        project: &str,
+        rubric_id: Option<&str>,
+        judge: &str,
+        dimension: Option<&str>,
+    ) -> Result<Option<CalibrationRecord>> {
+        self.rt.block_on(calibrations::latest(
+            &self.pool,
+            project,
+            rubric_id,
+            judge,
+            dimension,
+            calibrations::Measured::Outcome,
         ))
     }
 }

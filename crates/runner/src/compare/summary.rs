@@ -1,3 +1,4 @@
+use lighttrack_core::{CASES_RUN_KEY, PARTIAL_REASON_CASES, PARTIAL_REASON_KEY};
 use serde_json::{json, Value};
 
 use super::claim::best_claim;
@@ -29,7 +30,7 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             "\nPARTIAL RUN: the ${:.4} spend reached --max-cost ${:.2}; some cases were never run. \
              Treat the table below as a partial comparison, not a finished one.",
             budget.spent_usd(),
-            cli.max_cost,
+            budget.limit_usd().unwrap_or(cli.max_cost),
         );
     }
     if budget.seat_usd() > 0.0 {
@@ -70,6 +71,10 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             if let Some(e) = r.effort {
                 row["effort"] = json!(e.as_str());
             }
+            // Only where a seat stopped a target, so every other row keeps its shape.
+            if r.not_run > 0 {
+                row["not_run"] = json!(r.not_run);
+            }
             row
         })
         .collect();
@@ -108,6 +113,11 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
     // targets that completed — and the frontier is only knowable once every target is done. Stamping
     // it on those reports would mean deferring the posts, trading a real durability property for a
     // reporting nicety. See BENCHMARK_FRAMEWORK §2b.
+    // A targeted re-run says so on the matrix too, not only on each target's run.
+    if let Some(ran) = cx.p.report_extra.and_then(|e| e.get(CASES_RUN_KEY)) {
+        summary[CASES_RUN_KEY] = ran.clone();
+        summary[PARTIAL_REASON_KEY] = json!(PARTIAL_REASON_CASES);
+    }
     annotate_frontier(
         &mut summary,
         &FrontierInput {
@@ -133,6 +143,8 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
                 "cancelled by an operator"
             } else if budget.halted() {
                 "halted at its spend ceiling"
+            } else if crate::case_subset::CaseSubset::from_extra(cx.p.report_extra).is_targeted() {
+                "a targeted re-run over chosen cases"
             } else {
                 "left with cases it never ran"
             },

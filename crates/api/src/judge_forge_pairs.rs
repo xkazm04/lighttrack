@@ -119,7 +119,7 @@ pub(crate) async fn gather(
     let rubric =
         rubric.ok_or_else(|| ApiError::not_found(format!("rubric '{rubric_id}' not found")))?;
 
-    let (labels, _) = crate::calibrations_compute::all_labels(st, project).await?;
+    let (labels, _) = crate::calibrations_compute::human_labels(st, project).await?;
     let labels: Vec<Label> = labels
         .into_iter()
         .filter(|l| upto.is_none_or(|t| l.created_at <= t))

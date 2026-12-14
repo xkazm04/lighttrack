@@ -13,6 +13,8 @@ mod eval;
 mod ingest;
 mod ops;
 mod registry;
+// Track residue (M32): appended as one block.
+mod outcomes;
 
 use super::model::Table;
 
@@ -28,6 +30,8 @@ pub use ops::{
 pub use registry::{
     MARGIN_POLICIES, MODEL_PRICES, PROMPTS, PROMPT_VERSIONS, REVENUE_EVENTS, USE_CASES,
 };
+// Track residue (M32): appended as one block.
+pub use outcomes::{OUTCOMES, OUTCOME_POLICIES};
 
 /// The whole logical schema, in creation order.
 pub fn all() -> &'static [&'static Table] {
@@ -67,6 +71,9 @@ pub static ALL: &[&Table] = &[
     &LABEL_SESSIONS,
     &LABEL_SPLITS,
     &JUDGE_TRIALS,
+    // Track residue (M32): appended as one block.
+    &OUTCOMES,
+    &OUTCOME_POLICIES,
 ];
 
 /// The table with this name, if the model declares one.

@@ -61,6 +61,23 @@ lt.flush();   // drain + join the background worker before exit (Drop does this 
 Run the demo from this directory: `cargo run --example quickstart` (start the API first). See the
 repo's `clients/README.md` for the full field-mapping table and design notes.
 
+### Report what happened next
+
+```rust
+use lighttrack_client::OutcomeReport;
+
+let ev = lt.event(Provider::OpenAi, "gpt-4o").input_tokens(812).output_tokens(96).build();
+let event_id = ev.id.clone();
+lt.track(ev);
+// ... later, when the world has answered ...
+lt.outcome(OutcomeReport::event(&event_id, "merged"));   // or OutcomeReport::trace(...)
+```
+
+`outcome` reports a fact about an answer already served — a merge, an edit, a thumbs-down — against
+the event or the trace. It is not a verdict (a server-side policy decides what a signal counts as).
+It returns the outcome's id, or `None` when the report was malformed, which is said on stderr and
+sends nothing. See `docs/OUTCOMES.md` in the repo.
+
 ## Why don't I see my events?
 
 Sends never panic and never block — but they are not silent. A failed send writes one actionable line

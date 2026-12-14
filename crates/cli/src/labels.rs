@@ -74,11 +74,13 @@ pub(crate) fn run_judges(cli: &Cli, action: &JudgesCmd) -> Result<()> {
             project,
             rubric_id,
             dimension,
+            source,
         } => {
             let mut path = format!("/v1/judges/trust?judge={}", urlencode(judge));
             push(&mut path, "project", project.as_deref());
             push(&mut path, "rubric_id", rubric_id.as_deref());
             push(&mut path, "dimension", dimension.as_deref());
+            push(&mut path, "source", source.as_deref());
             call(cli, Method::GET, &path, None, "get_judge_trust")
         }
         JudgesCmd::History {

@@ -169,6 +169,8 @@ mod trait_signature {
         Surface::DatasetLineage,
         Surface::LabelSessions,
         Surface::JudgeForge,
+        // Track residue (M32): an outcome is about one project's answer.
+        Surface::Outcomes,
     ];
 
     /// Methods on a tenant surface that legitimately take no scope, each for a stated reason.
@@ -222,6 +224,9 @@ mod trait_signature {
         ("insert_alert_dedup", "the alert carries its project"),
         ("create_alert_channel", "the channel carries its project"),
         ("insert_label", "the label carries its project"),
+        ("insert_outcome", "the outcome carries its project"),
+        ("list_outcomes", "OutcomeFilter::project"),
+        ("put_outcome_policy", "the policy carries its project"),
         ("insert_calibration", "the record carries its project"),
         (
             "insert_label_session",
@@ -318,6 +323,11 @@ mod trait_signature {
             "takes a required project already",
         ),
         ("latest_calibration", "takes a required project already"),
+        (
+            "latest_outcome_calibration",
+            "takes a required project already",
+        ),
+        ("get_outcome_policy", "takes a required project already"),
     ];
 
     /// The migration is complete: `Option<&str>` no longer stands in for "which tenant".
