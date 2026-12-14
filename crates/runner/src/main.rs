@@ -475,27 +475,36 @@ fn main() -> Result<()> {
             report,
             report_md,
             no_store_answers,
-        } => replay_traffic::run(
-            &cli,
-            &http,
-            &engine,
-            &replay_traffic::ReplayArgs {
+            policy,
+            aa,
+            gate,
+        } => {
+            let args = replay_traffic::ReplayArgs {
                 project,
                 since,
                 until: until.as_deref(),
                 name: name.as_deref(),
                 served: served.as_deref(),
-                candidate,
+                candidate: candidate.as_deref(),
                 system_prompt_file: system_prompt_file.as_deref(),
+                system_prompt: None,
                 n: *n,
                 strategy,
                 score_by,
+                policy: policy.as_deref(),
                 rubric: rubric.as_deref(),
+                aa: *aa,
+                max_cost: cli.max_cost,
+                registered: None,
                 report: report.as_deref(),
                 report_md: report_md.as_deref(),
                 store_answers: !*no_store_answers,
-            },
-        )
-        .map(|done| println!("replay {} recorded: {}", done.replay_id, done.status)),
+            };
+            let code = replay_traffic::command(&cli, &http, &engine, &args, *gate)?;
+            if code != 0 {
+                std::process::exit(code);
+            }
+            Ok(())
+        }
     }
 }

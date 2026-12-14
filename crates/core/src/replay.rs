@@ -6,11 +6,11 @@
 //! [`REPLAY_KEY`], and each run's report carries this block. No table of its own: a replay is a
 //! benchmark run, so the runs and diff pages already show it.
 //!
-//! Three fields belong to the outcome-scored milestone and are `None` until it lands:
-//! [`ReplayBlock::policy`], [`ReplayPaired::mcnemar_p`] and [`ReplayBlock::aa_floor`]. They
-//! serialize as `null`, never as an absent key and never as `0` — a self-disagreement floor nobody
-//! measured is "not measured", and a zero would read as "this configuration never disagrees with
-//! itself".
+//! Three fields are `None` whenever they do not apply — [`ReplayBlock::policy`] on a judge-scored
+//! replay, [`ReplayPaired::mcnemar_p`] on a block written before the test existed, and
+//! [`ReplayBlock::aa_floor`] when no A/A replay of this traffic was ever run. They serialize as
+//! `null`, never as an absent key and never as `0` — a self-disagreement floor nobody measured is
+//! "not measured", and a zero would read as "this configuration never disagrees with itself".
 //!
 //! [`BenchmarkRun`]: crate::BenchmarkRun
 
@@ -18,12 +18,19 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::replay_also::ReplayAlso;
+use crate::stats::AnchorSource;
+
 /// The reserved `Benchmark.target` key marking a replay benchmark, and the report key carrying the
 /// block. `POST /v1/replays` is the only writer of the former.
 pub const REPLAY_KEY: &str = "replay";
 
 /// What a replay's verdict rests on when a judge scored it.
 pub const SCORED_BY_JUDGE: &str = "judge";
+
+/// What it rests on when both arms were compared with the reference an outcome recorded — what
+/// someone actually did with the answer. No judge is involved, so there is no judge to distrust.
+pub const SCORED_BY_OUTCOME: &str = "outcome_reference";
 
 /// The sentence every replay report carries, so the delta is never read as more than it is.
 pub const REPLAY_CLAIM: &str = "fixed-set difference over the pinned cohort of recorded requests \
@@ -176,8 +183,13 @@ pub struct ReplayPaired {
     /// there is no spread to divide by and `p` is 0.
     pub z: Option<f64>,
     pub p: f64,
-    /// Exact McNemar p on the pass/fail flips. `null` until outcome-scored replay computes it.
+    /// Exact two-sided McNemar p on the pass/fail flips, one per request (`lost` against
+    /// `gained`). `null` only on a block written before the test existed.
     pub mcnemar_p: Option<f64>,
+    /// Set when the per-request scores are anchored rather than judged: `outcome` on an
+    /// outcome-scored replay. Absent on a judge-scored one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<AnchorSource>,
 }
 
 /// One request whose verdict changed. Listed once per distinct input: when production served the
@@ -203,12 +215,30 @@ pub struct ReplayFlips {
     pub gained: Vec<ReplayFlip>,
 }
 
-/// How often the served configuration disagrees with itself on this traffic, from an A/A replay.
+/// How often the served configuration disagrees with itself on this traffic, from an A/A replay:
+/// the share of requests whose pass/fail verdict flipped when the configuration that served them
+/// answered again. A delta smaller than this is inside the configuration's own noise.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AaFloor {
+    /// The A/A replay that measured it.
     pub run_id: String,
+    /// `(lost + gained) / n`.
     pub disagreement: f64,
+    /// Requests with a verdict on both arms of the A/A replay.
     pub n: u32,
+}
+
+impl AaFloor {
+    /// The floor an A/A replay measured on itself. `None` when no request has a verdict on both
+    /// arms: nothing was measured, and that is not a floor of zero.
+    pub fn measured(run_id: &str, t: &Transitions) -> Option<AaFloor> {
+        let n = t.total() - t.void;
+        (n > 0).then(|| AaFloor {
+            run_id: run_id.to_string(),
+            disagreement: f64::from(t.lost + t.gained) / f64::from(n),
+            n,
+        })
+    }
 }
 
 /// The `replay` block of a run report. The same block rides on both arms' runs; `arm` says which
@@ -233,7 +263,16 @@ pub struct ReplayBlock {
     pub transitions: Transitions,
     pub flips: ReplayFlips,
     pub aa_floor: Option<AaFloor>,
-    /// `passed` | `regressed` | `no_baseline` — the run-status vocabulary, unchanged.
+    /// This replay **is** the A/A measurement: the candidate is the configuration that served the
+    /// traffic. Its own `aa_floor` then names itself.
+    #[serde(default)]
+    pub aa: bool,
+    /// The same cohort under the other scorer, when both were available — so a regression the
+    /// judge passes on both sides is visible beside the one the outcomes show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also: Option<ReplayAlso>,
+    /// `passed` | `regressed` | `no_baseline` | `partial` — the run-status vocabulary, unchanged.
+    /// `partial` is a replay its cost ceiling stopped before every request was asked.
     pub status: String,
     pub claim: String,
 }
@@ -255,75 +294,5 @@ impl ReplayBlock {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn transitions_classify_every_pair_of_verdicts() {
-        assert_eq!(
-            Transition::of(Some(true), Some(true)),
-            Transition::StablePass
-        );
-        assert_eq!(
-            Transition::of(Some(false), Some(false)),
-            Transition::StableFail
-        );
-        assert_eq!(Transition::of(Some(true), Some(false)), Transition::Lost);
-        assert_eq!(Transition::of(Some(false), Some(true)), Transition::Gained);
-        assert_eq!(Transition::of(None, Some(true)), Transition::Void);
-        assert_eq!(Transition::of(Some(true), None), Transition::Void);
-        assert_eq!(
-            serde_json::to_value(Transition::StablePass).unwrap(),
-            serde_json::json!("stable_pass")
-        );
-    }
-
-    /// The three fields the outcome-scored milestone owns are `null` on the wire — present, and
-    /// not a zero that would read as a measurement.
-    #[test]
-    fn unmeasured_fields_serialize_as_null_not_zero_and_not_absent() {
-        let block = ReplayBlock {
-            arm: ReplayArm::Candidate,
-            pair_run: "served-run".into(),
-            window: ReplayWindow::default(),
-            manifest_sha256: "abc".into(),
-            manifest: vec![],
-            served: ReplayServed::default(),
-            candidate: ReplayCandidate::default(),
-            scored_by: SCORED_BY_JUDGE.into(),
-            policy: None,
-            judge: None,
-            paired: Some(ReplayPaired::default()),
-            transitions: Transitions::default(),
-            flips: ReplayFlips::default(),
-            aa_floor: None,
-            status: "passed".into(),
-            claim: REPLAY_CLAIM.into(),
-        };
-        let v = serde_json::to_value(&block).unwrap();
-        for key in ["policy", "aa_floor"] {
-            assert!(
-                v.get(key).is_some_and(|x| x.is_null()),
-                "{key} must be null"
-            );
-        }
-        assert!(v["paired"]["mcnemar_p"].is_null());
-        assert_eq!(v["arm"], "candidate");
-        assert_eq!(v["served"]["calls"], 0);
-
-        let report = serde_json::json!({ REPLAY_KEY: v });
-        let back = ReplayBlock::from_report(&report).expect("the block round-trips");
-        assert_eq!(back, block);
-        let served = back.for_arm(ReplayArm::Served, "candidate-run");
-        assert_eq!(served.arm, ReplayArm::Served);
-        assert_eq!(served.pair_run, "candidate-run");
-        assert!(ReplayBlock::from_report(&serde_json::json!({})).is_none());
-    }
-
-    #[test]
-    fn the_replay_key_is_reserved_on_a_benchmark_target() {
-        assert!(crate::RESERVED_TARGET_KEYS.contains(&REPLAY_KEY));
-        let t = serde_json::json!({ "replay": { "name": "x" } });
-        assert_eq!(crate::reserved_target_keys_in(&t), vec![REPLAY_KEY]);
-    }
-}
+#[path = "replay_tests.rs"]
+mod tests;

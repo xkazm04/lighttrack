@@ -812,6 +812,28 @@
       "value"
     ]
   },
+  "start_replay": {
+    "properties": {
+      "aa": "boolean",
+      "candidate": "string",
+      "max_cost_usd": "number",
+      "n": "integer",
+      "name": "string",
+      "policy": "string",
+      "project_id": "string",
+      "rubric_id": "string",
+      "score_by": "string",
+      "served": "string",
+      "since": "string",
+      "strategy": "string",
+      "system_prompt": "string",
+      "until": "string"
+    },
+    "readOnly": false,
+    "required": [
+      "name"
+    ]
+  },
   "update_limit": {
     "properties": {
       "action": "string",

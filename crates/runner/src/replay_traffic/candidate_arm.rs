@@ -12,6 +12,7 @@ use lighttrack_core::{BenchTarget, ModelPriceRow, TargetKind};
 use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
 use super::select::Replayable;
+use crate::budget::Budget;
 use crate::targets::ResolvedTarget;
 use crate::util::{cost_or_book, parallel_map};
 
@@ -101,17 +102,30 @@ pub(crate) struct Generated {
     pub(crate) tokens: u64,
 }
 
+/// Why a request the cost ceiling stopped has no candidate answer.
+pub(crate) const NOT_ASKED: &str = "not asked: the replay's cost ceiling was reached";
+
 /// Ask the candidate every sampled request, at most `jobs` at a time. Results are in `sampled`
 /// order; a failed call is `Err(reason)` and that request has no candidate verdict — a `void`
 /// transition, never a failing score.
+///
+/// `budget` is the ceiling on what this arm may spend generating. It is checked before each call
+/// and never mid-call, so the arm can overshoot by at most the `jobs` calls already in flight; a
+/// request it stops is [`NOT_ASKED`] and the budget is marked halted, which is what makes the
+/// replay `partial`.
 pub(crate) fn generate_all(
     engine: &EngineConfig,
     candidate: &Candidate,
     sampled: &[Replayable],
     prices: &[ModelPriceRow],
     jobs: usize,
+    budget: &Budget,
 ) -> Vec<std::result::Result<Generated, String>> {
     parallel_map(sampled.len(), jobs, |i| {
+        if budget.exhausted() {
+            budget.halt();
+            return Err(NOT_ASKED.to_string());
+        }
         let ev = &sampled[i];
         let rt = candidate.target_for(ev);
         // `pin`: one answer per request, so ask for the most repeatable one the provider offers.
@@ -126,6 +140,7 @@ pub(crate) fn generate_all(
             out.input_tokens,
             out.output_tokens,
         );
+        budget.spend(cost_usd);
         Ok(Generated {
             tokens: out.input_tokens.unwrap_or(0) + out.output_tokens.unwrap_or(0),
             answer: out.output,
@@ -143,6 +158,7 @@ mod tests {
     fn ev(system: Option<&str>) -> Replayable {
         Replayable {
             event_id: "e1".into(),
+            trace_id: None,
             ts: Utc::now(),
             system: system.map(str::to_string),
             user: "hello".into(),

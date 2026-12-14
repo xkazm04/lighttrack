@@ -106,14 +106,39 @@ One section per track so three parallel branches merge without interleaving. Dec
   scores the served and candidate answers with the same rubric judge. The served arm makes no
   generation call; the candidate is called directly through the engine. No event is written and a
   candidate verdict carries no `event_id`. Needs the admin key. Zero eligible events is exit 1 with
-  the reason named. Outcome scoring, McNemar, `--aa` and `--gate` are not in this release: `policy`,
-  `paired.mcnemar_p` and `aa_floor` are `null` in the report.
+  the reason named.
 - `POST /v1/replays` (**operate** key; not a ground-truth route) registers a replay and returns the
   two run ids; `mode` accepts only `caller`. `GET /v1/replays` and `GET /v1/replays/{id}` (read key)
   list replays and return one with its `replay` report block. No store change: a replay is two
   benchmark runs under a benchmark whose `target` carries `replay`.
 - `lt replays list|show`; MCP read tools `list_replays` and `get_replay`.
 - Target kind `{"type":"served"}`: the served arm of a replay, on a run report's `target_kind`.
+- **Outcome-scored replay** (`docs/REPLAY.md`): `lt-runner replay --score-by auto|outcome|judge
+  [--policy <name>]`. `auto` scores by **outcome reference** when a policy with a reference signal
+  covers every sampled request — both arms compared with the same reference, no judge call,
+  `scored_by: "outcome_reference"`, `policy: "<name>@v<n>"` — and by the judge otherwise. An outcome
+  scores only the answer it was about: a candidate is scored by the reference comparator, or takes
+  the served verdict when byte-identical. With both scorers available the other reading is reported
+  under `replay.also` and never decides the status.
+- `replay.paired.mcnemar_p`: the exact two-sided McNemar p on the pass/fail flips, on every replay.
+  `replay.paired.source` is `outcome` on an outcome-scored one.
+- **`lt-runner replay --aa`** replays the served configuration against itself and records the
+  self-disagreement rate; later replays of the same name, served target and scorer report it as
+  `replay.aa_floor { run_id, disagreement, n }`. Without one the field is `null` ("not measured").
+- **`lt-runner replay --gate`**: exit 0 `passed`, 3 `regressed`, 4 unverified, by the `bench --gate`
+  contract (`docs/CI_GATE.md`). An outcome-scored verdict gates as stated; a judge-scored
+  `regressed` needs a trusted judge to exit 3.
+- The global `--max-cost` now bounds a replay's candidate arm; a replay it stops is recorded
+  `partial`.
+- **Queued replays** (D-residue-6): `POST /v1/replays` accepts `mode: "queue"` with `since`,
+  `until`, `served`, `n`, `strategy`, `score_by`, `policy`, `system_prompt`, `aa`, `store_answers`
+  and `max_cost_usd`, enqueues a **`replay_run`** job for `lt-runner serve` and returns it beside
+  the registration. A project key must send `max_cost_usd`, may ask for at most 1000 requests and
+  may not name an `http(s)` candidate. `GET /v1/replays/{id}` answers `{ pending: true, job, … }`
+  until the run is recorded.
+- Job kind `replay_run` (`POST /v1/jobs`, schedules, `lt-runner serve`).
+- MCP write tool **`start_replay`** (listed under `LIGHTTRACK_MCP_ALLOW_WRITES=operate`).
+- `GET /v1/replays` rows gain `aa` and `aa_floor`.
 
 **Changed**
 
@@ -123,6 +148,15 @@ One section per track so three parallel branches merge without interleaving. Dec
 - `POST /v1/labels` refuses a `labeler` that starts with `outcome:` (any case) with a 400: the
   prefix is reserved for labels an outcome policy derives. A script that posts such a labeler by
   hand must rename it.
+- `lt-runner replay`: `--candidate` is no longer required when `--aa` is given; `--rubric` is no
+  longer required when an outcome policy scores the replay. A replay with neither a covering
+  policy nor `--rubric` now exits 1 before generating, naming what is missing. The default
+  `--max-cost` ($25) applies to the candidate arm: pass `--max-cost 0` for the previous unbounded
+  behaviour.
+- `POST /v1/replays`: an unknown `mode` is still a 400, with a new message naming both modes; in
+  queue mode `candidate` may be omitted with `aa: true`.
+- `replay.paired.mcnemar_p` was always `null` and is now a number on new replays. A candidate-arm
+  run report's `judge_model` is `null` when no judge scored the replay.
 - `POST /v1/projects/:id/benchmarks` refuses a `target` object carrying the key `replay` (400): the
   key is reserved for replay benchmarks, which `POST /v1/replays` registers. A caller keeping its
   own note under that name must rename it. A `served` target in a comparison matrix is also a 400.

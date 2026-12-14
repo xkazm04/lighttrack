@@ -68,6 +68,8 @@ impl Refusal {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Replayable {
     pub(crate) event_id: String,
+    /// The trace the request belongs to: an outcome may have been reported against it.
+    pub(crate) trace_id: Option<String>,
     pub(crate) ts: DateTime<Utc>,
     /// The request's own system prompt, when it had one.
     pub(crate) system: Option<String>,
@@ -168,6 +170,7 @@ pub(crate) fn classify(ev: &LlmEvent) -> Result<Replayable, Refusal> {
     }
     Ok(Replayable {
         event_id: ev.id.clone(),
+        trace_id: ev.trace_id.clone(),
         ts: ev.ts,
         system,
         user,

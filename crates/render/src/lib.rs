@@ -44,6 +44,7 @@ mod case_stats;
 mod outcome_status;
 mod outcomes;
 mod replays;
+mod replays_also;
 
 /// One renderer: the logical kind it answers to, and the function that renders it.
 type Renderer = (&'static str, fn(&Value) -> Option<String>);

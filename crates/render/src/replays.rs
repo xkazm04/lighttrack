@@ -8,21 +8,22 @@
 use serde_json::Value;
 
 use crate::md::{f, opt_f, opt_s, s, short_ts, status_glyph, trunc, u, Align, Table};
+use crate::replays_also::{also_section, pending};
 
 fn obj<'a>(v: &'a Value, key: &str) -> impl Iterator<Item = (&'a String, &'a Value)> {
     v.get(key).and_then(Value::as_object).into_iter().flatten()
 }
 
-fn arr<'a>(v: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
+pub(crate) fn arr<'a>(v: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
     v.get(key).and_then(Value::as_array).into_iter().flatten()
 }
 
 /// Score points: a delta of −0.139 is "−13.9 pts".
-fn pts(x: f64) -> String {
+pub(crate) fn pts(x: f64) -> String {
     format!("{:+.1} pts", x * 100.0)
 }
 
-fn transitions(t: &Value) -> String {
+pub(crate) fn transitions(t: &Value) -> String {
     format!(
         "{} stable pass · {} stable fail · {} lost · {} gained · {} void",
         u(t, "stable_pass"),
@@ -111,7 +112,9 @@ fn flip_rows(out: &mut String, title: &str, flips: &Value, key: &str) {
 
 /// The `GET /v1/replays/{id}` body: run fields beside the `replay` block.
 pub(crate) fn detail(v: &Value) -> Option<String> {
-    let b = v.get("replay").filter(|b| b.is_object())?;
+    let Some(b) = v.get("replay").filter(|b| b.is_object()) else {
+        return pending(v);
+    };
     let w = b.get("window").unwrap_or(&Value::Null);
     let cand = b.get("candidate").unwrap_or(&Value::Null);
     let served = b.get("served").unwrap_or(&Value::Null);
@@ -123,6 +126,17 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
         status_glyph(status),
     );
 
+    if b["aa"].as_bool() == Some(true) {
+        out.push_str(
+            "A/A: the served configuration against itself — the flips below are its own noise.\n",
+        );
+    }
+    if status == "partial" {
+        out.push_str(
+            "Partial: the cost ceiling stopped the candidate arm before every request was asked; \
+             the numbers cover only the requests that were.\n",
+        );
+    }
     let until = opt_s(w, "until")
         .map(short_ts)
         .unwrap_or_else(|| "now".into());
@@ -174,6 +188,9 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
         },
     ));
     out.push_str(&format!("Scored by: {}", s(b, "scored_by")));
+    if let Some(p) = opt_s(b, "policy") {
+        out.push_str(&format!(" · policy `{p}` · no judge involved"));
+    }
     if let Some(j) = b.get("judge").filter(|j| j.is_object()) {
         out.push_str(&format!(
             " · {} under rubric `{}` · trust: {}",
@@ -191,9 +208,6 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
             u(j, "identical"),
         ));
     }
-    if let Some(p) = opt_s(b, "policy") {
-        out.push_str(&format!(" · policy `{p}`"));
-    }
     out.push_str("\n\n");
 
     match b.get("paired").filter(|p| p.is_object()) {
@@ -208,8 +222,13 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
                 f(p, "p"),
             ));
             match opt_f(p, "mcnemar_p") {
-                Some(m) => out.push_str(&format!(" · McNemar p {m:.4}\n")),
-                None => out.push_str(" · McNemar: not measured\n"),
+                Some(m) => out.push_str(&format!(" · McNemar p {m:.4}")),
+                None => out.push_str(" · McNemar: not measured"),
+            }
+            match opt_s(p, "source") {
+                Some("outcome") => out.push_str(" · anchored to outcomes\n"),
+                Some(src) => out.push_str(&format!(" · anchored to {src}s\n")),
+                None => out.push('\n'),
             }
         }
         None => out
@@ -226,16 +245,21 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
     ));
     match b.get("aa_floor").filter(|a| a.is_object()) {
         Some(a) => out.push_str(&format!(
-            "A/A floor: {:.1}% self-disagreement over {} (run `{}`)\n",
+            "A/A floor: {:.1}% self-disagreement over {} ({})\n",
             f(a, "disagreement") * 100.0,
             u(a, "n"),
-            s(a, "run_id"),
+            if s(a, "run_id") == s(v, "id") {
+                "this run".to_string()
+            } else {
+                format!("run `{}`", s(a, "run_id"))
+            },
         )),
         None => out.push_str("A/A floor: not measured\n"),
     }
     let flips = b.get("flips").unwrap_or(&Value::Null);
     flip_rows(&mut out, "Lost", flips, "lost");
     flip_rows(&mut out, "Gained", flips, "gained");
+    also_section(&mut out, b);
     if let Some(c) = opt_s(b, "claim") {
         out.push_str(&format!("\n_{c}._\n"));
     }
@@ -243,95 +267,5 @@ pub(crate) fn detail(v: &Value) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn replay() -> Value {
-        json!({
-            "id": "run-c", "name": "triage", "status": "regressed",
-            "served": { "run_id": "run-s", "mean_score": 0.9 },
-            "candidate": { "run_id": "run-c", "mean_score": 0.7 },
-            "replay": {
-                "arm": "candidate", "pair_run": "run-s",
-                "window": { "since": "2026-12-01T00:00:00.000000000Z", "until": null,
-                            "name": "triage", "sampled": 10, "eligible": 12, "of": 20,
-                            "ineligible": { "tools": 5, "multi_turn": 3 }, "scrubbed": 2,
-                            "strategy": "recent" },
-                "manifest_sha256": "0123456789abcdef0123456789abcdef",
-                "served": { "targets": { "claude/opus": 10 }, "calls": 0 },
-                "candidate": { "target": "claude/sonnet@low", "calls": 10,
-                               "system_prompt_sha256": null, "cost_usd": 0.0123 },
-                "scored_by": "judge", "policy": null,
-                "judge": { "model": "openai/judge-x", "rubric_id": "rub", "trust": "untrusted",
-                           "label_source": "outcome:github-labels@v1", "calls": 14, "reused": 4,
-                           "identical": 2 },
-                "paired": { "n": 10, "delta": -0.2, "z": -2.1, "p": 0.0357, "mcnemar_p": null },
-                "transitions": { "stable_pass": 7, "stable_fail": 1, "lost": 2, "gained": 0,
-                                 "void": 0 },
-                "flips": { "lost": [
-                    { "event_id": "ev-1", "also": ["ev-9"], "input_sha256": "x",
-                      "served_score": 1.0, "candidate_score": 0.0,
-                      "served_answer": "bug", "candidate_answer": "question" }], "gained": [] },
-                "aa_floor": null, "status": "regressed",
-                "claim": "fixed-set difference over the pinned cohort"
-            }
-        })
-    }
-
-    #[test]
-    fn the_detail_says_what_was_measured_and_what_was_not() {
-        let md = detail(&replay()).expect("renders");
-        for needle in [
-            "`run-c`",
-            "12 eligible of 20",
-            "tools 5",
-            "2 sampled input(s) were rewritten",
-            "claude/opus ×10 · 0 generation call(s)",
-            "each request's own",
-            "trust: untrusted (labels: outcome:github-labels@v1)",
-            "4 stored verdict(s) reused, 2 identical",
-            "**Δ -20.0 pts** (candidate − served) over 10",
-            "McNemar: not measured",
-            "A/A floor: not measured",
-            "2 lost · 0 gained",
-            "`ev-1` (+1 more with the same input)",
-            "candidate: question",
-            "fixed-set difference",
-        ] {
-            assert!(md.contains(needle), "missing '{needle}' in:\n{md}");
-        }
-        assert!(
-            !md.contains("**Gained**"),
-            "an empty flip list prints no heading"
-        );
-        assert!(detail(&json!({ "id": "x" })).is_none());
-    }
-
-    #[test]
-    fn a_measured_floor_and_an_untestable_delta_read_differently() {
-        let mut v = replay();
-        v["replay"]["aa_floor"] = json!({ "run_id": "aa-1", "disagreement": 0.05, "n": 40 });
-        v["replay"]["paired"] = Value::Null;
-        let md = detail(&v).unwrap();
-        assert!(md.contains("A/A floor: 5.0% self-disagreement over 40 (run `aa-1`)"));
-        assert!(md.contains("Δ not testable"));
-    }
-
-    #[test]
-    fn the_list_is_one_row_per_replay() {
-        let page = json!({ "replays": [
-            { "id": "run-c", "name": "triage", "candidate": "claude/sonnet@low", "n_cases": 10,
-              "delta": -0.2, "p": 0.0357, "scored_by": "judge", "status": "regressed",
-              "started_at": "2026-12-10T10:00:00.000000000Z",
-              "transitions": { "lost": 2, "gained": 0 } },
-            { "id": "run-d", "name": "triage", "candidate": "x", "n_cases": 1, "delta": null,
-              "p": null, "scored_by": "judge", "status": "no_baseline",
-              "started_at": "2026-12-11T10:00:00.000000000Z", "transitions": {} }
-        ]});
-        let md = list(&page).unwrap();
-        assert!(md.contains("**2 replay(s)**"));
-        assert!(md.contains("-20.0 pts") && md.contains("0.036") && md.contains("—"));
-        assert_eq!(list(&json!({ "replays": [] })).unwrap(), "_No replays._");
-    }
-}
+#[path = "replays_tests.rs"]
+mod tests;

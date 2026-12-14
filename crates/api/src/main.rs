@@ -367,7 +367,10 @@ mod tests_outcomes_lab;
 mod tests_outcomes_policy;
 #[cfg(test)]
 mod tests_traffic_replays;
+#[cfg(test)]
+mod tests_traffic_replays_queue;
 mod traffic_replays;
+mod traffic_replays_start;
 
 use std::sync::{Arc, RwLock};
 
@@ -984,7 +987,7 @@ pub(crate) fn build_router(state: AppState) -> Router {
         )
         .route(
             "/v1/replays",
-            post(traffic_replays::start_replay).get(traffic_replays::list_replays),
+            post(traffic_replays_start::start_replay).get(traffic_replays::list_replays),
         )
         .route("/v1/replays/{id}", get(traffic_replays::get_replay))
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.

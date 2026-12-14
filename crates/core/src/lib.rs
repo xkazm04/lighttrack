@@ -69,6 +69,7 @@ mod vocab_check;
 
 // Track residue (M32): appended as one block.
 pub mod case_stats;
+pub mod job_replay;
 pub mod label_source;
 pub mod outcome;
 pub mod outcome_compare;
@@ -77,6 +78,7 @@ pub mod outcome_policy;
 mod outcome_subject;
 pub mod outcome_trust;
 pub mod replay;
+pub mod replay_also;
 pub mod replay_fold;
 
 #[cfg(any(test, feature = "test-env"))]
@@ -202,6 +204,7 @@ pub use case_stats::{
     BenchmarkCaseStats, CaseClass, CaseObservation, CaseStat, CaseStats, CaseStatsRun, ClassCounts,
     Disposition, TargetCell,
 };
+pub use job_replay::{ReplayRegistration, ReplayRunPayload, MAX_REPLAY_N};
 pub use label_source::{
     is_outcome_labeler, labeler_for, valid_policy_name, LabelSource, OUTCOME_LABELER_PREFIX,
 };
@@ -217,9 +220,9 @@ pub use outcome_policy::{
     OutcomePolicy, PolicyRule, Precedence, SignalMeaning, OUTCOME_POLICY_SCHEMA,
 };
 pub use replay::{
-    AaFloor, ReplayArm, ReplayBlock, ReplayCandidate, ReplayFlip, ReplayFlips, ReplayJudge,
-    ReplayPaired, ReplayServed, ReplayWindow, Transition, Transitions, REPLAY_CLAIM, REPLAY_KEY,
-    SCORED_BY_JUDGE,
+    AaFloor, ReplayAlso, ReplayArm, ReplayBlock, ReplayCandidate, ReplayFlip, ReplayFlips,
+    ReplayJudge, ReplayPaired, ReplayServed, ReplayWindow, Transition, Transitions, REPLAY_CLAIM,
+    REPLAY_KEY, SCORED_BY_JUDGE, SCORED_BY_OUTCOME,
 };
 pub use replay_fold::{
     fold as fold_replay, manifest as replay_manifest, manifest_sha256, ArmVerdict, FlipGroup,

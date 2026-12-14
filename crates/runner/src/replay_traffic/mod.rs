@@ -10,48 +10,76 @@
 //!
 //! The steps, each in its own module: [`window`] reads the events, [`select`] sorts them into
 //! replayable and refused-by-name, [`candidate_arm`] and [`served_arm`] produce the two answers,
-//! [`score`] scores them, [`report`] folds the result and [`persist`] records it — as two
-//! benchmark runs under the project's replay benchmark, and nothing else.
+//! [`score`] plans the scorers and [`scoring`] runs them ([`score_outcome`] against the reference
+//! an outcome recorded, [`score_judge`] by the rubric judge), [`reading`] and [`report`] fold the
+//! result and [`persist`] records it — as two benchmark runs under the project's replay
+//! benchmark, and nothing else — and [`emit`] prints it. [`aa`] is the identity branch: the served configuration against
+//! itself, whose disagreement every later replay prints as its floor.
 
+mod aa;
 mod candidate_arm;
+mod command;
+mod emit;
 mod persist;
+mod policy;
+mod reading;
 mod report;
 mod score;
+mod score_judge;
+mod score_outcome;
+mod scoring;
 mod select;
 mod served_arm;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_lab;
+#[cfg(test)]
+mod tests_outcome;
+#[cfg(test)]
 mod tests_select;
+#[cfg(test)]
+mod tests_side_by_side;
 mod window;
 
 use anyhow::{bail, Context, Result};
 use chrono::Utc;
 
-use lighttrack_core::{JudgeTrustVerdict, ReplayJudge, ReplayWindow, Rubric};
-use lighttrack_engine::{parse_judge_spec, EngineConfig};
+use lighttrack_core::{ReplayRegistration, ReplayWindow};
+use lighttrack_engine::EngineConfig;
 
+pub(crate) use command::{command, job};
+
+use crate::budget::Budget;
 use crate::cli::Cli;
-use crate::dataset_import::enc;
 use crate::judge_spec::Judge;
 use crate::util::now_ts;
 
 /// The name a replay is filed under when the window is not narrowed to a use case or route.
 const ALL_TRAFFIC: &str = "all";
 
-/// `lt-runner replay`'s flags.
+/// `lt-runner replay`'s flags — and a `replay_run` job's payload, which is the same thing as data.
 pub(crate) struct ReplayArgs<'a> {
     pub(crate) project: &'a str,
     pub(crate) since: &'a str,
     pub(crate) until: Option<&'a str>,
     pub(crate) name: Option<&'a str>,
     pub(crate) served: Option<&'a str>,
-    pub(crate) candidate: &'a str,
+    /// Required unless `aa`.
+    pub(crate) candidate: Option<&'a str>,
     pub(crate) system_prompt_file: Option<&'a str>,
+    /// The overriding system prompt as text (a queued replay has no file to read).
+    pub(crate) system_prompt: Option<&'a str>,
     pub(crate) n: usize,
     pub(crate) strategy: &'a str,
     pub(crate) score_by: &'a str,
+    pub(crate) policy: Option<&'a str>,
     pub(crate) rubric: Option<&'a str>,
+    pub(crate) aa: bool,
+    /// Ceiling on the candidate arm's generation spend, in US dollars; `<= 0` is none.
+    pub(crate) max_cost: f64,
+    /// The registration a queued replay was enqueued with; `None` registers here.
+    pub(crate) registered: Option<&'a ReplayRegistration>,
     pub(crate) report: Option<&'a str>,
     pub(crate) report_md: Option<&'a str>,
     pub(crate) store_answers: bool,
@@ -61,46 +89,29 @@ pub(crate) struct ReplayArgs<'a> {
 #[derive(Debug, Clone)]
 pub(crate) struct Finished {
     pub(crate) replay_id: String,
-    /// `passed` | `regressed` | `no_baseline`.
+    /// `passed` | `regressed` | `no_baseline` | `partial`.
     pub(crate) status: String,
+    /// What the verdict was scored by: `outcome_reference` or `judge`.
+    pub(crate) scored_by: &'static str,
+    /// The judge's standing, as `--gate` reads it: `not_applicable` for an outcome-scored replay,
+    /// the trust endpoint's answer for a judge-scored one, `None` when it could not be read.
+    pub(crate) trust: Option<String>,
 }
 
-/// Every spelling a stored `scored_by` may carry for this judge: the canonical `provider/model`
-/// this runner writes, and the bare model a provider reports back (with and without an effort).
-fn judge_names(spec: &str) -> (String, Vec<String>) {
-    let (jp, jm) = parse_judge_spec(spec);
-    let canonical = format!("{jp}/{jm}");
-    let bare = jm.split('@').next().unwrap_or(&jm).to_string();
-    let mut names = vec![canonical.clone(), jm, bare];
-    names.dedup();
-    (canonical, names)
-}
-
-/// The judge's standing on this rubric, verbatim from the trust endpoint. A rubric no model
-/// judges has no judge to distrust; an unreadable answer is `None`, never a guess.
-fn judge_trust(
-    cli: &Cli,
-    http: &reqwest::blocking::Client,
-    project: &str,
-    rubric: &Rubric,
-    judge: &str,
-) -> (Option<String>, Option<String>) {
-    if !crate::gate::rubric_is_model_judged(Some(rubric)) {
-        return (Some(crate::gate::TRUST_NOT_APPLICABLE.to_string()), None);
+fn system_override(args: &ReplayArgs<'_>) -> Result<Option<String>> {
+    let text = match (args.system_prompt, args.system_prompt_file) {
+        (Some(_), Some(_)) => bail!("give the system prompt as text or as a file, not both"),
+        (Some(t), None) => Some(t.to_string()),
+        (None, Some(f)) => Some(
+            std::fs::read_to_string(f)
+                .with_context(|| format!("reading --system-prompt-file {f}"))?,
+        ),
+        (None, None) => None,
+    };
+    if args.aa && text.is_some() {
+        bail!("--aa replays the served configuration: each request keeps its own system prompt");
     }
-    let path = format!(
-        "/v1/judges/trust?judge={}&project={}&rubric_id={}",
-        enc(judge),
-        enc(project),
-        enc(&rubric.id)
-    );
-    match crate::http::get::<JudgeTrustVerdict>(cli, http, &path) {
-        Ok(v) => (Some(v.trust.as_str().to_string()), v.label_source),
-        Err(e) => {
-            eprintln!("  note: could not read the judge's trust ({e:#})");
-            (None, None)
-        }
-    }
+    Ok(text)
 }
 
 pub(crate) fn run(
@@ -111,25 +122,27 @@ pub(crate) fn run(
 ) -> Result<Finished> {
     // Everything that can be refused without spending anything is refused first.
     let strategy = window::Strategy::parse(args.strategy)?;
-    let scorer = score::ScoreBy::parse(args.score_by)?.resolve();
+    let asked = score::ScoreBy::parse(args.score_by)?;
     if args.n == 0 {
         bail!("--n must be at least 1");
     }
-    let system_override = match args.system_prompt_file {
-        Some(f) => Some(
-            std::fs::read_to_string(f)
-                .with_context(|| format!("reading --system-prompt-file {f}"))?,
+    let system = system_override(args)?;
+    let named = match args.candidate {
+        Some(c) => Some(candidate_arm::Candidate::parse(c, system)?),
+        None if args.aa => None,
+        None => bail!(
+            "--candidate is required: the configuration under test (or --aa to replay the served \
+             configuration against itself)"
         ),
+    };
+    let judge = args
+        .rubric
+        .map(|r| Judge::resolve(cli, http, None, Some(r)))
+        .transpose()?;
+    let judge = match &judge {
+        Some(j @ Judge::Structured(rubric)) => Some((j, rubric.as_ref())),
+        Some(_) => bail!("--rubric must name a stored rubric"),
         None => None,
-    };
-    let candidate = candidate_arm::Candidate::parse(args.candidate, system_override)?;
-    let score::Scorer::Judge = scorer;
-    let Some(rubric_id) = args.rubric else {
-        bail!("a judge-scored replay needs --rubric <id>: the stored rubric both arms are scored under");
-    };
-    let judge = Judge::resolve(cli, http, None, Some(rubric_id))?;
-    let Judge::Structured(rubric) = &judge else {
-        bail!("--rubric must name a stored rubric");
     };
 
     let now = Utc::now();
@@ -152,53 +165,86 @@ pub(crate) fn run(
     }
     let eligible = selection.eligible.len() as u32;
     let sampled = window::sample(selection.eligible, args.n, strategy);
+    let candidate = match named {
+        Some(c) => c,
+        None => candidate_arm::Candidate::parse(&aa::served_spec(&sampled)?, None)?,
+    };
+    if args.aa {
+        aa::check(&candidate, &sampled)?;
+    }
+
+    // Which scorers can read this cohort is settled before the candidate is asked anything: a
+    // replay nothing can score must not spend on generation first.
+    let policy = policy::resolve_policy(cli, http, args.project, args.policy)?;
+    let anchors = policy
+        .as_ref()
+        .map(|p| score_outcome::anchors(cli, http, args.project, p, &sampled, cli.jobs));
+    let plan = score::plan(
+        asked,
+        score::Available {
+            policy: policy.is_some(),
+            covered: anchors.as_deref().map_or(0, score_outcome::covered),
+            sampled: sampled.len(),
+            rubric: judge.is_some(),
+        },
+    )?;
     let name = args.name.unwrap_or(ALL_TRAFFIC);
     println!(
-        "replay '{name}': {} sampled of {eligible} eligible ({} in the window) · candidate {}",
+        "replay '{name}': {} sampled of {eligible} eligible ({} in the window) · candidate {} · \
+         scored by {}{}",
         sampled.len(),
         selection.of,
-        candidate.label()
+        candidate.label(),
+        plan.verdict.as_str(),
+        if args.aa { " · A/A" } else { "" }
     );
 
     let started_at = now_ts();
-    let reg = persist::register(
-        cli,
-        http,
-        args.project,
-        name,
-        &candidate.label(),
-        Some(rubric_id),
-    )?;
+    let reg = match args.registered {
+        Some(r) => persist::Registered::from(r),
+        None => persist::register(
+            cli,
+            http,
+            args.project,
+            name,
+            &candidate.label(),
+            judge.map(|(_, r)| r.id.as_str()),
+        )?,
+    };
+    let aa_floor = if args.aa {
+        None
+    } else {
+        aa::floor(cli, http, args.project, name, &sampled, plan.verdict)
+    };
     let prices = crate::bench::fetch_prices(cli, http);
-    let candidates = candidate_arm::generate_all(engine, &candidate, &sampled, &prices, cli.jobs);
-
-    // Scoring dispatches on the resolved scorer; the report names it in `scored_by`.
-    let (canonical, names) = judge_names(&engine.model);
-    let (scores, judge_block) = match scorer {
-        score::Scorer::Judge => {
-            let stored =
-                served_arm::stored_verdicts(cli, http, args.project, &rubric.id, &names, &sampled);
-            let ctx = score::JudgeCtx {
-                engine,
-                judge: &judge,
-                stored: &stored,
-            };
-            let scores = score::by_judge(&ctx, &sampled, &candidates, cli.jobs);
-            let tally = score::tally(&scores);
-            let (trust, label_source) = judge_trust(cli, http, args.project, rubric, &canonical);
-            let block = ReplayJudge {
-                model: canonical.clone(),
-                rubric_id: rubric.id.clone(),
-                trust,
-                label_source,
-                calls: tally.calls,
-                reused: tally.reused,
-                identical: tally.identical,
-            };
-            (scores, Some(block))
-        }
+    let budget = Budget::new(args.max_cost);
+    let candidates =
+        candidate_arm::generate_all(engine, &candidate, &sampled, &prices, cli.jobs, &budget);
+    let cohort = score::Cohort {
+        sampled: &sampled,
+        candidates: &candidates,
     };
 
+    let scorers = scoring::Scorers {
+        cli,
+        http,
+        engine,
+        project: args.project,
+        judge,
+        outcome: policy.as_ref().zip(anchors.as_deref()),
+    };
+    let verdict = scorers.run(plan.verdict, &cohort)?;
+    // The other scorer's reading, beside the verdict and never part of it.
+    let also = match plan.also {
+        Some(other) => {
+            let s = scorers.run(other, &cohort)?;
+            let reading = reading::read(&cohort, &s.scores, &candidate, s.scorer);
+            Some(reading.into_also(s.scorer, s.policy, s.judge))
+        }
+        None => None,
+    };
+
+    let trust = verdict.trust();
     let built = report::build(report::Inputs {
         window: ReplayWindow {
             since: win.since.clone(),
@@ -211,24 +257,30 @@ pub(crate) fn run(
             scrubbed: 0,
             strategy: strategy.as_str().to_string(),
         },
-        sampled: &sampled,
-        candidates: &candidates,
-        scores: &scores,
+        cohort,
+        scores: &verdict.scores,
         candidate: &candidate,
-        scorer,
-        judge: judge_block,
+        scorer: verdict.scorer,
+        policy: verdict.policy.clone(),
+        judge: verdict.judge.clone(),
+        also,
+        replay_id: &reg.replay_id,
         served_run_id: &reg.served_run_id,
+        aa: args.aa,
+        aa_floor,
+        halted: budget.halted(),
         store_answers: args.store_answers,
     });
 
+    let scores = &verdict.scores;
     let ctx = persist::ScoreCtx {
         project: args.project,
-        rubric_label: judge.label(),
-        rubric_id: &rubric.id,
-        scored_by: &canonical,
+        rubric_label: &verdict.rubric_label,
+        rubric_id: verdict.rubric_id.as_deref(),
+        scored_by: &verdict.scored_by,
         store_answers: args.store_answers,
     };
-    let unrecorded = persist::post_scores(cli, http, &ctx, &reg, &sampled, &candidates, &scores);
+    let unrecorded = persist::post_scores(cli, http, &ctx, &reg, &sampled, &candidates, scores);
     persist::post_runs(
         cli,
         http,
@@ -237,33 +289,24 @@ pub(crate) fn run(
         candidate.target(),
         &sampled,
         &candidates,
-        &scores,
+        scores,
         &started_at,
     )?;
 
-    let body = report::as_api_body(&built, &reg.replay_id, name);
-    let md = lighttrack_render::render("get_replay", &body)
-        .unwrap_or_else(|| serde_json::to_string_pretty(&body).unwrap_or_default());
-    println!("\n{md}");
-    let errors: Vec<&String> = scores.iter().flat_map(|s| &s.errors).collect();
-    if !errors.is_empty() {
-        eprintln!("{} arm(s) got no verdict (counted as void):", errors.len());
-        for e in errors.iter().take(5) {
-            eprintln!("  ! {e}");
-        }
-    }
-    if unrecorded > 0 {
-        eprintln!("{unrecorded} verdict(s) were not recorded; the run report still carries them.");
-    }
-    if let Some(path) = args.report {
-        std::fs::write(path, serde_json::to_string_pretty(&body)?)
-            .with_context(|| format!("writing --report {path}"))?;
-    }
-    if let Some(path) = args.report_md {
-        std::fs::write(path, &md).with_context(|| format!("writing --report-md {path}"))?;
-    }
+    emit::emit(&emit::Emit {
+        built: &built,
+        replay_id: &reg.replay_id,
+        name,
+        scores,
+        budget: &budget,
+        unrecorded,
+        report: args.report,
+        report_md: args.report_md,
+    })?;
     Ok(Finished {
         replay_id: reg.replay_id,
         status: built.block.status,
+        scored_by: verdict.scorer.as_str(),
+        trust,
     })
 }

@@ -136,8 +136,13 @@ async fn a_malformed_registration_is_a_400_that_names_the_problem() {
         (bad(json!({ "name": "  " })), "name must be"),
         (bad(json!({ "candidate": "" })), "candidate is required"),
         (
+            bad(json!({ "mode": "later" })),
+            "mode 'later' is not one of 'caller'",
+        ),
+        // Queue mode is a mode now, and says what it lacks.
+        (
             bad(json!({ "mode": "queue" })),
-            "mode 'queue' is not available",
+            "since is required in queue mode",
         ),
         (
             bad(json!({ "rubric_id": "nope" })),

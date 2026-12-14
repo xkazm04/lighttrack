@@ -40,7 +40,10 @@ pub(crate) struct EnqueueReq {
 /// cost (decision O3); `0` would mean "no ceiling" to the worker and is refused for the same
 /// reason. An operator may omit it — the worker's own `--max-cost` still applies — and the value
 /// never raises that flag, only lowers it.
-fn checked_ceiling(p: &Principal, max_cost_usd: Option<f64>) -> Result<Option<f64>, ApiError> {
+pub(crate) fn checked_ceiling(
+    p: &Principal,
+    max_cost_usd: Option<f64>,
+) -> Result<Option<f64>, ApiError> {
     if let Some(c) = max_cost_usd {
         if !c.is_finite() || c <= 0.0 {
             return Err(ApiError::bad_request(

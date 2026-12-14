@@ -9,86 +9,41 @@
 //! Named `traffic_replays` because `replay` already means something else in this crate (the
 //! idempotent-write rule, `crate::replay`).
 //!
-//! **The door.** `POST /v1/replays` is the only writer of `target.replay`
-//! (`POST /v1/projects/{id}/benchmarks` refuses the key by name), and it is `Key(Operate)`: it
-//! starts a measurement and edits nothing the measurement is read against. In `caller` mode it
-//! mints the two run ids and hands them back; whoever runs the arms records them through
-//! `POST /v1/benchmark-runs`, which keeps its own `Key(Manage)` bar. The replay's id is its
-//! candidate-arm run id — that route accepts a caller-chosen id, so the id can be promised here,
-//! before a single request is replayed.
+//! The write door is [`crate::traffic_replays_start`]; this module is the reads. A replay's id is
+//! its candidate-arm run id — `POST /v1/benchmark-runs` accepts a caller-chosen id, so the id can
+//! be promised at registration, before a single request is replayed. A replay started in `queue`
+//! mode therefore has an id before it has a run, and `GET /v1/replays/{id}` answers for it in the
+//! meantime with the job's standing.
 
 use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-use lighttrack_core::{new_id, Benchmark, BenchmarkRun, Scope, REPLAY_KEY};
+use lighttrack_core::{Benchmark, BenchmarkRun, Job, JobKind, REPLAY_KEY};
 
 use crate::auth::Principal;
-use crate::auth_scopes::ensure_scope;
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project};
 use crate::state::{spawn_db, AppState};
 
-const MODE_CALLER: &str = "caller";
-const MAX_NAME_CHARS: usize = 200;
 const DEFAULT_LIMIT: usize = 50;
 const MAX_LIMIT: usize = 500;
+/// Jobs read back when a replay id names no recorded run yet: is it one still in the queue?
+const JOB_LOOKBACK: usize = 500;
 
-#[derive(Debug, Deserialize)]
-pub(crate) struct StartReplayReq {
-    #[serde(default)]
-    project_id: Option<String>,
-    name: String,
-    candidate: String,
-    #[serde(default)]
-    rubric_id: Option<String>,
-    #[serde(default)]
-    judge_model: Option<String>,
-    #[serde(default)]
-    mode: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub(crate) struct StartedReplay {
-    /// The id the candidate-arm run is recorded under, and the replay's id from then on.
-    replay_id: String,
-    served_run_id: String,
-    benchmark_id: String,
-    project_id: String,
-    name: String,
-    mode: &'static str,
-}
-
-/// Which project a replay is registered in. A project key replays its own traffic and nobody
-/// else's; an operator names the project.
-fn write_project(p: &Principal, requested: Option<&str>) -> Result<String, ApiError> {
-    let requested = requested.map(str::trim).filter(|s| !s.is_empty());
-    match p {
-        Principal::Project { project_id, .. } => match requested {
-            Some(r) if r != project_id => {
-                Err(ApiError::forbidden("key not authorized for that project"))
-            }
-            _ => Ok(project_id.clone()),
-        },
-        Principal::Admin | Principal::Dev => requested.map(str::to_string).ok_or_else(|| {
-            ApiError::bad_request(
-                "project_id is required: name the project whose traffic to replay",
-            )
-        }),
-    }
-}
-
-fn replay_name(b: &Benchmark) -> Option<&str> {
+pub(crate) fn replay_name(b: &Benchmark) -> Option<&str> {
     b.target.get(REPLAY_KEY)?.get("name")?.as_str()
 }
 
 /// The project's replay benchmarks — the ones this door registered.
-async fn replay_benchmarks(st: &AppState, project: &str) -> Result<Vec<Benchmark>, ApiError> {
+pub(crate) async fn replay_benchmarks(
+    st: &AppState,
+    project: &str,
+) -> Result<Vec<Benchmark>, ApiError> {
     let store = st.store.clone();
     let pid = project.to_string();
     let all = spawn_db(move || store.list_benchmarks(&pid)).await?;
@@ -96,88 +51,6 @@ async fn replay_benchmarks(st: &AppState, project: &str) -> Result<Vec<Benchmark
         .into_iter()
         .filter(|b| replay_name(b).is_some())
         .collect())
-}
-
-pub(crate) async fn start_replay(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    Json(req): Json<StartReplayReq>,
-) -> Result<Json<StartedReplay>, ApiError> {
-    let p = authenticate(&st, &headers).await?;
-    ensure_scope(&p, Scope::Operate)?;
-    let project = write_project(&p, req.project_id.as_deref())?;
-    let name = req.name.trim().to_string();
-    if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
-        return Err(ApiError::bad_request(format!(
-            "name must be 1..={MAX_NAME_CHARS} characters: the use case or route the replay draws \
-             from, or 'all'"
-        )));
-    }
-    if req.candidate.trim().is_empty() {
-        return Err(ApiError::bad_request(
-            "candidate is required: 'provider/model[@effort]' or an http(s) target URL",
-        ));
-    }
-    match req.mode.as_deref().unwrap_or(MODE_CALLER) {
-        MODE_CALLER => {}
-        other => {
-            return Err(ApiError::bad_request(format!(
-                "mode '{other}' is not available: this server registers replays in 'caller' mode \
-                 only (the caller runs both arms and records the runs)"
-            )))
-        }
-    }
-    let rubric_id = req
-        .rubric_id
-        .map(|r| r.trim().to_string())
-        .filter(|r| !r.is_empty());
-    if let Some(rid) = &rubric_id {
-        let (store, rid2, pid) = (st.store.clone(), rid.clone(), project.clone());
-        let found = spawn_db(move || store.get_rubric(Some(pid.as_str()).into(), &rid2)).await?;
-        if found.is_none() {
-            return Err(ApiError::bad_request(format!(
-                "rubric_id '{rid}' is not a rubric of project '{project}'"
-            )));
-        }
-    }
-
-    let existing = replay_benchmarks(&st, &project)
-        .await?
-        .into_iter()
-        .find(|b| replay_name(b) == Some(name.as_str()));
-    let benchmark_id = match existing {
-        Some(b) => b.id,
-        None => {
-            let b = Benchmark {
-                id: new_id(),
-                project_id: project.clone(),
-                name: format!("replay: {name}"),
-                rubric: String::new(),
-                judge_model: req
-                    .judge_model
-                    .filter(|j| !j.trim().is_empty())
-                    .unwrap_or_else(|| "opus@xhigh".to_string()),
-                target: json!({ REPLAY_KEY: { "name": name } }),
-                dataset_ref: None,
-                dataset: Vec::new(),
-                rubric_id,
-                baseline_score: None,
-                use_case: None,
-                created_at: Utc::now(),
-            };
-            let (store, b2) = (st.store.clone(), b.clone());
-            spawn_db(move || store.create_benchmark(&b2)).await?;
-            b.id
-        }
-    };
-    Ok(Json(StartedReplay {
-        replay_id: new_id(),
-        served_run_id: new_id(),
-        benchmark_id,
-        project_id: project,
-        name,
-        mode: MODE_CALLER,
-    }))
 }
 
 /// A candidate-arm run and the benchmark it sits under: one replay.
@@ -253,6 +126,10 @@ fn summary(s: &Stored) -> Value {
         "p": b["paired"]["p"],
         "transitions": b["transitions"],
         "manifest_sha256": b["manifest_sha256"],
+        // Whether this replay is an A/A measurement, and the floor it carries: what a later
+        // replay of the same traffic looks up.
+        "aa": b["aa"].as_bool().unwrap_or(false),
+        "aa_floor": b["aa_floor"],
     })
 }
 
@@ -291,6 +168,33 @@ fn arm(run: &BenchmarkRun) -> Value {
     })
 }
 
+/// The `replay_run` job that will record (or failed to record) replay `id`.
+async fn queued(st: &AppState, project: &str, id: &str) -> Result<Option<Job>, ApiError> {
+    let (store, pid) = (st.store.clone(), project.to_string());
+    let jobs =
+        spawn_db(move || store.list_jobs(Some(pid.as_str()).into(), None, JOB_LOOKBACK)).await?;
+    Ok(jobs.into_iter().find(|j| {
+        j.kind() == Some(JobKind::ReplayRun) && j.payload["replay_id"].as_str() == Some(id)
+    }))
+}
+
+/// A queued replay with no recorded run: the job's standing, and no block. `status` is the
+/// **job's** (`queued` | `running` | `failed` | …), never a verdict — there is none yet.
+fn pending(id: &str, project: &str, job: &Job) -> Value {
+    json!({
+        "id": id,
+        "benchmark_id": job.payload["benchmark_id"],
+        "project_id": project,
+        "name": job.payload["name"].as_str().unwrap_or("all"),
+        "status": job.status,
+        "pending": true,
+        "job": { "id": job.id, "status": job.status, "progress": job.progress,
+                 "error": job.error, "created_at": job.created_at,
+                 "updated_at": job.updated_at },
+        REPLAY_KEY: Value::Null,
+    })
+}
+
 pub(crate) async fn get_replay(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -300,14 +204,19 @@ pub(crate) async fn get_replay(
     let p = authenticate(&st, &headers).await?;
     let project = read_project(&p, q.project.as_deref())?;
     let runs = replay_runs(&st, &project, None).await?;
-    let found = runs
+    let Some(found) = runs
         .iter()
         .find(|s| s.run.id == id && is_candidate_arm(&s.run))
-        .ok_or_else(|| {
-            ApiError::not_found(format!(
+    else {
+        // Not recorded yet. A replay started in queue mode exists as a job before it exists as a
+        // run, and the key that started it cannot read the job queue — so it is answered here.
+        return match queued(&st, &project, &id).await? {
+            Some(job) => Ok(Json(pending(&id, &project, &job))),
+            None => Err(ApiError::not_found(format!(
                 "replay '{id}' not found (a replay's id is its candidate-arm run id)"
-            ))
-        })?;
+            ))),
+        };
+    };
     let b = block(&found.run).cloned().unwrap_or(Value::Null);
     // The served arm is the other run of the pair. Absent only if its record never arrived, and
     // then the block (which both arms carry whole) still says everything about it but its mean.

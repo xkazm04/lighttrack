@@ -52,6 +52,7 @@ pub(crate) fn process_job(
         JobKind::DatasetSample => dataset_sample(cli, http, engine, parse(p)?, ctl),
         JobKind::Calibrate => calibrate(cli, http, engine, parse(p)?, ctl),
         JobKind::Contribute => contribute(cli, http, parse(p)?, ctl),
+        JobKind::ReplayRun => crate::replay_traffic::job(cli, http, engine, parse(p)?, ctl),
     }
 }
 

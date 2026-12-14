@@ -121,6 +121,7 @@ mod tests {
     fn ev(id: &str, target: &str) -> Replayable {
         Replayable {
             event_id: id.into(),
+            trace_id: None,
             ts: Utc::now(),
             system: None,
             user: "q".into(),

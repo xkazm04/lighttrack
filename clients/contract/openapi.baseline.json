@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.274233500Z",
+            "default": "2026-12-14T16:08:50.281998400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "11bdf5d8-0e33-47c2-8f04-ec75a2915e45",
+            "default": "3bac871c-38b2-4e67-8f43-6c9677e3ac49",
             "type": "string"
           },
           "kind": {
@@ -224,7 +224,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.274421100Z",
+            "default": "2026-12-14T16:08:50.282191400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -243,7 +243,7 @@
             ]
           },
           "id": {
-            "default": "46fb0ec0-e403-40cf-8850-205b793aa55a",
+            "default": "bc324f16-4e35-43dc-adf3-aba0d090d543",
             "type": "string"
           },
           "judge_model": {
@@ -536,7 +536,7 @@
             ]
           },
           "id": {
-            "default": "09a3f6a7-2282-40fe-97ea-38f8fabfb78e",
+            "default": "037d6aff-5fdc-458a-9735-4b73bdbab709",
             "type": "string"
           },
           "mean_score": {
@@ -579,7 +579,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T15:27:37.274819900Z",
+            "default": "2026-12-14T16:08:50.282588Z",
             "format": "date-time",
             "type": "string"
           },
@@ -683,7 +683,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.275017200Z",
+            "default": "2026-12-14T16:08:50.282782800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -722,7 +722,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "f97682a9-1e5f-43c3-999c-cbb05ab3caec",
+            "default": "e8414a9c-41f7-473e-8850-10df5f2e1a0c",
             "type": "string"
           },
           "judge": {
@@ -948,7 +948,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T15:27:37.275161200Z",
+            "default": "2026-12-14T16:08:50.282922800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1019,7 +1019,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.275413200Z",
+            "default": "2026-12-14T16:08:50.283189600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1042,7 +1042,7 @@
             "type": "string"
           },
           "id": {
-            "default": "6d83b131-8e48-406b-bd39-46d4ca97d382",
+            "default": "322f8eb1-4731-4d1f-8d9b-f5cafc4260ca",
             "type": "string"
           },
           "projects_excluded": {
@@ -1116,7 +1116,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.275548500Z",
+            "default": "2026-12-14T16:08:50.283322400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1125,7 +1125,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "9a54e4ef-c0dc-4e13-8247-a031da45a8fc",
+            "default": "d09456ee-750e-44f9-9231-9ea2c56c8a7d",
             "type": "string"
           },
           "name": {
@@ -1208,7 +1208,7 @@
             ]
           },
           "id": {
-            "default": "d2e6b902-81e6-4d7a-aa1c-0ac167d394e6",
+            "default": "2cf0ae2b-3d57-45b4-b25a-97424e1b18f5",
             "type": "string"
           },
           "input": {
@@ -1267,12 +1267,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.275730700Z",
+            "default": "2026-12-14T16:08:50.283556100Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "53c4b46e-9487-40e4-b0be-72ca0bb42cef",
+            "default": "397947fb-61d6-4f36-ba85-a022a17e008b",
             "type": "string"
           },
           "key_hash": {
@@ -1334,7 +1334,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.275835600Z",
+            "default": "2026-12-14T16:08:50.283658700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1352,7 +1352,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "a3e484c9-269d-4a33-a38e-9de56e57f0e1",
+            "default": "72cdd3b7-592e-412e-b31c-8c4a6f32ef41",
             "type": "string"
           },
           "max_attempts": {
@@ -1393,7 +1393,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:27:37.275841Z",
+            "default": "2026-12-14T16:08:50.283663300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1628,7 +1628,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.276141200Z",
+            "default": "2026-12-14T16:08:50.283910300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1640,7 +1640,7 @@
             "type": "array"
           },
           "id": {
-            "default": "20e14373-2340-4d3f-9e9c-d1426cf5ffd4",
+            "default": "22942f01-d4c4-41eb-a619-e7f769d80419",
             "type": "string"
           },
           "labeler": {
@@ -2096,7 +2096,7 @@
             ]
           },
           "id": {
-            "default": "41684eff-4de6-4ab9-9d8d-f616a9d3b79c",
+            "default": "292049c4-007d-47a7-97e1-179351618866",
             "type": "string"
           },
           "input": {
@@ -2170,7 +2170,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T15:27:37.276716900Z",
+            "default": "2026-12-14T16:08:50.284521400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2332,7 +2332,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T15:27:37.277072600Z",
+            "default": "2026-12-14T16:08:50.284902100Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2401,16 +2401,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.277160900Z",
+            "default": "2026-12-14T16:08:50.284989600Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "63bdea28-0605-48d2-be15-3988ffa48d4d",
+            "default": "3260d47f-98cc-4188-9fb0-25e0294a8902",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-14T15:27:37.277156100Z",
+            "default": "2026-12-14T16:08:50.284985500Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2574,7 +2574,7 @@
         "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.277288100Z",
+            "default": "2026-12-14T16:08:50.285118Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2848,7 +2848,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T15:27:37.277703900Z",
+                "default": "2026-12-14T16:08:50.285531Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -2896,12 +2896,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.277719100Z",
+            "default": "2026-12-14T16:08:50.285545900Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "e8f866ef-fb92-4bc1-8de3-570c83740e45",
+            "default": "55f917b7-eb69-4ccd-adcd-5dc2c3f7c2d8",
             "type": "string"
           },
           "label_history": {
@@ -2930,7 +2930,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:27:37.277723Z",
+            "default": "2026-12-14T16:08:50.285550Z",
             "format": "date-time",
             "type": "string"
           }
@@ -2953,12 +2953,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.277848400Z",
+            "default": "2026-12-14T16:08:50.285677Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "98dd3263-2dab-4724-8be9-eec5285f006f",
+            "default": "18bf1abe-36a4-4c44-bcbe-c6cb51515bec",
             "type": "string"
           },
           "note": {
@@ -3051,7 +3051,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.278003200Z",
+            "default": "2026-12-14T16:08:50.285825500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3076,7 +3076,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "b10ae399-f4b3-4ff7-9d2c-3491ef1a68c5",
+            "default": "9db19463-f76e-46c3-9783-3d046633f8e5",
             "type": "string"
           },
           "idempotency_key": {
@@ -3109,7 +3109,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T15:27:37.277992300Z",
+            "default": "2026-12-14T16:08:50.285816700Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -3153,7 +3153,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T15:27:37.278008Z",
+            "default": "2026-12-14T16:08:50.285829900Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3250,7 +3250,7 @@
             ]
           },
           "id": {
-            "default": "ecc0cc39-ad1a-4f4a-a010-62fc83f93722",
+            "default": "078dc4bc-2086-43a3-95c8-7fde74790f98",
             "type": "string"
           },
           "kind": {
@@ -3289,7 +3289,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T15:27:37.278186400Z",
+            "default": "2026-12-14T16:08:50.286042500Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3485,7 +3485,7 @@
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.278456800Z",
+            "default": "2026-12-14T16:08:50.286265400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3496,7 +3496,7 @@
             "type": "array"
           },
           "id": {
-            "default": "2ae8fdc2-1540-42ce-8aaf-f51a8b5fa2c9",
+            "default": "5722653e-44bc-407e-9a3d-d936ef0b879c",
             "type": "string"
           },
           "name": {
@@ -3538,7 +3538,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T15:27:37.278655Z",
+            "default": "2026-12-14T16:08:50.286469100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3547,7 +3547,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "b3f5052b-9290-4e05-9355-eb08e66a9f5c",
+            "default": "0c5e5237-9acd-4e27-8be0-67bff8ed1ad7",
             "type": "string"
           },
           "interval_secs": {
@@ -4035,7 +4035,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.279014Z",
+            "default": "2026-12-14T16:08:50.286826900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4057,7 +4057,7 @@
             ]
           },
           "id": {
-            "default": "e9b0c7d9-9198-4f4f-b02d-9876447fe7fa",
+            "default": "d119e33e-4d86-432c-ad5e-33f0b184c8bf",
             "type": "string"
           },
           "kind": {
@@ -4206,7 +4206,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T15:27:37.279429500Z",
+            "default": "2026-12-14T16:08:50.287299900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4225,7 +4225,7 @@
             "type": "array"
           },
           "id": {
-            "default": "66f42cdc-b991-4efd-85a6-c1e02e6cf80a",
+            "default": "569b7025-808d-4f1c-838f-800032ea047c",
             "type": "string"
           },
           "key": {
@@ -4256,7 +4256,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T15:27:37.279435500Z",
+            "default": "2026-12-14T16:08:50.287304600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -7043,7 +7043,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }
@@ -11194,7 +11195,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }
@@ -12473,7 +12475,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ replays: [{ id, served_run_id, benchmark_id, name, started_at, finished_at, status, n_cases, candidate, served_targets{}, scored_by, delta, p, transitions{}, manifest_sha256 }] } — newest first; `id` is the candidate-arm run id.",
+                  "description": "{ replays: [{ id, served_run_id, benchmark_id, name, started_at, finished_at, status, n_cases, candidate, served_targets{}, scored_by, delta, p, transitions{}, manifest_sha256, aa, aa_floor }] } — newest first; `id` is the candidate-arm run id.",
                   "type": "object"
                 }
               }
@@ -12493,27 +12495,47 @@
         "summary": "Traffic replays of a project, newest first."
       },
       "post": {
-        "description": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under.\n\nAn admin, or a project key carrying the `operate` capability.",
+        "description": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under. `mode: \"queue\"` also enqueues the `replay_run` job that runs it; an operate key may call it and must then state `max_cost_usd`.\n\nAn admin, or a project key carrying the `operate` capability.",
         "operationId": "start_replay",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "properties": {
+                  "aa": {
+                    "description": "queue mode: replay the served configuration against itself and record its self-disagreement; later replays of this name and served target report it as `aa_floor`",
+                    "type": "boolean"
+                  },
                   "candidate": {
-                    "description": "the configuration under test: 'provider/model[@effort]' or an http(s) target URL",
+                    "description": "the configuration under test: 'provider/model[@effort]' (or, with the admin key only, an http(s) target URL). Required unless `aa`.",
                     "type": "string"
                   },
                   "judge_model": {
                     "description": "the judge spec '[provider/]model[@effort]' recorded on the replay benchmark",
                     "type": "string"
                   },
+                  "max_cost_usd": {
+                    "description": "queue mode: ceiling on what the candidate arm may spend generating, in US dollars; required when the caller is a project (operate) key, and never raises the worker's own --max-cost. The judge is not budgeted.",
+                    "type": "number"
+                  },
                   "mode": {
-                    "description": "'caller' (default): the caller runs both arms and records the runs. No other mode exists yet.",
+                    "description": "'caller' (default): the caller runs both arms and records the runs. 'queue': a `replay_run` job is enqueued for `lt-runner serve`, and the fields below say what it replays.",
+                    "enum": [
+                      "caller",
+                      "queue"
+                    ],
                     "type": "string"
                   },
+                  "n": {
+                    "description": "queue mode: how many eligible requests to replay (default 100, max 1000) — one candidate call each, at most",
+                    "type": "integer"
+                  },
                   "name": {
-                    "description": "the replay's name — the use case or gateway route it is drawn from, or 'all'. One replay benchmark exists per (project, name).",
+                    "description": "the replay's name — the use case or gateway route it is drawn from, or 'all' for every request. One replay benchmark exists per (project, name).",
+                    "type": "string"
+                  },
+                  "policy": {
+                    "description": "queue mode: the outcome policy to score by, when the project has more than one with a reference",
                     "type": "string"
                   },
                   "project_id": {
@@ -12521,13 +12543,50 @@
                     "type": "string"
                   },
                   "rubric_id": {
-                    "description": "the stored rubric a judge-scored replay is scored under",
+                    "description": "the stored rubric the judge scores both arms under. Needed for a judge-scored replay; beside an outcome-scored one it adds the judge's reading.",
+                    "type": "string"
+                  },
+                  "score_by": {
+                    "description": "queue mode: `auto` (default) scores by outcome reference when a policy with a reference covers every sampled request, else by the judge; `outcome` / `judge` name one",
+                    "enum": [
+                      "auto",
+                      "outcome",
+                      "judge"
+                    ],
+                    "type": "string"
+                  },
+                  "served": {
+                    "description": "queue mode: only requests served by this 'provider/model'",
+                    "type": "string"
+                  },
+                  "since": {
+                    "description": "queue mode, required: start of the window — `7d`, `36h`, `90m` back from when the worker runs it, or an RFC3339 timestamp",
+                    "type": "string"
+                  },
+                  "store_answers": {
+                    "description": "queue mode: keep both arms' answer text on the report's flips (default true)",
+                    "type": "boolean"
+                  },
+                  "strategy": {
+                    "description": "queue mode: how the requests are drawn (default recent; stratified is by served target)",
+                    "enum": [
+                      "recent",
+                      "random",
+                      "stratified"
+                    ],
+                    "type": "string"
+                  },
+                  "system_prompt": {
+                    "description": "queue mode: text that replaces every request's own system prompt for the candidate",
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "queue mode: end of the window (same forms; default now)",
                     "type": "string"
                   }
                 },
                 "required": [
-                  "name",
-                  "candidate"
+                  "name"
                 ],
                 "type": "object"
               }
@@ -12541,7 +12600,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ replay_id, served_run_id, benchmark_id, project_id, name, mode } — `replay_id` is the id the candidate-arm run must be recorded under, `served_run_id` the served arm's.",
+                  "description": "{ replay_id, served_run_id, benchmark_id, project_id, name, mode } — `replay_id` is the id the candidate-arm run is recorded under, `served_run_id` the served arm's. In queue mode also `job` (the enqueued `replay_run` Job) and `max_n`.",
                   "type": "object"
                 }
               }
@@ -12558,7 +12617,7 @@
             "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
           }
         },
-        "summary": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under."
+        "summary": "Register a traffic replay: find or create the project's replay benchmark for `name` (the only writer of the reserved `target.replay` key) and mint the ids its two runs are recorded under. `mode: \"queue\"` also enqueues the `replay_run` job that runs it; an operate key may call it and must then state `max_cost_usd`."
       }
     },
     "/v1/replays/{id}": {
@@ -12592,7 +12651,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ id, benchmark_id, project_id, name, started_at, finished_at, status, n_cases, served: { run_id, mean_score, pass_rate }, candidate: { run_id, mean_score, pass_rate, cost_usd }, replay: { arm, pair_run, window { since, until, name, sampled, eligible, of, ineligible{}, scrubbed, strategy }, manifest_sha256, manifest[], served { targets{}, calls }, candidate { target, calls, system_prompt_sha256, cost_usd }, scored_by, policy, judge { model, rubric_id, trust, label_source, calls, reused, identical }, paired { n, delta, z, p, mcnemar_p }, transitions {}, flips { lost[], gained[] }, aa_floor, status, claim } }",
+                  "description": "{ id, benchmark_id, project_id, name, started_at, finished_at, status, n_cases, served: { run_id, mean_score, pass_rate }, candidate: { run_id, mean_score, pass_rate, cost_usd }, replay: { arm, pair_run, window { since, until, name, sampled, eligible, of, ineligible{}, scrubbed, strategy }, manifest_sha256, manifest[], served { targets{}, calls }, candidate { target, calls, system_prompt_sha256, cost_usd }, scored_by, policy, judge { model, rubric_id, trust, label_source, calls, reused, identical }, paired { n, delta, z, p, mcnemar_p, source }, transitions {}, flips { lost[], gained[] }, aa_floor { run_id, disagreement, n }, aa, also { scored_by, policy, judge, paired, transitions, lost[], gained[], status }, status, claim } } — or, for a replay queued and not yet recorded, { id, project_id, name, status, pending: true, job { id, status, progress, error }, replay: null }.",
                   "type": "object"
                 }
               }
@@ -13147,7 +13206,8 @@
                       "score_traces",
                       "dataset_sample",
                       "calibrate",
-                      "contribute"
+                      "contribute",
+                      "replay_run"
                     ],
                     "type": "string"
                   }

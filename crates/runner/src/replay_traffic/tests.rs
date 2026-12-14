@@ -198,12 +198,17 @@ fn replay(events: Vec<Value>, stored: Vec<Value>, tag: &str) -> Ran {
             until: None,
             name: Some("triage"),
             served: None,
-            candidate: &candidate,
+            candidate: Some(&candidate),
             system_prompt_file: None,
+            system_prompt: None,
             n: 100,
             strategy: "recent",
             score_by: "auto",
+            policy: None,
             rubric: Some("rub-llm"),
+            aa: false,
+            max_cost: 0.0,
+            registered: None,
             report: out.to_str(),
             report_md: None,
             store_answers: true,
@@ -297,7 +302,10 @@ fn a_replay_scores_both_arms_and_records_two_runs_and_no_events() {
     );
     assert_eq!(b["paired"]["n"], 6);
     assert!((b["paired"]["delta"].as_f64().unwrap() + 1.0 / 6.0).abs() < 1e-9);
-    assert!(b["paired"]["mcnemar_p"].is_null() && b["policy"].is_null() && b["aa_floor"].is_null());
+    // Two lost against one gained is no evidence on its own: 2·(C(3,0)+C(3,1))/2³, capped at 1.
+    assert_eq!(b["paired"]["mcnemar_p"], 1.0);
+    // No outcome policy and no A/A replay: named as absent, never as a zero.
+    assert!(b["policy"].is_null() && b["aa_floor"].is_null() && b.get("also").is_none());
     assert!(b["claim"]
         .as_str()
         .unwrap()

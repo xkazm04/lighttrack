@@ -19,6 +19,7 @@ use serde_json::Value;
 
 use crate::dataset_lineage::ImportSpec;
 use crate::job::JobKind;
+use crate::job_replay::ReplayRunPayload;
 
 /// Run a stored benchmark (the original, and still the only kind that spends generation budget).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,6 +234,7 @@ pub fn validate_payload(kind: JobKind, payload: &Value) -> Result<(), String> {
         JobKind::Calibrate => parse::<CalibratePayload>(payload)
             .and_then(|p| p.judge.validate().and_then(|()| p.validate_source())),
         JobKind::Contribute => parse::<ContributePayload>(payload).and_then(|p| p.validate()),
+        JobKind::ReplayRun => parse::<ReplayRunPayload>(payload).and_then(|p| p.validate()),
     }
     .map_err(|e| format!("invalid payload for job kind '{}': {e}", kind.as_str()))
 }

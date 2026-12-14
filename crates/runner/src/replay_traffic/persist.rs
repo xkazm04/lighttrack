@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 use lighttrack_core::{ReplayArm, ReplayBlock, ScoreKind, REPLAY_KEY};
 
 use super::candidate_arm::Generated;
-use super::report::{ArmSummary, Built};
+use super::reading::ArmSummary;
+use super::report::Built;
 use super::score::{CaseScores, Scored, Source};
 use super::select::Replayable;
 use super::served_arm;
@@ -19,12 +20,23 @@ use crate::cli::Cli;
 use crate::http::post;
 use crate::util::now_ts;
 
-/// What `POST /v1/replays` hands back in `caller` mode.
+/// What `POST /v1/replays` hands back: in `caller` mode to this runner, in `queue` mode to
+/// whoever enqueued the job (and then to the worker, on the payload).
 #[derive(Debug, Clone)]
 pub(crate) struct Registered {
     pub(crate) replay_id: String,
     pub(crate) served_run_id: String,
     pub(crate) benchmark_id: String,
+}
+
+impl From<&lighttrack_core::ReplayRegistration> for Registered {
+    fn from(r: &lighttrack_core::ReplayRegistration) -> Self {
+        Registered {
+            replay_id: r.replay_id.clone(),
+            served_run_id: r.served_run_id.clone(),
+            benchmark_id: r.benchmark_id.clone(),
+        }
+    }
 }
 
 /// Register the replay: find or create the project's replay benchmark for `name` and take the two
@@ -54,11 +66,13 @@ pub(crate) fn register(
     })
 }
 
-/// Who and what the verdicts are recorded under.
+/// Who and what the verdicts are recorded under. For an outcome-scored replay `scored_by` is the
+/// policy version's labeler (`outcome:<name>@v<n>`) and the rubric is whichever one the policy
+/// names, if any.
 pub(crate) struct ScoreCtx<'a> {
     pub(crate) project: &'a str,
     pub(crate) rubric_label: &'a str,
-    pub(crate) rubric_id: &'a str,
+    pub(crate) rubric_id: Option<&'a str>,
     pub(crate) scored_by: &'a str,
     pub(crate) store_answers: bool,
 }
@@ -76,7 +90,10 @@ fn score_body(ctx: &ScoreCtx<'_>, s: &Scored, run_id: &str, case: u32) -> Value 
 ///
 /// A served verdict the judge gave *here* is a verdict on a real event, so it is recorded against
 /// that event — the next replay of this traffic finds it and does not pay again. A reused one is
-/// already there and is not written twice. A candidate verdict never names an event.
+/// already there and is not written twice. A served verdict that came from an **outcome** is not
+/// written at all: what someone did with an answer is ground truth, and it enters the ledger as a
+/// label through the derive door, never as a score from a replay. A candidate verdict never names
+/// an event.
 pub(crate) fn post_scores(
     cli: &Cli,
     http: &reqwest::blocking::Client,
@@ -125,14 +142,9 @@ fn cases(sampled: &[Replayable], scores: &[CaseScores], arm: ReplayArm) -> Vec<V
                 ReplayArm::Served => s.served.as_ref(),
                 ReplayArm::Candidate => s.candidate.as_ref(),
             }?;
-            let source = match &x.source {
-                Source::Judged => "judged",
-                Source::Reused(_) => "reused",
-                Source::Identical => "identical",
-            };
             Some(json!({
                 "case": i + 1, "score": x.verdict.score, "pass": x.verdict.pass,
-                "source_event_id": ev.event_id, "verdict": source,
+                "source_event_id": ev.event_id, "verdict": x.source.as_str(),
             }))
         })
         .collect()
@@ -158,8 +170,12 @@ fn run_body(
         "status": status,
         "report": {
             "mode": "replay", "target": target.display_label(),
-            "target_kind": target.kind, "judge_model": judge_model,
+            "target_kind": target.kind,
+            // No judge scored an outcome-scored replay: naming one would claim a verdict it
+            // never gave.
+            "judge_model": block.judge.as_ref().map(|_| judge_model),
             "rubric_id": block.judge.as_ref().map(|j| j.rubric_id.clone()),
+            "scored_by": block.scored_by, "policy": block.policy,
             "cases": cases, REPLAY_KEY: block,
         },
     })

@@ -383,8 +383,9 @@ pub(crate) enum Cmd {
     ///
     /// The served arm is what production already answered (no generation calls); the candidate
     /// arm asks `--candidate` each recorded request again, directly through the engine. Nothing is
-    /// written as an event. The global `--model` is the judge. Needs the admin key: registering,
-    /// recording verdicts and recording runs are three scopes no project key holds together.
+    /// written as an event. The global `--model` is the judge and the global `--max-cost` is the
+    /// ceiling on what the candidate arm may spend. Needs the admin key: registering, recording
+    /// verdicts and recording runs are three scopes no project key holds together.
     Replay {
         /// The project whose traffic is replayed.
         #[arg(long)]
@@ -403,8 +404,9 @@ pub(crate) enum Cmd {
         #[arg(long)]
         served: Option<String>,
         /// The configuration under test: `provider/model[@effort]`, or an http(s) target URL.
+        /// Required unless `--aa`.
         #[arg(long)]
-        candidate: String,
+        candidate: Option<String>,
         /// Replace every request's own system prompt with this file's contents.
         #[arg(long)]
         system_prompt_file: Option<String>,
@@ -414,11 +416,12 @@ pub(crate) enum Cmd {
         /// How to draw them: `recent` | `random` | `stratified` (by served target).
         #[arg(long, default_value = "recent")]
         strategy: String,
-        /// How both arms are scored: `auto` | `judge`. Only the rubric judge exists in this
-        /// build, so `auto` resolves to it.
+        /// How both arms are scored: `auto` | `outcome` | `judge`. `auto` takes the outcome
+        /// reference when a policy with a reference covers every sampled request, else the judge.
         #[arg(long, default_value = "auto")]
         score_by: String,
-        /// The stored rubric both arms are judged under.
+        /// The stored rubric both arms are judged under. With an outcome-scored replay it adds
+        /// the judge's reading beside the verdict.
         #[arg(long)]
         rubric: Option<String>,
         /// Write the replay (the `GET /v1/replays/{id}` body) here as JSON.
@@ -430,6 +433,16 @@ pub(crate) enum Cmd {
         /// Do not keep either arm's answer text on the report's flips or the candidate's scores.
         #[arg(long)]
         no_store_answers: bool,
+        /// The outcome policy to score by, when the project has more than one with a reference.
+        #[arg(long)]
+        policy: Option<String>,
+        /// Replay the served configuration against itself and record how often it disagrees with
+        /// its own answers. Later replays of this name and served target print it as `aa_floor`.
+        #[arg(long)]
+        aa: bool,
+        /// Exit by the verdict, as `bench --gate` does: 0 passed, 3 regressed, 4 unverified.
+        #[arg(long)]
+        gate: bool,
     },
 }
 

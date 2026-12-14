@@ -104,6 +104,34 @@ carries `label_source`. The exit-code rule itself is unchanged.
 lt-runner bench --benchmark "$BENCHMARK_ID" --gate
 ```
 
+## 1a. Replay exit codes — `lt-runner replay --gate`
+
+A traffic replay ([REPLAY.md](REPLAY.md)) gates on the same contract. With `--gate`,
+`lt-runner replay` exits `0` for `passed`, `3` for `regressed` and `4` for anything else
+(`no_baseline` — fewer than two requests have a verdict on both arms; `partial` — `--max-cost`
+stopped the candidate arm). Exit `1` means the replay did not run: nothing in the window was
+eligible, no scorer applied, or the API refused a write. Without `--gate` it exits `0` once the
+replay is recorded.
+
+What the verdict was scored by decides how trust enters:
+
+- **`scored_by: outcome_reference`** — both arms were compared with what an outcome recorded as the
+  right answer. There is no judge, trust is `not_applicable`, and `regressed` exits `3` as stated.
+- **`scored_by: judge`** — the trust rule of section 1 applies to the replay's own judge and rubric
+  (`replay.judge.trust`): a `regressed` from an `untrusted`, `unknown` or unreadable judge exits
+  `4` with the reason, and a `passed` prints a `caveat:` line.
+
+The second scorer's reading (`replay.also`), when there is one, never reaches the exit code. Neither
+does `aa_floor`: the self-disagreement floor is printed beside the delta and no margin is applied.
+
+```bash
+lt-runner replay --project "$PROJECT" --since 7d --name issue-triage \
+  --candidate claude/sonnet@low --gate --report replay.json
+```
+
+A replay queued through `POST /v1/replays` (`mode: "queue"`) has no process to exit; the finished
+job's `result.gate_exit_code` is the code `--gate` would have returned.
+
 ## 2. Gate endpoint — `GET /v1/benchmarks/:id/gate`
 
 Returns the verdict of the **latest finished run**, without re-running anything:

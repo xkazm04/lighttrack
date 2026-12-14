@@ -12,10 +12,10 @@ describe a route that does not exist, or miss one that does.
 |---|---|
 | Endpoints (method × path) | 150 |
 | Distinct `/v1` routes | 117 |
-| MCP tools | 78 (56 read, 22 write) |
+| MCP tools | 79 (56 read, 23 write) |
 | CLI verbs | 108 |
 | Endpoints with a Markdown renderer | 52 |
-| Machine doors (SDK / device / provider) | 19 |
+| Machine doors (SDK / device / provider) | 18 |
 | Paged reads | 7 |
 | Reachable from neither MCP nor CLI | 0 |
 
@@ -175,7 +175,7 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |  | `lt outcomes policy set` |  |
 | GET | `/v1/projects/{id}/outcome-policies` | `read` | `list_outcome_policies` | `lt outcomes policy list` | `list_outcome_policies` |
 | POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |  | `lt outcomes derive` |  |
-| POST | `/v1/replays` | `operate` | 🔒 |  |  |
+| POST | `/v1/replays` | `operate` | `start_replay` |  |  |
 | GET | `/v1/replays` | `read` | `list_replays` | `lt replays list` | `list_replays` |
 | GET | `/v1/replays/{id}` | `read` | `get_replay` | `lt replays show` | `get_replay` |
 

@@ -913,3 +913,26 @@ own `rubric_id` and `judge_model` are those of the first replay registered under
 block on each run is the authority for what that replay was scored with. *Access:* registration is
 `operate` and not ground truth (it starts a measurement); the run door keeps `manage` and the score
 door keeps `ingest`, so the key that may start a replay cannot record its result.
+
+## D-residue-6 — What bounds a replay an operate key starts (2026-12-14)
+*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+`POST /v1/replays` with `mode: "queue"` lets an operate key — an agent's key — make a worker spend:
+one candidate generation per sampled request, plus judge calls. D-residue-2 set the pattern for
+benchmark runs (a stated ceiling); a replay has two properties a benchmark run does not, so the
+bound is three rules, all enforced at the door (400) before a job or a benchmark row exists.
+*Calls:* `n` is capped at 1000 (default 100). It is the only bound that holds for every candidate.
+*Dollars:* a project key must send `max_cost_usd`; the worker runs the candidate arm under
+`min(--max-cost, max_cost_usd)`, checks it before each call, and records a replay it stops as
+`partial` (gates unverified). An operator may omit it. *Where the requests go:* a project key may
+not queue an `http(s)` candidate. A replay sends recorded production requests to its candidate, and
+a URL candidate would make "start a measurement" into "post this project's prompts wherever I say"
+from the worker's network position — an exfiltration and SSRF door behind a key that is meant to be
+safe to hand to an agent. The admin key may queue one, and anyone holding it can run
+`lt-runner replay --candidate <url>` directly. *Not bounded, and said so in `docs/REPLAY.md`:* the
+judge (unbudgeted by invariant; at most `2 × n` calls per judge-scored reading), a candidate the
+price book cannot price (its spend reads as $0, so `n` is the bound), and the number of replays a
+key starts — the same open item D-residue-2 left for runs, with the same control: revoke the key.
+*Also decided here:* `auto` takes the outcome reference only at full coverage of the sampled
+requests (a partial-coverage verdict is a different cohort; `--score-by outcome` opts into it), the
+second scorer's reading never decides status or the gate, an A/A floor is matched on name, served
+targets **and** scorer, and a served verdict derived from an outcome is never written as a score.

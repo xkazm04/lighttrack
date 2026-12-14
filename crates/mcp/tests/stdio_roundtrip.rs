@@ -100,6 +100,25 @@ fn operate_mode_lists_run_tools_and_refuses_ground_truth_writes() {
         .filter_map(|t| t["name"].as_str())
         .collect();
     assert!(names.contains(&"enqueue_benchmark"), "{names:?}");
+    // A traffic replay is the other run an agent may start: it measures answers production
+    // already gave and writes nothing a measurement is read against.
+    assert!(names.contains(&"start_replay"), "{names:?}");
+    let start = replies[0]["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .find(|t| t["name"] == "start_replay")
+        .expect("start_replay");
+    assert_eq!(start["annotations"]["readOnlyHint"], json!(false));
+    let props = &start["inputSchema"]["properties"];
+    for arg in ["name", "candidate", "since", "aa", "max_cost_usd"] {
+        assert!(
+            props.get(arg).is_some(),
+            "start_replay lacks `{arg}`: {props}"
+        );
+    }
+    // The mode is not the agent's to choose: the tool always queues.
+    assert!(props.get("mode").is_none(), "{props}");
     assert!(names.contains(&"list_labels"), "reads stay listed");
     for hidden in [
         "record_label",
