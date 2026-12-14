@@ -14,4 +14,9 @@ deploy/helm
 deploy/terraform
 docs
 dashboards
-.claude
+# `lt` embeds the MCP-builder skill at compile time (crates/cli/src/mcp/skill.rs), so that one skill
+# stays in the context; the rest of .claude does not.
+.claude/*
+!.claude/skills
+.claude/skills/*
+!.claude/skills/lighttrack-mcp-builder
