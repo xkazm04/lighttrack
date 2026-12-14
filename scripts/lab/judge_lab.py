@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lab_common import REPO_ROOT, api, now, start_api, stop_api  # noqa: E402
+from lab_common import REPO_ROOT, api, binary_version, now, start_api, stop_api  # noqa: E402
 from lab_stats import answer, norm  # noqa: E402
 
 CASE_DIR = os.path.join(REPO_ROOT, "cases", "issue-triage")
@@ -105,6 +105,9 @@ def main():
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--slice", type=int, default=36, help="answers re-judged for the flip floor")
     ap.add_argument("--only", help="comma-separated phases to run: score,repeat (default both)")
+    ap.add_argument("--runner", help="lt-runner for the judge calls (default: the run's); a later "
+                    "release may judge what an earlier one generated, and the state says which")
+    ap.add_argument("--api-bin", help="lighttrack-api to start (default: the run's)")
     a = ap.parse_args()
     a.state = os.path.abspath(a.state)
     sys.stdout.reconfigure(errors="replace")
@@ -119,6 +122,12 @@ def main():
         with open(out_path, encoding="utf-8") as f:
             out = json.load(f)
 
+    if a.runner:
+        st["runner"] = a.runner
+    if a.api_bin:
+        st["api_bin"] = a.api_bin
+    out["runner"] = st["runner"]
+    out["runner_version"] = binary_version(st["runner"])
     proc = start_api(st["base"], a.state, st.get("api_bin")) if a.start_api else None
     try:
         rows = stored_answers(st["base"], st["project"], st, expected)
