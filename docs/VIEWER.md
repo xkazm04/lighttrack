@@ -31,17 +31,77 @@ hint, and exits 0.
 
 ## Pages
 
-All pages are `GET`, all under `/ui/`, and every one is a plain link: the query string carries the
-whole state, so a page can be bookmarked or pasted.
+All pages are GET, server-rendered, and work without JavaScript. Each one is a URL you can share or reload: all of a view's state is in the query string.
 
-| Route | What it shows | Query |
+| Page | URL | Params |
 |---|---|---|
-| `/ui/` | Overview: the benchmark's target matrix and its Judge Card, with a drill-in to a run's cases | `project`, `benchmark` |
-| `/ui/runs` | The benchmark's runs | `project`, `benchmark` |
-| `/ui/diff` | Run-to-run diff, with the CI gate's paired per-case test | `project`, `benchmark`, `a`, `b` (run ids) |
-| `/ui/judge` | The full Judge Card | `project`, `judge`, `rubric_id`, `dimension` |
+| Overview | `/ui/` | `project`, `benchmark`, `run` (drill-in), `case`, `filter` (`failed`/`disagree`), `sort`, `dir` |
+| Runs | `/ui/runs` | `project`, `benchmark`; optional `a`, `b` to preselect the compare pair |
+| Diff | `/ui/diff` | `project`, `benchmark`, `a` (baseline run id), `b` (compared run id), `filter` (`flipped`/`worse`/`better`), `case` (opens that case) |
+| Judge | `/ui/judge` | `project`, `benchmark`, `judge` (default: the benchmark's judge), `rubric_id` (default: the benchmark's rubric), `dimension` (default: the dimension last calibrated; `_overall` = the overall verdict) |
 
-<!-- WP3 pages -->
+When `project`/`benchmark` are omitted, a page uses the most recently active benchmark the key can read, as the overview does.
+
+Tabs under the top bar: **Overview · Runs · Judge**. The diff opens from Runs (and shows as `Runs › Diff`). Switching benchmark in the switcher keeps you on the same view (from a diff you land on the new benchmark's Runs).
+
+### Runs (`/ui/runs`)
+Every run of the benchmark, newest first: started (relative, absolute on hover), run id, target, status, n, mean (with 95% CI when reported), pass rate, cost, p50 latency, and the judge that scored it with that judge's trust. Pick **A** (baseline) and **B** with the radio columns and press **Compare A → B**; it is a plain GET form to `/ui/diff`. Each row whose target has an earlier finished run has a **vs previous** link. Clicking a target opens that run's cases on the overview. While any run is unfinished the list re-reads itself every 5 s and stops once all are done; your A/B selection survives the refresh.
+
+### Diff (`/ui/diff`)
+A is always the older run (the baseline) and B the newer; if you name them the other way round the page swaps them. With no `a`/`b`, the default is the newest finished run that has an earlier finished run of the same target, compared with that earlier run. If there is no such pair, it uses the newest two runs. If only one of `a`/`b` is given, the other is the previous run of the same target.
+
+- **Run cards**: A and B side by side, with target, run id, start time, n, mean, pass rate, judge and status.
+- **Verdict**: the result of the shared paired test (`lighttrack_core::stats::paired_compare`, two-sided paired z, α = 0.05). It shows the direction, mean Δ (B − A), p, the number of paired cases, and how many cases were dropped and why.
+- **Dimensions**: the mean of each judge dimension in A and in B, and Δ.
+- **Cases**: paired by case index. Each row shows A's score and pass/fail, B's score and pass/fail, Δ, and a `pass → fail` or `fail → pass` marker. Filter with **All / Flipped / Worse / Better**. Opening a case shows the input once, then both answers side by side and both judges' reasoning.
+
+### Judge (`/ui/judge`)
+- The full Judge Card: verdict, κ against the bar, the pairs it was measured on, provenance, Pearson/MAE/RMSE.
+- **κ over time**: one chart per dimension on record for this judge and rubric. The trust bar is dashed. A filled dot was trusted when it was measured. Click a dimension to switch the card to it.
+- **The trust rule**, checked against the newest record: κ ≥ bar (never below 0.60), ≥ 30 pairs, ≥ 10 human labels in each class. The rule card also says whether the server computed κ or a client posted it.
+- **Where the judge and people disagree**: across the newest 20 runs scored by this judge, every case where the judge's value and the human label fall on opposite sides of the calibration threshold (default 0.50). **Open case** goes to that case in the overview drill-in.
+- An uncalibrated judge shows the `lt judges calibrate --from-labels …` command. It is never shown as trusted.
+
+### What each label means
+
+**Judge trust** (all pages): *Trusted* means it meets the trust rule. *Untrusted* means it was measured and failed, and the reasons are listed. *Uncalibrated* means it has never been measured against people. It is not trusted.
+
+**Run status** (Runs, Diff):
+- *passed*: the run cleared its baseline.
+- *regressed*: the run fell below its baseline.
+- *no baseline*: the run finished with nothing comparable to hold it to, so it is unverified. Legacy statuses like `completed` also read as this; the raw status is shown in the tooltip.
+- *partial*: a cost ceiling or an operator cut the run short. This includes `cancelled`.
+- *running*: the run has not finished.
+- *errored*: the run failed.
+
+*passed* and *regressed* are the judge's claims. If the judge is untrusted or uncalibrated, they are drawn as a dashed **lead** and never in green.
+
+**Diff verdict**, weakest to strongest:
+- *Not comparable: the judge or rubric changed*: the two runs' reports pin a different `judge_model` or `rubric_id`. No direction is shown. A pin that only one run carries does not count as a change.
+- *Unpairable*: no test could run, because fewer than two cases are shared or a case id is duplicated. The reason is shown.
+- *No significant change*: p ≥ α.
+- *Lead: B looks better/worse than A*: the test moved, but the judge is untrusted or uncalibrated.
+- *B is better / worse than A*: the test moved and the judge is trusted. Only this verdict is green (better) or red (worse).
+
+**Cost**: *unpriced* means no case in the run carried a price. It is never shown as $0.
+
+### Theme
+The top bar has a toggle that cycles **System → Light → Dark**. The choice is kept in this browser's `localStorage` (`lighttrack.theme`) and applied by a small head script before the first paint, so there is no flash. Without JavaScript the page follows the system setting and the toggle is hidden.
+
+### Keyboard
+- Every control is a link, button, radio or native `<details>`, so Tab and Enter/Space work everywhere.
+- On the overview, ↑/↓ walk the matrix rows and Esc closes the switcher, then the drill-in.
+- Cases on the diff open with Enter/Space on their summary row.
+
+### States (every page)
+- **Loading**: the top progress bar. Diff case bodies show a skeleton until they load.
+- **Empty**: no benchmark yet. The page shows the `lt demo` command; the Runs page also shows `lt-runner bench --benchmark <id>`.
+- **Diff needs two runs**: shown when there are fewer than two runs or A = B, with a link back to Runs.
+- **Not found**: an unknown benchmark or run id (404).
+- **Error**: the failing handler's message and a Retry link.
+- **401**: in enforced mode, the read-key prompt.
+- **403**: the key cannot read that project.
+
 
 ## The answers on the page
 
