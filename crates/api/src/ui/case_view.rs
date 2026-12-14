@@ -1,7 +1,7 @@
 //! One case of a run: the summary row (verdict, score, dimensions, the human's word, the answer at a
 //! glance) and, opened, the input / answer / judge columns.
 
-use lighttrack_core::Score;
+use lighttrack_core::{JudgeTrust, Score};
 use maud::{html, Html};
 
 use super::answer;
@@ -10,8 +10,11 @@ use super::drill::{Case, Drill};
 use super::fmt::{self, ABSENT};
 use super::icons;
 
-pub(crate) fn verdict(pass: Option<bool>) -> Html {
+/// Pass/fail at a glance. From a judge nobody has shown agrees with people, a pass is not painted
+/// green: it is the judge's word, not a fact.
+pub(crate) fn verdict(pass: Option<bool>, trust: JudgeTrust) -> Html {
     match pass {
+        Some(true) if trust != JudgeTrust::Trusted => html! { span .pf .pf-lead { "Pass" } },
         Some(true) => html! { span .pf .pf-pass { (icons::check()) "Pass" } },
         Some(false) => html! { span .pf .pf-fail { (icons::cross()) "Fail" } },
         None => html! { span .pf .pf-none { "—" span .sr-only { "no pass/fail" } } },
@@ -52,7 +55,7 @@ pub(crate) fn case(c: &Case, d: &Drill, expanded: bool, body_href: &str) -> Html
             hx-target=[lazy.as_deref()] hx-swap=[lazy.as_ref().map(|_| "outerHTML")] {
             summary .case-sum {
                 span .case-i .num { "#" (idx) }
-                (verdict(s.pass))
+                (verdict(s.pass, d.trust))
                 span .case-score {
                     span .num { (fmt::score(s.value)) }
                     (charts::bar(s.value / s.max.max(f64::EPSILON), None, if c.failed() { "s-fail" } else { "s-mean" }, &format!("score {}", fmt::score(s.value))))
@@ -163,5 +166,23 @@ pub(crate) fn judge_panel(s: &Score, dims: &[lighttrack_core::ScoreDim]) -> Html
                 p .muted .judge-cost { "Judge call " (fmt::usd(cost)) }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pass_is_green_only_from_a_trusted_judge() {
+        let green = |t| verdict(Some(true), t).into_string().contains("pf-pass");
+        assert!(green(JudgeTrust::Trusted));
+        assert!(!green(JudgeTrust::Untrusted));
+        assert!(!green(JudgeTrust::Unknown));
+        let fail = verdict(Some(false), JudgeTrust::Untrusted).into_string();
+        assert!(
+            fail.contains("pf-fail"),
+            "a fail stays a fail whoever judged it"
+        );
     }
 }

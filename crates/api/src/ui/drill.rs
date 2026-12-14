@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use lighttrack_core::{BenchmarkRun, Label, LabelSubject, LlmEvent, Score};
+use lighttrack_core::{BenchmarkRun, JudgeTrust, Label, LabelSubject, LlmEvent, Score};
 
 use super::answer::{self, Answer};
 use super::data::{Reader, UiError, UiResult};
@@ -69,6 +69,8 @@ pub(crate) struct Drill {
     /// The dimension the judge was calibrated on; the disagreement filter compares on it.
     pub(crate) dimension: Option<String>,
     pub(crate) threshold: f64,
+    /// The trust of the judge that scored this run: an untrusted judge's pass is not painted green.
+    pub(crate) trust: JudgeTrust,
     pub(crate) cases: Vec<Case>,
     pub(crate) filter: Filter,
 }
@@ -110,6 +112,9 @@ pub(crate) async fn load(
         .find(|x| x.id == run_id)
         .ok_or_else(|| UiError::NotFound(format!("run '{run_id}' not found on this benchmark")))?;
     let project = bench.project_id.clone();
+    let trust = super::judge_load::TrustBook::load(r, &project, &bench, std::slice::from_ref(&run))
+        .await?
+        .of(&run, &bench);
     let mut scores = r.run_scores(run_id).await?;
     scores.sort_by_key(|s| s.case_index.unwrap_or(u32::MAX));
 
@@ -163,6 +168,7 @@ pub(crate) async fn load(
         target,
         dimension,
         threshold,
+        trust,
         cases,
         filter,
     })

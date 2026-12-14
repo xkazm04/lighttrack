@@ -136,17 +136,8 @@ fn score_at(s: Option<&Score>, trust: JudgeTrust) -> Html {
     html! {
         span .dscore {
             span .num { (fmt::score(s.value)) }
-            (pass_mark(s.pass, trust))
+            (verdict(s.pass, trust))
         }
-    }
-}
-
-/// Pass/fail at a glance. From a judge nobody has shown agrees with people, a pass is not painted
-/// green: it is the judge's word, not a fact.
-fn pass_mark(pass: Option<bool>, trust: JudgeTrust) -> Html {
-    match (pass, trust) {
-        (Some(true), t) if t != JudgeTrust::Trusted => html! { span .pf .pf-lead { "Pass" } },
-        _ => verdict(pass),
     }
 }
 
