@@ -8144,18 +8144,18 @@
       "subject": "embedded-db",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-11-07",
-      "evaluatedTs": "2026-11-07T02:55:47.224Z",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:33:54.145Z",
       "techniques": [
         {
           "technique": "storage-accounting-and-pruning",
           "verdict": "deviation",
-          "evidence": "crates/store/src/conformance/maintenance.rs:23 The accounting half is checked (lines 13-21: objects non-empty, db_bytes > 0), and keeping reclamation separate from deletion is pinned (line 40). The pruning half of the technique has no surface and no conformance case."
+          "evidence": "crates/store/src/conformance/maintenance.rs:23 Line 14 requires a declared storage report to name its objects, which covers accounting parity across backends. Pruning rails are not pinned because the Store trait has no pruning operation. The harness asserts losslessness instead (line 40)."
         },
         {
           "technique": "db-self-instrumentation",
           "verdict": "conformant",
-          "evidence": "crates/store/src/conformance/maintenance.rs:50 A backend that declares Surface::Metrics must report a bounded ring, a non-empty operation profile and only the families that actually ran. A backend that measures nothing must refuse (driver.rs routes it to refusals), not report 'everything is fast'."
+          "evidence": "crates/store/src/conformance/maintenance.rs:50 Every backend that declares the Metrics surface must report a bounded percentile ring and a non-empty per-family profile containing only families that actually ran. A backend that measures nothing must refuse with Unsupported rather than return empty good news."
         },
         {
           "technique": "quiet-window-maintenance",
@@ -8165,10 +8165,10 @@
         }
       ],
       "withdrawn": {
-        "worker": "68f45cd6-7b1d-414a-9eb7-c1f96010322f",
+        "worker": "bca04e63-bdb5-4a4b-a61a-496b2e5bcf54",
         "state": "deviation",
-        "at": "2026-11-07T02:56:20.483504+00:00",
-        "reason": "reviewer (sonnet): The verdict rests on the same documented, deliberate no-pruning decision. maintenance.rs:23 only says the lossless pass has no pruning parameter. I could not confirm that no pruning-style surface exists. The store has a dry_run in lib.rs:223 and 1624 and a time-bounded collective purge, and collecti"
+        "at": "2026-12-15T22:34:57.749820+00:00",
+        "reason": "reviewer (sonnet): The evidence says the Store trait has no pruning operation and no conformance case covers age floors, but the trait has purge_collective_entries_before (store/src/lib.rs:1881) and store/src/conformance/collective.rs:63-69 pins that a cutoff older than every entry removes none; the cited line 40 also"
       }
     },
     "19e55525-23e7-4aa2-b7d3-0ca281fe1f4a/test-input-generation": {
@@ -10921,33 +10921,29 @@
       "context": "storage-and-jobs",
       "subject": "embedded-db",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-07",
-      "evaluatedTs": "2026-11-07T02:55:47.224Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:33:54.145Z",
+      "worker": "bca04e63-bdb5-4a4b-a61a-496b2e5bcf54",
       "techniques": [
-        {
-          "technique": "quiet-window-maintenance",
-          "verdict": "conformant",
-          "evidence": "crates/api/src/storage.rs:548 Realized in full. An ActivityGauge is fed by router middleware; the gate needs both gauge==0 and a minimum interval (decide(), lines 394-472); the escalation ladder Quiet/Quieter/Escalated uses hard bounds stated in bytes (journal size, reclaimable share); the pass runs in chunks and re-reads the gauge between chunks after yielding; every evaluation, including deferrals and failures, goes into a bounded ring served at /v1/storage/status."
-        },
         {
           "technique": "storage-accounting-and-pruning",
           "verdict": "deviation",
-          "evidence": "crates/api/src/storage.rs:4 Accounting (storage_report, admin-only) and reclamation as a separate quiet-window act both exist. The pruner does not: no dry-run, no age floor, no terminal-state allowlist, and no per-table policy. jobs.rs and schedules.rs keep terminal job rows with no reaper (a grep for prune/retention/purge in the context found nothing)."
+          "evidence": "crates/api/src/storage.rs:4 The accounting half is present: GET /v1/storage/status serves storage_report. The pruning half is absent by design. There is no dry-run-default pruner, age floor, terminal-state allowlist or prune ledger, and the jobs table and the other accumulating tables have no reaper. The standard requires both artifacts. This is a recorded operator decision, not an oversight."
+        },
+        {
+          "technique": "quiet-window-maintenance",
+          "verdict": "deviation",
+          "evidence": "crates/api/src/storage.rs:537 The core of the technique is done very well: a front-door ActivityGauge, a two-condition gate in decide(), a ladder whose hard bounds are stated in bytes, chunking that re-reads the gauge, and a ring that records every outcome including deferrals. The bolded clause is missed, though. Any moved page marks the pass 'ran', and the outcome vocabulary (ran/nothing_to_do/failed) has no 'partial'. A PASSIVE checkpoint held up by a reader (moved < in_wal) is therefore recorded as ran, or as nothing_to_do when zero pages moved. The busy detail from chunk 0 is dropped unless that chunk drained the freelist (lines 540-541), so the final detail can read 'checkpointed and/or reclaimed'."
         },
         {
           "technique": "db-self-instrumentation",
           "verdict": "conformant",
-          "evidence": "crates/api/src/storage.rs:606 This context is the diagnostic-surface consumer. It serves the store's latency report next to accounting and the maintenance recorder, and returns null plus an 'unsupported' explanation rather than empty-good-news. The ring itself lives in crates/store/src/sqlite/metrics.rs, outside this context."
+          "evidence": "crates/api/src/storage.rs:606 This context is the diagnostic-surface consumer. It serves the store's latency report next to accounting and the maintenance recorder, and returns null plus an 'unsupported' explanation rather than empty-good-news. The ring itself lives in crates/store/src/sqlite/metrics.rs, outside this context.",
+          "carriedFrom": "2026-11-07"
         }
       ],
-      "registryProposal": "storage-accounting-and-pruning could say outright whether an explicit, documented 'retain everything' operator policy, backed by accounting and reclamation, satisfies the creation-names-reaper law or is still a deviation. The retention section ('defaulting to keeping data when uncertain') and the golden path ('rows born without a named reaper is a slow-motion incident') pull in different directions here.",
-      "withdrawn": {
-        "worker": "68f45cd6-7b1d-414a-9eb7-c1f96010322f",
-        "state": "deviation",
-        "at": "2026-11-07T02:56:20.447533+00:00",
-        "reason": "reviewer (sonnet): The anchor line, storage.rs:4, records a deliberate operator decision (2026-08-24) that retention is unbounded, made visible through /v1/storage/status and Store `retention` (lib.rs:784). The deviation verdict treats that as an unrecorded gap. I also could not confirm that jobs.rs and schedules.rs k"
-      }
+      "registryProposal": "storage-accounting-and-pruning should say whether an explicit, dated, operator-recorded 'retain forever' decision, combined with on-demand per-table accounting, satisfies creation-names-reaper. This repository records exactly that decision. The technique calls retention a product decision but still requires a pruner artifact, so the two statements leave this case ambiguous."
     },
     "70358003-cc4e-4553-ba3c-e864f30850d1/judge-calibration-and-drift": {
       "context": "judge-and-scoring",

@@ -7652,7 +7652,11 @@
           "revision": 15,
           "changedAt": "2026-09-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "crates/api/src/storage.rs:4 The store's disk surface does per-object accounting and quiet-window maintenance, but no table has a pruner. Retention is unbounded by an operator decision. The checkpoint record also has no 'partial' outcome, so two required artifacts of the standard are missing or incomplete.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:0f07d2577043dabb",
+          "evaluatedRevision": 16
         },
         {
           "subject": "agent-runtime-assembly",

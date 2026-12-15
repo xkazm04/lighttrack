@@ -1,0 +1,69 @@
+{
+  "schema": "conform-run/1",
+  "worker": "bca04e63-bdb5-4a4b-a61a-496b2e5bcf54",
+  "subject": "embedded-db",
+  "evaluatedAt": "2026-12-15T22:33:54.145898+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "storage-and-jobs",
+      "subject": "embedded-db",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evidence": "crates/api/src/storage.rs:4 The store's disk surface does per-object accounting and quiet-window maintenance, but no table has a pruner. Retention is unbounded by an operator decision. The checkpoint record also has no 'partial' outcome, so two required artifacts of the standard are missing or incomplete.",
+      "techniques": [
+        {
+          "technique": "storage-accounting-and-pruning",
+          "verdict": "deviation",
+          "evidence": "crates/api/src/storage.rs:4 The accounting half is present: GET /v1/storage/status serves storage_report. The pruning half is absent by design. There is no dry-run-default pruner, age floor, terminal-state allowlist or prune ledger, and the jobs table and the other accumulating tables have no reaper. The standard requires both artifacts. This is a recorded operator decision, not an oversight."
+        },
+        {
+          "technique": "quiet-window-maintenance",
+          "verdict": "deviation",
+          "evidence": "crates/api/src/storage.rs:537 The core of the technique is done very well: a front-door ActivityGauge, a two-condition gate in decide(), a ladder whose hard bounds are stated in bytes, chunking that re-reads the gauge, and a ring that records every outcome including deferrals. The bolded clause is missed, though. Any moved page marks the pass 'ran', and the outcome vocabulary (ran/nothing_to_do/failed) has no 'partial'. A PASSIVE checkpoint held up by a reader (moved < in_wal) is therefore recorded as ran, or as nothing_to_do when zero pages moved. The busy detail from chunk 0 is dropped unless that chunk drained the freelist (lines 540-541), so the final detail can read 'checkpointed and/or reclaimed'."
+        }
+      ],
+      "registryProposal": "storage-accounting-and-pruning should say whether an explicit, dated, operator-recorded 'retain forever' decision, combined with on-demand per-table accounting, satisfies creation-names-reaper. This repository records exactly that decision. The technique calls retention a product decision but still requires a pruner artifact, so the two statements leave this case ambiguous."
+    }
+  ],
+  "declined": [
+    {
+      "subject": "embedded-db",
+      "context": "store-conformance-governance",
+      "reason": "withdrawn after review: reviewer (sonnet): The evidence says the Store trait has no pruning operation and no conformance case covers age floors, but the trait has purge_collective_entries_before (store/src/lib.rs:1881) and store/src/conformance/collective.rs:63-69 pins that a cutoff older than every entry removes none; the cited line 40 also"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-15T22:33:54.145898+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "embedded-db"
+      ],
+      "techniques": [
+        "quiet-window-maintenance",
+        "storage-accounting-and-pruning"
+      ],
+      "deviations": 1,
+      "context": "storage-and-jobs",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-15T22:33:54.145898+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "embedded-db"
+      ],
+      "techniques": [
+        "db-self-instrumentation",
+        "storage-accounting-and-pruning"
+      ],
+      "deviations": 1,
+      "context": "store-conformance-governance",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
