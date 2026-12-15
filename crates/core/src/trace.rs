@@ -416,7 +416,8 @@ fn totals_of(events: &[LlmEvent]) -> TraceTotals {
 
 /// `ts + latency_ms`, saturating at the largest representable instant. Ingest bounds `latency_ms`
 /// ([`crate::MAX_LATENCY_MS`]) but a stored row written before that bound — or by a backend that
-/// never validated — must not be able to panic a read: chrono's `+` panics on overflow.
+/// never validated — must not be able to panic a read: `Timestamp`'s `+` panics on overflow, as
+/// chrono's did.
 fn finish_of(ts: Timestamp, latency_ms: u64) -> Timestamp {
     i64::try_from(latency_ms)
         .ok()

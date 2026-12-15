@@ -227,7 +227,7 @@ mod tests {
         (a - b).abs() < 1e-9
     }
 
-    /// Build a `ModelPriceRow` via serde so the test doesn't depend on chrono for `effective_date`.
+    /// Build a `ModelPriceRow` via serde so the test spells `effective_date` as the wire does.
     fn price(
         provider: &str,
         model: &str,
