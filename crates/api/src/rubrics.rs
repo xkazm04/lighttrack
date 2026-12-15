@@ -158,6 +158,7 @@ pub(crate) async fn create_rubric(
         supersedes: None,
         created_at: Utc::now(),
         context: ctx,
+        hide_expected: false,
     };
     let store = st.store.clone();
     let r2 = r.clone();

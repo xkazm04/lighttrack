@@ -75,6 +75,7 @@ fn from_row(row: &PgRow) -> Result<Rubric> {
             .max(1) as u32,
         supersedes: row.try_get(7).map_err(pgerr)?,
         context: row.try_get(8).map_err(pgerr)?,
+        hide_expected: false,
     })
 }
 

@@ -86,6 +86,7 @@ async fn a_foreign_id_is_not_found_rather_than_forbidden() {
         supersedes: None,
         created_at: Utc::now(),
         context: None,
+        hide_expected: false,
     };
     store.create_rubric(&rubric).unwrap();
 

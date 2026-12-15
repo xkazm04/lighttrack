@@ -89,6 +89,7 @@ fn from_raw(r: RubricRaw) -> Result<Rubric> {
         version: r.6.unwrap_or(1).max(1) as u32,
         supersedes: r.7,
         context: r.8,
+        hide_expected: false,
     })
 }
 

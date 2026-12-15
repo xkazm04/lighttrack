@@ -63,6 +63,7 @@ pub mod relay_verdict;
 pub mod revenue;
 pub mod rollup;
 pub mod rubric;
+pub mod rule_baseline;
 pub mod schedule;
 pub mod score;
 pub mod stats;
@@ -214,6 +215,9 @@ pub use rollup::{Dimension, RollupQuery, RollupRow, Storage, TimeKey, MAX_GROUP_
 pub use rubric::{
     credential_shaped_env, DimensionCheck, DimensionKind, Rubric, RubricDimension, ToolCallPart,
     DEFAULT_RUBRIC_THRESHOLD, MAX_RUBRIC_CONTEXT_CHARS,
+};
+pub use rule_baseline::{
+    best_rule_baseline, expected_rules, BaselineRow, BaselineStanding, RuleBaseline,
 };
 pub use schedule::{Schedule, MIN_INTERVAL_SECS as SCHEDULE_MIN_INTERVAL_SECS};
 pub use score::reserved_target_keys_in;

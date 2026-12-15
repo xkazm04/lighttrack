@@ -289,6 +289,7 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
         threshold: 0.7,
         created_at: Utc::now(),
         context: None,
+        hide_expected: false,
     };
     store.create_rubric(&r)?;
     let got = store

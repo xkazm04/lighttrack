@@ -52,5 +52,6 @@ fn rubric(pid: &str, context: Option<&str>) -> Rubric {
         supersedes: None,
         context: context.map(str::to_string),
         created_at: Utc::now(),
+        hide_expected: false,
     }
 }

@@ -189,6 +189,7 @@ mod tests {
             supersedes: None,
             created_at: chrono::Utc::now(),
             context: None,
+            hide_expected: false,
         }
     }
 

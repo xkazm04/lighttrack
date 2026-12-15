@@ -98,7 +98,7 @@ impl Table {
 /// Raw counts as `[judge fail][human fail], …` so a resample can be reweighted without revisiting
 /// its pairs.
 #[derive(Clone, Copy, Default)]
-struct Counts {
+pub(crate) struct Counts {
     pp: f64,
     pf: f64,
     fp: f64,
@@ -106,8 +106,8 @@ struct Counts {
 }
 
 impl Counts {
-    fn add(&mut self, p: &IntervalPair) {
-        match (p.judge_pass, p.human_pass) {
+    pub(crate) fn add(&mut self, judge_pass: bool, human_pass: bool) {
+        match (judge_pass, human_pass) {
             (true, true) => self.pp += 1.0,
             (true, false) => self.pf += 1.0,
             (false, true) => self.fp += 1.0,
@@ -115,9 +115,16 @@ impl Counts {
         }
     }
 
+    pub(crate) fn merge(&mut self, k: &Counts) {
+        self.pp += k.pp;
+        self.pf += k.pf;
+        self.fp += k.fp;
+        self.ff += k.ff;
+    }
+
     /// The table these counts estimate. With `strata`, each judge stratum is scaled to its
     /// population size; `None` when a stratum that has cells has no labelled pair to speak for it.
-    fn table(&self, strata: Option<&Strata>) -> Option<Table> {
+    pub(crate) fn table(&self, strata: Option<&Strata>) -> Option<Table> {
         let (n_pass, n_fail) = (self.pp + self.pf, self.fp + self.ff);
         let (w_pass, w_fail) = match strata {
             None => (1.0, 1.0),
@@ -142,7 +149,7 @@ impl Counts {
 /// The table the pairs estimate: plain counts, or population-weighted when `strata` is given.
 pub fn table(pairs: &[IntervalPair], strata: Option<&Strata>) -> Option<Table> {
     let mut c = Counts::default();
-    pairs.iter().for_each(|p| c.add(p));
+    pairs.iter().for_each(|p| c.add(p.judge_pass, p.human_pass));
     c.table(strata)
 }
 
@@ -205,7 +212,10 @@ pub fn resamples_for(pairs: usize) -> usize {
 pub fn bootstrap_interval(pairs: &[IntervalPair], strata: Option<&Strata>) -> Option<(f64, f64)> {
     let mut clusters: BTreeMap<&str, Counts> = BTreeMap::new();
     for p in pairs {
-        clusters.entry(p.cluster.as_str()).or_default().add(p);
+        clusters
+            .entry(p.cluster.as_str())
+            .or_default()
+            .add(p.judge_pass, p.human_pass);
     }
     let clusters: Vec<Counts> = clusters.into_values().collect();
     if clusters.len() < 2 {
@@ -217,11 +227,7 @@ pub fn bootstrap_interval(pairs: &[IntervalPair], strata: Option<&Strata>) -> Op
     for _ in 0..rounds {
         let mut c = Counts::default();
         for _ in 0..clusters.len() {
-            let k = clusters[rng.below(clusters.len())];
-            c.pp += k.pp;
-            c.pf += k.pf;
-            c.fp += k.fp;
-            c.ff += k.ff;
+            c.merge(&clusters[rng.below(clusters.len())]);
         }
         if let Some(k) = c.table(strata).and_then(|t| t.kappa()) {
             kappas.push(k);
@@ -235,7 +241,7 @@ pub fn bootstrap_interval(pairs: &[IntervalPair], strata: Option<&Strata>) -> Op
 }
 
 /// Linear-interpolated quantile of a sorted, non-empty slice.
-fn quantile(sorted: &[f64], q: f64) -> f64 {
+pub(crate) fn quantile(sorted: &[f64], q: f64) -> f64 {
     let pos = q * (sorted.len() - 1) as f64;
     let (lo, hi) = (pos.floor() as usize, pos.ceil() as usize);
     sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo as f64)

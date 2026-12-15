@@ -101,6 +101,10 @@ pub struct CalibrationEvidence {
     /// Client-reported, like the counts above. `None` = never measured.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeatability: Option<Repeatability>,
+    /// The best rule with no model on the same labels. Qualifies the κ, never decides `trusted`.
+    /// `None` = not measured (too few pairs, or nothing a rule could read).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline: Option<crate::rule_baseline::RuleBaseline>,
 }
 
 /// The judge's repeatability floor on one record's dimension (or overall verdict): every item was

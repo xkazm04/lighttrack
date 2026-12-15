@@ -344,6 +344,12 @@ pub struct Rubric {
     /// [`MAX_RUBRIC_CONTEXT_CHARS`]; omitted from the wire when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Keep the case's expected answer out of the judge's prompt. Mechanical checks still read it.
+    /// For a label that overlaps the expected answer: a judge shown it can agree with people by
+    /// copying (see [`crate::rule_baseline`]). Part of what a verdict means, so changing it is a new
+    /// version and trust starts again at unknown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_expected: bool,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
@@ -389,6 +395,7 @@ impl Rubric {
             supersedes: Some(self.id.clone()),
             created_at: Utc::now(),
             context: self.context.clone(),
+            hide_expected: self.hide_expected,
         }
     }
 }

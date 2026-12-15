@@ -267,6 +267,7 @@ fn rubrics(store: &dyn Store, t: &Tenants) -> Result<()> {
         supersedes: None,
         created_at: Utc::now(),
         context: None,
+        hide_expected: false,
     };
     let (mine, theirs) = (mk(&t.mine), mk(&t.theirs));
     store.create_rubric(&mine)?;
