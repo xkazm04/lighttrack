@@ -1251,7 +1251,7 @@ reported, the exit code is each target against its own baseline); waiting out a 
 power statement for small task counts (the calibration track's).
 
 ## D61 — An eval never runs a destructive tool; a non-destructive write runs only against a declared sandbox (2026-12-15)
-*Default, owner to confirm.* Lane 2 (`docs/MCP_BUILDER.md`, "Results are right") executes a
+*Confirmed by the owner, 2026-12-15.* Lane 2 (`docs/MCP_BUILDER.md`, "Results are right") executes a
 model's tool calls against the server to check what they return. The question is which calls it may
 execute. The scope's enrichment E4 read "execute read-only or `destructiveHint: false`", which would
 run a `create_order` against whatever upstream the server is configured for — a side effect in an
@@ -1285,7 +1285,7 @@ calibration has measured the judge on that rubric (contract §1.11). A lane-2 su
 lane 1's property: a regression exits 3 with no labels.
 
 ## D63 — The eval harness is a loopback HTTP target that ignores the reference and reports nothing (2026-12-15)
-*Default, owner to confirm.* The harness (`npm run eval`, `python -m <module>.eval`) is how lane 2
+*Confirmed by the owner, 2026-12-15.* The harness (`npm run eval`, `python -m <module>.eval`) is how lane 2
 reaches a server: it speaks the existing HTTP-target contract, so no new target kind, runner path or
 store column was added. Three rules bound it. (1) **It ignores `expected`.** The target contract
 sends the case's reference; a harness that forwarded it to the model would be graded on the answer
@@ -1301,7 +1301,7 @@ dependency; the TypeScript harness imports the MCP client, which stays a dev dep
 production install leaves the harness out.
 
 ## D64 — Rendered servers are OAuth resource servers that verify JWT access tokens locally (2026-12-15)
-*Default, owner to confirm.* M9 adds streamable HTTP to both templates, and with it the 2026-07-28
+*Confirmed by the owner, 2026-12-15.* M9 adds streamable HTTP to both templates, and with it the 2026-07-28
 authorization model: the MCP server is an OAuth 2.1 resource server, never an authorization server.
 *Decision:* a rendered server verifies **JWT access tokens against the authorization server's JWKS**
 (`MCP_AUTH_JWKS_URL`): asymmetric signature (RS/PS/ES/EdDSA; `none` and HMAC refused), `iss` equal
@@ -1331,7 +1331,7 @@ tool counts. A plan that was clean only because it listed upstream credentials n
 that is the fix, not a regression.
 
 ## D66 — Templates serve stateless Streamable HTTP with the SDKs' 2025-era fallback (2026-12-15)
-*Default, owner to confirm.* The HTTP entry serves `POST /mcp` per the 2026-07-28 revision
+*Confirmed by the owner, 2026-12-15.* The HTTP entry serves `POST /mcp` per the 2026-07-28 revision
 (stateless, no sessions, no GET stream) through each SDK's own handler — `createMcpHandler` in
 TypeScript, `streamable_http_app(stateless_http=True)` in Python — and keeps their default
 stateless fallback for clients that still speak `initialize` (2025-11-25 and earlier), so today's
@@ -1377,15 +1377,15 @@ gate, and a missing proof is a fact about the suite and not a regression. *Why `
 digest:* it changes nothing the run measures, so marking a case must not orphan a baseline.
 
 ## D70 — A pass on a blind suite is unverified, when the spec states its bar (2026-12-15)
-*Default, owner to confirm.* The gate printed "this suite would not notice a wrong argument" in its
+*Confirmed by the owner, 2026-12-15.* The gate printed "this suite would not notice a wrong argument" in its
 report and then exited 0. *Decision:* `gate::decide` takes the operators the spec's own mutation check
 found blind, and a `passed` run with any is unverified (exit 4, reason `spec_blind: …`). A regression
 keeps its exit 3, because blindness hides mistakes and does not invent them; a run that was already
 unverified keeps the reason it had. *Who is held to it:* only a spec with a `mutants:` block. A JSON
 `expected` whose rubric reads one field on purpose is blind to the rest by design, and such gates are
 in use; turning them yellow on upgrade would punish a choice the spec never called a mistake. Every
-spec `lt mcp evals init` writes has the block. *The setting to confirm:* whether the block should be
-required (so that every blind suite is unverified) at the next major version.
+spec `lt mcp evals init` writes has the block. The block stays optional; whether to require it
+(so that every blind suite is unverified) is a question for the next major version.
 
 ## D71 — Anthropic tools are translated in the engine, and what cannot be carried is refused (2026-12-15)
 A Claude model's tool choice was measured through OpenRouter because the engine refused caller tools on
@@ -1402,7 +1402,7 @@ run:* a live Anthropic call (it costs money); the shapes are the documented ones
 tested against a mock.
 
 ## D72 — The plugin marketplace entry is a file in the repository, read-only, with the skill's directory as its root (2026-12-15)
-*Default, owner to confirm.* D40 left a marketplace entry out because publishing one is the owner's
+*Confirmed by the owner, 2026-12-15.* D40 left a marketplace entry out because publishing one is the owner's
 call. *Decision:* `.claude-plugin/marketplace.json` exists and nothing is published: no push, no
 submission to any marketplace. It becomes installable by others only when the owner puts it on the
 public default branch. *The plugin's root is the skill's directory*, not the repository, so there is
@@ -1410,4 +1410,5 @@ one copy of the skill and the repository's development `.mcp.json` is not shippe
 is read-only*: the entry neither sets `LIGHTTRACK_MCP_ALLOW_WRITES` nor offers it as an option. *The
 binaries are not bundled*: `lt-mcp` is started by name from `PATH`. Read from
 `code.claude.com/docs/en/plugin-marketplaces` and `code.claude.com/docs/en/plugins-reference` on this
-date. *For the owner:* the marketplace name `lighttrack`, which users type, and whether to publish.
+date. *Published:* the owner approved landing the file on the public default branch on
+2026-12-15, under the marketplace name `lighttrack`. It is submitted to no other marketplace.
