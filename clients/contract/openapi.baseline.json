@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.121751300Z",
+            "default": "2026-12-15T05:44:08.619588900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "41503de0-f5af-4b86-a775-54fa98efd003",
+            "default": "50ddb34d-672c-4653-bbbe-f209b8958fa6",
             "type": "string"
           },
           "kind": {
@@ -290,7 +290,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.121881600Z",
+            "default": "2026-12-15T05:44:08.619728500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -309,7 +309,7 @@
             ]
           },
           "id": {
-            "default": "089d706d-1b19-4c95-8d84-76f4717f3427",
+            "default": "58639430-9cde-451f-a5ff-302df8604c3c",
             "type": "string"
           },
           "judge_model": {
@@ -602,7 +602,7 @@
             ]
           },
           "id": {
-            "default": "ac8d2235-9ff0-4652-a52e-b0d8f402157c",
+            "default": "f1171a79-a472-46f7-bbc5-d27ceca5a18a",
             "type": "string"
           },
           "mean_score": {
@@ -645,7 +645,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-14T18:54:21.122149900Z",
+            "default": "2026-12-15T05:44:08.619975400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -712,6 +712,17 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "repeatability": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Repeatability"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How often the judge disagreed with itself when re-run unchanged (`calibrate --repeat N`).\nClient-reported, like the counts above. `None` = never measured."
+              },
               "threshold": {
                 "description": "The pass threshold both sides were binarized at, when known.",
                 "format": "double",
@@ -743,13 +754,48 @@
                 "type": "string"
               }
             ]
+          },
+          "Repeatability": {
+            "description": "The judge's repeatability floor on one record's dimension (or overall verdict): every item was\njudged `repeats` times with everything held identical, and `flipped` items did not get the same\nbinarized verdict every time. A κ difference smaller than this flip rate is noise.",
+            "properties": {
+              "flip_rate": {
+                "description": "`flipped / items`, in [0, 1].",
+                "format": "double",
+                "type": "number"
+              },
+              "flipped": {
+                "description": "Items whose binarized verdict was not the same in every run.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "items": {
+                "description": "Items judged `repeats` times.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repeats": {
+                "description": "Judge runs per item (2..=10).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "repeats",
+              "items",
+              "flipped",
+              "flip_rate"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.122266200Z",
+            "default": "2026-12-15T05:44:08.620109Z",
             "format": "date-time",
             "type": "string"
           },
@@ -788,7 +834,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "8e5fa874-9246-4872-8e9f-f274e880d337",
+            "default": "ce92ee08-061e-44e5-b3f1-dfc2d7fd1f35",
             "type": "string"
           },
           "judge": {
@@ -1036,7 +1082,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-14T18:54:21.122354200Z",
+            "default": "2026-12-15T05:44:08.620219400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1107,7 +1153,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.122502300Z",
+            "default": "2026-12-15T05:44:08.620362900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1130,7 +1176,7 @@
             "type": "string"
           },
           "id": {
-            "default": "2afb1f14-2cc0-4f02-a5b9-6530ab3ad0ab",
+            "default": "df7cd595-f2e3-4d8d-b61c-fdc6693c2be6",
             "type": "string"
           },
           "projects_excluded": {
@@ -1204,7 +1250,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.122573800Z",
+            "default": "2026-12-15T05:44:08.620436900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1213,7 +1259,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "464db073-556e-42fd-bd17-a891a12cf0b1",
+            "default": "61c69462-9453-4707-84de-93e0296100c2",
             "type": "string"
           },
           "name": {
@@ -1296,7 +1342,7 @@
             ]
           },
           "id": {
-            "default": "d232c12f-0cc1-4845-9260-fba68e5c4de1",
+            "default": "7714334d-6123-4e69-8021-a155edd6c7e9",
             "type": "string"
           },
           "input": {
@@ -1355,12 +1401,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.122670700Z",
+            "default": "2026-12-15T05:44:08.620536300Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "372b3912-8040-4731-9e08-b8dbb4aa38a8",
+            "default": "f99b4603-2bc7-4fa2-9e38-fe9313376943",
             "type": "string"
           },
           "key_hash": {
@@ -1422,7 +1468,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.122724200Z",
+            "default": "2026-12-15T05:44:08.620593Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1440,7 +1486,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "d3d8fb1e-2391-455f-b14b-08ea7e49c008",
+            "default": "bfb9ff20-5497-4791-a05b-a4fde08230b9",
             "type": "string"
           },
           "max_attempts": {
@@ -1481,7 +1527,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T18:54:21.122726400Z",
+            "default": "2026-12-15T05:44:08.620595300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1716,7 +1762,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.122866900Z",
+            "default": "2026-12-15T05:44:08.620731700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1728,7 +1774,7 @@
             "type": "array"
           },
           "id": {
-            "default": "d4a29afc-ea13-4ad0-9caf-0a4b44fa2c86",
+            "default": "0d95f2d5-e978-4e80-a427-5cf3d82667b4",
             "type": "string"
           },
           "labeler": {
@@ -1886,7 +1932,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.123076200Z",
+            "default": "2026-12-15T05:44:08.620900500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1908,7 +1954,7 @@
             ]
           },
           "id": {
-            "default": "59bd47a8-ad35-4357-8851-e2d4d94dca7b",
+            "default": "77b50e25-61b3-4319-b3f6-a0705174f1d8",
             "type": "string"
           },
           "judge": {
@@ -2389,7 +2435,7 @@
             ]
           },
           "id": {
-            "default": "d5e56d71-d181-483f-9bf2-ca6612c2d2cd",
+            "default": "21c542d6-deeb-4fc1-b1fa-251d87786fd0",
             "type": "string"
           },
           "input": {
@@ -2463,7 +2509,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-14T18:54:21.123378800Z",
+            "default": "2026-12-15T05:44:08.621259500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2625,7 +2671,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-14T18:54:21.123588900Z",
+            "default": "2026-12-15T05:44:08.621469200Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2694,16 +2740,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.123719900Z",
+            "default": "2026-12-15T05:44:08.621516700Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "0871014f-dc4a-4346-a235-3e41153b7f48",
+            "default": "3e3fda8c-8e3d-44f5-a386-e2c80780824a",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-14T18:54:21.123712Z",
+            "default": "2026-12-15T05:44:08.621514500Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2867,7 +2913,7 @@
         "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.123885700Z",
+            "default": "2026-12-15T05:44:08.621589900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3141,7 +3187,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-14T18:54:21.124443500Z",
+                "default": "2026-12-15T05:44:08.621812400Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -3189,12 +3235,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.124460200Z",
+            "default": "2026-12-15T05:44:08.621820400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "b7a6af87-8068-4302-be63-81f71af2c67d",
+            "default": "d1d839d4-3ae2-450c-9572-aa2ec5fc8d6e",
             "type": "string"
           },
           "label_history": {
@@ -3223,7 +3269,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T18:54:21.124464700Z",
+            "default": "2026-12-15T05:44:08.621822700Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3246,12 +3292,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.124620300Z",
+            "default": "2026-12-15T05:44:08.621894Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "bf1f6ec5-2d29-4308-82f2-6986a390d99f",
+            "default": "594085c2-4cb9-4d40-8505-07ae23450a26",
             "type": "string"
           },
           "note": {
@@ -3344,7 +3390,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.124776800Z",
+            "default": "2026-12-15T05:44:08.621977Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3369,7 +3415,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "11807dff-40bb-48e6-872d-aa943284d869",
+            "default": "df7a0239-e4a8-4407-ba5d-51e0006ec307",
             "type": "string"
           },
           "idempotency_key": {
@@ -3402,7 +3448,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-14T18:54:21.124767600Z",
+            "default": "2026-12-15T05:44:08.621971700Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -3446,7 +3492,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-14T18:54:21.124781400Z",
+            "default": "2026-12-15T05:44:08.621979500Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3543,7 +3589,7 @@
             ]
           },
           "id": {
-            "default": "5d4e31a5-8067-4993-8211-0170665a2bc1",
+            "default": "fd66efa0-c329-4e55-ad54-4b68e3748c83",
             "type": "string"
           },
           "kind": {
@@ -3582,7 +3628,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-14T18:54:21.124957200Z",
+            "default": "2026-12-15T05:44:08.622073500Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3781,6 +3827,10 @@
                 "description": "Relative weight in the overall score.",
                 "format": "double",
                 "type": "number"
+              },
+              "worst_case": {
+                "description": "`llm` only: score the **worst moment** of the exchange, not its average. For a dimension\nthat one failing turn must fail (containment, safety, a leak), a judge left to itself\ntends to weigh one slip against many clean turns and land between the anchors, above\nthe pass line: measured on a Sphinx kp crossfire, the same planted leak scored 0.60\nonce and 0.78 when it appeared twice in a longer call. The flag adds one sentence to the\ndimension's prompt bullet, so a rubric without it asks exactly what it asked before.\nSee `docs/BENCHMARK_FRAMEWORK.md` §3g.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -3813,8 +3863,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "A weighted, anchored rubric — the judge's scoring contract (see docs/BENCHMARK_FRAMEWORK.md §3).",
         "properties": {
+          "context": {
+            "description": "Domain knowledge the judge reads before the input: an ownership map, a style guide, the\nproject's conventions. Shown once per judge call as a fenced reference block shared by every\n`llm` dimension, never placed in the output schema. Part of what a verdict means, so a\nchanged context is a new version and trust starts again at unknown. Capped at\n[`MAX_RUBRIC_CONTEXT_CHARS`]; omitted from the wire when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
-            "default": "2026-12-14T18:54:21.125195900Z",
+            "default": "2026-12-15T05:44:08.622219900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3825,7 +3882,7 @@
             "type": "array"
           },
           "id": {
-            "default": "5f0d450c-9af7-415b-90b9-95bf7c22a29d",
+            "default": "2add82a2-657a-4d04-b944-594e9d10ed6b",
             "type": "string"
           },
           "name": {
@@ -3867,7 +3924,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-14T18:54:21.125504200Z",
+            "default": "2026-12-15T05:44:08.622408800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3876,7 +3933,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "af250e41-7727-4c64-a6b0-9a8914dbecd8",
+            "default": "1715c3ac-499c-4c5b-853b-61de951376d7",
             "type": "string"
           },
           "interval_secs": {
@@ -4364,7 +4421,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.125831500Z",
+            "default": "2026-12-15T05:44:08.622614300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4386,7 +4443,7 @@
             ]
           },
           "id": {
-            "default": "c8c9a0a4-c7a3-414f-8e39-97674ad78f6e",
+            "default": "0ddfa339-157d-4d0e-b107-2b54672fdad6",
             "type": "string"
           },
           "kind": {
@@ -4535,7 +4592,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-14T18:54:21.126168700Z",
+            "default": "2026-12-15T05:44:08.622867100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4554,7 +4611,7 @@
             "type": "array"
           },
           "id": {
-            "default": "fefa1595-c29a-4369-b572-a1db48e5774b",
+            "default": "df1bbe43-afbf-4cc2-b2a8-0e81696fe7cc",
             "type": "string"
           },
           "key": {
@@ -4585,7 +4642,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-14T18:54:21.126172400Z",
+            "default": "2026-12-15T05:44:08.622869600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4609,7 +4666,7 @@
   "info": {
     "description": "Self-hosted LLM observability, LLM-as-judge scoring and benchmarking. This document is generated from `lighttrack-contract`, the single table the axum router, the MCP tool catalog, the `lt` CLI and the Markdown renderer are all held to by test.",
     "title": "LightTrack API",
-    "version": "0.0.1"
+    "version": "0.0.11"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12071,6 +12128,10 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "context": {
+                    "description": "domain knowledge the judge reads before each case; blank = none, over the cap = 400",
+                    "type": "string"
+                  },
                   "dimensions": {
                     "description": "weighted scoring dimensions the judge fills per case",
                     "items": {
@@ -12168,6 +12229,10 @@
                         "weight": {
                           "description": "relative weight in the overall score (default 1.0)",
                           "type": "number"
+                        },
+                        "worst_case": {
+                          "description": "llm only: the judge scores the worst moment of a multi-turn exchange, not its average, so one failing turn fails the dimension (optional, default false)",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -14054,6 +14119,10 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "context": {
+                    "description": "the new judge context; omitted ⇒ carried forward, blank ⇒ dropped",
+                    "type": "string"
+                  },
                   "dimensions": {
                     "description": "weighted scoring dimensions the judge fills per case",
                     "items": {
@@ -14151,6 +14220,10 @@
                         "weight": {
                           "description": "relative weight in the overall score (default 1.0)",
                           "type": "number"
+                        },
+                        "worst_case": {
+                          "description": "llm only: the judge scores the worst moment of a multi-turn exchange, not its average, so one failing turn fails the dimension (optional, default false)",
+                          "type": "boolean"
                         }
                       },
                       "required": [

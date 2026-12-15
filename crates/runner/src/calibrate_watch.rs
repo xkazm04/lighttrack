@@ -20,7 +20,8 @@ use anyhow::{bail, Result};
 use lighttrack_core::{Agreement, ModelPriceRow, Rubric};
 use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
-use crate::calibrate::{judge_set, resolve_rubric};
+use crate::calibrate::resolve_rubric;
+use crate::calibrate_set::judge_set;
 use crate::calibration_post;
 use crate::cli::Cli;
 use crate::util::now_ts;
@@ -188,6 +189,7 @@ fn run_cycle(
         p.threshold,
         p.kappa_bar,
         p.samples,
+        1,
         p.jobs,
         prices,
         false,
@@ -219,6 +221,7 @@ fn run_cycle(
             judge: &judge_id(jp, jm),
             dataset_id: p.set.dataset_id.as_deref(),
             cost: c.cost,
+            repeatability: None,
         },
         &c.agreement,
         reserved,

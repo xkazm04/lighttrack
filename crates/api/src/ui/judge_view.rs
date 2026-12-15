@@ -5,7 +5,8 @@
 use chrono::Utc;
 use lighttrack_core::calibration_trust::KAPPA_BAR_FLOOR;
 use lighttrack_core::{
-    effective_bar, CalibrationRecord, Decided, JudgeTrust, TrustInterval, MIN_CLASS_N, MIN_TRUST_N,
+    effective_bar, CalibrationRecord, Decided, JudgeTrust, Repeatability, TrustInterval,
+    MIN_CLASS_N, MIN_TRUST_N,
 };
 use maud::{html, Html};
 
@@ -20,6 +21,20 @@ pub(crate) fn verdict_class(t: JudgeTrust) -> &'static str {
         JudgeTrust::Trusted => "v-trusted",
         JudgeTrust::Untrusted => "v-untrusted",
         JudgeTrust::Unknown => "v-unknown",
+    }
+}
+
+/// The judge against itself (`calibrate --repeat N`): the share of items whose verdict flipped
+/// between identical runs, e.g. `12% (3 runs)`, or `—` when never measured.
+pub(crate) fn flips(r: Option<&CalibrationRecord>) -> String {
+    match r
+        .and_then(|r| r.evidence.as_ref())
+        .and_then(|e| e.repeatability)
+    {
+        Some(Repeatability {
+            repeats, flip_rate, ..
+        }) => format!("{:.0}% ({repeats} runs)", flip_rate * 100.0),
+        None => "\u{2014}".to_string(),
     }
 }
 
@@ -156,6 +171,9 @@ fn measured(c: &JudgeCard, r: &CalibrationRecord) -> Html {
                 div { dt { "Pearson" } dd .num { (fmt::score(r.pearson)) } }
                 div { dt { "MAE" } dd .num { (fmt::score(r.mae)) } }
                 div { dt { "RMSE" } dd .num { (fmt::score(r.rmse)) } }
+                div title="Items whose verdict flipped between identical re-runs (calibrate --repeat): a κ difference smaller than this is noise" {
+                    dt { "Flips" } dd .num { (flips(Some(r))) }
+                }
             }
             (history(c, bar))
             @if t != JudgeTrust::Trusted {

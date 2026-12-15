@@ -22,6 +22,21 @@ pub(crate) fn structured(envelope: &Value) -> Option<&Value> {
     envelope.get("structured_output").filter(|v| !v.is_null())
 }
 
+/// What a failed call said, for the failure classifier. Stderr when the CLI wrote any; otherwise the
+/// envelope's `result`, which is where an error envelope carries its message, so a model the seat
+/// will not serve is not reduced to an empty string the classifier cannot read.
+pub(crate) fn failure_text(stderr: String, envelope: &Value) -> String {
+    if !stderr.is_empty() {
+        return stderr;
+    }
+    envelope
+        .get("result")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
 /// Total (input, output) tokens from a claude `usage` block (input includes cache read + creation).
 pub(crate) fn token_counts(envelope: &Value) -> (Option<u64>, Option<u64>) {
     let usage = envelope.get("usage");
@@ -70,6 +85,18 @@ mod tests {
         assert_eq!(token_counts(&env), (Some(17), Some(7)));
         assert_eq!(token_counts(&json!({ "usage": {} })), (Some(0), None));
         assert_eq!(token_counts(&json!({})), (None, None));
+    }
+
+    #[test]
+    fn a_failure_with_no_stderr_is_read_from_the_error_envelope() {
+        let env =
+            json!({ "is_error": true, "result": "There's an issue with the selected model (x)." });
+        assert_eq!(
+            failure_text(String::new(), &env),
+            "There's an issue with the selected model (x)."
+        );
+        assert_eq!(failure_text("usage limit".into(), &env), "usage limit");
+        assert_eq!(failure_text(String::new(), &json!({})), "");
     }
 
     #[test]

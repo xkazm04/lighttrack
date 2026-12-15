@@ -7,14 +7,15 @@ use lighttrack_core::Rubric;
 use crate::codec::{fmt_ts, parse_ts};
 use crate::Result;
 
-const COLS: &str = "id, project_id, name, dimensions, threshold, created_at, version, supersedes";
+const COLS: &str =
+    "id, project_id, name, dimensions, threshold, created_at, version, supersedes, context";
 
 pub(super) fn create(conn: &Connection, r: &Rubric) -> Result<()> {
     let dims = serde_json::to_string(&r.dimensions)?;
     conn.execute(
         "INSERT INTO rubrics \
-         (id, project_id, name, dimensions, threshold, created_at, version, supersedes) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+         (id, project_id, name, dimensions, threshold, created_at, version, supersedes, context) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
         params![
             r.id,
             r.project_id,
@@ -24,6 +25,7 @@ pub(super) fn create(conn: &Connection, r: &Rubric) -> Result<()> {
             fmt_ts(r.created_at),
             r.version as i64,
             r.supersedes,
+            r.context,
         ],
     )?;
     Ok(())
@@ -57,6 +59,7 @@ type RubricRaw = (
     String,
     Option<i64>,
     Option<String>,
+    Option<String>,
 );
 
 fn map_raw(row: &Row) -> rusqlite::Result<RubricRaw> {
@@ -69,6 +72,7 @@ fn map_raw(row: &Row) -> rusqlite::Result<RubricRaw> {
         row.get(5)?,
         row.get(6)?,
         row.get(7)?,
+        row.get(8)?,
     ))
 }
 
@@ -84,6 +88,7 @@ fn from_raw(r: RubricRaw) -> Result<Rubric> {
         // default takes, so a stored rubric and a posted one agree.
         version: r.6.unwrap_or(1).max(1) as u32,
         supersedes: r.7,
+        context: r.8,
     })
 }
 

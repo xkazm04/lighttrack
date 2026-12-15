@@ -94,3 +94,38 @@ fn only_an_allow_na_dimension_is_offered_the_exit_in_the_prompt_and_the_schema()
         "a rubric without allow_na asks what it always asked"
     );
 }
+
+#[test]
+fn only_a_worst_case_dimension_is_told_to_score_the_worst_moment() {
+    let mut r = rubric_na(None);
+    r.dimensions[0].worst_case = true;
+    let p = crate::prompts::build_rubric_prompt(&r, "in", None, "out");
+    assert_eq!(
+        p.matches("Score the worst moment, not the average").count(),
+        1
+    );
+    let held = p
+        .lines()
+        .find(|l| l.starts_with("- held"))
+        .expect("held bullet");
+    assert!(
+        held.contains("worst moment"),
+        "the note rides on its own dimension's bullet"
+    );
+    r.dimensions[0].worst_case = false;
+    let p = crate::prompts::build_rubric_prompt(&r, "in", None, "out");
+    assert!(
+        !p.contains("worst moment"),
+        "a rubric without worst_case asks what it always asked"
+    );
+    // It round-trips through the JSON a rubric is stored and posted as, and stays off the wire when unset.
+    let mut d = r.dimensions[0].clone();
+    assert!(serde_json::to_value(&d)
+        .unwrap()
+        .get("worst_case")
+        .is_none());
+    d.worst_case = true;
+    let back: lighttrack_core::RubricDimension =
+        serde_json::from_value(serde_json::to_value(&d).unwrap()).unwrap();
+    assert!(back.worst_case);
+}

@@ -12,7 +12,7 @@ use super::pack::{Pack, Target};
 
 pub(crate) const BENCHMARK_NAME: &str = "issue-triage (recorded)";
 
-fn slug(s: &str) -> String {
+pub(crate) fn slug(s: &str) -> String {
     s.chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect()
@@ -34,7 +34,7 @@ pub(crate) fn labeler(repo: &str) -> String {
     format!("maintainers@{repo}")
 }
 
-fn provenance_note(pack: &Pack) -> String {
+pub(crate) fn provenance_note(pack: &Pack) -> String {
     format!(
         "provenance: recorded {} with LightTrack {} ({}); replayed by `lt demo`",
         pack.recording.recorded_at, pack.recording.version, pack.recording.sha
@@ -109,13 +109,15 @@ pub(crate) fn score(project: &str, pack: &Pack, cell: &Cell, rubric_id: &str) ->
     s
 }
 
+/// The maintainers' label on a cell. With several judges it carries no rubric: a label formed under
+/// one rubric pairs only with that rubric's verdicts, while a rubric-less one calibrates every judge
+/// reading the same answers — written once, it serves them all.
 pub(crate) fn label(project: &str, pack: &Pack, cell: &Cell, rubric_id: &str) -> Value {
     let id = event_id(project, cell);
-    json!({
+    let mut l = json!({
         "id": format!("{id}-label"),
         "project_id": project,
         "subject": format!("event:{id}"),
-        "rubric_id": rubric_id,
         "value": cell.label,
         "dimensions": [{ "key": TRIAGE_DIM, "value": cell.label, "weight": pack.weight(TRIAGE_DIM) }],
         "labeler": labeler(&pack.case.repo),
@@ -123,7 +125,11 @@ pub(crate) fn label(project: &str, pack: &Pack, cell: &Cell, rubric_id: &str) ->
             "derived from the maintainers' /kind and /sig on {}#{}",
             pack.case.repo, cell.item.id
         ),
-    })
+    });
+    if !pack.multi_judge() {
+        l["rubric_id"] = json!(rubric_id);
+    }
+    l
 }
 
 pub(crate) fn benchmark(pack: &Pack, rubric_id: &str, dataset: Vec<Value>) -> Value {

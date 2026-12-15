@@ -164,7 +164,7 @@ fn run_cycle(
             .and_then(|e| e.get("id"))
             .and_then(Value::as_str)
             .unwrap_or("");
-        let already = trace_already_scored(&detail, label, root_id);
+        let already = trace_already_scored(&detail, label, judge.rubric_id(), root_id);
         // Final gate through the same pure decision, now with the real already-scored flag.
         if !should_score(
             &ts.trace_id,
@@ -329,13 +329,29 @@ fn collect_sampled(
 ///
 /// One covering verdict is enough, so a corrected trace (stale verdict + fresh one) is not
 /// re-scored again on the next cycle.
-fn trace_already_scored(detail: &Value, label: &str, root_id: &str) -> bool {
+///
+/// "This rubric" is the contract's **id** when the stored verdict carries one, not its name: a new
+/// version of a rubric (`POST /v1/rubrics/:id/versions`) keeps the name and gets a new id, and a
+/// verdict under the old version does not answer what the new one asks. Matching by name alone
+/// left every new version unjudged on traces the old one had scored (`scored 0`), so a calibration
+/// of the new version silently read the old verdicts. A verdict with no `rubric_id` (written
+/// before verdicts cited one) still covers by name: never a retroactive spend.
+fn trace_already_scored(
+    detail: &Value,
+    label: &str,
+    rubric_id: Option<&str>,
+    root_id: &str,
+) -> bool {
     detail
         .get("scores")
         .and_then(Value::as_array)
         .map(|scores| {
             scores.iter().any(|s| {
-                s.get("rubric").and_then(Value::as_str) == Some(label)
+                let same_contract = match (s.get("rubric_id").and_then(Value::as_str), rubric_id) {
+                    (Some(stored), Some(mine)) => stored == mine,
+                    _ => s.get("rubric").and_then(Value::as_str) == Some(label),
+                };
+                same_contract
                     && s.get("event_id").and_then(Value::as_str) == Some(root_id)
                     && !verdict_superseded(s)
             })
@@ -458,10 +474,49 @@ mod tests {
             ]
         });
         // Whole-trace score for this rubric, anchored to the root → already scored.
-        assert!(trace_already_scored(&detail, "helpfulness", "root-1"));
+        assert!(trace_already_scored(&detail, "helpfulness", None, "root-1"));
         // A per-call score with the same rubric on a *child* span does not count as whole-trace.
-        assert!(!trace_already_scored(&detail, "faithfulness", "root-1"));
-        assert!(!trace_already_scored(&json!({}), "helpfulness", "root-1"));
+        assert!(!trace_already_scored(
+            &detail,
+            "faithfulness",
+            None,
+            "root-1"
+        ));
+        assert!(!trace_already_scored(
+            &json!({}),
+            "helpfulness",
+            None,
+            "root-1"
+        ));
+    }
+
+    #[test]
+    fn a_new_version_of_a_rubric_is_not_covered_by_the_old_versions_verdict() {
+        let detail = json!({ "scores": [
+            { "rubric": "integrity", "rubric_id": "v1-id", "event_id": "root-1" }
+        ]});
+        // Same name, new id (POST /v1/rubrics/:id/versions): the old verdict does not cover.
+        assert!(!trace_already_scored(
+            &detail,
+            "integrity",
+            Some("v2-id"),
+            "root-1"
+        ));
+        // The same version does.
+        assert!(trace_already_scored(
+            &detail,
+            "integrity",
+            Some("v1-id"),
+            "root-1"
+        ));
+        // A verdict that cites no id (written before verdicts carried one) still covers by name.
+        let legacy = json!({ "scores": [{ "rubric": "integrity", "event_id": "root-1" }] });
+        assert!(trace_already_scored(
+            &legacy,
+            "integrity",
+            Some("v2-id"),
+            "root-1"
+        ));
     }
 
     #[test]
@@ -471,6 +526,7 @@ mod tests {
         assert!(!trace_already_scored(
             &with_stale(json!({ "reason": "changed", "scored_spans": 1, "current_spans": 4 })),
             "helpfulness",
+            None,
             "root-1"
         ));
         // Extra spans with the same root exchange: stale to a reader, but re-judging would re-send
@@ -478,6 +534,7 @@ mod tests {
         assert!(trace_already_scored(
             &with_stale(json!({ "reason": "grown", "scored_spans": 3, "current_spans": 9 })),
             "helpfulness",
+            None,
             "root-1"
         ));
         // A verdict the API reported nothing about (no coverage recorded, or an older API) keeps the
@@ -485,6 +542,7 @@ mod tests {
         assert!(trace_already_scored(
             &json!({ "scores": [{ "rubric": "helpfulness", "event_id": "root-1" }] }),
             "helpfulness",
+            None,
             "root-1"
         ));
         // A corrected trace carries both verdicts; the fresh one covers, so it is not re-scored again.
@@ -493,7 +551,12 @@ mod tests {
               "stale": { "reason": "changed", "scored_spans": 1, "current_spans": 4 } },
             { "rubric": "helpfulness", "event_id": "root-1" }
         ]});
-        assert!(trace_already_scored(&corrected, "helpfulness", "root-1"));
+        assert!(trace_already_scored(
+            &corrected,
+            "helpfulness",
+            None,
+            "root-1"
+        ));
     }
 
     #[test]

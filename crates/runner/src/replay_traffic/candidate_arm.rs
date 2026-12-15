@@ -124,7 +124,7 @@ pub(crate) fn generate_all(
 ) -> Vec<std::result::Result<Generated, String>> {
     // A seat-answered candidate is recorded at list price beside the paid ledger, never in it:
     // the ceiling binds paid dollars (D35), as it does for a compare run.
-    let metering = metering_of_target(Routing::current(), &candidate.target);
+    let metering = metering_of_target(Routing::of(engine), &candidate.target);
     parallel_map(sampled.len(), jobs, |i| {
         if budget.exhausted() {
             budget.halt();

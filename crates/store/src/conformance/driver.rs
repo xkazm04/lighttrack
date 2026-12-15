@@ -11,8 +11,8 @@ use super::{
     admission, alerts, benchmark_matrices, catalog, collective, contributions, dataset_lineage,
     devices, events, forecast, job_leases, job_lifecycle, jobs, judge_forge, label_sessions,
     labels, maintenance, margin, margin_policy, outcome_policies, outcomes, pricing, projects,
-    prompts, refusals, relay, revenue, revenue_batch, rollup, schedules, scope_family,
-    score_summary, scores, tenancy, traces, use_case_evidence, use_cases,
+    prompts, refusals, relay, revenue, revenue_batch, rollup, rubric_context, schedules,
+    scope_family, score_summary, scores, tenancy, traces, use_case_evidence, use_cases,
 };
 use crate::{Result, Store, Surface};
 
@@ -50,6 +50,7 @@ fn section(store: &dyn Store, pid: &str, surface: Surface) -> Result<()> {
             benchmark_matrices::benchmark_matrices(store, pid)?;
             catalog::datasets(store, pid)?;
             catalog::rubrics(store, pid)?;
+            rubric_context::rubric_context(store, pid)?;
             jobs::jobs(store)?;
             admission::admission(store)?;
             admission::admission_batch(store)?;

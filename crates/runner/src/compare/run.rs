@@ -81,8 +81,10 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     let model_judged = rubric
         .as_ref()
         .is_none_or(|r| r.dimensions.iter().any(|d| d.kind.is_llm()));
-    // Which calls a subscription seat answers, decided once for the whole run.
-    let routing = Routing::current();
+    // Which calls a subscription seat pays for, asked once of the engine that routes them
+    // (`--bare` included): their list price is reported beside the estimate and never held to
+    // `--max-cost`.
+    let routing = Routing::of(engine);
     // A targeted re-run (`--cases`) pays for, and is estimated over, only the cases it names.
     let subset = crate::case_subset::CaseSubset::from_extra(report_extra);
     if let Some(b) = subset.banner(cases.len()) {
@@ -94,8 +96,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
         &bench_targets,
         subset.count(cases.len()),
         (ng, samples),
-        (&jp, &jm),
-        model_judged,
+        model_judged.then_some((jp.as_str(), jm.as_str())),
     );
     println!("  {}", estimate.line());
     if !estimate.unpriced.is_empty() {

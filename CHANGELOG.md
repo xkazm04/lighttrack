@@ -30,6 +30,17 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- `lt demo` replays recording schema `lighttrack-case-recording/2` (see `cases/README.md`): every
+  judge in `judges[]` gets its own rubric (a judge rubric's `context_file` is inlined as
+  `context`), its verdicts are seeded on the same events under that rubric, and the output shows one
+  Judge Card per judge plus one line comparing the server-computed kappas and the recorded flip
+  rates. Schema-1 packs replay exactly as before; the judge rubrics and `sig-map.md` are embedded in
+  the binary. The bundled recording is still Lab #1's until Lab #2's lands.
+- Lab tooling: `scripts/lab/judge_lab.py` scores a run's stored answers with every other judge
+  through `lt-runner calibrate --rubric-id` and measures each judge's flips; `run_lab.py --api-bin`
+  runs on released binaries; `export_recording.py` writes schema 2.
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) and a social preview card
+  (`docs/assets/social-preview.png`, regenerated from the HTML beside it).
 - **Gate Budget: every paired verdict says what it could have seen.** A compare run that pairs with a
   previous run now records `significance.power` on its run report (`detectable_drop`, `power`,
   `alpha_per_comparison`, `sd_paired`, `paired_cases`, `cases_for`), the gate report
@@ -100,13 +111,14 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   α), then stops. It calls no provider, writes no run, creates nothing (a spec is looked up, not
   upserted; `--baseline` is read, not seeded) and exits 0. See
   [docs/CI_GATE.md](docs/CI_GATE.md), "Plan before you spend".
-- **The compare cost guard counts seat calls and paid calls apart.** A call a subscription seat
-  answers (`claude -p` with no `ANTHROPIC_API_KEY`, the Codex CLI) is no longer spend:
-  `--max-cost` is compared with paid dollars only, at pre-flight and during the run, so a matrix on
-  seats is not halted by its list price. The pre-flight line, `bench --plan` and the leaderboard
-  name the seat share. **Changed meaning:** `budget_spent_usd` on a run report and `spend_usd` on
-  the matrix summary are now paid spend only; the list price of seat calls is in the new
-  `budget_seat_usd` and `seat_usd`. A run's `cost_usd` is unchanged. DECISIONS D35.
+- **The seat/paid split reaches every report.** v0.0.10 stopped charging a seat's list price to
+  `--max-cost` (`seat_list_usd` on the matrix summary, written when a seat ran something). On top of
+  that release's rule, one classifier (`lighttrack_engine::Routing`, with `seat_metered` as its
+  boolean form) now also decides it for `bench --plan` (a `seat (list price)` column), the replay
+  candidate arm, and an `agent` target (metered as its harness's provider). The pre-flight line
+  counts the seat calls; run reports gain `budget_seat_usd` beside `budget_spent_usd` (paid only),
+  and the matrix summary always writes `seat_usd` beside `spend_usd`; `seat_list_usd` is kept as
+  released. The leaderboard notes the seat share. A run's `cost_usd` is unchanged. DECISIONS D35.
 - **Fixed: a label session stopped as futile always leaves its `untrusted` record.** A stop that
   came before any cell of one judge side was answered recorded nothing (`not_recorded:
   unmeasurable`); it now records the most the session could still have reached, with no agreement
@@ -168,12 +180,6 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
-- **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
-  Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
-  every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
-  where each tool is stronger. Generated from `docs/compare/matrix.json` by
-  `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
-  path disappears, an outside claim loses its date, or a cell says a bare "No".
 
 ### Changed
 
@@ -459,6 +465,79 @@ One section per track so three parallel branches merge without interleaving. Dec
   rule `POST /v1/calibrations/compute` already follows, so an outcome policy's derived labels never
   enter a human measurement. `GET /v1/judges/trust` and the gate look the outcome-sourced record up
   under the canonical judge key too, as they do the human one.
+
+## [0.0.11] — 2026-12-14
+
+A fix release cut mid-Lab: Lab #2's judge seat ran out on v0.0.10 and showed that a spent seat's
+per-model limit went unrecognised and that `calibrate` kept calling it.
+
+### Fixed
+
+- **A spent seat's per-model limit is recognised.** `claude -p` says "You've hit your Fable limit ·
+  resets 7pm" when one model's allowance is gone; the engine's spent-seat phrases did not match it,
+  so it read as an ordinary failure. It now classifies as a spent seat (latched in compare runs).
+- **`lt-runner calibrate` stops at a spent seat.** It kept calling the judge for every remaining
+  item and labelled each failure "judge output unparseable"; the first spent-seat refusal now stops
+  the remaining calls, nothing is recorded (a trust record over whichever items finished would
+  describe no chosen set), `--report` is still written, and it exits non-zero.
+- **The calibrate verdict names its real blocker.** An untrusted judge whose κ cleared the bar
+  (too few pairs, one-sided classes) printed "κ 0.667 < bar 0.60"; it now prints the trust
+  blockers, e.g. `insufficient_n`.
+
+## [0.0.10] — 2026-12-14
+
+The judge-evidence release: a rubric can give its judge domain knowledge (`context`), `calibrate
+--repeat` measures how often the judge disagrees with itself, and the two runner defects Lab #1
+found on a real run are fixed. Binaries now report their real version (they said 0.0.1).
+
+### Added
+
+- **Rubric judge context.** A rubric can carry `context` (domain knowledge such as an ownership
+  map) on `POST /v1/projects/{id}/rubrics` and `POST /v1/rubrics/{id}/versions` (omitted inherits,
+  `""` drops, blank is absent, over `MAX_RUBRIC_CONTEXT_CHARS` = 32,768 is a 400). The judge reads
+  it once per call, fenced under `REFERENCE CONTEXT` before the input, never in the JSON schema; a
+  rubric without it sends a byte-identical prompt. Stored on SQLite, Postgres (nullable
+  `rubrics.context`) and Firestore; a replay by name with a different context is a 409. The
+  viewer's opened case shows `Judge context · N KB`; MCP `create_rubric` and `lt rubrics version
+  --file` pass it through. See `docs/BENCHMARK_FRAMEWORK.md` §3h.
+- **`lt-runner calibrate --repeat N`** (2..=10) measures the judge's repeatability floor: every
+  item is judged N times independently, and the share whose pass/fail verdict flipped is reported
+  overall and per model-judged dimension (failed runs excluded and counted). κ still comes from the
+  first run. The overall flip rate is stored as `evidence.repeatability` on the posted calibration
+  record (range-checked by `POST /v1/calibrations`), shown as a **Flips** cell on the viewer's
+  Judge page and as a `flips` line on `lt demo`'s Judge Card. See `docs/CALIBRATION.md`.
+- `calibrate --report` gains `items`: one row per item (human, first-run judge score and pass,
+  dimensions, reasoning, every run with `--repeat`, or the error).
+- **Comparison page** [docs/compare](docs/compare/README.md): LightTrack beside Langfuse, Promptfoo,
+  Phoenix, Opik, DeepEval, Helicone and Portkey, a capability matrix plus ownership and footprint,
+  every cell footnoted (a repo path for LightTrack, a source URL and check date for the others), and
+  where each tool is stronger. Generated from `docs/compare/matrix.json` by
+  `scripts/compare/render.py`; `crates/core/tests/compare_guard.rs` fails the build if a cited repo
+  path disappears, an outside claim loses its date, or a cell says a bare "No".
+- Rubric dimension **`worst_case`** (`llm` only): the judge scores the worst moment of a multi-turn
+  exchange, not its average, so one failing turn fails the dimension. One sentence on that
+  dimension's prompt bullet; schema and aggregation unchanged. See `docs/BENCHMARK_FRAMEWORK.md` §3g.
+
+### Fixed
+
+- **Runner: a seat that refuses the model is latched on its first cell.** "not supported when
+  using Codex with a ChatGPT account" (and `claude -p`'s "issue with the selected model") now
+  classify as `Refused(model_unsupported)`, so the rest of that target's cells are counted as
+  refused instead of attempted; and a breaker opened by terminal failures is no longer overridden
+  back in when every breaker is open (a lone target stops after the threshold).
+- **Runner: `--max-cost` charges money, not seat list price.** Calls on a subscription seat
+  (`claude -p` on OAuth, `codex`) are tallied apart, pre-flight and live, and reported as `seat
+  (list price) $X` beside `spend $Y` (`seat_list_usd` in the summary); API-key calls are charged
+  as before and stored score costs are unchanged.
+- `lt-runner calibrate --rubric-id` could not record its measurement under an admin key (dev mode
+  included): it sent no project and the API answered 400 "project_id is required with an admin
+  key", so `GET /v1/judges/trust` stayed `unknown`. It now records under the rubric's project.
+- Every binary reported version `0.0.1` (the workspace version was never bumped); it now reports
+  the release.
+- `lt-runner score-traces` treated a trace as already scored when a verdict carried the same rubric
+  **name**, so a new rubric version (`POST /v1/rubrics/:id/versions`, same name, new id) judged
+  nothing on traces the old version had scored. It now matches on the verdict's `rubric_id`. A
+  verdict that cites no id still covers by name.
 
 ## [0.0.9] — 2026-12-14
 

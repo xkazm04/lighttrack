@@ -5,7 +5,7 @@ use lighttrack_engine::{Determinism, EngineConfig};
 
 use super::health::{Admit, Latch, TargetHealth};
 use crate::bench::judge_output;
-use crate::budget::Budget;
+use crate::budget::{metering_of_target, Budget};
 use crate::case_spend::GenSpend;
 use crate::runctl::RunControl;
 use crate::targets::ResolvedTarget;
@@ -280,9 +280,9 @@ pub(super) fn compute_cell(
         }
     }
     // Charge the run's ledger with what this cell actually cost, including the spend of a cell that
-    // errored part-way: those calls were paid for too.
-    // Two ledgers: what a seat answered is reported at list price and binds nothing.
-    budget.spend(crate::budget::metering_of_target(routing, t), cell.gen_cost);
+    // errored part-way: those calls were paid for too. A seat's list price is tallied apart; the
+    // cell's own cost fields, and the scores posted from them, keep it either way.
+    budget.spend(metering_of_target(routing, t), cell.gen_cost);
     budget.spend(routing.metering_of(jp), cell.judge_cost);
     match &generation_failed {
         Some((class, detail)) => {

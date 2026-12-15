@@ -145,6 +145,9 @@ pub const LEGACY_ADDED_COLUMNS_LATE: &[&str] = &[
     // Track residue (M32): which labels a calibration was measured against. Nullable — NULL is
     // "labels a person entered", which is what every calibration before this column was.
     "ALTER TABLE calibrations ADD COLUMN label_source TEXT",
+    // A rubric's judge context. Nullable: NULL is a rubric that gives the judge no reference
+    // material, which is every rubric written before this column.
+    "ALTER TABLE rubrics ADD COLUMN context TEXT",
 ];
 
 pub const LEGACY_ADD_RECEIVED_AT: &str = "ALTER TABLE events ADD COLUMN received_at TEXT";

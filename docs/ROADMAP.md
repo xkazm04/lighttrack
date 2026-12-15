@@ -223,12 +223,13 @@ public Lab run on released bytes.
 - [ ] README first screen + viewer GIF
 - [x] Runner: store candidate text with each score (`detail.candidate`, capped at 8192 chars;
       `--no-store-answers` opts out) (2026-12-14)
-- [ ] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
-      Lab #1)
+- [x] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
+      Lab #1; v0.0.10)
+- [x] Rubric judge `context` and `calibrate --repeat` (judge repeatability floor), v0.0.10
 - [x] Runner: the cost guard counts seat calls and paid calls apart, and `--max-cost` binds paid
-      spend only; `bench --plan` prints both columns (2026-12-14, D35). The second half
-      of the line above.
-- [x] Calibration track (2026-12-14, D30 to 7): every paired verdict states the
+      spend only; `bench --plan` prints both columns (2026-12-14, D35). Merged with the v0.0.10
+      guard above into one classifier, `lighttrack_engine::Routing`.
+- [x] Calibration track (2026-12-14, D30 to D36): every paired verdict states the
       smallest drop it could detect, and `bench --plan` predicts it before the run; trust carries a
       95% interval on κ; label sessions and `lt labels sprint` (a blind queue the server samples and
       stops); corrected pass rate (`lt benchmarks corrected`); judge forge over a split of the

@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # start the service under test here if your spec has an `http:` target
-      - uses: xkazm04/lighttrack@v0.0.9
+      - uses: xkazm04/lighttrack@v0.0.11
         with:
           spec: lighttrack.yml                  # the benchmark, committed in the repo
           baseline: .lighttrack/baseline.json   # the committed per-case baseline (default)

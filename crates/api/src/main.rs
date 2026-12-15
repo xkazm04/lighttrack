@@ -201,6 +201,7 @@ mod benchmarks_target;
 mod billing;
 mod calibration_interval;
 mod calibrations_compute;
+mod calibrations_repeat;
 mod capabilities;
 mod collective;
 mod collective_auto;

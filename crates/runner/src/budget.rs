@@ -6,12 +6,14 @@
 //! `limit_rules`, and exceeding the ceiling never blocks ingest — it stops spending on this run and
 //! marks the results partial.
 //!
-//! **Seat calls and paid calls are counted apart.** A call a subscription seat answers (`claude -p`
-//! with no API key, the Codex CLI) bills nothing, yet the Claude CLI reports a list-price figure
-//! for it. Both the estimate and the live ledger keep that figure in its own column: the ceiling
-//! binds paid dollars only, and the seat column is reported, never enforced. Which is which is
-//! [`lighttrack_engine::Routing`]'s call, so it follows the engine's own dispatch. The routing is
-//! read once per run and passed in: nothing here consults the environment.
+//! The ceiling is on **money**. A call that runs on a subscription seat (`claude -p` on OAuth, Codex
+//! on a ChatGPT login) still carries a dollar figure, but it is a list price the seat's flat fee
+//! already covers, so it is tallied apart and reported, never charged. A matrix judged on a seat
+//! used to halt after two targets on list-price dollars nobody spent. Both the estimate and the
+//! live ledger keep that figure in its own column. Which is which is
+//! [`lighttrack_engine::Routing`]'s call, so it follows the engine's own dispatch (`--bare`
+//! included). The routing is read once per run and passed in: nothing here consults the
+//! environment.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -35,7 +37,7 @@ const EST_JUDGE_OUT: u64 = 400;
 
 /// How a target's generations are metered: a model target as the engine routes its provider, an
 /// agent target (track residue) as its harness's provider, since the harness is that provider's
-/// CLI, and an HTTP target as paid (the operator's own endpoint reports its own dollars).
+/// CLI, and an HTTP target as paid (the operator's own endpoint, whatever provider it names).
 pub(crate) fn metering_of_target(routing: Routing, t: &BenchTarget) -> Metering {
     if t.kind.is_model() || t.kind.is_agent() {
         routing.metering_of(&t.provider)
@@ -52,7 +54,8 @@ pub(crate) struct CostEstimate {
     pub(crate) usd: f64,
     /// How many of the calls above a subscription seat answers.
     pub(crate) seat_calls: usize,
-    /// Those calls at list price, where the book has one. Not billed, and not part of `usd`.
+    /// The list price of the calls a subscription seat runs: reported, not held to `--max-cost`,
+    /// and not part of `usd`.
     pub(crate) seat_usd: f64,
     /// Paid models with no price-book entry: their share of the estimate is $0, so `usd` is a
     /// LOWER bound whenever this is non-empty. Reported up front instead of only in a nested array.
@@ -77,8 +80,16 @@ impl CostEstimate {
         } else {
             " (unpriced models excluded)"
         };
+        let seat = if self.seat_usd > 0.0 {
+            format!(
+                " + seat (list price) ~${:.2}, not held to --max-cost",
+                self.seat_usd
+            )
+        } else {
+            String::new()
+        };
         format!(
-            "cost pre-flight: {} generation + {} judge call(s) ⇒ {}{excluded} at {}{}",
+            "cost pre-flight: {} generation + {} judge call(s) ⇒ {}{excluded}{seat} at {}{}",
             self.gen_calls,
             self.judge_calls,
             self.dollars(),
@@ -87,14 +98,14 @@ impl CostEstimate {
         )
     }
 
-    /// The seat half of the estimate, when there is one: said beside the paid figure, never
+    /// How many calls the seat half covers, when there is one: said beside the paid figure, never
     /// added to it.
     pub(crate) fn seat_note(&self) -> Option<String> {
         (self.seat_calls > 0).then(|| {
             format!(
-                "{} of those call(s) run on a subscription seat (~${:.2} at list price): they \
-                 bill nothing and do not count against --max-cost",
-                self.seat_calls, self.seat_usd
+                "{} of those call(s) run on a subscription seat: they bill nothing and do not \
+                 count against --max-cost",
+                self.seat_calls
             )
         })
     }
@@ -104,9 +115,7 @@ impl CostEstimate {
     pub(crate) fn over(&self, max_cost: f64) -> bool {
         max_cost > 0.0 && self.usd > max_cost
     }
-}
 
-impl CostEstimate {
     /// Add `calls` calls at `each` dollars to the column their metering belongs in. `unpriced`
     /// names a model the book does not know: on the paid side that makes the total a lower bound
     /// and is reported; on the seat side there was never a bill to undercount.
@@ -136,24 +145,23 @@ pub(crate) fn nominal_note() -> String {
 /// Estimate a compare run's cost BEFORE the first paid call: every target generates `ng` candidates
 /// per case, and each candidate is judged `samples` times — when a model judges it at all.
 ///
-/// `model_judged` is false for a rubric with no `llm` dimension, which is scored mechanically and
-/// makes **no** judge call. Before this existed an 810-generation run over such a rubric printed "810
+/// `judge` is `None` for a rubric with no `llm` dimension, which is scored mechanically and makes
+/// **no** judge call. Before this existed an 810-generation run over such a rubric printed "810
 /// judge call(s)" and listed the unused judge as unpriced, a pre-flight describing spend that could
 /// not happen.
 ///
-/// `routing` decides which of those calls a subscription seat answers; their list price goes to
-/// the seat column and stays out of `usd`.
+/// `routing` decides which of those calls a subscription seat answers; their list price lands in
+/// `seat_usd`, not in `usd`, which is the figure `--max-cost` is held to.
 pub(crate) fn estimate_compare(
     routing: Routing,
     prices: &[ModelPriceRow],
     targets: &[BenchTarget],
     n_cases: usize,
     (ng, samples): (u32, u32),
-    (jp, jm): (&str, &str),
-    model_judged: bool,
+    judge: Option<(&str, &str)>,
 ) -> CostEstimate {
     let per_target_gen = n_cases * ng.max(1) as usize;
-    let judge_calls = if model_judged {
+    let judge_calls = if judge.is_some() {
         per_target_gen * targets.len() * samples.max(1) as usize
     } else {
         0
@@ -183,7 +191,7 @@ pub(crate) fn estimate_compare(
         );
     }
     // A judge that is never called has no price to be missing.
-    if judge_calls > 0 {
+    if let Some((jp, jm)) = judge.filter(|_| judge_calls > 0) {
         let (jc, priced) =
             price_gen_cost_checked(prices, jp, jm, Some(EST_JUDGE_IN), Some(EST_JUDGE_OUT));
         let who = format!("{jp}/{jm}");
@@ -206,6 +214,7 @@ pub(crate) fn estimate_compare(
 pub(crate) struct Budget {
     limit_micros: Option<u64>,
     spent_micros: AtomicU64,
+    /// List price of seat-metered calls: reported beside the spend, never compared to the limit.
     seat_micros: AtomicU64,
     halted: AtomicBool,
 }
@@ -227,7 +236,8 @@ impl Budget {
         self.limit_micros.map(|m| m as f64 / MICROS)
     }
 
-    /// Record what a cell's calls cost, in the ledger their metering belongs to.
+    /// Record what a cell's calls cost, in the ledger their metering belongs to: money counts
+    /// toward the ceiling, a seat's list price is only tallied.
     pub(crate) fn spend(&self, metering: Metering, usd: f64) {
         if !usd.is_finite() || usd <= 0.0 {
             return;
@@ -249,8 +259,8 @@ impl Budget {
         self.seat_micros.load(Ordering::Relaxed) as f64 / MICROS
     }
 
-    /// True once the paid ceiling has been reached. Seat calls never exhaust it. Checked before starting a unit of work, never
-    /// mid-call: stopping at a case boundary is the contract.
+    /// True once the paid ceiling has been reached; seat calls never exhaust it. Checked before
+    /// starting a unit of work, never mid-call: stopping at a case boundary is the contract.
     pub(crate) fn exhausted(&self) -> bool {
         match self.limit_micros {
             None => false,
@@ -270,5 +280,6 @@ impl Budget {
 }
 
 #[cfg(test)]
-#[path = "budget_tests.rs"]
 mod tests;
+#[cfg(test)]
+mod tests_seat;

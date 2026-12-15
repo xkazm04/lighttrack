@@ -19,7 +19,7 @@ mod metering;
 mod openai;
 mod openrouter;
 
-pub use metering::{Metering, Routing};
+pub use metering::{seat_metered, Metering, Routing};
 
 use std::io::Read;
 use std::sync::OnceLock;

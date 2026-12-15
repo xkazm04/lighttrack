@@ -14,7 +14,7 @@ use lighttrack_engine::{EngineConfig, FailureClass, Refusal};
 use super::health::{Admit, Latch, TargetHealth, OPEN_AFTER_FAILURES};
 use super::params::CompareParams;
 use super::run::{compare_matrix, Outcome};
-use super::stub::{serve, Posts};
+use super::stub::{serve, Posts, SEAT_REFUSAL};
 use crate::cli::Cli;
 use crate::runctl::RunControl;
 use crate::targets::ResolvedTarget;
@@ -191,4 +191,83 @@ fn genuine_ill_health_still_opens_the_health_filter() {
     );
     assert_eq!(r["latched_cases"], json!(0));
     assert!(r.get("refused").is_none() && r.get("exhausted").is_none());
+}
+
+fn hits(posts: &[(String, Value)], model: &str) -> usize {
+    let tag = format!("hit /t/{model}");
+    posts.iter().filter(|(p, _)| *p == tag).count()
+}
+
+/// Lab #1: a seat that will not serve the model was attempted on all 72 cells. It is now refused on
+/// the first, and every later cell is counted as latched without a call being made.
+#[test]
+fn a_seat_refusing_the_model_latches_on_its_first_cell() {
+    let posts = run(&[http("unsupported"), http("strong")]);
+    let posts = posts.lock().unwrap();
+    let r = report_of(&posts, "http/unsupported");
+    assert_eq!(r["refused"]["kind"], json!("model_unsupported"), "{r}");
+    assert!(
+        r["refused"]["detail"]
+            .as_str()
+            .is_some_and(|d| d.contains(SEAT_REFUSAL)),
+        "{r}"
+    );
+    assert_eq!(r["errored_cases"], json!(1), "{r}");
+    assert_eq!(r["latched_cases"], json!(5), "{r}");
+    assert_eq!(r["health_filtered_cases"], json!(0), "{r}");
+    assert_eq!(hits(&posts, "unsupported"), 1, "one call, not six");
+    assert_eq!(hits(&posts, "strong"), 6);
+}
+
+/// A single target whose every answer is unparseable opened its breaker, found every breaker open,
+/// and was overridden back in on every remaining cell. Terminal failures are not a health
+/// hypothesis that more traffic could revise, so the run stops dispatching to it.
+#[test]
+fn a_lone_target_failing_terminally_is_not_overridden_back_in() {
+    let posts = run(&[http("garbled")]);
+    let posts = posts.lock().unwrap();
+    let r = report_of(&posts, "http/garbled");
+    assert_eq!(r["errored_cases"], json!(OPEN_AFTER_FAILURES), "{r}");
+    assert_eq!(
+        r["health_filtered_cases"],
+        json!(6 - OPEN_AFTER_FAILURES),
+        "{r}"
+    );
+    assert_eq!(r["breaker_overrides"], json!(0), "{r}");
+    assert_eq!(hits(&posts, "garbled"), OPEN_AFTER_FAILURES as usize);
+}
+
+/// The override keeps its purpose for ill health: a lone target whose breaker opened on transient
+/// failures is still tried, because only traffic can close a breaker.
+#[test]
+fn ill_health_on_every_target_still_degrades_to_trying() {
+    let h = TargetHealth::new(1, OPEN_AFTER_FAILURES);
+    for _ in 0..OPEN_AFTER_FAILURES {
+        h.record_failure(0, &FailureClass::Transient, "timeout");
+    }
+    assert_eq!(h.admit(0), Admit::Override);
+    // Terminal from here on: once the streak is all terminal, the override ends.
+    for _ in 0..OPEN_AFTER_FAILURES {
+        h.record_failure(0, &FailureClass::Terminal, "unparseable");
+    }
+    assert_eq!(h.admit(0), Admit::Filtered);
+    // A success closes the breaker and forgets the streak.
+    h.record(0, false);
+    assert_eq!(h.admit(0), Admit::Attempt);
+}
+
+/// A latched target will never be dispatched again, so it cannot be the "healthy candidate" that
+/// filters the only target left that could run.
+#[test]
+fn a_latched_target_is_not_a_candidate_for_the_empty_set_rule() {
+    let h = TargetHealth::new(2, OPEN_AFTER_FAILURES);
+    h.record_failure(
+        0,
+        &FailureClass::Refused(Refusal::ModelUnsupported),
+        SEAT_REFUSAL,
+    );
+    for _ in 0..OPEN_AFTER_FAILURES {
+        h.record_failure(1, &FailureClass::Transient, "timeout");
+    }
+    assert_eq!(h.admit(1), Admit::Override);
 }

@@ -17,6 +17,7 @@ use crate::compare::stub::{serve_logged, Posts, Requests};
 /// Every API billed, whatever the machine running the tests has in its environment.
 const KEYED: Routing = Routing {
     anthropic_api_key: true,
+    bare: false,
 };
 
 fn target(label: &str) -> BenchTarget {

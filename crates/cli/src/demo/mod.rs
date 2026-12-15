@@ -1,24 +1,34 @@
 //! `lt demo` — replay the bundled issue-triage Lab run into a LightTrack: fetch each issue's text
 //! from GitHub, seed the recorded outputs as events with their recorded verdicts and the
 //! maintainers' labels, let the server measure the judge's κ, record one benchmark run per target,
-//! and print the matrix and the Judge Card.
+//! and print the matrix and the Judge Card. A recording that compares several judges over the same
+//! answers (schema /2) seeds each judge's verdicts under its own rubric and gets one card per judge.
 //!
-//! Layout: `pack` (the embedded files), `github` (issue text), `derive` (inputs, predictions,
-//! labels), `aggregate`, `bodies` (request bodies), `seed` (the writes), `api`, `report`.
+//! Layout: `pack_files` (the embedded files), `pack` / `pack_json` / `pack_judges` (parsing),
+//! `github` (issue text), `derive` (inputs, predictions, labels), `aggregate`, `bodies` /
+//! `bodies_judge` (request bodies), `seed` (the writes), `api`, `report`, `card` / `compare`.
 //!
 //! Dev/test only: `LIGHTTRACK_DEMO_PACK_DIR=<dir>` replays `<dir>/{case,rubric,recording}.json`
-//! instead of the embedded pack.
+//! (and the judge files a /2 recording names, by the same relative paths) instead of the embedded
+//! pack.
 
 mod aggregate;
 mod api;
 mod bodies;
+mod bodies_judge;
 mod cache;
+mod card;
+mod compare;
 mod derive;
 #[cfg(test)]
 mod fixture;
+#[cfg(test)]
+mod fixture_v2;
 mod github;
 mod pack;
+mod pack_files;
 mod pack_json;
+mod pack_judges;
 mod report;
 mod seed;
 
@@ -32,7 +42,7 @@ const START_SERVER: &str =
     "lighttrack-api   (installed beside lt; binds 127.0.0.1:8787, dev mode, SQLite in ./data)";
 
 pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
-    let pack = match pack::load()? {
+    let pack = match pack_files::load()? {
         Loaded::Ready(p) => p,
         Loaded::Pending(why) => bail!(
             "the recorded run is not bundled in this build ({why}). `lt demo` replays a recorded \
@@ -65,8 +75,30 @@ pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
     let mut counts = seed::Counts::default();
     seed::seed_cells(&api, &project, &pack, &rubric_id, &cells, &mut counts)?;
     let judge = pack.recording.judge.as_str();
-    let computed = seed::calibrate(&api, &project, judge, &rubric_id);
-    let trust = seed::trust(&api, &project, judge, &rubric_id);
+    let primary = pack.judges.first();
+    let mut judges = vec![card::JudgeResult {
+        judge,
+        label: primary
+            .filter(|_| pack.multi_judge())
+            .map(|j| j.label.as_str()),
+        rubric: pack.rubric_name(),
+        computed: seed::calibrate(&api, &project, judge, &rubric_id),
+        trust: seed::trust(&api, &project, judge, &rubric_id),
+        rubric_id: rubric_id.clone(),
+        repeatability: primary.and_then(|j| j.repeatability.as_ref()),
+    }];
+    for j in pack.judges.iter().skip(1) {
+        let rid = seed::seed_judge(&api, &project, &pack, j, &cells, &mut counts)?;
+        judges.push(card::JudgeResult {
+            judge: &j.judge,
+            label: Some(&j.label),
+            rubric: j.rubric_name(),
+            computed: seed::calibrate(&api, &project, &j.judge, &rid),
+            trust: seed::trust(&api, &project, &j.judge, &rid),
+            rubric_id: rid,
+            repeatability: j.repeatability.as_ref(),
+        });
+    }
     seed::record_runs(
         &api,
         &project,
@@ -88,9 +120,17 @@ pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
         counts.runs_new + counts.runs_kept,
         counts.runs_new,
     );
+    if pack.multi_judge() {
+        println!(
+            "             + {} verdicts by {} more judge(s) over the same answers, each under its own \
+             rubric",
+            counts.judge_scores,
+            pack.judges.len() - 1
+        );
+    }
 
     println!("\n{}", report::matrix(&aggs));
-    println!("{}", card(&pack, &rubric_id, &computed, &trust));
+    println!("{}", card::cards(&pack, &judges));
     print!(
         "{}",
         report::next_steps(api.base(), &project, judge, &rubric_id, &bench_id)
@@ -180,24 +220,4 @@ fn project_id(args: &DemoArgs) -> String {
         args.project, args.project
     );
     fresh
-}
-
-fn card(
-    pack: &Pack,
-    rubric_id: &str,
-    computed: &Result<serde_json::Value>,
-    trust: &Result<serde_json::Value>,
-) -> String {
-    let labeler = bodies::labeler(&pack.case.repo);
-    report::judge_card(&report::CardInput {
-        judge: &pack.recording.judge,
-        rubric: pack.rubric_name(),
-        rubric_id,
-        labeler: &labeler,
-        recorded_at: &pack.recording.recorded_at,
-        version: &pack.recording.version,
-        sha: &pack.recording.sha,
-        computed: computed.as_ref().map_err(|e| format!("{e:#}")),
-        trust: trust.as_ref().map_err(|e| format!("{e:#}")),
-    })
 }

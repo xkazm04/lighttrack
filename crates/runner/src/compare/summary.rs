@@ -33,11 +33,13 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
             budget.limit_usd().unwrap_or(cli.max_cost),
         );
     }
-    if budget.seat_usd() > 0.0 {
+    // Seat calls are reported at list price beside the money, never inside it: the two answer
+    // "what did this cost us" and "what would it have cost on a key", and only the first is spend.
+    let seat_usd = budget.seat_usd();
+    if seat_usd > 0.0 {
         println!(
-            "\nSeat calls: ${:.4} at list price ran on a subscription seat. Nothing was billed for \
-             them and they did not count against --max-cost (paid spend: ${:.4}).",
-            budget.seat_usd(),
+            "\nspend ${:.4} (held to --max-cost) · seat (list price) ${seat_usd:.4} (subscription \
+             seat calls: reported, not charged)",
             budget.spent_usd(),
         );
     }
@@ -100,13 +102,19 @@ pub(super) fn build_summary(cx: &RunCtx, mx: &MatrixAcc) -> (String, Value) {
         // Run-level spend facts, beside the leaderboard rather than buried per target.
         "budget_halted": budget.halted(),
         "cancelled": cancelled,
+        // Paid dollars only (D35); `seat_usd` is the seat calls' list price, always written, and
+        // `seat_list_usd` below is the same figure under main's v0.0.11 key, written when non-zero.
         "spend_usd": budget.spent_usd(),
-        "seat_usd": budget.seat_usd(),
+        "seat_usd": seat_usd,
         "budget_limit_usd": budget.limit_usd(),
         // Unpriced models make every $ figure above a LOWER bound. This is the aggregate view of
         // the per-target `price_warnings` arrays, which no reader of the table ever opened.
         "price_warnings": mx.all_price_warnings.iter().cloned().collect::<Vec<_>>(),
     });
+    // Only when a seat ran something, so a metered-only run keeps the exact shape it had.
+    if seat_usd > 0.0 {
+        summary["seat_list_usd"] = json!(seat_usd);
+    }
     // The cost–quality surface and the cheapest-sufficient recommendation, beside `best`. This is
     // the ONLY place either lives: compare mode posts one run report per target from inside the
     // per-target loop above, as each target finishes, so a crash mid-matrix still records the

@@ -3,6 +3,7 @@
 //! filter rather than a spreadsheet.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use lighttrack_core::{BenchmarkRun, JudgeTrust, Label, LabelSubject, LlmEvent, Score};
 
@@ -43,6 +44,8 @@ pub(crate) struct Case {
     pub(crate) human_value: Option<f64>,
     /// The benchmark dataset's stored output for this case: the last place an answer is looked for.
     pub(crate) dataset_output: Option<String>,
+    /// The judge context of the rubric this verdict cites, shared by every case citing it.
+    pub(crate) judge_context: Option<Arc<str>>,
 }
 
 impl Case {
@@ -138,6 +141,7 @@ pub(crate) async fn load(
         None => Vec::new(),
     };
     let by_subject = label_index(labels);
+    let contexts = judge_contexts(r, &scores, bench.rubric_id.as_deref()).await?;
 
     let dim = dimension.as_deref();
     let cases = scores
@@ -148,6 +152,8 @@ pub(crate) async fn load(
             let judge_value = judge_value(&score, dim);
             let human_value = label.as_ref().map(|l| label_value(l, dim));
             let dataset_output = answer::dataset_output(&bench, score.case_index);
+            let judge_context = cited_rubric(&score, bench.rubric_id.as_deref())
+                .and_then(|id| contexts.get(id).cloned().flatten());
             Case {
                 score,
                 event,
@@ -155,6 +161,7 @@ pub(crate) async fn load(
                 judge_value,
                 human_value,
                 dataset_output,
+                judge_context,
             }
         })
         .collect();
@@ -172,6 +179,27 @@ pub(crate) async fn load(
         cases,
         filter,
     })
+}
+
+/// The rubric a verdict was judged against: its own typed identity, else the benchmark's.
+fn cited_rubric<'a>(s: &'a Score, bench_rubric: Option<&'a str>) -> Option<&'a str> {
+    s.rubric_id.as_deref().or(bench_rubric)
+}
+
+/// Each distinct cited rubric's judge context, read once per rubric rather than once per case.
+async fn judge_contexts(
+    r: &Reader,
+    scores: &[Score],
+    bench_rubric: Option<&str>,
+) -> UiResult<HashMap<String, Option<Arc<str>>>> {
+    let mut out: HashMap<String, Option<Arc<str>>> = HashMap::new();
+    for id in scores.iter().filter_map(|s| cited_rubric(s, bench_rubric)) {
+        if !out.contains_key(id) {
+            let ctx = r.rubric_context(id).await?.map(Arc::from);
+            out.insert(id.to_string(), ctx);
+        }
+    }
+    Ok(out)
 }
 
 /// Human labels keyed by what they label (an event or a verdict), the newest winning: the ledger is

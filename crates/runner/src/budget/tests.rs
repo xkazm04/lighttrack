@@ -1,25 +1,28 @@
-//! Tests for [`super`]: the pre-flight estimate and the live ceiling.
+//! Tests for [`super`]: the pre-flight estimate and the live ceiling. The seat/paid split has its
+//! own file, `tests_seat.rs`.
 
 use super::*;
 use serde_json::json;
 
 /// Every API billed: a key routes Anthropic to the Messages API, as in a paid deployment.
-const KEYED: Routing = Routing {
+pub(super) const KEYED: Routing = Routing {
     anthropic_api_key: true,
+    bare: false,
 };
 /// No key: `claude -p` answers Anthropic models on the seat.
-const SEATED: Routing = Routing {
+pub(super) const SEATED: Routing = Routing {
     anthropic_api_key: false,
+    bare: false,
 };
 
-fn price(provider: &str, model: &str, i: f64, o: f64) -> ModelPriceRow {
+pub(super) fn price(provider: &str, model: &str, i: f64, o: f64) -> ModelPriceRow {
     serde_json::from_value(json!({
         "provider": provider, "model": model, "input_per_mtok": i, "output_per_mtok": o,
     }))
     .unwrap()
 }
 
-fn target(provider: &str, model: &str) -> BenchTarget {
+pub(super) fn target(provider: &str, model: &str) -> BenchTarget {
     serde_json::from_value(json!({ "provider": provider, "model": model })).unwrap()
 }
 
@@ -39,8 +42,7 @@ fn an_effort_suffixed_model_is_still_priced_from_the_book() {
         &[target("anthropic", "opus")],
         1,
         (1, 1),
-        ("o", "j"),
-        true,
+        Some(("o", "j")),
     );
     let suffixed = estimate_compare(
         KEYED,
@@ -48,8 +50,7 @@ fn an_effort_suffixed_model_is_still_priced_from_the_book() {
         &[target("anthropic", "opus@xhigh")],
         1,
         (1, 1),
-        ("o", "j"),
-        true,
+        Some(("o", "j")),
     );
     assert!(
         plain.usd > 0.0,
@@ -74,8 +75,7 @@ fn estimate_counts_every_paid_call_in_the_matrix() {
         &[target("a", "m"), target("b", "m")],
         200,
         (10, 2),
-        ("o", "j"),
-        true,
+        Some(("o", "j")),
     );
     // 2 targets × 200 cases × 10 candidates = 4000 generations…
     assert_eq!(e.gen_calls, 4000);
@@ -89,15 +89,7 @@ fn estimate_counts_every_paid_call_in_the_matrix() {
 #[test]
 fn a_rubric_no_model_judges_estimates_no_judge_calls_and_no_judge_warning() {
     let prices = vec![price("openai", "m", 1_000.0, 1_000.0)];
-    let e = estimate_compare(
-        KEYED,
-        &prices,
-        &[target("openai", "m")],
-        30,
-        (3, 1),
-        ("anthropic", "opus@xhigh"),
-        false,
-    );
+    let e = estimate_compare(KEYED, &prices, &[target("openai", "m")], 30, (3, 1), None);
     assert_eq!(e.gen_calls, 90);
     assert_eq!(e.judge_calls, 0);
     assert!(
@@ -130,8 +122,7 @@ fn estimate_prices_from_the_book_and_flags_misses() {
         &[target("openai", "m")],
         2,
         (1, 1),
-        ("anthropic", "j"),
-        true,
+        Some(("anthropic", "j")),
     );
     assert!(
         (e.usd - (2.0 * 1.5 + 2.0 * 1.9)).abs() < 1e-9,
@@ -146,8 +137,7 @@ fn estimate_prices_from_the_book_and_flags_misses() {
         &[target("google", "yy")],
         2,
         (1, 1),
-        ("anthropic", "j"),
-        true,
+        Some(("anthropic", "j")),
     );
     assert_eq!(
         e.unpriced.iter().cloned().collect::<Vec<_>>(),
@@ -211,138 +201,64 @@ fn budget_is_safe_under_concurrent_cells() {
     assert!((1.0..=3.2).contains(&spent), "got {spent}");
 }
 
-/// **Found by Lab #1.** A matrix whose targets and judge run on subscription seats bills nothing,
-/// and its list price used to count as spend: at about $0.32 a judged call the default ceiling
-/// would have halted a four-target run after two.
+/// Lab #1: a matrix judged on a seat was about to halt on list-price dollars nobody spent. A seat's
+/// share of the estimate is reported apart and never compared to the ceiling; a metered call is
+/// charged exactly as before.
 #[test]
-fn seat_calls_never_reach_the_ceiling_and_are_still_counted() {
-    let b = Budget::new(1.0);
-    b.spend(Metering::Seat, 40.0);
-    assert!(
-        !b.exhausted(),
-        "a seat bills nothing, so it exhausts nothing"
-    );
-    assert_eq!(b.spent_usd(), 0.0);
-    assert!(
-        (b.seat_usd() - 40.0).abs() < 1e-9,
-        "and it is still reported"
-    );
-    b.spend(Metering::Paid, 1.0);
-    assert!(b.exhausted(), "paid dollars bind exactly as before");
-    assert!((b.seat_usd() - 40.0).abs() < 1e-9);
-}
-
-/// The estimate keeps the same two columns: a seat target's list price is beside the paid total,
-/// never inside it, and never a reason to refuse the run.
-#[test]
-fn the_estimate_counts_seat_calls_apart_from_paid_ones() {
-    // `codex` is a seat whatever the environment holds; `openai` is always billed.
+fn a_seat_call_is_reported_at_list_price_and_never_charged() {
     let prices = vec![
-        price("codex", "gpt-x", 1_000.0, 1_000.0),
         price("openai", "m", 1_000.0, 1_000.0),
-        price("openai", "j", 1_000.0, 1_000.0),
+        price("anthropic", "j", 1_000.0, 1_000.0),
     ];
-    let targets = [target("codex", "gpt-x"), target("openai", "m")];
-    let e = estimate_compare(KEYED, &prices, &targets, 10, (1, 1), ("openai", "j"), true);
-    assert_eq!((e.gen_calls, e.judge_calls), (20, 20));
-    assert_eq!(e.seat_calls, 10, "the codex target's generations");
-    assert!((e.seat_usd - 10.0 * 1.5).abs() < 1e-9, "{}", e.seat_usd);
-    // Paid: 10 openai generations at $1.5 and all 20 judge calls at $1.9.
-    assert!((e.usd - (15.0 + 38.0)).abs() < 1e-9, "{}", e.usd);
-    assert!(e
-        .line()
-        .contains("10 of those call(s) run on a subscription seat"));
-    assert!(
-        e.over(50.0) && !e.over(60.0),
-        "only paid dollars are compared"
-    );
-
-    // A matrix generated and judged entirely on seats is free of the ceiling at any price.
-    let all_seat = estimate_compare(
-        KEYED,
-        &[price("codex", "gpt-x", 1e9, 1e9)],
-        &[target("codex", "gpt-x")],
-        100,
-        (1, 1),
-        ("codex", "gpt-x"),
-        true,
-    );
-    assert_eq!(all_seat.usd, 0.0);
-    assert_eq!(all_seat.seat_calls, 200);
-    assert!(!all_seat.over(0.01));
-}
-
-/// An unpriced seat model undercounts no bill, so it does not turn the paid total into a lower
-/// bound; an unpriced paid model still does.
-#[test]
-fn an_unpriced_seat_model_is_not_a_lower_bound_warning() {
+    // `SEATED`: Anthropic answers on `claude -p` (no key), Codex is always a seat.
+    // A metered target judged on a seat: generation is money, judging is list price.
     let e = estimate_compare(
-        KEYED,
-        &[],
-        &[target("codex", "gpt-x")],
+        SEATED,
+        &prices,
+        &[target("openai", "m")],
         2,
         (1, 1),
-        ("o", "j"),
-        false,
+        Some(("anthropic", "j")),
     );
-    assert!(e.unpriced.is_empty(), "{:?}", e.unpriced);
-    assert!(e.dollars().starts_with('~'));
-}
-
-/// An HTTP target is the operator's own endpoint, paid whatever its provider label says.
-#[test]
-fn an_http_target_is_never_a_seat() {
+    assert!((e.usd - 2.0 * 1.5).abs() < 1e-9, "money: {}", e.usd);
+    assert!(
+        (e.seat_usd - 2.0 * 1.9).abs() < 1e-9,
+        "seat: {}",
+        e.seat_usd
+    );
+    assert!(
+        e.line().contains("seat (list price) ~$3.80"),
+        "{}",
+        e.line()
+    );
+    // Nothing metered: the pre-flight has no money to hold to --max-cost.
+    let e = estimate_compare(
+        SEATED,
+        &prices,
+        &[target("codex", "m")],
+        2,
+        (1, 1),
+        Some(("anthropic", "j")),
+    );
+    assert_eq!(e.usd, 0.0);
+    // An HTTP target is the operator's endpoint whatever provider it names.
     let http: BenchTarget = serde_json::from_value(json!({
-        "provider": "codex", "model": "svc", "kind": { "type": "http", "url": "https://x/y" },
+        "provider": "anthropic", "model": "j", "kind": { "type": "http", "url": "http://x" }
     }))
     .unwrap();
     assert_eq!(metering_of_target(SEATED, &http), Metering::Paid);
     assert_eq!(
-        metering_of_target(KEYED, &target("codex", "gpt-x")),
+        metering_of_target(SEATED, &target("anthropic", "j")),
         Metering::Seat
     );
-}
 
-/// An agent target (track residue) runs its harness's CLI, so it is metered as that provider:
-/// the `claude-code` harness is a seat with no key and paid with one, never paid by default.
-#[test]
-fn an_agent_target_is_metered_as_its_harness_provider() {
-    let agent: BenchTarget = serde_json::from_value(json!({
-        "provider": "claude", "model": "sonnet",
-        "kind": { "type": "agent", "harness": "claude-code", "config": ["CLAUDE.md"] },
-    }))
-    .unwrap();
-    assert_eq!(metering_of_target(SEATED, &agent), Metering::Seat);
-    assert_eq!(metering_of_target(KEYED, &agent), Metering::Paid);
-}
-
-/// The Lab's own matrix: Claude targets and a Claude judge with no API key in the environment.
-/// Every call is a seat call, and the same matrix under a key is every dollar of it paid.
-#[test]
-fn a_claude_matrix_is_all_seat_without_a_key_and_all_paid_with_one() {
-    let prices = vec![price("anthropic", "opus", 1_000.0, 1_000.0)];
-    let targets = [target("claude", "opus")];
-    let on = |routing| {
-        estimate_compare(
-            routing,
-            &prices,
-            &targets,
-            36,
-            (1, 1),
-            ("anthropic", "opus"),
-            true,
-        )
-    };
-    let (seated, keyed) = (on(SEATED), on(KEYED));
-    assert_eq!((seated.usd, seated.seat_calls), (0.0, 72));
-    assert!(
-        !seated.over(0.01),
-        "a seat run is never refused for its list price"
-    );
-    assert_eq!(keyed.seat_calls, 0);
-    assert!(
-        (keyed.usd - seated.seat_usd).abs() < 1e-9,
-        "the same list price, billed"
-    );
-    assert!(keyed.over(25.0));
+    // Live: seat list price never reaches the ceiling; metered spend does, exactly as before.
+    let b = Budget::new(1.0);
+    b.spend(Metering::Seat, 50.0);
+    assert!(!b.exhausted(), "a seat call spends no money");
+    assert_eq!(b.spent_usd(), 0.0);
+    assert!((b.seat_usd() - 50.0).abs() < 1e-9);
+    b.spend(Metering::Paid, 1.0);
+    assert!(b.exhausted());
+    assert!((b.spent_usd() - 1.0).abs() < 1e-9);
 }

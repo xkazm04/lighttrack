@@ -21,6 +21,7 @@ mod drill_view;
 mod fmt;
 mod icons;
 mod judge_chart;
+mod judge_context;
 mod judge_load;
 mod judge_page;
 mod judge_page_view;
@@ -43,9 +44,13 @@ mod tabs;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_context;
+#[cfg(test)]
 mod tests_corrected;
 #[cfg(test)]
 mod tests_pages;
+#[cfg(test)]
+mod tests_repeat;
 
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;

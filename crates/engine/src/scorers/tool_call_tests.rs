@@ -158,6 +158,7 @@ fn dim(p: Option<ToolCallPart>) -> RubricDimension {
             ..DimensionCheck::default()
         },
         allow_na: false,
+        worst_case: false,
     }
 }
 

@@ -95,6 +95,15 @@ impl Fence {
         )
     }
 
+    /// Wrap operator-authored material (a rubric's judge context): neutralized like any block, so it
+    /// can never close or forge a boundary, but a collision in it is not counted as an injection.
+    pub(crate) fn wrap_trusted(&mut self, label: &str, content: &str) -> String {
+        let before = self.collisions;
+        let wrapped = self.wrap(label, content);
+        self.collisions = before;
+        wrapped
+    }
+
     /// `Some(neutralized)` when the line imitates a boundary; `None` when it is safe as-is.
     fn neutralize(&self, line: &str) -> Option<String> {
         let t = line.trim_start();

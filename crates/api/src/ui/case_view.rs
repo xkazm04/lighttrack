@@ -9,6 +9,7 @@ use super::charts;
 use super::drill::{Case, Drill};
 use super::fmt::{self, ABSENT};
 use super::icons;
+use super::judge_context;
 
 /// Pass/fail at a glance. From a judge nobody has shown agrees with people, a pass is not painted
 /// green: it is the judge's word, not a fact.
@@ -102,6 +103,7 @@ pub(crate) fn body(c: &Case) -> Html {
             (input_panel(c))
             (answer_panel(c))
             (judge_panel(&c.score, dims))
+            (judge_context::panel(c.judge_context.as_deref()))
         }
     }
 }

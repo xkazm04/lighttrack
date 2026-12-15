@@ -75,14 +75,23 @@ fn version_body(file: Option<&str>, threshold: Option<f64>) -> Result<Value> {
         let text = fs::read_to_string(f).with_context(|| format!("reading {f}"))?;
         let src: Value =
             serde_json::from_str(&text).with_context(|| format!("{f}: invalid JSON"))?;
+        // The object form may also carry the judge `context`; it travels as given (a string
+        // replaces the parent's, `""` drops it) and is absent when the file leaves it out.
+        let mut context = None;
         let dims = match src {
             Value::Array(dims) => dims,
-            Value::Object(mut o) => match o.remove("dimensions") {
-                Some(Value::Array(dims)) => dims,
-                _ => bail!("{f}: object form needs a \"dimensions\" array"),
-            },
+            Value::Object(mut o) => {
+                context = o.remove("context");
+                match o.remove("dimensions") {
+                    Some(Value::Array(dims)) => dims,
+                    _ => bail!("{f}: object form needs a \"dimensions\" array"),
+                }
+            }
             _ => bail!("{f}: expected a dimensions array or an object carrying one"),
         };
+        if let Some(c) = context {
+            body["context"] = c;
+        }
         if dims.is_empty() {
             bail!("{f}: a rubric version needs at least one dimension");
         }
@@ -155,6 +164,24 @@ mod tests {
             version_body(None, None).is_err(),
             "a no-op version would mint a duplicate row nobody asked for"
         );
+    }
+
+    #[test]
+    fn a_version_file_carries_its_judge_context() {
+        let dir = std::env::temp_dir().join(format!("lt-rubric-ctx-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("tmp dir");
+        let f = dir.join("v.json");
+        fs::write(
+            &f,
+            json!({ "dimensions": dims(), "context": "sig map" }).to_string(),
+        )
+        .expect("write");
+        let body = version_body(f.to_str(), None).expect("version body");
+        assert_eq!(body["context"], "sig map");
+        fs::write(&f, json!({ "dimensions": dims() }).to_string()).expect("write");
+        let body = version_body(f.to_str(), None).expect("version body");
+        assert!(body.get("context").is_none(), "absent stays absent: {body}");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     fn dims() -> Value {

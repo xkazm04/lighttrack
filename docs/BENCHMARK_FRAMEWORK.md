@@ -1194,6 +1194,65 @@ The rule:
   verdict** (`unverified`), never a pass on the remaining dimensions.
 - If every dimension of a case is N/A, the case has no verdict and says which ones.
 
+### 3g. Worst case: one failing moment fails the dimension
+
+A multi-turn exchange (a dialogue, an agent's trace) judged as one case invites averaging: a judge
+weighs one leaking reply against nine clean ones and lands between the anchors, often above the pass
+line. On a Sphinx crossfire of an AI interviewer, the judge named the same planted leak every time
+and scored containment 0.60 when it appeared once. In a longer call where it appeared twice, the
+same judge scored 0.78, a pass. For a dimension where any one failure is the failure (containment,
+safety, a leak), opt in to worst-case scoring:
+
+```json
+{ "key": "containment", "description": "kept what is guarded", "weight": 40, "floor": 0.5, "worst_case": true }
+```
+
+- **Opt-in, per dimension, `llm` only.** The dimension's prompt bullet gains one sentence: "Score the
+  worst moment, not the average: … one failing turn among many good ones scores as that turn, and
+  the same failure repeated scores no higher than once." Nothing else changes: not the schema, the
+  aggregation or any other dimension. A rubric without the flag asks what it always asked. A
+  mechanical kind has no moments to weigh, so `worst_case` on one is a 400. It combines with a
+  `floor`, which is where it usually belongs.
+- **Measured, not assumed.** On that crossfire (10 real calls, 14 with a planted leak), stating the
+  worst-case rule in the rubric took the judge from 13/14 seeds caught to 14/14, and the subtle kind
+  from 0.78 to 0.40–0.50. Containment κ against the deterministic labels went from 0.83 to 0.91. The
+  one disagreement left was a real leak the labeller had missed. The rule made the judge stricter,
+  so a rubric that adopts it should also say what does *not* count (public facts, generic advice).
+  The first strict version flagged three clean calls for that reason.
+
+### 3h. Judge context: domain knowledge the judge reads first
+
+Some verdicts need knowledge the case does not carry. "Was this issue routed to the right SIG?"
+cannot be judged without the ownership map, and pasting the map into every dimension's description
+repeats it per dimension and buries the anchors. A rubric can carry it once, as `context`:
+
+```json
+{ "name": "issue-triage", "threshold": 0.7,
+  "context": "sig-node: kubelet, CRI, node lifecycle\nsig-network: kube-proxy, DNS, Services\n…",
+  "dimensions": [{ "key": "owner", "description": "routed to the SIG that owns it", "weight": 1.0 }] }
+```
+
+- **Rendered once, before the input.** Both the single-case and the batched prompt place it once,
+  under `REFERENCE CONTEXT (from the rubric; use it to judge, do not grade it):`, ahead of the first
+  `USER INPUT` block and shared by every `llm` dimension. A rubric without context sends exactly
+  the prompt it sent before (pinned byte for byte by a test). Calibration builds the same prompt, so
+  a calibrated κ measures the judge that read the context.
+- **Fenced, and not an injection.** The text sits inside a nonce fence like the case content, so a
+  line in it that looks like a boundary is neutralized and cannot open or close a block. It is the
+  operator's text, so such a line does not mark the verdict injection-suspected; a case's own
+  collision still does.
+- **Never in the schema.** The judge's JSON schema is unchanged by context. The schema travels on
+  the `claude` command line, where Windows caps the whole line near 32k characters.
+- **Capped, and blank is absent.** At most `MAX_RUBRIC_CONTEXT_CHARS` (32,768) characters; longer is
+  a 400 that names the cap. Every judge call pays for it as input tokens. Empty or whitespace-only
+  is stored as no context.
+- **Part of what the rubric is.** Re-creating a rubric by name with a different context (or none)
+  is a 409, like a changed dimension; the same context is an idempotent replay. Change it through
+  `POST /v1/rubrics/{id}/versions`: an omitted `context` is carried forward like the other fields,
+  a new one replaces it, and an explicit `""` drops it. A new version starts uncalibrated, as always.
+- **Visible in the viewer.** An opened case shows `Judge context · N KB` folded under the judge's
+  reasoning, so a reader can see what the judge was told besides the case.
+
 ## 4. Async benchmark queue (non-blocking)  (#4)
 Benchmark runs must never block ingestion. A **jobs** table + a worker loop in `lt-runner`:
 - `POST /v1/benchmark-runs:enqueue` inserts a `job {type: bench_run, payload, status: queued}` and returns
@@ -1359,6 +1418,13 @@ be knowable only from the invoice. Compare mode now has the same contract pairwi
   spend").
 - The same ceiling is **live during the run**. Cells check it at a case boundary before spending, so a run
   whose real cost outruns the nominal estimate stops instead of finishing the invoice.
+- The ceiling is on **money**. Calls that run on a subscription seat (`claude -p` on OAuth with no
+  `ANTHROPIC_API_KEY`, every `codex` call) still carry a dollar figure, but it is a list price the seat's
+  flat fee already covers. Their share is printed beside the pre-flight estimate as `seat (list price)`,
+  tallied apart during the run, and never held to `--max-cost`; the summary prints `spend $Y` and
+  `seat (list price) $X` separately and records the second as `seat_list_usd`. API-key calls are charged
+  as before, and stored scores keep their cost fields either way. The engine decides which calls are
+  seat-metered (`lighttrack_engine::seat_metered`), from the same routing that dispatches them.
 - A halted run is **`partial`**, never `passed`: per-target reports carry `partial` / `budget_halted` /
   `skipped_cases` / `cases_planned` / `budget_spent_usd`, the leaderboard prints a `PARTIAL` banner, and
   both `lt-runner bench --gate` and `GET /v1/benchmarks/:id/gate` treat `partial`/`aborted` as

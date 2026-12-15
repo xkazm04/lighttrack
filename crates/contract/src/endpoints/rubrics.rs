@@ -27,13 +27,18 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
                 ..Param::DEFAULT
             },
             b("threshold", JsonTy::Number, "overall pass threshold 0-1 (default 0.7)"),
+            b(
+                "context",
+                JsonTy::String,
+                "domain knowledge the judge reads before each case; blank = none, over the cap = 400",
+            ),
         ],
         response: TypeRef::Named("Rubric"),
         mcp: Some(McpTool {
             name: "create_rubric",
             description: "Create a structured, weighted rubric for per-dimension judging.",
             read_only: false,
-            args: &["id", "name", "dimensions", "threshold"],
+            args: &["id", "name", "dimensions", "threshold", "context"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["rubrics", "create"]),
@@ -98,6 +103,11 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
                 ..Param::DEFAULT
             },
             b("threshold", JsonTy::Number, "the new pass threshold; omitted ⇒ carried forward"),
+            b(
+                "context",
+                JsonTy::String,
+                "the new judge context; omitted ⇒ carried forward, blank ⇒ dropped",
+            ),
         ],
         response: TypeRef::Named("Rubric"),
         cli: Some(&["rubrics", "version"]),

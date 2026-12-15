@@ -22,6 +22,11 @@ mod billing;
 mod budget;
 mod calibrate;
 mod calibrate_batch;
+mod calibrate_items;
+mod calibrate_judge;
+mod calibrate_repeat;
+mod calibrate_report;
+mod calibrate_set;
 mod calibrate_watch;
 mod calibration_post;
 mod case_spend;
@@ -407,6 +412,7 @@ fn run() -> Result<()> {
             threshold,
             kappa_bar,
             samples,
+            repeat,
             compare_batch,
             report,
             watch,
@@ -416,6 +422,13 @@ fn run() -> Result<()> {
             project,
             via_queue,
         } => {
+            calibrate_repeat::refuse_incompatible(
+                *repeat,
+                *samples,
+                *compare_batch,
+                *watch || *once,
+                *via_queue,
+            )?;
             if *via_queue {
                 let mut p = Map::new();
                 enqueue::judge_fields(&mut p, rubric.as_deref(), rubric_id.as_deref())?;
@@ -485,6 +498,7 @@ fn run() -> Result<()> {
                     *threshold,
                     *kappa_bar,
                     *samples,
+                    *repeat,
                     report.as_deref(),
                     cli.jobs,
                 )

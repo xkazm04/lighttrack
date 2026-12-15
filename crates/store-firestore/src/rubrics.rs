@@ -23,6 +23,11 @@ pub(crate) fn create_rubric(rest: &Rest, r: &Rubric) -> Result<()> {
     // replaces ride on the row (M9-C). A new version is a new document, never a mutation.
     m.insert("version".into(), json!(r.version as i64));
     m.insert("supersedes".into(), json!(r.supersedes));
+    // Absent when the rubric has none, so a document written before context existed and one
+    // written without it read the same way.
+    if let Some(c) = &r.context {
+        m.insert("context".into(), json!(c));
+    }
     rest.put_doc("rubrics", &r.id, &m)
 }
 
@@ -55,5 +60,6 @@ fn rubric_from(m: &Fields) -> Result<Rubric> {
         // Absent means generation 1, the same reading `Rubric`'s serde default takes.
         version: fi64(m, "version").unwrap_or(1).max(1) as u32,
         supersedes: fstr(m, "supersedes"),
+        context: fstr(m, "context"),
     })
 }

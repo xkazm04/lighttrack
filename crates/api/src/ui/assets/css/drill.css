@@ -116,3 +116,7 @@ pre.text {
 .skel-block { height: 96px; }
 .lazy-open { position: absolute; left: 16px; bottom: 10px; font-size: 12.5px; }
 .js .lazy-open { display: none; }
+/* The rubric's judge context: one full-width row under the three columns, folded by default. */
+.case-body > .panel.judge-context { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); padding-top: 10px; padding-bottom: 10px; }
+.judge-context summary { cursor: pointer; font-size: 12px; color: var(--ink-3); }
+.judge-context pre.text { margin-top: 8px; }

@@ -13,7 +13,7 @@
 use anyhow::Result;
 use serde_json::json;
 
-use lighttrack_core::{Agreement, CalibrationRecord, JudgeTrustVerdict, ScoreKind};
+use lighttrack_core::{Agreement, CalibrationRecord, JudgeTrustVerdict, Repeatability, ScoreKind};
 
 use crate::cli::Cli;
 use crate::http::{get, post};
@@ -25,6 +25,8 @@ pub(crate) struct Measured<'a> {
     pub(crate) judge: &'a str,
     pub(crate) dataset_id: Option<&'a str>,
     pub(crate) cost: f64,
+    /// `calibrate --repeat`: the judge against itself on this record's verdict.
+    pub(crate) repeatability: Option<Repeatability>,
 }
 
 /// Write the record, then the derived score. The record is written first because it is the durable
@@ -36,6 +38,14 @@ pub(crate) fn persist(
     a: &Agreement,
     reserved: &str,
 ) -> Result<CalibrationRecord> {
+    let (rec, body) = record_body(m, a)?;
+    post(cli, http, "/v1/calibrations", &body)?;
+    post_score(cli, http, m, a, reserved)?;
+    Ok(rec)
+}
+
+/// The record and the `POST /v1/calibrations` body for it, or why nothing may be posted.
+fn record_body(m: &Measured, a: &Agreement) -> Result<(CalibrationRecord, serde_json::Value)> {
     // A cycle that measured nothing is not "untrusted"; recording it would make κ=0 the trust fact
     // and the next cycle's drift baseline. The API refuses it too (400).
     if a.n == 0 {
@@ -52,6 +62,9 @@ pub(crate) fn persist(
         );
     };
     rec.dataset_id = m.dataset_id.map(str::to_string);
+    if let Some(ev) = rec.evidence.as_mut() {
+        ev.repeatability = m.repeatability;
+    }
     let mut body = serde_json::to_value(&rec)?;
     if let Some(o) = body.as_object_mut() {
         // Not part of the stored record: the class balance, so the server can re-check that κ was
@@ -66,9 +79,7 @@ pub(crate) fn persist(
             o.remove("project_id");
         }
     }
-    post(cli, http, "/v1/calibrations", &body)?;
-    post_score(cli, http, m, a, reserved)?;
-    Ok(rec)
+    Ok((rec, body))
 }
 
 /// The reserved-rubric `Score`, derived from the same numbers. Kept for the alert path only.
@@ -164,6 +175,7 @@ mod tests {
             judge: "anthropic/haiku",
             dataset_id: None,
             cost: 0.0,
+            repeatability: None,
         };
         let a = lighttrack_core::agreement(&[], 0.7, 0.6);
         let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
@@ -181,6 +193,7 @@ mod tests {
             judge: "anthropic/haiku",
             dataset_id: None,
             cost: 0.0,
+            repeatability: None,
         };
         // n=1 and an all-pass set: κ is undefined, so nothing may reach the (dead) API.
         for pairs in [vec![(0.9, 0.9)], vec![(0.9, 0.9), (0.8, 0.8), (0.95, 0.9)]] {
@@ -188,6 +201,38 @@ mod tests {
             let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
             assert!(err.to_string().contains("undefined"), "{err}");
         }
+    }
+
+    /// `--repeat` lands in the posted record's evidence, beside the class counts.
+    #[test]
+    fn repeatability_rides_in_the_posted_evidence() {
+        let pairs: Vec<(f64, f64)> = (0..40)
+            .map(|i| if i % 2 == 0 { (0.9, 0.9) } else { (0.1, 0.2) })
+            .collect();
+        let a = lighttrack_core::agreement(&pairs, 0.7, 0.6);
+        let rep = Repeatability {
+            repeats: 3,
+            items: 40,
+            flipped: 5,
+            flip_rate: 0.125,
+        };
+        let mut m = Measured {
+            project: None,
+            rubric_id: None,
+            judge: "anthropic/haiku",
+            dataset_id: None,
+            cost: 0.0,
+            repeatability: Some(rep),
+        };
+        let (rec, body) = record_body(&m, &a).unwrap();
+        assert_eq!(rec.evidence.unwrap().repeatability, Some(rep));
+        assert_eq!(body["evidence"]["repeatability"]["flipped"], 5);
+        assert_eq!(body["evidence"]["repeatability"]["repeats"], 3);
+        assert!(body.get("project_id").is_none());
+        // Unmeasured: the key is absent, not null.
+        m.repeatability = None;
+        let (_, body) = record_body(&m, &a).unwrap();
+        assert!(body["evidence"].get("repeatability").is_none(), "{body}");
     }
 
     #[test]

@@ -17,7 +17,8 @@ lt-runner calibrate --file golden.jsonl --rubric "Answer is correct, complete, a
   --threshold 0.7 --kappa-bar 0.6
 # or a structured rubric:  --rubric-id <rubric-id>
 # --samples N   self-consistency (judge each item N× and average, rubric mode)
-# --report out.json   write the full metrics blob
+# --repeat N    repeatability floor (judge each item N× independently, count flips) - see below
+# --report out.json   write the full metrics blob, plus one row per item
 ```
 
 `golden.jsonl` is one `{input, output, human_score, ...}` per line (or a JSON array). `human_score`
@@ -631,6 +632,49 @@ Configure the server-side channel on the **API** (see `docs/ALERTS.md`); the rel
 | `--dataset <id>` | calibrate against a stored dataset's items + their labels, instead of `--file` | — |
 | `--threshold <t>` | pass/fail cutoff for binarizing scores (drives κ) | `0.7` |
 | `--samples <n>` | judge each item n× and average (rubric mode) | `1` |
+| `--repeat <n>` | one-shot only: judge each item n× (2..=10) independently and report the flip rate - see [Repeatability](#repeatability-the-judge-against-itself) | off |
+
+## Repeatability (the judge against itself)
+
+Agreement is judge-vs-human; drift is judge-now-vs-then; **repeatability is judge-vs-itself**. Judge
+the same items N times with everything identical - prompt, model, rubric, threshold - and count the
+items whose binarized verdict was not the same every time. That share is the **floor**: a κ
+difference between two judges, two rubric versions or two weeks that is smaller than the flip rate is
+noise, not a finding.
+
+```bash
+lt-runner calibrate --dataset <id> --rubric-id <id> --repeat 3
+#   judging 72 items x 3 = 216 calls (κ from run 1; runs 2..3 measure flips)
+#   ...the usual per-item table and κ summary...
+#   repeatability: 4/70 items flipped (6%) over 3 runs  excluded: 2
+#     containment: repeatability: 9/70 items flipped (13%) over 3 runs  excluded: 2
+```
+
+- **N is 2..=10**; anything else is a usage error. The judge bill is multiplied by N, and the run
+  says so before the first call.
+- **κ comes from the first run.** `--repeat` never changes the κ (or the trust verdict) you would get
+  without it; runs 2..N only feed the flip count.
+- **An item flips** when its verdict at `--threshold` differs across its N runs. An item whose judge
+  call failed in any run - or, for a dimension, that had no score in some run (voided or N/A) - is
+  **excluded** and counted apart: a missing verdict is neither a flip nor a steady one.
+- **Per dimension, never only per judge.** Every model-judged dimension (`llm`, `grounding`) gets its
+  own line; mechanical dimensions are scored by code, cannot flip, and are left out.
+- **Not with `--samples > 1`**: an averaged draw hides exactly the disagreement this measures, so it is
+  a different instrument and the combination is refused. Not with `--compare-batch`, `--watch`/`--once`
+  or `--via-queue` either.
+
+The overall flip rate is recorded as `evidence.repeatability` (`repeats`, `items`, `flipped`,
+`flip_rate`) on the calibration record `calibrate` posts; the server range-checks it and keeps it as
+sent. It is client-reported, like the class counts beside it, and it does **not** enter the trust
+rule. `calibrate` posts only the overall record, so per-dimension flip rates live in the printed
+summary and in `--report` (`repeatability.dimensions`). The viewer's Judge page shows a **Flips**
+cell (`12% (3 runs)`, or `—` when never measured), and `lt demo`'s Judge Card prints a `flips` line
+only when one was measured.
+
+`--report out.json` carries one row per item in input order - `index`, `note`, `human`, the first
+run's `judge` and `pass`, its `dimensions` and `reasoning`, every run's score in `runs` (with
+`--repeat`), or `error` when the judge call failed - beside the unchanged aggregate keys, so the
+items the judge disagreed with people on can be read without re-running it.
 
 ## Batch comparison (`--compare-batch N`)
 

@@ -51,7 +51,9 @@ pub use candidate::{
 };
 pub use chat::{supports_tools, ChatOutcome, ChatRequest, ChatRole, ChatTurn};
 pub use endpoint_probe::{probe_openai_base, OPENAI_BASE_ENV};
-pub use failure::{names_spent_quota, names_spent_seat, FailureClass, Refusal};
+pub use failure::{
+    names_spent_quota, names_spent_seat, names_unsupported_model, FailureClass, Refusal,
+};
 pub use family::{model_family, same_family};
 pub use http_target::{generate_http, HttpTargetRequest, HttpTargetResponse, HttpTargetUsage};
 pub use invocation::{
@@ -76,7 +78,8 @@ pub use prompts::{
     build_rubric_schema, Prompt,
 };
 pub use providers::{
-    generate, generate_chat, generate_deterministic, wire_output_ceiling, Metering, Routing,
+    generate, generate_chat, generate_deterministic, seat_metered, wire_output_ceiling, Metering,
+    Routing,
 };
 pub use sandbox::{
     rubric_with_case_env, run_exec, ContreeCli, DockerCli, ExecOutcome, ExecVerdict, SandboxJob,

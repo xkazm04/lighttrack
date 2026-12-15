@@ -97,8 +97,7 @@ pub(crate) fn build(
             targets,
             def.n_cases,
             (gen_samples, samples),
-            (&jp, &jm),
-            def.model_judged,
+            def.model_judged.then_some((jp.as_str(), jm.as_str())),
         )
     };
     let alpha = bonferroni_alpha(ALPHA, def.targets.len());
@@ -247,8 +246,13 @@ pub(crate) fn gather(
 pub(crate) fn run(cli: &Cli, http: &reqwest::blocking::Client, a: &BenchArgs) -> Result<i32> {
     let (def, history) = gather(cli, http, a)?;
     let prices = bench::fetch_prices(cli, http);
+    // `--bare` sends `claude -p` to the key, so it is part of the routing a plan prices by.
+    let routing = Routing {
+        bare: cli.bare,
+        ..Routing::current()
+    };
     let plan = build(
-        Routing::current(),
+        routing,
         &def,
         &prices,
         &history,

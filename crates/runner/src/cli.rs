@@ -307,6 +307,14 @@ pub(crate) enum Cmd {
         /// Self-consistency: judge each item this many times and average (rubric mode).
         #[arg(long, default_value_t = 1)]
         samples: u32,
+        /// Repeatability floor: judge every item N times (2..=10), independently and unchanged, and
+        /// report how many items' pass/fail verdict flipped between runs - overall and per rubric
+        /// dimension. κ is still computed from the FIRST run, so it matches a run without --repeat;
+        /// the flip rate is the noise floor any κ difference must clear. Multiplies judge calls by
+        /// N. Not with --samples > 1 (averaged draws are a different instrument), --compare-batch,
+        /// --watch or --via-queue.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(2..=10))]
+        repeat: Option<u32>,
         /// Measure what batched judging does to THIS rubric: judge every item both singly and in
         /// batches of N, then report the paired difference. Requires --rubric-id.
         ///

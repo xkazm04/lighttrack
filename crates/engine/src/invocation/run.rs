@@ -91,7 +91,7 @@ fn run_inner(cfg: &ClaudeBin, inv: &Invocation<'_>) -> Result<RawOutcome> {
     if plan.strict_exit && !exit_ok {
         return Err(EngineError::NonZero {
             code: status.code().unwrap_or(-1),
-            stderr,
+            stderr: envelope::failure_text(stderr, &raw),
         });
     }
 

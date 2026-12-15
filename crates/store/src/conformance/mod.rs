@@ -47,6 +47,7 @@ mod relay_lease;
 mod revenue;
 mod revenue_batch;
 mod rollup;
+mod rubric_context;
 mod schedules;
 mod scope_family;
 mod score_summary;

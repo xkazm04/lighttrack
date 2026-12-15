@@ -182,11 +182,13 @@ mod tests {
                 kind: Default::default(),
                 check: Default::default(),
                 allow_na: false,
+                worst_case: false,
             }],
             threshold: 0.7,
             version: 1,
             supersedes: None,
             created_at: chrono::Utc::now(),
+            context: None,
         }
     }
 

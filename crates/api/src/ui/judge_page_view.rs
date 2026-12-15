@@ -86,6 +86,7 @@ fn history(j: &JudgePage, p: &Params) -> Html {
                         @if let Some(last) = recs.last() {
                             span .grow {}
                             span .muted { "latest κ " strong .num { (fmt::kappa(last.kappa)) } " on " (last.n) " pairs" }
+                            span .muted .jflips title="Items whose verdict flipped between identical re-runs (calibrate --repeat)" { "flips " strong .num { (judge_view::flips(Some(last))) } }
                         }
                     }
                     (kappa_timeline(&refs))

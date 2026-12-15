@@ -289,6 +289,15 @@ pub struct RubricDimension {
     /// not apply cannot. See `docs/BENCHMARK_FRAMEWORK.md` §3f.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub allow_na: bool,
+    /// `llm` only: score the **worst moment** of the exchange, not its average. For a dimension
+    /// that one failing turn must fail (containment, safety, a leak), a judge left to itself
+    /// tends to weigh one slip against many clean turns and land between the anchors, above
+    /// the pass line: measured on a Sphinx kp crossfire, the same planted leak scored 0.60
+    /// once and 0.78 when it appeared twice in a longer call. The flag adds one sentence to the
+    /// dimension's prompt bullet, so a rubric without it asks exactly what it asked before.
+    /// See `docs/BENCHMARK_FRAMEWORK.md` §3g.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worst_case: bool,
 }
 
 fn default_weight() -> f64 {
@@ -323,9 +332,20 @@ pub struct Rubric {
     /// first version of a rubric.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<String>,
+    /// Domain knowledge the judge reads before the input: an ownership map, a style guide, the
+    /// project's conventions. Shown once per judge call as a fenced reference block shared by every
+    /// `llm` dimension, never placed in the output schema. Part of what a verdict means, so a
+    /// changed context is a new version and trust starts again at unknown. Capped at
+    /// [`MAX_RUBRIC_CONTEXT_CHARS`]; omitted from the wire when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
     #[serde(default = "Utc::now")]
     pub created_at: DateTime<Utc>,
 }
+
+/// Longest `Rubric::context` the API accepts, in characters. Every judge call pays for it as
+/// input tokens, so the cap is a cost guard as much as a size one.
+pub const MAX_RUBRIC_CONTEXT_CHARS: usize = 32_768;
 
 /// The pass threshold a rubric gets when none is given. One constant, read by the core default and
 /// the API's request default alike — they were two literals that happened to agree.
@@ -351,7 +371,8 @@ impl Rubric {
     /// Not a mutation, on purpose. Verdicts already stored cite this rubric's id, and editing the
     /// row underneath them would silently change what those verdicts claim to have measured — the
     /// same class of restatement the revenue upsert refuses. `dimensions` and `threshold` come from
-    /// the caller; identity, lineage and the clock do not.
+    /// the caller; identity, lineage and the clock do not. `context` is carried forward, like any
+    /// field the caller leaves alone: the caller replaces it on the returned value when it changes.
     pub fn next_version(&self, dimensions: Vec<RubricDimension>, threshold: f64) -> Rubric {
         Rubric {
             id: crate::new_id(),
@@ -362,6 +383,7 @@ impl Rubric {
             version: self.version.saturating_add(1),
             supersedes: Some(self.id.clone()),
             created_at: Utc::now(),
+            context: self.context.clone(),
         }
     }
 }

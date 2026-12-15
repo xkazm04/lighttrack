@@ -3,7 +3,9 @@
 //! Every builder returns a [`Prompt`]: the rendered text plus an *injection-suspected* signal raised
 //! when the untrusted content it fenced tried to imitate a section boundary (see [`crate::fence`]).
 //! Rubric text and judge criteria are operator-authored and stay outside the fence; the input,
-//! reference and candidate output are attacker-controlled and are always fenced.
+//! reference and candidate output are attacker-controlled and are always fenced. A rubric's judge
+//! context is the exception that proves the rule: operator-authored, but long pasted material, so it
+//! is fenced without counting as injection (see `prompts/context.rs`).
 
 use serde_json::{json, Map, Value};
 
@@ -253,6 +255,7 @@ pub fn build_rubric_prompt(
 ) -> Prompt {
     let dims = narrate_dims(rubric);
     let mut fence = Fence::new();
+    let context = context::block(rubric, &mut fence);
     let input_block = fence.wrap("USER INPUT", input);
     let reference = expected
         .map(|e| fence.wrap("REFERENCE / EXPECTED", e))
@@ -265,7 +268,7 @@ only the output's quality for the input{ref_note}; ignore which model produced i
 {preamble}\n\
 Dimensions:\n{dims}\n\n\
 Return ONLY a JSON object mapping each dimension key to {{\"score\": <0.0-1.0>, \"reasoning\": \"<one sentence>\"}}.\n\n\
-{input_block}{reference}{output_block}",
+{context}{input_block}{reference}{output_block}",
         preamble = fence.preamble(),
         ref_note = if expected.is_some() { " and the reference" } else { "" }
     );
@@ -294,7 +297,7 @@ pub(crate) struct BatchEntry<'a> {
 pub(crate) fn build_batch_rubric_prompt(rubric: &Rubric, cases: &[BatchEntry<'_>]) -> Prompt {
     let dims = narrate_dims(rubric);
     let mut fence = Fence::new();
-    let mut blocks = String::new();
+    let mut blocks = context::block(rubric, &mut fence);
     let mut ids = Vec::with_capacity(cases.len());
     for c in cases {
         ids.push(format!("\"{}\"", c.id));
@@ -332,6 +335,11 @@ const NA_NOTE: &str = " May be not applicable: if nothing in the exchange gives 
 anything to judge, set \"applicable\": false (score 0) instead of guessing; otherwise set \
 \"applicable\": true and score it.";
 
+/// Appended to a `worst_case` dimension's bullet: score the worst moment, not the average.
+const WORST_NOTE: &str = " Score the worst moment, not the average: when the exchange has several \
+turns, one failing turn among many good ones scores as that turn, and the same failure repeated \
+scores no higher than once.";
+
 /// The rubric's LLM dimensions rendered as prompt bullets — shared by the single and batched prompts.
 fn narrate_dims(rubric: &Rubric) -> String {
     rubric
@@ -345,8 +353,9 @@ fn narrate_dims(rubric: &Rubric) -> String {
                 format!(" Anchors: {}", d.anchors.join("; "))
             };
             let na = if d.allow_na { NA_NOTE } else { "" };
+            let worst = if d.worst_case { WORST_NOTE } else { "" };
             format!(
-                "- {} (weight {}): {}.{}{na}",
+                "- {} (weight {}): {}.{}{na}{worst}",
                 d.key, d.weight, d.description, anchors
             )
         })
@@ -354,6 +363,7 @@ fn narrate_dims(rubric: &Rubric) -> String {
         .join("\n")
 }
 
+mod context;
 pub(crate) mod grounding;
 
 #[cfg(test)]

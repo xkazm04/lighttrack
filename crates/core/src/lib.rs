@@ -120,7 +120,8 @@ pub use calibration_record::{
     certifies, effective_bar, CalibrationRecord, JudgeTrust, JudgeTrustVerdict, OutcomeTrust,
 };
 pub use calibration_trust::{
-    trust_blockers, CalibrationEvidence, CalibrationProvenance, MIN_CLASS_N, MIN_TRUST_N,
+    trust_blockers, CalibrationEvidence, CalibrationProvenance, Repeatability, MIN_CLASS_N,
+    MIN_TRUST_N,
 };
 pub use case_limits::{CaseLimits, LimitCheck};
 pub use collective::{
@@ -209,7 +210,7 @@ pub use revenue::{RevenueEvent, RevenueKind};
 pub use rollup::{Dimension, RollupQuery, RollupRow, Storage, TimeKey, MAX_GROUP_BY};
 pub use rubric::{
     credential_shaped_env, DimensionCheck, DimensionKind, Rubric, RubricDimension, ToolCallPart,
-    DEFAULT_RUBRIC_THRESHOLD,
+    DEFAULT_RUBRIC_THRESHOLD, MAX_RUBRIC_CONTEXT_CHARS,
 };
 pub use schedule::{Schedule, MIN_INTERVAL_SECS as SCHEDULE_MIN_INTERVAL_SECS};
 pub use score::reserved_target_keys_in;

@@ -125,6 +125,14 @@ fn timeout_for(effort: Option<Effort>, override_secs: Option<String>) -> Duratio
 fn classify(status: Option<u16>, message: String) -> EngineError {
     let who = WHO.to_string();
     let lower = message.to_ascii_lowercase();
+    // Read before the status: the seat refuses a model with a 400, and a 400 is a bad *request*,
+    // which another target would fail too. This one names the target, so it latches it instead.
+    if crate::names_unsupported_model(&message) {
+        return EngineError::Refused {
+            kind: crate::Refusal::ModelUnsupported,
+            detail: format!("{WHO}: {message}"),
+        };
+    }
     match status {
         Some(429) => EngineError::RateLimited {
             who,
@@ -348,5 +356,34 @@ mod tests {
             classify(None, "something odd".into()),
             EngineError::Other(_)
         ));
+    }
+
+    /// Lab #1's refusal, through the same reader a real turn goes through, in both shapes Codex
+    /// reports an API failure: the JSON envelope with a status, and plain text with none.
+    #[test]
+    fn a_chatgpt_seat_refusing_the_model_is_a_refusal_not_a_bad_request() {
+        const SENTENCE: &str =
+            "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.";
+        let envelope = format!(
+            r#"{{"type":"error","message":"{{\"type\":\"error\",\"status\":400,\"error\":{{\"type\":\"invalid_request_error\",\"message\":\"{SENTENCE}\"}}}}"}}"#
+        );
+        let plain = format!(
+            r#"{{"type":"error","message":"unexpected status 400 Bad Request: {{\"detail\":\"{SENTENCE}\"}}"}}"#
+        );
+        for stdout in [envelope, plain] {
+            let turn = events::read(&stdout);
+            let message = turn.error.clone().expect("the turn failed");
+            assert!(message.contains(SENTENCE), "{message}");
+            let e = classify(turn.status, message);
+            assert_eq!(
+                e.class(),
+                crate::FailureClass::Refused(crate::Refusal::ModelUnsupported),
+                "{e:?}"
+            );
+            assert!(
+                e.to_string().contains("not supported when using Codex"),
+                "{e}"
+            );
+        }
     }
 }

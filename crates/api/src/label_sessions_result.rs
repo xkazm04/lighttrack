@@ -194,6 +194,8 @@ pub(crate) fn record(s: &LabelSession, p: &Progress, stopped: bool) -> Option<Ca
             threshold: Some(s.threshold),
             agreement: weighted.map(|t| (t.pass_pass + t.fail_fail) / t.total()),
             bias: Some(finite(a.bias)),
+            // A sprint asks each judge once: no repeat runs, so no flip rate.
+            repeatability: None,
         }),
         kappa_lo: interval.map(|(lo, _)| lo),
         kappa_hi: interval.map(|(_, hi)| hi),

@@ -8,14 +8,15 @@ use lighttrack_store::Result;
 
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
-const COLS: &str = "id, project_id, name, dimensions, threshold, created_at, version, supersedes";
+const COLS: &str =
+    "id, project_id, name, dimensions, threshold, created_at, version, supersedes, context";
 
 pub(crate) async fn create(pool: &PgPool, r: &Rubric) -> Result<()> {
     let dims = serde_json::to_string(&r.dimensions)?;
     sqlx::query(
         "INSERT INTO rubrics \
-         (id, project_id, name, dimensions, threshold, created_at, version, supersedes) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+         (id, project_id, name, dimensions, threshold, created_at, version, supersedes, context) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     )
     .bind(r.id.clone())
     .bind(r.project_id.clone())
@@ -25,6 +26,7 @@ pub(crate) async fn create(pool: &PgPool, r: &Rubric) -> Result<()> {
     .bind(fmt_ts(r.created_at))
     .bind(r.version as i32)
     .bind(r.supersedes.clone())
+    .bind(r.context.clone())
     .execute(pool)
     .await
     .map_err(pgerr)?;
@@ -72,6 +74,7 @@ fn from_row(row: &PgRow) -> Result<Rubric> {
             .unwrap_or(1)
             .max(1) as u32,
         supersedes: row.try_get(7).map_err(pgerr)?,
+        context: row.try_get(8).map_err(pgerr)?,
     })
 }
 

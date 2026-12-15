@@ -1,29 +1,16 @@
-//! The issue-triage pack `lt demo` replays: `case.json`, `rubric.json` and `recording.json`,
-//! compiled into the binary and parsed into the few fields the demo reads (schemas in
-//! `cases/README.md`).
-//!
-//! `LIGHTTRACK_DEMO_PACK_DIR` (dev/test only) reads the three files from a directory instead, so a
-//! freshly exported recording can be smoke-tested before it is bundled into a build.
+//! The pack `lt demo` replays, parsed into the few fields the demo reads (schemas in
+//! `cases/README.md`): `case.json`, `rubric.json` and `recording.json`, plus (schema
+//! `lighttrack-case-recording/2`) each judge's rubric and the files it names. Where the files come
+//! from is `pack_files`.
 
 use anyhow::{bail, Context, Result};
 
 use super::pack_json::{parse_case, parse_recording};
+use super::pack_judges::{check_verdicts, parse_judges, Judge};
 use serde_json::Value;
 
-const CASE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../cases/issue-triage/case.json"
-));
-const RUBRIC: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../cases/issue-triage/rubric.json"
-));
-const RECORDING: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../cases/issue-triage/recording.json"
-));
-
-pub(crate) const PACK_DIR_ENV: &str = "LIGHTTRACK_DEMO_PACK_DIR";
+/// Reads one pack file by its normalized path relative to the case directory.
+pub(crate) type Reader<'a> = &'a dyn Fn(&str) -> Result<String>;
 
 /// One selected issue and the maintainers' triage of it. Its text is never stored in the pack.
 pub(crate) struct Item {
@@ -73,7 +60,19 @@ pub(crate) struct Row {
     pub(crate) latency_ms: Option<u64>,
     pub(crate) usage: Option<Value>,
     pub(crate) cost_usd: Option<f64>,
+    /// The primary judge's verdict.
     pub(crate) verdict: Verdict,
+    /// Schema /2: every other judge's verdict on the same answer, keyed by `judges[].key`.
+    pub(crate) verdicts: Vec<(String, Verdict)>,
+}
+
+impl Row {
+    pub(crate) fn verdict_of(&self, judge_key: &str) -> Option<&Verdict> {
+        self.verdicts
+            .iter()
+            .find(|(k, _)| k == judge_key)
+            .map(|(_, v)| v)
+    }
 }
 
 pub(crate) struct Recording {
@@ -89,6 +88,8 @@ pub(crate) struct Pack {
     pub(crate) case: Case,
     pub(crate) rubric: Value,
     pub(crate) recording: Recording,
+    /// Schema /2's `judges[]`, the primary first; empty for a /1 pack (one judge, no rubric file).
+    pub(crate) judges: Vec<Judge>,
 }
 
 impl Pack {
@@ -101,16 +102,27 @@ impl Pack {
 
     /// A rubric dimension's weight, which a stored `ScoreDim` must carry.
     pub(crate) fn weight(&self, key: &str) -> f64 {
-        self.rubric
-            .get("dimensions")
-            .and_then(Value::as_array)
-            .and_then(|ds| {
-                ds.iter()
-                    .find(|d| d.get("key").and_then(Value::as_str) == Some(key))
-            })
-            .and_then(|d| d.get("weight").and_then(Value::as_f64))
-            .unwrap_or(1.0)
+        rubric_weight(&self.rubric, key)
     }
+
+    /// More than one judge reads the same answers, so a label must serve every judge's rubric.
+    pub(crate) fn multi_judge(&self) -> bool {
+        self.judges.len() > 1
+    }
+}
+
+pub(crate) fn rubric_dimension<'a>(rubric: &'a Value, key: &str) -> Option<&'a Value> {
+    rubric
+        .get("dimensions")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|d| d.get("key").and_then(Value::as_str) == Some(key))
+}
+
+pub(crate) fn rubric_weight(rubric: &Value, key: &str) -> f64 {
+    rubric_dimension(rubric, key)
+        .and_then(|d| d.get("weight").and_then(Value::as_f64))
+        .unwrap_or(1.0)
 }
 
 /// A pack, or the reason this build carries none (the placeholder files a release ships before the
@@ -120,36 +132,32 @@ pub(crate) enum Loaded {
     Pending(String),
 }
 
-pub(crate) fn load() -> Result<Loaded> {
-    match std::env::var(PACK_DIR_ENV) {
-        Ok(dir) if !dir.trim().is_empty() => {
-            let read = |f: &str| {
-                let p = std::path::Path::new(dir.trim()).join(f);
-                std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))
-            };
-            parse(
-                &read("case.json")?,
-                &read("rubric.json")?,
-                &read("recording.json")?,
-            )
-        }
-        _ => parse(CASE, RUBRIC, RECORDING),
-    }
+/// A pack with no files beside the three: enough for schema /1.
+#[cfg(test)]
+pub(crate) fn parse(case: &str, rubric: &str, recording: &str) -> Result<Loaded> {
+    parse_with(case, rubric, recording, &|p: &str| {
+        bail!("the pack carries no file '{p}'")
+    })
 }
 
-pub(crate) fn parse(case: &str, rubric: &str, recording: &str) -> Result<Loaded> {
+pub(crate) fn parse_with(
+    case: &str,
+    rubric: &str,
+    recording: &str,
+    read: Reader,
+) -> Result<Loaded> {
     let case: Value = serde_json::from_str(case).context("case.json is not JSON")?;
     let rubric: Value = serde_json::from_str(rubric).context("rubric.json is not JSON")?;
     let rec: Value = serde_json::from_str(recording).context("recording.json is not JSON")?;
-    expect_schema(&case, "case.json", "lighttrack-case/1")?;
-    expect_schema(&rec, "recording.json", "lighttrack-case-recording/1")?;
+    expect_schema(&case, "case.json", &[SCHEMA_CASE])?;
+    let v2 = expect_schema(&rec, "recording.json", &[SCHEMA_REC_V1, SCHEMA_REC_V2])? == 1;
     if let Some(why) =
         pending(&case, "case.json", "items").or(pending(&rec, "recording.json", "results"))
     {
         return Ok(Loaded::Pending(why));
     }
     let case = parse_case(&case).context("case.json")?;
-    let recording = parse_recording(&rec).context("recording.json")?;
+    let recording = parse_recording(&rec, v2).context("recording.json")?;
     for r in &recording.results {
         if !case.items.iter().any(|i| i.id == r.item) {
             bail!(
@@ -164,17 +172,34 @@ pub(crate) fn parse(case: &str, rubric: &str, recording: &str) -> Result<Loaded>
             );
         }
     }
+    let judges = if v2 {
+        let judges = parse_judges(&rec, &recording.judge, read).context("recording.json")?;
+        check_verdicts(&judges, &recording.results).context("recording.json")?;
+        judges
+    } else {
+        Vec::new()
+    };
     Ok(Loaded::Ready(Box::new(Pack {
         case,
         rubric,
         recording,
+        judges,
     })))
 }
 
-fn expect_schema(v: &Value, file: &str, want: &str) -> Result<()> {
-    match v.get("schema").and_then(Value::as_str) {
-        Some(s) if s == want => Ok(()),
-        other => bail!("{file}: schema {other:?}, expected \"{want}\""),
+const SCHEMA_CASE: &str = "lighttrack-case/1";
+const SCHEMA_REC_V1: &str = "lighttrack-case-recording/1";
+const SCHEMA_REC_V2: &str = "lighttrack-case-recording/2";
+
+/// The index into `accepted` of the file's schema.
+fn expect_schema(v: &Value, file: &str, accepted: &[&str]) -> Result<usize> {
+    let got = v.get("schema").and_then(Value::as_str);
+    match accepted.iter().position(|a| Some(*a) == got) {
+        Some(i) => Ok(i),
+        None if accepted.len() == 1 => {
+            bail!("{file}: schema {got:?}, expected \"{}\"", accepted[0])
+        }
+        None => bail!("{file}: schema {got:?}, expected one of {accepted:?}"),
     }
 }
 
@@ -196,7 +221,7 @@ fn pending(v: &Value, file: &str, list: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::fixture;
+    use crate::demo::{fixture, pack_files};
 
     #[test]
     fn the_synthetic_fixture_parses_into_three_items_by_two_targets() {
@@ -225,7 +250,8 @@ mod tests {
     /// parse error or an empty demo.
     #[test]
     fn the_pending_placeholders_read_as_pending() {
-        match parse(CASE, RUBRIC, RECORDING).expect("parse") {
+        let (case, rubric, rec) = pack_files::embedded_three();
+        match parse(case, rubric, rec).expect("parse") {
             Loaded::Pending(why) => {
                 assert!(why.contains("case.json") || why.contains("recording.json"))
             }

@@ -2,9 +2,13 @@
 """Export one Lab run from the local LightTrack API into cases/issue-triage/recording.json.
 
 Verdicts, dimensions, judge cost, latency and generation cost come from the API (the per-target
-runs of the benchmark, then each run's per-case scores). The candidate's raw text and token usage
-come from the capture shim's files, because the API does not store the candidate text; a row is
-joined to its capture by (target, exact input). Absent values are omitted keys, never 0.
+runs of the benchmark, then each run's per-case scores). The candidate's text is the answer the
+runner stored on its score (`detail.candidate`, v0.0.9 on); token usage, which scores do not carry,
+comes from the capture shim's files, joined by (target, exact input). Absent values are omitted
+keys, never 0.
+
+When judge_lab.py has run, the recording is schema 2: `judges[]` (the primary judge first, each with
+its measured flips) and each result's `verdicts` from the other judges' calibrate reports.
 
     python scripts/lab/export_recording.py --state <scratch>/lab --start-api [--tag full]
 """
@@ -96,10 +100,11 @@ def positive(v):
 def row(item_id, label, score, cap):
     detail = score.get("detail") or {}
     gen = detail.get("generation") or {}
-    r = {"item": item_id, "target": label, "output": cap[0]}
+    stored = (detail.get("candidate") or {}).get("text")
+    r = {"item": item_id, "target": label, "output": stored or cap[0]}
     if gen.get("latency_ms") is not None:
         r["latency_ms"] = int(round(gen["latency_ms"]))
-    usage = {k: v for k, v in (cap[1] or {}).items() if v is not None}
+    usage = {k: v for k, v in ((cap or (None, None))[1] or {}).items() if v is not None}
     if usage:
         r["usage"] = usage
     if positive(gen.get("cost_usd")):
@@ -115,6 +120,50 @@ def row(item_id, label, score, cap):
     return r
 
 
+LABELS = {"issue-only": "reads the issue only", "sig-map": "also reads the SIG ownership map"}
+
+
+def flips(repeat_report):
+    """The repeatability block of a `calibrate --repeat --report`, on the judged dimension."""
+    with open(repeat_report, encoding="utf-8") as f:
+        rep = json.load(f).get("repeatability") or {}
+    r = (rep.get("dimensions") or {}).get("triage_correct") or rep.get("overall")
+    if not r:
+        return None
+    return {k: r[k] for k in ("repeats", "items", "flipped", "flip_rate")}
+
+
+def add_judges(recording, judges_path, judge_id):
+    """Upgrade the recording to schema 2: every judge, its flips, and the others' per-row verdicts."""
+    with open(judges_path, encoding="utf-8") as f:
+        judges = json.load(f)["judges"]
+    order = sorted(judges, key=lambda k: k != "issue-only")
+    recording["schema"] = "lighttrack-case-recording/2"
+    recording["judges"] = []
+    by_row = {(r["item"], r["target"]): r for r in recording["results"]}
+    for key in order:
+        j = judges[key]
+        entry = {"key": key, "judge": judge_id, "rubric": f"judges/{key}.json",
+                 "label": LABELS.get(key, key)}
+        if j.get("repeat_report") and (fl := flips(j["repeat_report"])):
+            entry["repeatability"] = fl
+        recording["judges"].append(entry)
+        if key == "issue-only" or not j.get("report"):
+            continue
+        with open(j["report"], encoding="utf-8") as f:
+            items = json.load(f)["items"]
+        scored = 0
+        for it in items:
+            item, target = it["note"].split("|", 1)
+            row_ = by_row.get((item, target))
+            if row_ is None or "judge" not in it:
+                continue  # an answer the export dropped, or a judge call that failed: key omitted
+            v = {"overall": it["judge"], "pass": it["pass"], "dimensions": it.get("dimensions", {})}
+            row_.setdefault("verdicts", {})[key] = v
+            scored += 1
+        print(f"judge {key}: {scored} verdicts")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--state", required=True)
@@ -126,7 +175,7 @@ def main():
         st = json.load(f)
     base, project = st["base"], st["project"]
 
-    proc = start_api(base, os.path.abspath(a.state)) if a.start_api else None
+    proc = start_api(base, os.path.abspath(a.state), st.get("api_bin")) if a.start_api else None
     try:
         by_label, inputs = {}, None
         for lab_run in st["runs"]:
@@ -157,23 +206,30 @@ def main():
                 missing_score.append(item_id)
                 continue
             cap = caps.get((lbl, inputs[i - 1]))
-            if cap is None:
+            has_text = ((s.get("detail") or {}).get("candidate") or {}).get("text")
+            if cap is None and not has_text:
                 missing_capture.append(item_id)
                 continue
             results.append(row(item_id, lbl, s, cap))
         print(f"{lbl}: {len(st['items']) - len(missing_score) - len(missing_capture)} rows; "
               f"no verdict {missing_score or '-'}; no capture {missing_capture or '-'}")
 
+    meta = lighttrack_meta(st.get("lighttrack_sha") or head_sha())
+    if st.get("lighttrack_version"):
+        meta["version"] = st["lighttrack_version"]
     recording = {
         "schema": "lighttrack-case-recording/1",
         "case": "issue-triage",
         "recorded_at": st["finished_at"],
-        "lighttrack": lighttrack_meta(st.get("lighttrack_sha") or head_sha()),
+        "lighttrack": meta,
         "judge": st["judge"],
         "provenance": "recorded",
         "targets": targets,
         "results": results,
     }
+    judges_path = os.path.join(a.state, f"lab_judges-{a.tag}.json")
+    if os.path.exists(judges_path):
+        add_judges(recording, judges_path, st["judge"])
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(recording, f, indent=2, ensure_ascii=False)
         f.write("\n")

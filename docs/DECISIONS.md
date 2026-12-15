@@ -885,19 +885,30 @@ threshold.
 ## D35 — The cost guard binds paid dollars; seat calls are reported beside them (2026-12-14)
 Lab #1 found that `--max-cost` counted the list price `claude -p` reports for a subscription-seat
 call as spend, so a matrix that billed nothing was halted by its own price tag. *Decisions.* (1) A
-call is a seat call exactly when the engine's dispatch sends it to a CLI: the Codex CLI always,
-Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
-(`lighttrack_engine::Routing`, read once per run). An HTTP target is the operator's endpoint and
-is paid. (2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars
-are compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs
-entirely on seats is never refused or halted for its price. (3) The seat column is still printed
-and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary), because
-allowance is not free either and a reader should see how much of it a run used.
+call is a seat call exactly when the engine's dispatch sends it to a CLI on a subscription login:
+the Codex CLI always, Anthropic models when no `ANTHROPIC_API_KEY` routes them to the Messages API
+and `--bare` is off (`--bare` bills the key, or refuses without one). One classifier decides it,
+`lighttrack_engine::Routing`, read once per run from the engine's configuration
+(`Routing::of`); `lighttrack_engine::seat_metered` is the same question as a boolean. An HTTP target
+is the operator's endpoint and is paid; an `agent` target is metered as its harness's provider.
+(2) The pre-flight estimate and the live ledger each keep two columns. Only paid dollars are
+compared with `--max-cost`, at pre-flight and at every case boundary; a matrix that runs entirely
+on seats is never refused or halted for its price. (3) The seat column is still printed
+and stored (`budget_seat_usd` on each run report, `seat_usd` on the matrix summary, and v0.0.10's
+`seat_list_usd` beside it when non-zero), because allowance is not free either and a reader should
+see how much of it a run used.
 *Changed meaning:* `budget_spent_usd` and the summary's `spend_usd` are now paid spend only.
 *Not changed:* a run's recorded `cost_usd` and every per-target cost column still hold whatever the
 provider or the price book says, list price included, so cost-per-quality comparisons between a
 seat target and a paid one stay like for like. *Not solved:* a seat has a quota and nothing here
 bounds it; the seat latch stops a run once the quota is spent, not before.
+*Amended at the merge of `main` v0.0.11 (2026-12-15).* `main` shipped the same rule in v0.0.10
+(25a765d: `seat_metered`, `Budget::charge`, `seat_list_usd`) while this track built it. The merge
+keeps one design: this decision's `Routing`/`Metering` classifier and two-ledger `Budget`, with
+v0.0.10's `--bare` rule added to the classifier and its released keys and wording kept (`seat
+(list price)` on the pre-flight line, `spend $Y … seat (list price) $X` after the run,
+`seat_list_usd`). The changed meaning of `budget_spent_usd` and `spend_usd` therefore first shipped
+in v0.0.10, not with this track.
 
 ## D36 — A judge model candidate is read on the train half only (2026-12-14)
 `lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's

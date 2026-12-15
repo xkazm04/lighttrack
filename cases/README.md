@@ -6,8 +6,10 @@ claims about the judge and the gate are reproducible by anyone. Each case direct
 | file | what it is | who writes it |
 |---|---|---|
 | `case.json` | the task: source repo, selection rule, taxonomy, input template, and the selected items with their **human ground truth** | `scripts/lab/select_issues.py` |
-| `rubric.json` | the rubric every recorded run was judged with | hand-authored |
-| `recording.json` | one recorded Lab run: per (item, target) output, usage, latency, cost and the judge's verdict | `scripts/lab/export_recording.py` |
+| `rubric.json` | the benchmark rubric every recorded run was judged with (its `llm` dimension is the primary judge) | hand-authored |
+| `judges/*.json` | judge-only rubrics for each judge the recording compares (one `llm` dimension; `context_file`, a path relative to the judge rubric's own directory, names a file whose text becomes the rubric's `context` when it is posted) | hand-authored |
+| `sig-map.md` | the SIG ownership map a judge may read as its context | `scripts/lab/sig_map.py` |
+| `recording.json` | one recorded Lab run: per (item, target) output, usage, latency, cost and each judge's verdict | `scripts/lab/export_recording.py` |
 
 Item **text is never stored here.** Only ids, `updated_at` and labels are: issue text belongs to its
 authors, so `lt demo` and the Lab fetch it by id at run time and skip (and count) any item whose
@@ -65,3 +67,37 @@ triage decisions (`/kind`, `/sig` and `triage/accepted`), not ours.
 ```
 
 Absent values are **omitted keys**, never `0` or `null`: a missing cost is unpriced, not free.
+
+## `recording.json` — schema `lighttrack-case-recording/2`
+
+Version 2 records **more than one judge over the same answers**, so a reader can see what one change
+to the judge (Lab #2: the SIG ownership map as rubric `context`) does to its agreement with the
+maintainers. Everything in version 1 keeps its meaning; three things are added:
+
+```jsonc
+{
+  "schema": "lighttrack-case-recording/2",
+  // ... every version-1 key; "judge" and each result's "verdict" are the PRIMARY judge's ...
+  "judges": [                                       // the first entry is the primary judge
+    { "key": "issue-only", "judge": "anthropic/claude-fable-5-2", "rubric": "judges/issue-only.json",
+      "label": "reads the issue only",
+      "repeatability": { "repeats": 3, "items": 36, "flipped": 2, "flip_rate": 0.056 } },  // omitted when not measured
+    { "key": "sig-map", "judge": "anthropic/claude-fable-5-2", "rubric": "judges/sig-map.json",
+      "label": "also reads the SIG ownership map" }
+  ],
+  "results": [ {
+    // ... version-1 keys, "verdict" from the benchmark run (primary judge) ...
+    "verdicts": {                                   // every NON-primary judge, keyed by judges[].key
+      "sig-map": { "overall": 1.0, "pass": true, "dimensions": { "triage_correct": 1.0 },
+                   "judge_cost_usd": 0.004 }        // a judge that failed on this row: key omitted
+    }
+  } ]
+}
+```
+
+Every judge scores the **same stored answer** with a prompt identical but for what its rubric
+changes: the primary judge's verdicts come from the benchmark run, the others from
+`lt-runner calibrate --rubric-id` over the same (input, expected, answer) triples, which sends the
+benchmark's prompt byte for byte. `lt demo` seeds one score set per judge and shows one Judge Card
+each, κ recomputed by your server.
+

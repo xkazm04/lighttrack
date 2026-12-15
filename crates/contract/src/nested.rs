@@ -30,6 +30,7 @@ pub(crate) const RUBRIC_DIMENSIONS: &str = r#"{
             "anchors": {"type":"array","items":{"type":"string"},"description":"anchored level descriptions, e.g. [\"1.0 = fully correct\", \"0.5 = minor error\", \"0 = wrong\"]"},
             "floor": {"type":"number","description":"gating floor: if this dimension scores below it, the case fails regardless of the overall"},
             "allow_na": {"type":"boolean","description":"llm only: the judge may answer not applicable for this dimension instead of being forced to a score; an N/A dimension leaves the overall and the other weights renormalise. Refused on a dimension with a floor (optional, default false)"},
+            "worst_case": {"type":"boolean","description":"llm only: the judge scores the worst moment of a multi-turn exchange, not its average, so one failing turn fails the dimension (optional, default false)"},
             "kind": {"type":"string","enum":["llm","exact","regex","numeric","json_valid","contains","exec","grounding"],"description":"how this dimension is scored. Omit for llm, the judge model, which is the default. exact, regex, numeric, json_valid and contains are local mechanical checks; exec runs check.cmd in a sandbox and scores the exit code; grounding is model-judged claim by claim against the case evidence. A spelling off this list is a 400 (optional)"},
             "check": {
                 "type": "object",
