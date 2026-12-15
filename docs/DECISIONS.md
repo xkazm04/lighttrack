@@ -815,8 +815,8 @@ and the security headers: [VIEWER.md](VIEWER.md).
 ## D30 — An interval qualifies a trust verdict and never decides it (2026-12-14)
 Every server-computed calibration now carries a 95% interval on κ, resampled by case, and every
 trust answer reads it against the bar as `trusted`, `untrusted` or `undecided`. The question this
-raises is whether an `undecided` interval should block a gate. *Decision (default, owner to
-confirm):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
+raises is whether an `undecided` interval should block a gate. *Decision (confirmed by the
+owner, 2026-12-15):* it does not. `JudgeTrust` keeps its three variants, `gate::decide` does not read the
 interval, and no exit code changes; the interval is printed beside the verdict in `lt judges trust`,
 the Judge Card, the gate report (`judge.interval`) and the PR comment's judge line. *Why not block:*
 on the one recorded run we have, 144 labelled cells of 36 cases give κ 0.593 with an interval of
@@ -828,7 +828,7 @@ to believe it.
 ## D31 — The overall verdict is calibrated at the rubric's own pass line (2026-12-14)
 `POST /v1/calibrations/compute` took any `threshold`. The gate decides pass and fail at the rubric's
 own line, so a caller could earn `trusted` for a pass line the gate never uses: on the recorded run
-the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (default, owner to confirm):* an overall
+the overall verdict gives κ 0.593 at the rubric's 0.8 and 0.697 at 0.9. *Decision (confirmed by the owner, 2026-12-15):* an overall
 compute for a stored rubric uses that rubric's threshold; an explicit different `threshold` is a 400
 whose message starts `threshold_not_rubric`, unless `dry_run`, which records nothing. This is a
 **breaking** change for a caller that sent a foreign threshold, and the changelog says so. It is a
@@ -871,8 +871,8 @@ whole cases, because several targets' verdicts on one case are one piece of evid
 sealed half is opened by one compare-and-set, for one candidate, beside the stock judge; `better`
 is a strictly higher κ there. (3) No step writes a calibration: an accepted threshold becomes a new
 rubric version that starts `unknown`, and trust is earned by a run and a label sprint as always.
-This is the contract's default for "does Forge certify from the sealed half" (*default, owner to
-confirm*): it does not.
+This is the contract's default for "does Forge certify from the sealed half" (*confirmed by the
+owner, 2026-12-15*): it does not.
 *Added beyond the scope's route list:* `POST /v1/label-splits/{id}/accept` (admin, like the rubric
 version route it stands beside) and the store methods `accept_label_split` and `list_label_splits`.
 Without the route, "accept only after better" would be a rule the CLI kept and the server did not,
@@ -912,7 +912,7 @@ in v0.0.10, not with this track.
 
 ## D36 — A judge model candidate is read on the train half only (2026-12-14)
 `lt-runner judge-forge` re-judges a split's stored answers with another judge. The contract's
-default for this milestone was "built last, cut first" (*default, owner to confirm*); it was built
+default for this milestone was "built last, cut first" (*confirmed by the owner, 2026-12-15*); it was built
 last and not cut. *Decisions.* (1) The
 API still calls no judge: the runner fetches the train half's items, judges them, and posts one
 verdict per item; the API holds the labels and computes κ. An item is the case and the answer, with
@@ -928,41 +928,41 @@ or prompt variants as a sweep (one `--judge` per invocation), a queued job, and 
 `judge_model` trial to a benchmark's `judge_model` setting.
 
 ## D37 — Compose with Anthropic's `build-mcp-server`; bring-your-own server is first-class (2026-12-14)
-*Default, owner to confirm* (owner decision 1 in the mcp-forge scope). The builder does not compete
+*Confirmed by the owner, 2026-12-15* (owner decision 1 in the mcp-forge scope). The builder does not compete
 with Anthropic's server-building skill: every step after the build (catalog capture, eval suite,
 `spec check`, `try`, the gate, the connector) works on a server it did not generate, and the
 generated templates stay small (TypeScript and Python). The value is proving that models choose the
 tools correctly, not scaffolding.
 
 ## D38 — `lt-mcp` stays on its current MCP revisions in this build (2026-12-14)
-*Default, owner to confirm* (owner decision 2). `lt-mcp` negotiates 2025-06-18 and earlier while the
+*Confirmed by the owner, 2026-12-15* (owner decision 2). `lt-mcp` negotiates 2025-06-18 and earlier while the
 builder pins generated servers to 2026-07-28. Upgrading it (hand-rolled stateless core, or adopting
 `rmcp`, which reverses "no SDK") is the **first follow-up**, not part of this track.
 
 ## D39 — No Anthropic tool translation in the engine before M7 (2026-12-14)
-*Default, owner to confirm* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
+*Confirmed by the owner, 2026-12-15* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
 targets; Claude models are reached through OpenRouter. An `anthropic` target with `tools_file` is
 refused by name, before any call. *Superseded by D71.*
 
 ## D40 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
-*Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
+*Confirmed by the owner, 2026-12-15* (owner decision 4). No plugin-marketplace entry: that is an
 outward-facing publication from a public repository, which is the owner's call. *D72 adds the file;
 publishing it is still the owner's call.*
 
 ## D41 — Tool calls never count against usage limits or cost (2026-12-14)
-*Default, owner to confirm* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
+*Confirmed by the owner, 2026-12-15* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
 call is not an LLM call, and counting it would change what a `calls` cap means.
 
 ## D42 — OTLP stays JSON-only; Python gets a `JsonSpanExporter` (2026-12-14)
-*Default, owner to confirm* (owner decision 6). No `prost`. The Python template exports spans with
+*Confirmed by the owner, 2026-12-15* (owner decision 6). No `prost`. The Python template exports spans with
 a small JSON exporter in `clients/python/lighttrack/otel_json.py` instead of the stock protobuf one.
 
 ## D43 — The skill is named `lighttrack-mcp-builder` (2026-12-14)
-*Default, owner to confirm* (owner decision 7). Namespaced so it does not collide with public skills
+*Confirmed by the owner, 2026-12-15* (owner decision 7). Namespaced so it does not collide with public skills
 of similar names.
 
 ## D44 — The Python template (M7) lands before streamable HTTP and OAuth (M9) (2026-12-14)
-*Default, owner to confirm* (owner decision 8). Generated servers are stdio in the MVP: the primary
+*Confirmed by the owner, 2026-12-15* (owner decision 8). Generated servers are stdio in the MVP: the primary
 user is a solo developer running local clients.
 
 ## D45 — Generated servers pin SDK versions verified on the web, with URL and date (2026-12-14)
@@ -999,7 +999,7 @@ and results go through the same redaction as an event's payloads (persistence po
 stamp) and fail closed. A backend without the surface refuses (501) rather than reading empty.
 
 ## D49 — A rendered server ships a lockfile, and the template lane blocks (2026-12-14)
-*Default, owner to confirm.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
+*Confirmed by the owner, 2026-12-15.* `lt mcp new` writes `package-lock.json` beside `package.json`: npm's own
 lockfile for the pinned set, kept as `templates/typescript/package-lock.json.tmpl` with only the
 project's name and version substituted, so a rendered project installs with `npm ci` and every
 transitive package is pinned with its integrity hash (npm 11 records each platform's optional
@@ -1009,7 +1009,7 @@ native packages, so one lockfile serves Linux, macOS and Windows). That makes th
 one regenerated file per pin bump, held to `VERSIONS.toml` by `versions_pinned.rs`.
 
 ## D50 — The Python template publishes the plan's schemas and enforces them in middleware (2026-12-14)
-*Default, owner to confirm.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
+*Confirmed by the owner, 2026-12-15.* `MCPServer` (`mcp` 2.3.0) derives a tool's schemas from its handler's
 signature, and its argument model ignores unknown keys. The alternatives were (a) accept pydantic's
 schemas (titles, `anyOf` nulls, no `additionalProperties: false`), so the Python catalog differs from
 the plan and the TypeScript one and a misspelled argument silently takes its default; (b) drop to the
@@ -1022,7 +1022,7 @@ public SDK surface used (`tools=`, `middleware=`, two `Tool` fields the SDK docu
 The cost: argument names must be Python identifiers, and the renderer refuses the rest by name.
 
 ## D51 — Python pins direct dependencies exactly, ships no lockfile, and vendors the exporter (2026-12-14)
-*Default, owner to confirm.* pip has no standard cross-platform lockfile (a hashed
+*Confirmed by the owner, 2026-12-15.* pip has no standard cross-platform lockfile (a hashed
 `requirements.txt` is per-platform for wheels such as `pydantic-core`, and `uv.lock` needs a tool
 the template would then require). The rendered `pyproject.toml` pins every direct dependency and
 the build backend exactly from `VERSIONS.toml` (`versions_pinned.rs` holds them) and lets transitive
@@ -1034,7 +1034,7 @@ renderer embeds that file at build time instead of depending on the client: one 
 the exporter reaches the next render.
 
 ## D52 — A fourth key scope, `operate`, and the first rule of the form "this scope forbids" (2026-12-14)
-*Default, owner to confirm (contract §2, O2). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2, O2). The host numbers this entry at the merge.*
 Scopes were three capabilities and "deliberately not RBAC". They still are capabilities on a key —
 no roles, no inheritance, no per-resource grants — but the three could not express the key an agent
 should hold. Starting a benchmark over MCP needed the **admin** key, so any agent that could run an
@@ -1056,7 +1056,7 @@ line drawn in `lt-mcp`. A later scope is a one-line addition on top; a new mutat
 answer the ground-truth question on the row where its access is decided.
 
 ## D53 — `enqueue_benchmark` moves from admin to `operate`, with a stated spend ceiling (2026-12-14)
-*Default, owner to confirm (contract §2, O3). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2, O3). The host numbers this entry at the merge.*
 An operate key that starts runs spends the operator's seats and API budget. `--max-cost` bounds one
 run; nothing bounds the number of runs. *Decision:* lower `POST /v1/benchmarks/:id/enqueue` to
 `Key(Operate)` anyway — the alternative keeps the admin key in every agent's environment, which is
@@ -1069,7 +1069,7 @@ different capabilities, and before this change neither could do it. *Not done, a
 per-key limit on the number of runs. Until it exists, revoking the key is the control.
 
 ## D54 — Outcomes are posted with an **ingest** key; a `manage` policy decides what they mean (2026-12-14)
-*Default, owner to confirm (contract §2, O4). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2, O4). The host numbers this entry at the merge.*
 The label door refuses ingest keys on purpose: a key embedded in a shipped app that could quietly
 move ground truth would let the thing being measured edit the measurement. Outcomes are the
 ground truth that only the application sees — the label a maintainer applied, the reply as sent, the
@@ -1088,7 +1088,7 @@ one. *The alternative* — require `manage` — keeps forged facts out and also 
 out, which leaves the ledger empty for the users it was built for.
 
 ## D55 — Outcome-sourced judge trust is reported, and does not verify a gate unless the operator says so (2026-12-14)
-*Default, owner to confirm (contract §2, O1). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2, O1). The host numbers this entry at the merge.*
 A judge can now be measured against labels an outcome policy derived, with nobody labelling
 anything. The question is whether a `trusted` earned that way may do what a human-sourced `trusted`
 does: let a `regressed` verdict fail a build (exit 3) and satisfy `require_trusted_judge`.
@@ -1136,7 +1136,7 @@ block on each run is the authority for what that replay was scored with. *Access
 door keeps `ingest`, so the key that may start a replay cannot record its result.
 
 ## D57 — What bounds a replay an operate key starts (2026-12-14)
-*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2). The host numbers this entry at the merge.*
 `POST /v1/replays` with `mode: "queue"` lets an operate key — an agent's key — make a worker spend:
 one candidate generation per sampled request, plus judge calls. D53 set the pattern for
 benchmark runs (a stated ceiling); a replay has two properties a benchmark run does not, so the
@@ -1159,7 +1159,7 @@ second scorer's reading never decides status or the gate, an A/A floor is matche
 targets **and** scorer, and a served verdict derived from an outcome is never written as a score.
 
 ## D58 — A proposal file is `lighttrack-spec-proposal/1` and holds ids and hashes only (2026-12-14)
-*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2). The host numbers this entry at the merge.*
 *The name.* The file a case proposal is written to is `lighttrack-spec-proposal/1`, and the verbs
 are `lt-runner spec propose | apply | explain`. The eval-as-code file is a **spec** everywhere else
 (`bench --spec`, `spec_digest`, `crates/runner/src/spec/`), so the thing that proposes edits to it
@@ -1181,7 +1181,7 @@ server a run reached; `mined` is provenance and is not in the digest; and applyi
 changes the digest, so the next gated run has no baseline — by design, not by omission.
 
 ## D59 — An agent target runs with edit acceptance in a throwaway workspace and no host shell (2026-12-14)
-*Default, owner to confirm (contract §2, O5). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2, O5). The host numbers this entry at the merge.*
 *The question.* A Harness Bench task is run unattended, so the harness needs at least its file edits
 accepted without a prompt; a task that must run commands would need a shell on the operator's
 machine. The engine's seam makes both a stated choice: `Mode::Edit` requires an explicit workspace
@@ -1211,7 +1211,7 @@ credential-shaped-name refusal apply to it unchanged. The second harness is defe
 whichever CLI the engine already drives.
 
 ## D60 — An agent target is keyed by its config digest and its model; a spent seat is `not_run`, not a failure (2026-12-14)
-*Default, owner to confirm (contract §2). The host numbers this entry at the merge.*
+*Confirmed by the owner, 2026-12-15 (contract §2). The host numbers this entry at the merge.*
 *The question.* A run is filed under its target's label, and the previous run a paired test reads
 is looked up by that label. For an agent target the label says nothing about the thing under test:
 edit `CLAUDE.md`, keep the label, and the new instructions are gated against a baseline the old ones

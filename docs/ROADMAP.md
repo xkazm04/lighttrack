@@ -245,7 +245,7 @@ public Lab run on released bytes.
 
 ## Track residue (M32): what the traffic already knows (2026-12-14)
 Brief: `docs/design/M32-residue.md`. Decisions: `D52..60` in `docs/DECISIONS.md` (all
-defaults, owner to confirm). Five features, ten milestones (R0-R9), one branch.
+confirmed by the owner, 2026-12-15). Five features, ten milestones (R0-R9), one branch.
 - [x] R0 **Operate key**: scope `operate` (combines only with `read`), the ground-truth guard (403
       `ground_truth` on every route that writes labels, calibrations, policies, baselines),
       `enqueue_benchmark` under `operate` with a required `max_cost_usd`,
