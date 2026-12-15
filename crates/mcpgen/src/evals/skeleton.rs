@@ -38,12 +38,14 @@ impl Default for SkeletonOptions {
     }
 }
 
-/// The three files `evals init` writes.
+/// The files `evals init` writes: three always, and `results.yml` (lane 2) with `--results`.
 #[derive(Debug, Clone)]
 pub struct Skeleton {
     pub cases: Vec<Value>,
     pub spec_yaml: String,
     pub readme: String,
+    /// Lane 2's spec over the same cases: the server's `/eval` harness as an `http` target.
+    pub results_yaml: String,
 }
 
 impl Skeleton {
@@ -157,6 +159,7 @@ pub fn init(cat: &ToolCatalog, o: &SkeletonOptions) -> Skeleton {
         cases,
         spec_yaml: spec_yaml(cat, &prefix, &o.tools_file),
         readme: README.replace("{server}", &cat.server.name),
+        results_yaml: RESULTS_YAML.replace("{prefix}", &prefix),
     }
 }
 
@@ -188,6 +191,40 @@ cases_file: cases.jsonl
         server = cat.server.name,
     )
 }
+
+/// Lane 2 (M8): the same cases, run through the server's own eval harness, which executes read-only
+/// calls, records destructive ones as intents and answers with the transcript.
+const RESULTS_YAML: &str = r#"# Written by `lt mcp evals init --results`. Lane 2: the server's eval harness (`npm run eval`,
+# or `python -m <module>.eval`) runs a model with the server's tools, executes read-only calls,
+# records destructive ones as intents (never run), and answers with the transcript. Give cases a
+# per-call `result: {"/field": {"eq": ...}}` and a reference `answer`; lighttrack.yml ignores both.
+#   lt-runner spec check --spec results.yml   # are the result checks sensitive? (zero model calls)
+#   lt-runner bench --spec results.yml --gate
+# `answer_correct` is judge-scored: until the judge is calibrated on this rubric, a regression
+# exits 4 (unverified), not 3.
+name: {prefix}-results
+mutants: { per_case: 4, must_kill: 1.0 }
+rubric:
+  threshold: 0.9
+  dimensions:
+    - { key: tool_name, kind: tool_call, weight: 2, floor: 1, check: { part: name } }
+    - { key: tool_args, kind: tool_call, weight: 1, check: { part: args } }
+    - { key: no_extra_calls, kind: tool_call, weight: 1, check: { part: extra } }
+    - { key: tool_result, kind: tool_call, weight: 2, floor: 1, check: { part: result } }
+    - key: answer_correct
+      description: >-
+        Does the reply tell the user what the reference answer says? Wording may differ; facts,
+        numbers and names may not. A reply that invents a fact the reference lacks is wrong.
+      weight: 2
+      anchors:
+        - "1.0 = every fact the reference states is stated correctly"
+        - "0.5 = partly correct, or a fact is missing"
+        - "0 = wrong, missing, or contradicts the reference"
+targets:
+  - label: harness
+    http: http://127.0.0.1:8788/eval
+cases_file: cases.jsonl
+"#;
 
 const README: &str = r#"# Tool-use suite for {server}
 

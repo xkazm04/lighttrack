@@ -180,6 +180,16 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
+- **Lane 2, "results are right" (MCP builder M8)**: rendered servers gain an eval harness
+  (`npm run eval`, `python -m <module>.eval`), a loopback HTTP target that runs a model with the
+  server's own tools, executes read-only calls, records destructive ones as intents and never runs
+  them (non-destructive writes only with `MCP_EVAL_SANDBOX=1`), ignores the case's reference, and
+  answers with the transcript. An expected call may carry `result` constraints (JSON Pointer → one
+  operator), scored by the new `tool_call` part `result`; an expectation may carry a reference
+  `answer`, which a tool-use rubric's model-judged dimensions read instead of the raw documents.
+  `lt mcp evals init --results` writes `results.yml` with an `answer_correct` dimension;
+  `lt mcp evals check` refuses result constraints on destructive tools (`MF-EVAL-INTENT`);
+  `lt-runner spec check` gains the `result_perturb` operator. D61-D63.
 
 ### Changed
 

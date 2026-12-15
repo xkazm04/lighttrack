@@ -325,7 +325,8 @@ fn judge_case(
     // The prompt is built even for an all-deterministic rubric: it is where the fence inspects the
     // candidate, so "this content tried to imitate a judge boundary" stays a reportable fact whether
     // or not a model ends up seeing it. `judge_grounded_with` decides whether to send it.
-    let prompt = build_rubric_prompt(rubric, case.input, case.expected, case.output);
+    let (expected, output) = view::judged(rubric, case.expected, case.output);
+    let prompt = build_rubric_prompt(rubric, case.input, expected.as_deref(), &output);
     let gen = provider_gen(cfg, provider, model, build_rubric_schema(rubric), samples);
     let decompose = provider_gen(
         cfg,
@@ -451,6 +452,7 @@ pub(crate) mod freeform;
 pub(crate) mod grounding;
 pub(crate) mod screen;
 pub(crate) mod spend;
+mod view;
 
 #[cfg(test)]
 mod tests;

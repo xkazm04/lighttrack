@@ -114,6 +114,14 @@ that request names — rules in `references/evals.md`. Then:
 Report to the user: the pass rate per target, the cases that failed and which tool was chosen
 instead, and the spec-check kill table.
 
+**Lane 2, when the user wants the results checked too.** `lt mcp evals init ... --results` adds
+`results.yml`, which targets the rendered server's eval harness (`npm run eval`, or
+`python -m <module>.eval`, on `127.0.0.1:8788`). Add `result` constraints and a reference `answer`
+to cases (`references/evals.md`), run `lt-runner spec check --spec evals/mcp/results.yml`, then the
+gate on `results.yml`. Destructive tools never run there; say so when you report. Its
+`answer_correct` dimension is judged: until the judge is calibrated, a regression exits 4
+(unverified), and you report it as unverified, not as a pass or a fail.
+
 ### 6. Improve descriptions
 
 When cases fail, the fix is almost always a description: say what the tool is for, what it is

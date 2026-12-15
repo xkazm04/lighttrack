@@ -42,7 +42,7 @@ fn call(v: &Value) -> CandidateCall {
         Some(v) => v.clone(),
         None => Value::Object(Default::default()),
     };
-    CandidateCall { name, arguments }
+    CandidateCall::new(name, arguments)
 }
 
 #[cfg(test)]

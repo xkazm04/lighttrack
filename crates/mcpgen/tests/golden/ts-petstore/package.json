@@ -11,6 +11,7 @@
     "start": "node dist/src/index.js",
     "test": "vitest run",
     "catalog": "tsc -p tsconfig.json && node dist/scripts/catalog.js",
+    "eval": "node dist/src/eval/serve.js",
     "inspect": "npx -y @modelcontextprotocol/inspector@2.19.0 node dist/src/index.js"
   },
   "dependencies": {

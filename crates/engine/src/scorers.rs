@@ -25,6 +25,7 @@ use crate::{EngineError, Result};
 
 mod numeric;
 pub(crate) mod tool_call;
+mod tool_result;
 
 /// One deterministic dimension's verdict: its score plus why it got it.
 #[derive(Debug, Clone)]

@@ -14,3 +14,12 @@ LIGHTTRACK_KEY=
 OTEL_SERVICE_NAME=petstore-mcp
 # Capture tool arguments and/or results on the span: off (default) | args | results | args,results
 LIGHTTRACK_MCP_CAPTURE=off
+
+# Eval harness (lane 2, `python -m petstore_mcp.eval`): POST /eval runs a model with this server's
+# tools. Any OpenAI-compatible chat-completions endpoint; the key falls back to OPENAI_API_KEY.
+MCP_EVAL_MODEL=
+MCP_EVAL_BASE_URL=https://api.openai.com/v1
+MCP_EVAL_API_KEY=
+MCP_EVAL_PORT=8788
+# 1 = the upstream is a sandbox, so non-destructive writes run too. Destructive tools never run.
+MCP_EVAL_SANDBOX=0

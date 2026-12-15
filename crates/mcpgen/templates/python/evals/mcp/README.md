@@ -21,3 +21,11 @@ lt-runner bench --spec evals/mcp/lighttrack.yml --gate   # in CI: fails a regres
 
 Tune descriptions with `lt-runner try --spec evals/mcp/lighttrack.yml`; it never runs the held-out cases.
 See LightTrack's `docs/MCP_BUILDER.md`.
+
+## Lane 2: are the results right?
+
+`lt mcp evals init ... --results` also writes `results.yml`: the same cases, sent to this server's
+eval harness (`python -m <package>.eval`), which executes read-only calls and records destructive
+ones as intents. Add `result: {"/field": {"eq": ...}}` to an expected call and a reference `answer`
+to the case; `lighttrack.yml` ignores both. `answer_correct` is judge-scored, so its regressions are
+unverified (exit 4) until the judge is calibrated on that rubric.

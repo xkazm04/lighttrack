@@ -66,7 +66,9 @@ pub mod rubric;
 pub mod schedule;
 pub mod score;
 pub mod stats;
+pub mod tool_answer;
 pub mod tool_call;
+pub mod tool_candidate;
 pub mod tool_catalog;
 pub mod tool_expect;
 pub mod tool_synth;
@@ -219,13 +221,16 @@ pub use score::{
     ScoreDim, ScoreKind, MAX_DIMENSIONS, MAX_NOTES, MAX_REASONINGS_PER_DIM, MAX_REASONING_CHARS,
     RECURRENCE_KEY, REGRESSION_DATASET_KEY, RESERVED_TARGET_KEYS,
 };
+pub use tool_answer::{judge_view, result_at};
 pub use tool_call::{ToolCall, ToolCallSample, ToolCallSpan, ToolCallStats, ToolCallStatus};
-pub use tool_catalog::{ToolAnnotations, ToolCatalog, ToolDef, ToolServer, TOOL_CATALOG_SCHEMA};
-pub use tool_expect::{
-    ArgConstraint, ArgOp, ArgRange, CallOrder, CandidateCall, CandidateCalls, ExpectedCall,
-    ExpectedCalls, ExtraPolicy,
+pub use tool_candidate::{CandidateCall, CandidateCalls};
+pub use tool_catalog::{
+    ToolAnnotations, ToolCatalog, ToolDef, ToolEffect, ToolServer, TOOL_CATALOG_SCHEMA,
 };
-pub use tool_synth::{arg_type, known_good, known_good_value, type_default};
+pub use tool_expect::{
+    ArgConstraint, ArgOp, ArgRange, CallOrder, ExpectedCall, ExpectedCalls, ExtraPolicy,
+};
+pub use tool_synth::{arg_type, known_good, known_good_result, known_good_value, type_default};
 pub use trace::{
     normalize_trace_ref, trace_ref_within_bound, Trace, TraceCoverage, TraceDrift, TraceShape,
     TraceSpan, TraceSummary, TraceTotals, MAX_TRACE_REF_LEN,

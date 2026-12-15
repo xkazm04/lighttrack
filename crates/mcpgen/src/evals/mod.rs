@@ -79,7 +79,11 @@ pub fn load_suite(spec_path: &Path) -> Result<Suite, String> {
         .into_iter()
         .flatten()
         .find_map(|t| t.get("tools_file"))
-        .ok_or("no target carries `tools_file`; a tool-use suite needs the catalog the model is offered")?;
+        .ok_or(
+            "no target carries `tools_file`; a tool-use suite needs the catalog the model is \
+             offered (a lane-2 spec's `http` harness carries none: check the lane-1 spec over the \
+             same cases, e.g. `lt mcp evals check lighttrack.yml`)",
+        )?;
     let cat_path = rel(dir, tools_file, "tools_file")?;
     let catalog = ToolCatalog::parse(&read_doc(&cat_path)?)
         .map_err(|e| format!("{}: {e}", cat_path.display()))?;

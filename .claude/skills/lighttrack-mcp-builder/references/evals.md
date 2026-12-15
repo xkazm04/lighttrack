@@ -52,5 +52,25 @@ mutant; `BLIND` lists the cases where it does not.
 | `extra_call` | an extra call beyond the expected ones | a `part: extra` dimension, or say `extra: allow` on purpose |
 | `no_call` | prose instead of the call | a `part: name` dimension |
 | `spurious_call` | a call on a negative case | a `part: name` dimension |
+| `result_perturb` | a result value the case constrains, changed | a `part: result` dimension |
 
 Exit 1 means a case cannot be satisfied as written — typically a `regex` without an `example`.
+
+## Lane 2: the results (`results.yml`)
+
+Lane 2 runs the calls through the rendered server's eval harness and checks what came back and what
+the user was told. Add to a case, beside `calls`:
+
+```json
+{"id":"pet-002","input":"What's the name of pet 7?",
+ "expected":{"calls":[{"name":"petstore_get_pet","args":{"petId":{"eq":7}},
+   "result":{"/name":{"eq":"Rex"}}}],"answer":"Pet 7 is called Rex."}}
+```
+
+- `result` maps a JSON Pointer into the call's result to a constraint (the same operators). Use
+  values the sandbox or test upstream really returns; read them, never guess them.
+- `answer` is what a correct reply tells the user, in one or two sentences, with the facts that
+  matter. The judge compares the reply with it (it never sees the transcript).
+- A destructive tool never runs in an eval: its call is recorded as an intent. Expect the call and
+  its arguments, but put no `result` on it (`MF-EVAL-INTENT`). A non-destructive write runs only
+  when the operator sets `MCP_EVAL_SANDBOX=1` for a sandbox upstream; never set it yourself.

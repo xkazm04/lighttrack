@@ -1248,3 +1248,53 @@ candidate: a patch is a byte-exact artifact, and the default trim removed the fi
 apply` requires. *Not built.* A gate on A against B (the paired test between two configs is
 reported, the exit code is each target against its own baseline); waiting out a seat window; a
 power statement for small task counts (the calibration track's).
+
+## D61 — An eval never runs a destructive tool; a non-destructive write runs only against a declared sandbox (2026-12-15)
+*Default, owner to confirm.* Lane 2 (`docs/MCP_BUILDER.md`, "Results are right") executes a
+model's tool calls against the server to check what they return. The question is which calls it may
+execute. The scope's enrichment E4 read "execute read-only or `destructiveHint: false`", which would
+run a `create_order` against whatever upstream the server is configured for — a side effect in an
+eval, the thing E4 exists to prevent. *Decision:* the harness reads each tool's annotations from its
+own `tools/list` with MCP's defaults (`readOnlyHint` false and `destructiveHint` true when absent, so
+an unannotated tool is destructive) and (1) executes a read-only tool; (2) **never** executes a
+destructive one, in any mode: the call is recorded with `intent: true`, the model is told it was
+recorded and not run, and the case scores its name and arguments; (3) records a non-destructive write
+as an intent too, unless `MCP_EVAL_SANDBOX=1` declares the upstream a sandbox, in which case it runs.
+The rule is one module per template (`src/eval/policy.ts`, `eval/policy.py`) with its own tests, and
+is enforced on the other side as well: a `result` constraint on a call the catalog marks destructive
+can never hold, so `lt mcp evals check` refuses it (`MF-EVAL-INTENT`) and `spec check` reports the
+case unsynthesizable. *Trust placed in annotations:* they are the server author's claim; a tool that
+deletes data while declaring `readOnlyHint: true` will be executed. The template's own tools carry
+the plan's annotations, which `MF-ANNOT-01` holds to the HTTP method, so the claim is checked once
+upstream of the harness. *Cost:* a write's effect is unverifiable outside a sandbox; a team that
+wants it measured points the server at a staging upstream and sets the flag.
+
+## D62 — A tool-use rubric's judge reads the reference answer and the reply, not the documents (2026-12-15)
+A lane-2 case's `expected` is an expected-calls document and its output is a transcript; shown raw,
+a judge asked "is the answer correct?" reads two JSON documents and re-grades calls the mechanical
+dimensions already scored. *Decision:* when a rubric has a `tool_call` dimension, its model-judged
+dimensions are shown a projection — the expectation's `answer` as the reference (absent: the judge's
+reference-free mode) and the transcript's reply text (`answer`, or lane 1's `content`) as the
+output, with an explicit "no answer" line when the model ended without one. The projection is applied
+in the engine before the prompt is built (single and batched judging), so the prompt builder, the
+parser and the aggregate are unchanged and `judge-eval` replays byte-identically; a rubric without a
+`tool_call` dimension is never projected. *Consequence, and said so:* `answer_correct` is a judged
+dimension, so its regressions follow the judge's trust like any other — unverified (exit 4) until
+calibration has measured the judge on that rubric (contract §1.11). A lane-2 suite without it keeps
+lane 1's property: a regression exits 3 with no labels.
+
+## D63 — The eval harness is a loopback HTTP target that ignores the reference and reports nothing (2026-12-15)
+*Default, owner to confirm.* The harness (`npm run eval`, `python -m <module>.eval`) is how lane 2
+reaches a server: it speaks the existing HTTP-target contract, so no new target kind, runner path or
+store column was added. Three rules bound it. (1) **It ignores `expected`.** The target contract
+sends the case's reference; a harness that forwarded it to the model would be graded on the answer
+key (the scope's E3). The rendered tests assert the reference never appears in any model request.
+(2) **It binds `127.0.0.1` and refuses any other address without `LIGHTTRACK_HTTP_TARGET_SECRET`**,
+and with the secret set it verifies `X-LightTrack-Signature` on every request: each request spends
+model calls on the operator's key, the same reason the gateway stays on loopback. (3) **It never
+starts the telemetry exporter**, so an eval's tool calls are not production `tool_calls` rows and do
+not move the error rates `lt mcp report` joins against eval pass rates. The model is any
+OpenAI-compatible chat-completions endpoint (`MCP_EVAL_BASE_URL`, `MCP_EVAL_MODEL`,
+`MCP_EVAL_API_KEY`), reached with the platform's `fetch` / `urllib`, so the templates gained no
+dependency; the TypeScript harness imports the MCP client, which stays a dev dependency, so a
+production install leaves the harness out.

@@ -13,6 +13,7 @@ What `lt mcp new` writes, and which parts are yours to change.
 | `src/telemetry.ts` | The LightTrack connector and opt-in capture | No |
 | `test/tools.test.ts`, `test/samples.ts` | In-memory client tests: order, annotations, `isError`, output schema, paging, credentials | Add cases; keep the rest |
 | `scripts/catalog.ts` | `npm run catalog`: `tools/list` → `evals/mcp/tools.json` | No |
+| `src/eval/*.ts`, `test/eval.test.ts` | The lane-2 eval harness (`npm run eval`): runs a model with these tools on loopback, never runs a destructive tool | No |
 | `package.json`, `package-lock.json` | Pinned and locked versions | Bump deliberately |
 
 Rules for a tool file:

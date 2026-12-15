@@ -125,6 +125,10 @@ pub(crate) enum EvalsCmd {
         plan: Option<String>,
         #[arg(long)]
         force: bool,
+        /// Also write results.yml: lane 2, the same cases run through the server's /eval harness
+        /// (results checked, answers judged).
+        #[arg(long)]
+        results: bool,
     },
     /// Check a suite: ids, placeholders, schema validity, coverage, negatives, holdout share and
     /// MF-EVAL-LEAK. Exits 1 on any error.

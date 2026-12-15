@@ -284,7 +284,9 @@ Build an MCP server and prove models pick its tools, with no human labels.
       (`report --benchmark`, an M10 item, landed with it)
 - [x] M6 TypeScript template, `lt mcp new --lang ts`, recorded OTLP fixtures, Inspector smoke
 - [x] M7 Python template (`lt mcp new --lang py`) and `JsonSpanExporter` for the Python client
-- [ ] M8-M10: sandboxed result checks, streamable HTTP + OAuth, a `/ui/tools` page
+- [x] M8 lane 2, "results are right": the `/eval` harness in both templates, `part: result`,
+      `answer_correct`, the destructive-as-intent rule (D61-D63)
+- [ ] M9-M10: streamable HTTP + OAuth, a `/ui/tools` page, the deferred tail
 
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);

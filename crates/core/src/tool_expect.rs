@@ -1,9 +1,13 @@
-//! What a tool-use case expects, and what a candidate actually called.
+//! What a tool-use case expects.
 //!
 //! A case's `expected` is [`ExpectedCalls`], stored as compact JSON text in the existing
 //! `BenchmarkCase.expected` field. A candidate from a tool-bearing target is rendered as
-//! `{"tool_calls":[{"name","arguments"}],"content"}` ([`CandidateCalls`]) and stored in
+//! `{"tool_calls":[{"name","arguments"}],"content"}` ([`crate::CandidateCalls`]) and stored in
 //! `detail.candidate` like any other answer. The `tool_call` rubric kind compares the two.
+//!
+//! Lane 2 (a harness that executes the calls, M8) adds two optional parts: per call, `result`
+//! constraints on what the call returned (keyed by JSON Pointer), and per case, the reference
+//! `answer` the model-judged `answer_correct` dimension reads.
 //!
 //! An argument constraint is an object with exactly one operator. `any` is a *declared* lack of
 //! constraint: it is accepted, and `lt-runner spec check` reports it as blindness rather than letting
@@ -140,6 +144,11 @@ pub struct ExpectedCall {
     pub name: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub args: BTreeMap<String, ArgConstraint>,
+    /// Lane 2: constraints on what the executed call returned, keyed by JSON Pointer (RFC 6901,
+    /// `""` for the whole result). Scored by the `result` part; a lane-1 run executes nothing, so
+    /// it never meets one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub result: BTreeMap<String, ArgConstraint>,
 }
 
 /// A tool-use case's reference: the calls a correct answer makes. Empty `calls` is a negative case
@@ -151,6 +160,10 @@ pub struct ExpectedCalls {
     pub order: CallOrder,
     #[serde(default, skip_serializing_if = "is_default_extra")]
     pub extra: ExtraPolicy,
+    /// Lane 2: the reference reply. A rubric with a `tool_call` dimension shows its model-judged
+    /// dimensions this as the expected answer (see [`crate::tool_answer::judge_view`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
 }
 
 fn is_default_order(o: &CallOrder) -> bool {
@@ -161,6 +174,15 @@ fn is_default_extra(e: &ExtraPolicy) -> bool {
     *e == ExtraPolicy::Forbid
 }
 
+/// One operator, and a non-empty pattern when it is a regex.
+fn valid(con: &ArgConstraint) -> Result<(), String> {
+    con.op()?;
+    match &con.regex {
+        Some(r) if r.is_empty() => Err("empty regex".into()),
+        _ => Ok(()),
+    }
+}
+
 impl ExpectedCalls {
     /// Parse a case's `expected` text. `Err` is an operator error (not JSON, wrong shape, a
     /// malformed constraint), never a candidate's failure.
@@ -169,65 +191,31 @@ impl ExpectedCalls {
             .map_err(|e| format!("`expected` is not a tool-call expectation ({e})"))?;
         for c in &e.calls {
             for (arg, con) in &c.args {
-                con.op()
+                valid(con)
                     .map_err(|why| format!("expected call `{}` arg `{arg}`: {why}", c.name))?;
-                if let Some(r) = &con.regex {
-                    if r.is_empty() {
-                        return Err(format!(
-                            "expected call `{}` arg `{arg}`: empty regex",
-                            c.name
-                        ));
-                    }
+            }
+            for (at, con) in &c.result {
+                if !(at.is_empty() || at.starts_with('/')) {
+                    return Err(format!(
+                        "expected call `{}` result `{at}`: not a JSON Pointer (use `/field`, or \
+                         `\"\"` for the whole result)",
+                        c.name
+                    ));
                 }
+                valid(con)
+                    .map_err(|why| format!("expected call `{}` result `{at}`: {why}", c.name))?;
             }
         }
         Ok(e)
     }
 
+    /// Whether any expected call constrains its result (a lane-2 case).
+    pub fn constrains_results(&self) -> bool {
+        self.calls.iter().any(|c| !c.result.is_empty())
+    }
+
     pub fn is_negative(&self) -> bool {
         self.calls.is_empty()
-    }
-}
-
-/// One call a candidate made.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CandidateCall {
-    pub name: String,
-    #[serde(default)]
-    pub arguments: Value,
-}
-
-/// A rendered tool-bearing candidate: the calls, plus any text the model wrote beside them.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CandidateCalls {
-    #[serde(default)]
-    pub tool_calls: Vec<CandidateCall>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content: Option<String>,
-}
-
-impl CandidateCalls {
-    /// Parse a stored candidate. Arguments given as a JSON *string* (OpenAI's wire form) are
-    /// decoded; an undecodable string stays a string, which no object constraint will match.
-    pub fn parse(text: &str) -> Result<CandidateCalls, String> {
-        let mut c: CandidateCalls = serde_json::from_str(text.trim())
-            .map_err(|e| format!("the candidate is not a rendered tool-call answer ({e})"))?;
-        for call in &mut c.tool_calls {
-            if let Value::String(s) = &call.arguments {
-                if let Ok(v) = serde_json::from_str::<Value>(s) {
-                    call.arguments = v;
-                }
-            }
-            if call.arguments.is_null() {
-                call.arguments = Value::Object(Default::default());
-            }
-        }
-        Ok(c)
-    }
-
-    /// The compact text stored as the candidate.
-    pub fn render(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|_| "{\"tool_calls\":[]}".into())
     }
 }
 
@@ -263,14 +251,20 @@ mod tests {
     }
 
     #[test]
-    fn a_candidate_decodes_string_arguments() {
-        let c = CandidateCalls::parse(
-            r#"{"tool_calls":[{"name":"a","arguments":"{\"x\":1}"},{"name":"b"}],"content":"ok"}"#,
-        )
-        .unwrap();
-        assert_eq!(c.tool_calls[0].arguments, json!({ "x": 1 }));
-        assert_eq!(c.tool_calls[1].arguments, json!({}));
-        let back = CandidateCalls::parse(&c.render()).unwrap();
-        assert_eq!(back, c);
+    fn a_lane_two_expectation_carries_results_and_an_answer() {
+        let src = json!({ "calls": [{ "name": "get_pet", "args": { "id": { "eq": 7 } },
+            "result": { "/name": { "eq": "Rex" }, "": { "present": true } } }],
+            "answer": "The pet is Rex." });
+        let e = ExpectedCalls::parse(&src.to_string()).unwrap();
+        assert!(e.constrains_results());
+        assert_eq!(e.answer.as_deref(), Some("The pet is Rex."));
+        assert_eq!(serde_json::to_value(&e).unwrap(), src);
+        let bad = json!({ "calls": [{ "name": "a", "result": { "name": { "eq": 1 } } }] });
+        let why = ExpectedCalls::parse(&bad.to_string()).unwrap_err();
+        assert!(why.contains("JSON Pointer"), "{why}");
+        let two = json!({ "calls": [{ "name": "a", "result": { "/x": { "eq": 1, "in": [1] } } }] });
+        assert!(ExpectedCalls::parse(&two.to_string())
+            .unwrap_err()
+            .contains("result `/x`"));
     }
 }

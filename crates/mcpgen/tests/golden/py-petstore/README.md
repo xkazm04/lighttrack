@@ -27,6 +27,10 @@ Register it with an MCP client as the command `petstore-mcp` from the virtualenv
 | `LIGHTTRACK_KEY` | An ingest-scope LightTrack key (`lt keys create --project <p> --scope ingest`) |
 | `OTEL_SERVICE_NAME` | The server name tool calls are recorded under (default `petstore-mcp`) |
 | `LIGHTTRACK_MCP_CAPTURE` | `off` (default), `args`, `results` or `args,results` |
+| `MCP_EVAL_MODEL`, `MCP_EVAL_BASE_URL`, `MCP_EVAL_API_KEY` | The eval harness's model (`python -m petstore_mcp.eval`); the key falls back to `OPENAI_API_KEY` |
+| `MCP_EVAL_HOST`, `MCP_EVAL_PORT` | Where the harness listens (default `127.0.0.1:8788`) |
+| `MCP_EVAL_SANDBOX` | `1` lets the harness run non-destructive writes; destructive tools never run |
+| `MCP_EVAL_MAX_STEPS` | Model turns per case (default 8) |
 
 Credentials are read from the environment at call time. They are never logged, never put in an
 error message and never appear in a tool description.
@@ -62,6 +66,23 @@ python scripts/catalog.py            # evals/mcp/tools.json, the catalog LightTr
 
 Then follow `evals/mcp/README.md`: `lt mcp evals init`, write the cases, `lt mcp evals check`,
 `lt-runner spec check`, and gate pull requests with `lt-runner bench --spec ... --gate`.
+
+## Prove the results are right (lane 2)
+
+`python -m petstore_mcp.eval` starts an eval harness on `http://127.0.0.1:8788/eval`, a LightTrack
+HTTP target: for each case it offers this server's tools to a model (`MCP_EVAL_MODEL` on any
+OpenAI-compatible endpoint), runs the tool loop, and answers with what was called, what each call
+returned, and the model's reply. Read-only tools run against the upstream. **Destructive tools never
+run**: the call is recorded as an intent and scored on its name and arguments. Non-destructive
+writes are recorded the same way unless `MCP_EVAL_SANDBOX=1` says the upstream is a sandbox. The
+harness never reports its calls to LightTrack, and off loopback it refuses to start without
+`LIGHTTRACK_HTTP_TARGET_SECRET`.
+
+```text
+python -m petstore_mcp.eval                           # needs MCP_EVAL_MODEL and a key
+lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp --results
+lt-runner bench --spec evals/mcp/results.yml --gate
+```
 
 ## Smoke test with the MCP Inspector
 

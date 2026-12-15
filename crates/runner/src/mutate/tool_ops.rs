@@ -5,6 +5,8 @@
 //! - `arg_drop`: one constrained argument left out;
 //! - `arg_perturb`: one listed argument sent with a different value, including arguments declared
 //!   `{"any": true}`, so a declared lack of constraint shows up as a survivor instead of hiding;
+//! - `result_perturb` (lane 2): one constrained value in an executed call's result changed, the
+//!   mistake a server makes when it answers wrongly;
 //! - `extra_call`: an additional call beyond the expected ones (only under `extra: forbid`; under
 //!   `allow` the extra call is declared harmless);
 //! - `no_call`: prose instead of the expected call;
@@ -185,10 +187,7 @@ pub(crate) fn mutants(
     let calls = &good.tool_calls;
     if exp.is_negative() {
         if let Some(t) = sib.closest(&words(input), &[]) {
-            let call = CandidateCall {
-                name: t.clone(),
-                arguments: json!({}),
-            };
+            let call = CandidateCall::new(t.clone(), json!({}));
             sink.push(
                 "spurious_call",
                 format!("called {t}"),
@@ -237,14 +236,27 @@ pub(crate) fn mutants(
             );
         }
     }
+    for (i, want) in exp.calls.iter().enumerate() {
+        for (at, con) in want.result.iter().filter(|(_, c)| c.constrains()) {
+            let mut m = calls.clone();
+            let Some(slot) = m[i].result.as_mut().and_then(|r| r.pointer_mut(at)) else {
+                continue;
+            };
+            let v = slot.clone();
+            let p = perturb(&v, con.op().ok());
+            *slot = p.clone();
+            sink.push(
+                "result_perturb",
+                format!("{} result {at}: {v} -> {p}", want.name),
+                render(m, None),
+            );
+        }
+    }
     if exp.extra == ExtraPolicy::Forbid {
         if let Some(last) = calls.last() {
             if let Some(s) = sib.sibling(&last.name, &[]) {
                 let mut m = calls.clone();
-                m.push(CandidateCall {
-                    name: s.clone(),
-                    arguments: json!({}),
-                });
+                m.push(CandidateCall::new(s.clone(), json!({})));
                 sink.push("extra_call", format!("also called {s}"), render(m, None));
             }
         }

@@ -180,6 +180,7 @@ deterministic `tool_call` rubric, an `openai/gpt-5.4-mini` target with `tools_fi
 | `MF-EVAL-COVER` | error · warn | a catalog tool no case expects (the message names its confusable partner) · fewer than 3 cases for a tool |
 | `MF-EVAL-NEG` | error | fewer than `floor(10% × n)` negative cases |
 | `MF-EVAL-HOLDOUT` | error | fewer than `floor(share × n)` cases are `holdout: true`, or `holdout` is written as anything but `true` |
+| `MF-EVAL-INTENT` | error | a case puts a `result` constraint on a call to a destructive tool (the harness records that call as an intent and never runs it, so the constraint could never hold) |
 | `MF-EVAL-LEAK` | error | 8 consecutive words of a case's input (the whole input when shorter, from 4 words) appear in a tool's title or description; or a case-specific expected value does (named by one case only, not an enum value, and specific: a digit, punctuation, several words, or a capitalised name in the request) |
 
 Schema validity is a structural subset of JSON Schema with no new dependency; a keyword it does not
@@ -200,6 +201,7 @@ below the known-good answer.
 | `extra_call` | an extra call to the last call's sibling (only under `extra: forbid`) |
 | `no_call` | prose, no call |
 | `spurious_call` | on a negative case, a call to the tool the request reads most like |
+| `result_perturb` | one constrained `result` value replaced (lane 2 only: a case with `result` constraints) |
 | `json/field_drop` | one leaf of a JSON `expected` removed |
 | `json/label_swap` | one scalar leaf replaced by another case's value at the same pointer (else a sentinel) |
 
@@ -263,6 +265,69 @@ price book; `cost.unpriced_calls` counts the rest. `errored` counts cases whose 
 are left out of `n` and the pairing). The command exits 0 whatever the verdict: a try informs, the
 gate decides.
 
+## Lane 2: results are right
+
+Lane 1 proves the model picked the right tool with the right arguments. Lane 2 runs the calls and
+proves the answer the user gets is right. It needs something lane 1 does not: a place where the tools
+actually execute. That place is the rendered server's **eval harness**, a loopback HTTP target:
+
+```text
+npm run build && npm run eval          # TypeScript; python -m <module>.eval for Python
+lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp --results   # adds results.yml
+lt-runner spec check --spec evals/mcp/results.yml
+lt-runner bench --spec evals/mcp/results.yml --gate
+```
+
+For each case the harness offers the server's tools to a model (`MCP_EVAL_MODEL` on any
+OpenAI-compatible endpoint, `MCP_EVAL_BASE_URL`, key `MCP_EVAL_API_KEY` or `OPENAI_API_KEY`), runs
+the loop for at most `MCP_EVAL_MAX_STEPS` turns (default 8) through an in-process MCP client, and
+answers LightTrack's HTTP target contract with the transcript as `output`:
+
+```json
+{"tool_calls":[{"name":"petstore_get_pet","arguments":{"petId":7},"result":{"id":7,"name":"Rex"}}],
+ "answer":"Pet 7 is Rex."}
+```
+
+**What runs (D61).** A tool's annotations decide: read-only (`readOnlyHint: true`) executes;
+a non-destructive write (`destructiveHint: false`) executes only with `MCP_EVAL_SANDBOX=1`, the
+operator's statement that the upstream is a sandbox; anything else, including a tool that states no
+annotations (MCP's defaults are destructive), is **never run**. The call is recorded with
+`intent: true` and the model is told it was recorded, not executed, so a case can still prove the
+model *meant* to delete the right pet. A call the server refused is recorded with `is_error: true`.
+
+**The harness (D63)** binds `127.0.0.1:8788` (`MCP_EVAL_HOST`, `MCP_EVAL_PORT`), accepts only
+`POST /eval` (1 MiB body), checks `X-LightTrack-Signature` when `LIGHTTRACK_HTTP_TARGET_SECRET` is
+set, refuses a non-loopback host without that secret, **ignores the case's `expected`** (the
+reference never reaches the model), uses the spec's `system_prompt` when one is sent, and starts no
+telemetry: an eval run is not production traffic.
+
+A lane-2 expectation adds two fields to lane 1's:
+
+```json
+{"calls":[{"name":"petstore_get_pet","args":{"petId":{"eq":7}},"result":{"/name":{"eq":"Rex"}}}],
+ "answer":"Pet 7 is Rex."}
+```
+
+- **`result`** (per call) maps a JSON Pointer into the call's result (`structuredContent`, else its
+  text parsed as JSON) to an ordinary argument constraint. The `tool_call` part **`result`** is the
+  fraction of those constraints the matched calls' results satisfy; 0 when `name` failed, and no
+  credit for a call that was an intent, returned an error, or has no result (the target did not
+  execute it). It stays mechanical: a regression on it exits 3.
+- **`answer`** is the reference reply. The `answer_correct` dimension is an ordinary `llm`
+  dimension, but on a rubric with a `tool_call` dimension **the judge reads the reference `answer`
+  and the reply, never the transcript or the expectation document (D62)**: a judge shown the result
+  JSON grades the model's arithmetic on it, not what the user was told. A reply that is not a
+  transcript reaches the judge unchanged. Until that judge is calibrated on the rubric, a regression
+  on `answer_correct` exits **4** (unverified), not 3.
+
+`lt mcp evals init --results` writes `results.yml` beside `lighttrack.yml`: the same `cases.jsonl`,
+the harness as an `http:` target, the four `tool_call` parts (`name` and `result` floored at 1) and
+`answer_correct`, threshold 0.9. Lane 1 ignores `result` and `answer`, so one case file serves both.
+`spec check` synthesises a known-good result from the constraints and adds `result_perturb`
+mutants; `evals check` adds `MF-EVAL-INTENT`. `crates/runner/tests/results_lane.rs` runs the real
+`bench --gate` against a stub harness and judge: right results pass and the judge's prompts carry
+answers, never `tool_calls`; a wrong result regresses and, with an uncalibrated judge, exits 4.
+
 ## Rendering a server: `lt mcp new`
 
 `lt mcp new --plan mcp/plan.json --lang ts --out <dir> [--force]` renders a curated plan as a
@@ -279,6 +344,7 @@ overwrites a file without `--force`.
 | `test/samples.ts` | rendered | per tool: a valid call, a valid upstream answer, an invalid call, the credentials it needs, its paging |
 | `package.json`, `package-lock.json`, `README.md`, `.env.example` | substituted | versions from `VERSIONS.toml`; the lockfile pins every transitive package with its hash |
 | `src/index.ts`, `src/upstream.ts`, `src/result.ts`, `src/telemetry.ts`, `test/tools.test.ts`, `scripts/catalog.ts`, `tsconfig.json`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, the connector, the test suite, the catalog export |
+| `src/eval/{policy,model,harness,http,serve}.ts`, `test/eval.test.ts` | copied | the lane-2 eval harness (`npm run eval`) and its tests |
 
 What the rendered server does by construction:
 
@@ -325,6 +391,7 @@ cursor paging, credentials by env name only, and the LightTrack connector.
 | `pyproject.toml`, `README.md`, `.env.example`, `tests/test_tools.py`, `scripts/catalog.py` | substituted | exact pins from `VERSIONS.toml`; the package name |
 | `src/<pkg>/otel_json.py` | copied from `clients/python/lighttrack/otel_json.py` | the OTLP/JSON exporter (the client is not on PyPI) |
 | `__main__.py`, `upstream.py`, `result.py`, `validation.py`, `tooling.py`, `telemetry.py`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, argument checking, tool definition, the connector |
+| `src/<pkg>/eval/{policy,model,harness,endpoint,__main__}.py`, `tests/test_eval.py` | copied · substituted | the lane-2 eval harness (`python -m <pkg>.eval`) and its tests |
 
 Where it has to differ from the TypeScript one:
 
@@ -527,7 +594,5 @@ from and the date; a bump is a reviewed diff to that file.
   `openrouter` targets; Claude models are reachable through OpenRouter.
 - **Streamable HTTP and OAuth 2.1 in the templates.** The templates are stdio. The official guidance
   prefers remote HTTP for cloud APIs; this build's primary user runs local clients.
-- **Executing tools during an eval ("results are right").** Lane 1 scores which tool was called and
-  with which arguments.
 - **OTLP protobuf.** LightTrack's OTLP door is JSON only; Python servers export through
   `lighttrack.otel_json.JsonSpanExporter`.

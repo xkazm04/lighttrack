@@ -70,8 +70,8 @@ fn the_petstore_plan_renders_as_its_typescript_goldens() {
 #[test]
 fn the_petstore_plan_renders_as_its_python_goldens() {
     // 8 tools + config, server, samples + pyproject.toml, README.md, .env.example, the catalog
-    // script and the test suite (both name the package).
-    assert_eq!(check_goldens(Lang::Python, "py-petstore"), 16);
+    // script and the two test suites (each names the package).
+    assert_eq!(check_goldens(Lang::Python, "py-petstore"), 17);
 }
 
 #[test]

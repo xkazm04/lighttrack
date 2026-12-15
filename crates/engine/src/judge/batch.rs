@@ -200,6 +200,12 @@ pub(crate) fn batch_accounted(
         0
     };
 
+    // What the model-judged dimensions read (projected for a tool-use rubric, see `view`).
+    let views: Vec<_> = cases
+        .iter()
+        .map(|c| super::view::judged(rubric, c.expected, c.output))
+        .collect();
+
     // Each sample judges the whole batch once, with the cases rotated.
     let batched: Vec<std::result::Result<Parsed<BatchDims>, Failed>> =
         pool::parallel_map(k, jobs, |s| {
@@ -210,8 +216,8 @@ pub(crate) fn batch_accounted(
                 .map(|i| BatchEntry {
                     id: ids[i].clone(),
                     input: cases[i].input,
-                    expected: cases[i].expected,
-                    output: cases[i].output,
+                    expected: views[i].0.as_deref(),
+                    output: &views[i].1,
                 })
                 .collect();
             let prompt = build_batch_rubric_prompt(rubric, &entries);

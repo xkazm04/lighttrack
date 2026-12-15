@@ -17,6 +17,7 @@ yours to change. The package is the server name with `-` and `.` as `_` (`petsto
 | `src/<pkg>/telemetry.py`, `otel_json.py` | The LightTrack connector, opt-in capture, the OTLP/JSON exporter | No |
 | `tests/test_tools.py`, `tests/samples.py` | In-process client tests: order, annotations, `isError`, output schema, paging, credentials | Add cases; keep the rest |
 | `scripts/catalog.py` | `tools/list` → `evals/mcp/tools.json` | No |
+| `src/<pkg>/eval/`, `tests/test_eval.py` | The lane-2 eval harness (`python -m <pkg>.eval`): runs a model with these tools on loopback, never runs a destructive tool | No |
 | `pyproject.toml` | Exact pins for the direct dependencies | Bump deliberately |
 
 How it differs from the TypeScript template, and why:

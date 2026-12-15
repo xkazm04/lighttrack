@@ -49,6 +49,7 @@ pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
                 holdout,
                 plan,
                 force,
+                results,
             } => evals::init(&evals::InitArgs {
                 catalog,
                 out,
@@ -56,6 +57,7 @@ pub(crate) fn run(cli: &Cli, action: &McpCmd) -> Result<()> {
                 holdout: *holdout,
                 plan: plan.as_deref(),
                 force: *force,
+                results: *results,
             }),
             EvalsCmd::Check { spec, holdout } => evals::check(spec, *holdout),
         },

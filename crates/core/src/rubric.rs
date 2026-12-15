@@ -46,7 +46,8 @@ pub enum DimensionKind {
     /// A tool-use check: the candidate's rendered calls (`{"tool_calls":[…]}`) against the case's
     /// `expected` calls ([`crate::tool_expect::ExpectedCalls`]). Mechanical, local and free like the
     /// text kinds. `check.part` picks what is scored: `name` (the right tools were called), `args`
-    /// (their arguments satisfy the case's constraints) or `extra` (nothing else was called).
+    /// (their arguments satisfy the case's constraints), `extra` (nothing else was called) or, for a
+    /// harness that executes the calls, `result` (what they returned).
     ToolCall,
 }
 
@@ -61,6 +62,9 @@ pub enum ToolCallPart {
     Args,
     /// 0 when the candidate called more than was expected under `extra: forbid`.
     Extra,
+    /// Lane 2: the fraction of `result` constraints the matched calls' results satisfy; 0 when
+    /// `name` failed. Only a harness that executes the calls (an `/eval` HTTP target) can meet one.
+    Result,
 }
 
 impl ToolCallPart {
@@ -69,6 +73,7 @@ impl ToolCallPart {
             ToolCallPart::Name => "name",
             ToolCallPart::Args => "args",
             ToolCallPart::Extra => "extra",
+            ToolCallPart::Result => "result",
         }
     }
 }

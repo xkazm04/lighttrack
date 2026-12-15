@@ -6,6 +6,8 @@
 //! - `args`: the fraction of argument constraints (`any` excluded) the matched calls satisfy; 0
 //!   when `name` failed, so a wrong tool never earns partial argument credit.
 //! - `extra`: 0 when calls beyond the matched ones were made under `extra: forbid`.
+//! - `result` (lane 2, [`super::tool_result`]): the fraction of result constraints the matched
+//!   calls' results satisfy; 0 when `name` failed.
 //!
 //! An unparseable candidate scores 0 on all three, with the reason. A malformed expectation or an
 //! invalid regex is the operator's error and is returned as one, never scored.
@@ -28,7 +30,7 @@ pub(super) fn evaluate(
 ) -> Result<(Option<f64>, String)> {
     let part = d.check.part.ok_or_else(|| {
         EngineError::Other(format!(
-            "rubric dimension '{}' (tool_call) has no `check.part` (name, args or extra)",
+            "rubric dimension '{}' (tool_call) has no `check.part` (name, args, extra or result)",
             d.key
         ))
     })?;
@@ -124,6 +126,7 @@ pub fn score(
             };
             PartScore { score, detail }
         }
+        ToolCallPart::Result => super::tool_result::score(exp, cand, &m, name_ok)?,
         ToolCallPart::Extra => {
             let extra: Vec<&str> = m
                 .extra

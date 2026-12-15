@@ -18,6 +18,8 @@ pub(super) struct InitArgs<'a> {
     pub(super) holdout: f64,
     pub(super) plan: Option<&'a str>,
     pub(super) force: bool,
+    /// Also write `results.yml`, lane 2's spec (M8).
+    pub(super) results: bool,
 }
 
 /// `to` relative to the directory `from`, with `/` separators, so the spec stays portable when
@@ -87,11 +89,15 @@ pub(super) fn init(a: &InitArgs) -> Result<()> {
         },
     );
     let held = sk.cases.iter().filter(|c| c["holdout"] == true).count();
-    for (name, text) in [
+    let mut files = vec![
         ("cases.jsonl", sk.cases_jsonl()),
         ("lighttrack.yml", sk.spec_yaml.clone()),
         ("README.md", sk.readme.clone()),
-    ] {
+    ];
+    if a.results {
+        files.push(("results.yml", sk.results_yaml.clone()));
+    }
+    for (name, text) in files {
         let path = out.join(name);
         let what = match write_file(&path, &text, a.force)
             .with_context(|| format!("writing {}", path.display()))?

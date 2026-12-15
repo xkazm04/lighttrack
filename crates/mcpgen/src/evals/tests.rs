@@ -211,3 +211,33 @@ fn an_uncovered_tool_names_its_confusable_partner() {
         .unwrap();
     assert!(cover.message.contains("pets_list"), "{}", cover.message);
 }
+
+#[test]
+fn a_result_constraint_on_a_destructive_tool_is_refused_once_by_name() {
+    // The test catalog states no annotations, so MCP's defaults make every tool destructive.
+    let mut cs = good();
+    cs[2]["expected"]["calls"][0]["result"] = json!({ "/order_id": { "present": true } });
+    let r = rules(cs);
+    assert!(
+        r.contains(&("MF-EVAL-INTENT".into(), "case c".into())),
+        "{r:?}"
+    );
+    assert!(
+        !r.iter().any(|x| x.0 == "MF-EVAL-ARGS" && x.1 == "case c"),
+        "reported once, as an intent: {r:?}"
+    );
+}
+
+#[test]
+fn the_lane_two_spec_targets_the_harness_and_judges_the_answer() {
+    let sk = init(&catalog(), &SkeletonOptions::default());
+    let spec: Value = serde_norway::from_str(&sk.results_yaml).unwrap();
+    assert_eq!(spec["name"], "petstore-results");
+    assert_eq!(spec["targets"][0]["http"], "http://127.0.0.1:8788/eval");
+    assert_eq!(spec["cases_file"], "cases.jsonl");
+    let dims = spec["rubric"]["dimensions"].as_array().unwrap();
+    let key = |k: &str| dims.iter().find(|d| d["key"] == k).unwrap().clone();
+    assert_eq!(key("tool_result")["check"]["part"], "result");
+    // `answer_correct` is the one model-judged dimension (no `kind` = llm).
+    assert!(key("answer_correct").get("kind").is_none());
+}

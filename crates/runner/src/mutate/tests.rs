@@ -166,3 +166,30 @@ fn an_unknown_operator_is_refused_when_the_spec_loads() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(format!("{err:#}").contains("tool_swop"), "{err:#}");
 }
+
+#[test]
+fn a_lane_two_spec_perturbs_results_and_only_the_result_part_kills_them() {
+    let spec = |dims: &str| {
+        format!(
+            "name: r\nrubric:\n  threshold: 1.0\n  dimensions:\n{dims}\ncases_file: cases.jsonl\n\
+             targets: [{{ label: harness, http: \"http://127.0.0.1:9/eval\" }}]\n"
+        )
+    };
+    let cases = r#"{"id":"g","input":"x","expected":{"calls":[{"name":"get","args":{"id":{"eq":7}},"result":{"/name":{"eq":"Rex"},"/n":{"range":{"min":1}}}}],"answer":"Rex"}}"#;
+    let with_result = spec(
+        "    - { key: n, kind: tool_call, floor: 1, check: { part: name } }\n    \
+         - { key: r, kind: tool_call, check: { part: result } }",
+    );
+    let o = check(&load("lane2", &with_result, cases)).unwrap();
+    let t = &o
+        .by_operator
+        .iter()
+        .find(|(k, _)| *k == "result_perturb")
+        .unwrap()
+        .1;
+    assert_eq!((t.n, t.killed), (2, 2), "{:?}", t.survivors);
+    assert!(o.unsynthesizable.is_empty(), "{:?}", o.unsynthesizable);
+    let without = spec("    - { key: n, kind: tool_call, floor: 1, check: { part: name } }");
+    let o = check(&load("lane2-blind", &without, cases)).unwrap();
+    assert!(o.blind().contains(&"result_perturb"), "{:?}", o.blind());
+}

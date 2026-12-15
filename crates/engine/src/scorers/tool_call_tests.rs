@@ -180,3 +180,53 @@ fn unparseable_output_scores_zero_with_a_reason_and_operator_errors_are_errors()
         "a prose expectation is the operator's error"
     );
 }
+
+#[test]
+fn the_result_part_reads_executed_results_and_refuses_credit_without_one() {
+    let e = exp(json!({ "calls": [
+        { "name": "get_pet", "args": { "id": { "eq": 7 } },
+          "result": { "/name": { "eq": "Rex" }, "/tags": { "any": true } } },
+        { "name": "del_pet", "args": { "id": { "eq": 7 } } } ] }));
+    let run = |result: serde_json::Value, extra: serde_json::Value| {
+        let mut first = json!({ "name": "get_pet", "arguments": { "id": 7 } });
+        first
+            .as_object_mut()
+            .unwrap()
+            .extend(result.as_object().cloned().unwrap_or_default());
+        let del = json!({ "name": "del_pet", "arguments": { "id": 7 }, "intent": true });
+        let mut c = json!({ "tool_calls": [first, del], "answer": "Rex" });
+        c.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().cloned().unwrap_or_default());
+        score(ToolCallPart::Result, &e, &cand(c)).expect("score")
+    };
+    // Right, wrong, as text the pointer reaches into, errored, and not executed.
+    assert_eq!(
+        run(json!({ "result": { "name": "Rex" } }), json!({})).score,
+        1.0
+    );
+    let wrong = run(json!({ "result": { "name": "Max" } }), json!({}));
+    assert_eq!(wrong.score, 0.0);
+    assert!(wrong.detail.contains("get_pet/name"), "{}", wrong.detail);
+    assert_eq!(
+        run(json!({ "result": "{\"name\":\"Rex\"}" }), json!({})).score,
+        1.0
+    );
+    let errored = run(json!({ "result": "boom", "is_error": true }), json!({}));
+    assert!(errored.score == 0.0 && errored.detail.contains("returned an error"));
+    let lane1 = run(json!({}), json!({}));
+    assert!(
+        lane1.score == 0.0 && lane1.detail.contains("did not execute"),
+        "{}",
+        lane1.detail
+    );
+    // The intent call has no result constraint, so it costs nothing; a wrong tool earns nothing.
+    let swapped = cand(json!({ "tool_calls": [
+        { "name": "find_pets", "arguments": {}, "result": { "name": "Rex" } },
+        { "name": "del_pet", "arguments": { "id": 7 }, "intent": true }] }));
+    assert_eq!(part(ToolCallPart::Result, &e, &swapped), 0.0);
+    // No result constraints at all: vacuous, like `args` with none.
+    let plain = exp(json!({ "calls": [{ "name": "a" }] }));
+    let c = cand(json!({ "tool_calls": [{ "name": "a" }] }));
+    assert_eq!(part(ToolCallPart::Result, &plain, &c), 1.0);
+}

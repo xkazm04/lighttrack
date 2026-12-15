@@ -34,7 +34,29 @@ pub struct ToolAnnotations {
     pub open_world: Option<bool>,
 }
 
+/// What executing a tool may do, read from its annotations with MCP's defaults (`readOnlyHint`
+/// false, `destructiveHint` true when absent): an unannotated tool is destructive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolEffect {
+    Read,
+    /// A write the server declares non-destructive (`destructiveHint: false`).
+    Write,
+    Destructive,
+}
+
 impl ToolAnnotations {
+    /// The tool's effect under MCP's defaults. The lane-2 harness executes `Read`, never
+    /// `Destructive`, and `Write` only against a declared sandbox (D61).
+    pub fn effect(&self) -> ToolEffect {
+        if self.read_only == Some(true) {
+            ToolEffect::Read
+        } else if self.destructive == Some(false) {
+            ToolEffect::Write
+        } else {
+            ToolEffect::Destructive
+        }
+    }
+
     /// True when all four hints are stated.
     pub fn is_complete(&self) -> bool {
         self.read_only.is_some()

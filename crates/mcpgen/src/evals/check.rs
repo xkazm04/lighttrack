@@ -8,13 +8,14 @@
 //! | `MF-EVAL-COVER` | error / warn | a catalog tool no case expects (error, naming its confusable partner) / fewer than 3 cases (warn) |
 //! | `MF-EVAL-NEG` | error | fewer than 10% of cases are negative (no tool should be called) |
 //! | `MF-EVAL-HOLDOUT` | error | fewer than the holdout share are `holdout: true`, or a case writes `holdout` as anything but `true` |
+//! | `MF-EVAL-INTENT` | error | a call to a tool the catalog marks destructive carries `result` constraints: the lane-2 harness records it as an intent and never runs it, so they can never hold |
 //! | `MF-EVAL-LEAK` | error | see [`crate::lint::eval_leak`] |
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use lighttrack_core::{known_good, ExpectedCalls};
+use lighttrack_core::{known_good, ExpectedCalls, ToolEffect};
 
 use super::schema_subset::violation;
 use super::Suite;
@@ -100,7 +101,9 @@ pub fn check(suite: &Suite, holdout_share: f64) -> Vec<Finding> {
                 }
             }
         }
-        out.extend(args(suite, &exp, &at));
+        let intents = intents(suite, &exp, &at);
+        out.extend(args(suite, &exp, &at, intents.is_empty()));
+        out.extend(intents);
     }
 
     let pairs = confusable_pairs(cat);
@@ -147,8 +150,34 @@ pub fn check(suite: &Suite, holdout_share: f64) -> Vec<Finding> {
     out
 }
 
-/// `MF-EVAL-ARGS` for one expectation.
-fn args(suite: &Suite, exp: &ExpectedCalls, at: &str) -> Vec<Finding> {
+/// `MF-EVAL-INTENT` for one expectation: result constraints on a call the harness never runs.
+fn intents(suite: &Suite, exp: &ExpectedCalls, at: &str) -> Vec<Finding> {
+    exp.calls
+        .iter()
+        .filter(|c| !c.result.is_empty())
+        .filter(|c| {
+            suite
+                .catalog
+                .tool(&c.name)
+                .is_some_and(|t| t.annotations.effect() == ToolEffect::Destructive)
+        })
+        .map(|c| {
+            err(
+                "MF-EVAL-INTENT",
+                at,
+                format!(
+                    "`{}` is destructive, so the eval harness records it as an intent and never \
+                     runs it; drop its `result` constraints (its name and arguments are still scored)",
+                    c.name
+                ),
+            )
+        })
+        .collect()
+}
+
+/// `MF-EVAL-ARGS` for one expectation. `synth` is false when `MF-EVAL-INTENT` already explains why
+/// no known-good answer exists, so the case is not reported twice.
+fn args(suite: &Suite, exp: &ExpectedCalls, at: &str, synth: bool) -> Vec<Finding> {
     let cat = &suite.catalog;
     let mut out = Vec::new();
     for call in &exp.calls {
@@ -188,7 +217,7 @@ fn args(suite: &Suite, exp: &ExpectedCalls, at: &str) -> Vec<Finding> {
             }
         }
     }
-    if let Err(why) = known_good(exp, Some(cat)) {
+    if let (true, Err(why)) = (synth, known_good(exp, Some(cat))) {
         out.push(err(
             "MF-EVAL-ARGS",
             at,

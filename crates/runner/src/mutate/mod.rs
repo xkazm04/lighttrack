@@ -27,14 +27,16 @@ use crate::spec::ResolvedSpec;
 
 pub(crate) use report::{block, exit_code, kill_table};
 
-/// Operators on tool-call cases, in report order.
-pub(crate) const TOOL_OPERATORS: [&str; 6] = [
+/// Operators on tool-call cases, in report order. `result_perturb` (M8) is last so the existing
+/// rows keep their order; it produces mutants only for lane-2 cases (result constraints).
+pub(crate) const TOOL_OPERATORS: [&str; 7] = [
     "tool_swap",
     "arg_drop",
     "arg_perturb",
     "extra_call",
     "no_call",
     "spurious_call",
+    "result_perturb",
 ];
 
 /// Operators on JSON-document cases.
