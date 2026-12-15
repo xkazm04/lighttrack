@@ -1,27 +1,27 @@
 //! The implementation under test, behind the narrow surface the golden checks use. The checks in
-//! `main.rs` never name a time library; swapping what this module wraps is the whole migration as
-//! far as the golden guard is concerned.
+//! `main.rs` never name a time library: this file wrapped chrono when the record was written, and
+//! wraps `lighttrack_core::time` now, with every assertion unchanged.
 
-use chrono::{DateTime, NaiveDate, SecondsFormat, TimeDelta, TimeZone, Utc};
+use lighttrack_core::time::{Date, Duration, SecondsFormat, Timestamp};
 
-pub type T = DateTime<Utc>;
-pub type D = TimeDelta;
+pub type T = Timestamp;
+pub type D = Duration;
 
 pub fn from_parts(secs: i64, nanos: u32) -> Option<T> {
-    DateTime::from_timestamp(secs, nanos)
+    Timestamp::from_timestamp(secs, nanos)
 }
 pub fn parts(t: T) -> (i64, u32) {
     (t.timestamp(), t.timestamp_subsec_nanos())
 }
 pub fn d_from(s: i64, ns: i32) -> D {
-    TimeDelta::seconds(s) + TimeDelta::nanoseconds(ns as i64)
+    Duration::seconds(s) + Duration::nanoseconds(ns as i64)
 }
 pub fn d_parts(d: D) -> (i64, i32) {
     (d.num_seconds(), d.subsec_nanos())
 }
 
 pub fn storage(t: T) -> String {
-    t.to_rfc3339_opts(SecondsFormat::Nanos, true)
+    t.to_storage()
 }
 pub fn json(t: T) -> String {
     serde_json::to_string(&t).expect("serialize")
@@ -58,20 +58,19 @@ pub fn nanos_total(t: T) -> Option<i64> {
 pub fn date(t: T) -> String {
     t.date_naive().to_string()
 }
+/// chrono's `date.format("%Y-%m-%d")`; `Date`'s `Display` is that format.
 pub fn date_format(t: T) -> String {
-    t.date_naive().format("%Y-%m-%d").to_string()
+    format!("{}", t.date_naive())
 }
 pub fn start_of_day(t: T) -> Option<T> {
-    t.date_naive().and_hms_opt(0, 0, 0).map(|n| n.and_utc())
+    Some(t.date_naive().start_of_day())
 }
 pub fn format(t: T, f: &str) -> String {
     t.format(f).to_string()
 }
 
 pub fn parse_rfc3339(s: &str) -> Result<T, String> {
-    DateTime::parse_from_rfc3339(s)
-        .map(|t| t.with_timezone(&Utc))
-        .map_err(|e| e.to_string())
+    Timestamp::parse_from_rfc3339(s).map_err(|e| e.to_string())
 }
 pub fn from_str(s: &str) -> Result<T, String> {
     s.parse::<T>().map_err(|e| e.to_string())
@@ -83,20 +82,20 @@ pub fn serde_opt_from(doc: &str) -> Result<Option<T>, String> {
     serde_json::from_str::<Option<T>>(doc).map_err(|e| e.to_string())
 }
 pub fn parse_date(s: &str) -> Result<String, String> {
-    NaiveDate::parse_from_str(s, "%Y-%m-%d")
+    Date::parse_ymd(s)
         .map(|d| d.to_string())
         .map_err(|e| e.to_string())
 }
 
 pub fn ctor(unit: &str, v: i64) -> Option<D> {
     match unit {
-        "days" => TimeDelta::try_days(v),
-        "hours" => TimeDelta::try_hours(v),
-        "minutes" => TimeDelta::try_minutes(v),
-        "seconds" => TimeDelta::try_seconds(v),
-        "milliseconds" => TimeDelta::try_milliseconds(v),
-        "microseconds" => Some(TimeDelta::microseconds(v)),
-        "nanoseconds" => Some(TimeDelta::nanoseconds(v)),
+        "days" => Duration::try_days(v),
+        "hours" => Duration::try_hours(v),
+        "minutes" => Duration::try_minutes(v),
+        "seconds" => Duration::try_seconds(v),
+        "milliseconds" => Duration::try_milliseconds(v),
+        "microseconds" => Some(Duration::microseconds(v)),
+        "nanoseconds" => Some(Duration::nanoseconds(v)),
         other => panic!("unknown unit {other}"),
     }
 }
@@ -129,7 +128,7 @@ pub fn d_is_zero(d: D) -> bool {
     d.is_zero()
 }
 pub fn d_from_std(s: std::time::Duration) -> Option<D> {
-    TimeDelta::from_std(s).ok()
+    Duration::from_std(s).ok()
 }
 pub fn d_add(a: D, b: D) -> Option<D> {
     a.checked_add(&b)
@@ -159,30 +158,28 @@ pub fn date_add(t: T, d: D) -> Option<String> {
 }
 
 pub fn from_millis(ms: i64) -> Option<T> {
-    DateTime::from_timestamp_millis(ms)
+    Timestamp::from_timestamp_millis(ms)
 }
 pub fn from_nanos(ns: i64) -> T {
-    Utc.timestamp_nanos(ns)
+    Timestamp::from_timestamp_nanos(ns)
 }
 pub fn ymd_hms(y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<T> {
-    Utc.with_ymd_and_hms(y, m, d, h, mi, s).single()
+    Timestamp::with_ymd_and_hms(y, m, d, h, mi, s)
 }
 pub fn date_ymd(y: i32, m: u32, d: u32) -> Option<String> {
-    NaiveDate::from_ymd_opt(y, m, d).map(|x| x.to_string())
+    Date::from_ymd_opt(y, m, d).map(|x| x.to_string())
 }
 pub fn and_hms(y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<T> {
-    NaiveDate::from_ymd_opt(y, m, d)
-        .and_then(|x| x.and_hms_opt(h, mi, s))
-        .map(|n| n.and_utc())
+    Date::from_ymd_opt(y, m, d).and_then(|x| x.and_hms_opt(h, mi, s))
 }
 pub fn min_utc() -> T {
-    DateTime::<Utc>::MIN_UTC
+    Timestamp::MIN_UTC
 }
 pub fn max_utc() -> T {
-    DateTime::<Utc>::MAX_UTC
+    Timestamp::MAX_UTC
 }
 pub fn unix_epoch() -> T {
-    DateTime::UNIX_EPOCH
+    Timestamp::UNIX_EPOCH
 }
 pub fn default() -> T {
     T::default()

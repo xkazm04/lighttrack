@@ -34,6 +34,10 @@ lighttrack-billing = { path = "crates/billing" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
+# The clock behind lighttrack_core::time::Timestamp, and its interop types. 1.1.1 was the newest
+# release on 2026-12-15 (https://crates.io/api/v1/crates/jiff); licence `Unlicense OR MIT`.
+# No time-zone database: every LightTrack instant is UTC.
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 thiserror = "2"
 

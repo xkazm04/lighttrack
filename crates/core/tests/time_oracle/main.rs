@@ -10,6 +10,7 @@ mod corpus;
 mod corpus_numbers;
 mod corpus_text;
 mod record;
+mod side_by_side;
 
 use std::path::PathBuf;
 

@@ -18,6 +18,10 @@ const REQUIRED_ARGS: &str = "SecondsFormat::Nanos, true";
 /// is a claim checked below: the path exists and still makes the call, or the entry is stale.
 const OPTS_EXEMPT: &[(&str, &str)] = &[
     (
+        "crates/core/src/time/",
+        "defines the formatter; its storage form is `Timestamp::to_storage`, (Nanos, true)",
+    ),
+    (
         "crates/core/tests/time_golden/",
         "the golden guard checks all ten (SecondsFormat, use_z) renderings against chrono's record",
     ),

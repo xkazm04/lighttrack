@@ -67,6 +67,7 @@ pub mod rule_baseline;
 pub mod schedule;
 pub mod score;
 pub mod stats;
+pub mod time;
 pub mod tool_answer;
 pub mod tool_call;
 pub mod tool_candidate;
