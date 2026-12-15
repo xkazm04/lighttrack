@@ -35,7 +35,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `context`), its verdicts are seeded on the same events under that rubric, and the output shows one
   Judge Card per judge plus one line comparing the server-computed kappas and the recorded flip
   rates. Schema-1 packs replay exactly as before; the judge rubrics and `sig-map.md` are embedded in
-  the binary. The bundled recording is still Lab #1's until Lab #2's lands.
+  the binary. An entry with `judge_card: false` supplies the matrix's pass rates without being
+  calibrated or carded.
+- **`lt demo` replays Lab #2** (72 issues, 4 targets, two judges; `docs/LAB.md`): the bundled recording
+  and rubric changed, so use `--reset` on a server that replayed an earlier one. When GitHub's
+  60-per-hour limit stops the fetch it keeps every recorded verdict and links the issues it could not
+  load, so the numbers match the published ones without a token. "Next" links each judge's viewer page.
+  Lab #1's files moved to `cases/issue-triage/lab1/`.
 - Lab tooling: `scripts/lab/judge_lab.py` scores a run's stored answers with every other judge
   through `lt-runner calibrate --rubric-id` and measures each judge's flips; `run_lab.py --api-bin`
   runs on released binaries; `export_recording.py` writes schema 2.

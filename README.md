@@ -11,30 +11,42 @@ your app's LLM calls with an LLM-as-judge, gate releases in CI on a real confide
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xkazm04/lighttrack/main/deploy/install.sh | sh   # or install.ps1 on Windows
 lighttrack-api &          # SQLite in ./data, dev mode, http://127.0.0.1:8787
-lt demo                   # a real judged model matrix + Judge Card, in seconds, no API key
+lt demo                   # a recorded model comparison + two Judge Cards, no API key, no model calls
 lt ui                     # open the read-only web viewer at http://127.0.0.1:8787/ui/
 ```
 
-`lt demo` replays [Lab #1](docs/LAB.md): four model configurations triaging 36 real
-[kubernetes](https://github.com/kubernetes/kubernetes) issues, judged by an LLM, with the kubernetes
-maintainers' own labels as the human ground truth. It prints the model matrix and a **Judge Card**:
-the judge's Cohen's κ against those maintainers, computed by your server from the stored verdicts and
-labels. `lt ui` opens the same run in the [web viewer](docs/VIEWER.md), where each case shows what
-the judge said and why. Then `lt init` wires a project into your app's directory and `lt doctor`
-checks every link.
+![The LightTrack web viewer: a model matrix, one model's cases, and a Judge Card marked Untrusted](docs/assets/viewer.gif)
 
-**Gate your pull requests** with the GitHub Action: commit a YAML spec and a per-case baseline,
-add `uses: xkazm04/lighttrack@<tag>`, and a PR that makes your LLM feature worse fails its check
-with a paired per-case test and a sticky comment ([CI gate](docs/CI_GATE.md),
-[example](examples/eval-gate/)). No LightTrack server needed: the Action boots a throwaway one.
+*What `lt demo` puts in the viewer: four models triaging 72 real kubernetes issues, one model's cases,
+then the judge's own report card. Notice the last frame: this judge agrees with the project's
+maintainers at κ 0.43, below the 0.60 bar, so LightTrack marks it **Untrusted**.*
 
-**How it compares** with Langfuse, Promptfoo, Phoenix, Opik, DeepEval, Helicone and Portkey, cell by
-cell with sources, including where they are stronger: [docs/compare](docs/compare/README.md).
+**We caught our own judge reading the answer key.** In [Lab #2](docs/LAB.md) that judge first scored
+κ 0.80 and passed. Its prompt had been showing it half of the answer; with that hidden, the same judge on
+the same 288 answers fell to 0.43. The verdicts behind both numbers are in this repository, and `lt demo`
+has your own server recompute the 0.43.
 
-Why it exists: in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
+**Why it exists:** in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
 dual MIT/Apache, runs as one container on **SQLite, Postgres or Firestore**, gives you raw SQL over
-every row, and keeps its judge honest — a regression verdict from a judge that has not earned trust
-exits `4 unverified`, not `3 regressed` ([CI gate](docs/CI_GATE.md), [calibration](docs/CALIBRATION.md)).
+every row, and acts on its judge's track record: a regression reported by a judge that has not earned
+trust exits `4 unverified`, not `3 regressed`.
+
+## Where to go next
+
+| If you are… | Read | What is there |
+| --- | --- | --- |
+| Deciding whether to try it | [The Lab](docs/LAB.md) | Two public runs on 108 real kubernetes issues: each model's accuracy against the maintainers, the judge's κ with and without the answer in view, what went wrong, how to check every number |
+| | [How it compares](docs/compare/README.md) | Langfuse, Promptfoo, Phoenix, Opik, DeepEval, Helicone and Portkey cell by cell with sources; who owns each; where each is stronger; where LightTrack is weaker |
+| Installing it | [Install](#install), [deploy/](deploy/README.md) | Container, prebuilt binaries, from source; Compose, Helm and Terraform; production notes |
+| Adding it to an app | [First event](#your-first-tracked-event), [SDKs](#supported-tooling-to-integrate-with), [OTLP](docs/OTLP.md), [Gateway](docs/GATEWAY.md) | `lt init` and `lt doctor`; Python, TypeScript and Rust clients; OpenTelemetry GenAI spans; a local endpoint over Claude and Codex seats |
+| Gating pull requests | [CI gate](docs/CI_GATE.md), [example](examples/eval-gate/) | The GitHub Action (no server needed), the spec file, committed per-case baselines, exit codes, the PR comment |
+| Proving a judge | [Calibration](docs/CALIBRATION.md) | Human labels, Cohen's κ and the trust bar, how often a judge disagrees with itself, drift alerts |
+| Designing evals | [Benchmark framework](docs/BENCHMARK_FRAMEWORK.md) | Datasets, multi-model comparison, deterministic checks, sandboxed and grounded dimensions, judge context, choosing a judge |
+| Learning from real traffic | [Outcomes](docs/OUTCOMES.md), [Replay](docs/REPLAY.md) | Labels derived from what people did with an answer; replaying recorded calls against a candidate model |
+| Building or testing agents | [MCP server](#use-from-claude-code-mcp), [MCP builder](docs/MCP_BUILDER.md), [Harness bench](docs/HARNESS_BENCH.md) | LightTrack's tools inside Claude Code; building and evaluating your own MCP server; scoring a coding agent's patches |
+| Reading results | [Viewer](docs/VIEWER.md), [Alerts](docs/ALERTS.md) | The matrix, run-to-run diff, each case's answer, the Judge page; alert kinds and delivery |
+| Running it in production | [Architecture](docs/ARCHITECTURE.md), [Packaging](docs/PACKAGING.md), [Pricing](docs/PRICING.md), [API](docs/API.md) | Data flow and storage parity, multi-database and multicloud deployment, the price book, every endpoint |
+| Contributing | [CONTRIBUTING](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Roadmap](docs/ROADMAP.md), [Decisions](docs/DECISIONS.md) | Build, test and the gates; what is next; why things are the way they are |
 
 ## What it does
 - **Track** LLM calls from your apps via drop-in **Python / TypeScript / Rust** SDKs — across
