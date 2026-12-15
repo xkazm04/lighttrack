@@ -145,6 +145,14 @@ def main():
         write_items(slice_items, rows[::step][: a.slice])
 
         judges = out.setdefault("judges", {})
+
+        def save():
+            # After every phase, not every judge: a seat that gives out during the repeats must not
+            # cost the scoring calls that already finished.
+            out["updated_at"] = now()
+            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(out, f, indent=2)
+
         for key, body in load_judges():
             judge = body.pop("judge", None) or st["judge"]
             j = judges.setdefault(key, {})
@@ -155,18 +163,17 @@ def main():
                 j["rubric_id"] = api(st["base"], "POST", f"/v1/projects/{st['project']}/rubrics",
                                      body)["id"]
                 j["context_chars"] = len(body.get("context") or "")
+                save()
             if "score" in phases and not from_bench and "report" not in j:
                 rep = os.path.join(a.state, f"judge-{key}-{a.tag}.json")
                 calibrate(a, st, judge, j["rubric_id"], all_items, rep)
                 j["report"] = rep
+                save()
             if "repeat" in phases and "repeat_report" not in j:
                 rep = os.path.join(a.state, f"judge-{key}-repeat-{a.tag}.json")
                 calibrate(a, st, judge, j["rubric_id"], slice_items, rep, repeat=a.repeat)
                 j["repeat_report"] = rep
-            out["updated_at"] = now()
-            # Written after every judge, so a seat that gives out mid-way keeps what already ran.
-            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(out, f, indent=2)
+                save()
     finally:
         stop_api(proc)
     print(f"judges state in {out_path}")
