@@ -3108,7 +3108,11 @@
           "revision": 44,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "crates/api/src/prompts.rs:198 A new prompt version is stored with its 'variable schema' config as a free-form, unchecked JSON value, never compared against the placeholders in its template content. A version that uses an undeclared variable is accepted and can be promoted, and is only found at render time, where the runner leaves any placeholder other than {{input}} in the text literally.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:806973b2fe361d03",
+          "evaluatedRevision": 47
         },
         {
           "subject": "generator-uncertainty-scoring",

@@ -9962,33 +9962,38 @@
       "context": "evaluation-pipeline",
       "subject": "prompt-assembly",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-07",
-      "evaluatedTs": "2026-11-07T00:35:48.811Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:40:03.005Z",
+      "worker": "cb24d293-adf1-4e7c-84be-94c0d67630b8",
       "techniques": [
         {
           "technique": "variable-interpolation",
           "verdict": "deviation",
-          "evidence": "crates/api/src/prompts.rs:196 The variable set is not declared or checked where the template lives. Free-form config is stored unvalidated, and placeholders other than {{input}} are neither refused at the door nor resolved at render time; they ship literally, which is the failure the technique names."
+          "evidence": "crates/api/src/prompts.rs:198 PromptVersion.content is documented as 'text / template' and config as 'variable schema. Free-form.' (crates/core/src/prompt.rs:90). The registry door passes config through without declaring or checking variables against the template. The runner says outright that config 'is where a real one belongs' (crates/runner/src/targets.rs:61), so the variable contract the technique asks for, set where the template lives and checked at load, does not exist."
+        },
+        {
+          "technique": "context-budgeting",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/rubrics/context.rs:17 rubrics.rs's submodule caps the judge-prompt context section at the API door and refuses oversize input. The error names the cap and the reason: every judge call pays for it in input tokens. The section is never cut silently."
+        },
+        {
+          "technique": "layered-composition",
+          "verdict": "conformant",
+          "evidence": "crates/api/src/rubrics/context.rs:11 'Absent means absent': a blank or whitespace-only judge context is normalized to None, so an unfilled template slot cannot become an empty section in the judge prompt."
         },
         {
           "technique": "fingerprinting-and-cache-keys",
           "verdict": "conformant",
-          "evidence": "crates/api/src/prompts_gate.rs:10 An immutable, monotonic version number is the version stamp. The run records which version it actually generated with, and the promotion gate compares that stamp with the version being promoted (gate-sees-target). get_prompt also returns a `name@vN` tag (prompts.rs:293) to stamp on traffic."
+          "evidence": "crates/api/src/prompts_gate.rs:60 The version-stamp half of the technique is met. Promotion is gated on the version the runner recorded as resolved and generated with, not on enqueue provenance (gate-sees-target), and get_prompt returns a name@vN tag to stamp on traffic (prompts.rs:295). The stamp is an immutable monotonic version number, not a content digest. The technique's session-reuse gate does not apply: this context holds no sessions."
         },
         {
           "technique": "deferred-interface-invalidation",
           "verdict": "not-applicable",
-          "evidence": "crates/api/src/prompts.rs:253 The registry holds no live conversation. A label promotion only changes what the next fetch resolves, so there is no mid-session rewrite of a standing layer to defer.",
-          "carriedFrom": "2026-11-04"
+          "evidence": "crates/api/src/prompts.rs:255 Client apps resolve the label when they start, so a promotion reaches a client at its next start. This context holds no live session whose standing layer a command could rewrite mid-conversation."
         }
       ],
-      "withdrawn": {
-        "worker": "088cac19-aced-413b-a103-1932cae61093",
-        "state": "deviation",
-        "at": "2026-11-07T00:36:55.425489+00:00",
-        "reason": "reviewer (sonnet): The claim holds in the code (add_version stores content and config with no placeholder check, and render() in crates/runner/src/targets.rs only substitutes {{input}}). But crates/api/src/prompts.rs and prompts_gate.rs are not among the context's listed files, so the verdict describes the prompt regi"
-      }
+      "registryProposal": "A prompt registry (versioned template storage plus a label-promotion gate) is a real neighbour of this subject: it owns the versioned-interface and variable-contract halves but no assembler. variable-interpolation could say directly that where templates are stored separately from the renderer, the declared variable set must be checked at the store's write door, because that is where 'where the template lives' points."
     },
     "00e9cbd9-1f34-4dbb-91be-6ad436bce75b/prompt-assembly": {
       "context": "billing-provider-adapters",
