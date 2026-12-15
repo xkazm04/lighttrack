@@ -28,6 +28,20 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- `lt demo` replays recording schema `lighttrack-case-recording/2` (see `cases/README.md`): every
+  judge in `judges[]` gets its own rubric (a judge rubric's `context_file` is inlined as
+  `context`), its verdicts are seeded on the same events under that rubric, and the output shows one
+  Judge Card per judge plus one line comparing the server-computed kappas and the recorded flip
+  rates. Schema-1 packs replay exactly as before; the judge rubrics and `sig-map.md` are embedded in
+  the binary. The bundled recording is still Lab #1's until Lab #2's lands.
+- Lab tooling: `scripts/lab/judge_lab.py` scores a run's stored answers with every other judge
+  through `lt-runner calibrate --rubric-id` and measures each judge's flips; `run_lab.py --api-bin`
+  runs on released binaries; `export_recording.py` writes schema 2.
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) and a social preview card
+  (`docs/assets/social-preview.png`, regenerated from the HTML beside it).
+
 ## [0.0.11] — 2026-12-14
 
 A fix release cut mid-Lab: Lab #2's judge seat ran out on v0.0.10 and showed that a spent seat's

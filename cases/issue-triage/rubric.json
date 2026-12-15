@@ -1,28 +1,13 @@
 {
-  "name": "k8s-issue-triage-lab2",
+  "name": "k8s-issue-triage",
   "threshold": 0.8,
   "dimensions": [
-    {
-      "key": "wellformed",
-      "description": "the output is a JSON object",
-      "weight": 1.0,
-      "kind": "json_valid"
-    },
-    {
-      "key": "kind",
-      "description": "the predicted kind/* label equals the maintainers' kind",
-      "weight": 2.0,
-      "kind": "exact",
-      "check": {
-        "path": "/kind",
-        "trim": true,
-        "case_sensitive": false
-      }
-    },
-    {
-      "key": "triage_correct",
-      "description": "Would a kubernetes maintainer accept this triage? Judge the predicted `kind` AND `sig` for this issue. 1.0 = both are the right labels for this issue; 0.0 = either is wrong or the reason does not support it.",
-      "weight": 2.0
-    }
+    { "key": "wellformed", "description": "the output is a JSON object", "weight": 1.0,
+      "kind": "json_valid" },
+    { "key": "kind", "description": "the predicted kind/* label equals the maintainers' kind", "weight": 2.0,
+      "kind": "exact", "check": { "path": "/kind", "trim": true, "case_sensitive": false } },
+    { "key": "triage_correct",
+      "description": "Would a kubernetes maintainer accept this triage? Judge the predicted `kind` AND `sig` against the issue text alone. 1.0 = both are the right labels for this issue; 0.0 = either is wrong or the reason does not support it.",
+      "weight": 2.0 }
   ]
 }
