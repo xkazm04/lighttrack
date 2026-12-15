@@ -43,7 +43,7 @@ trust exits `4 unverified`, not `3 regressed`.
 | Proving a judge | [Calibration](docs/CALIBRATION.md) | Human labels, Cohen's κ and the trust bar, how often a judge disagrees with itself, drift alerts |
 | Designing evals | [Benchmark framework](docs/BENCHMARK_FRAMEWORK.md) | Datasets, multi-model comparison, deterministic checks, sandboxed and grounded dimensions, judge context, choosing a judge |
 | Learning from real traffic | [Outcomes](docs/OUTCOMES.md), [Replay](docs/REPLAY.md) | Labels derived from what people did with an answer; replaying recorded calls against a candidate model |
-| Building or testing agents | [MCP server](#use-from-claude-code-mcp), [MCP builder](docs/MCP_BUILDER.md), [Harness bench](docs/HARNESS_BENCH.md) | LightTrack's tools inside Claude Code; building and evaluating your own MCP server; scoring a coding agent's patches |
+| Building or testing agents | [MCP server](#use-from-claude-code-mcp), [MCP builder](docs/MCP_BUILDER.md), [Harness bench](docs/HARNESS_BENCH.md) (experimental) | LightTrack's tools inside Claude Code; building and evaluating your own MCP server; scoring a coding agent's patches |
 | Reading results | [Viewer](docs/VIEWER.md), [Alerts](docs/ALERTS.md) | The matrix, run-to-run diff, each case's answer, the Judge page; alert kinds and delivery |
 | Running it in production | [Architecture](docs/ARCHITECTURE.md), [Packaging](docs/PACKAGING.md), [Pricing](docs/PRICING.md), [API](docs/API.md) | Data flow and storage parity, multi-database and multicloud deployment, the price book, every endpoint |
 | Contributing | [CONTRIBUTING](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Roadmap](docs/ROADMAP.md), [Decisions](docs/DECISIONS.md) | Build, test and the gates; what is next; why things are the way they are |
@@ -152,7 +152,7 @@ controls — is [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md) §3
 ```bash
 docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
   -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY="$(openssl rand -hex 24)" \
-  ghcr.io/xkazm04/lighttrack:v0.0.11
+  ghcr.io/xkazm04/lighttrack:v0.0.12
 curl localhost:8787/health        # -> ok
 ```
 Inside a container the API binds `0.0.0.0`, so it runs **enforced**: pass the same admin key to `lt`
@@ -256,7 +256,7 @@ and mount the **directory**, not the single file. Reads come from a connection p
   production: [`docs/MCP_BUILDER.md`](docs/MCP_BUILDER.md).
 
 ## Status
-**v0.0.11 — early but functional, and published** (latest tag on the
+**v0.0.12 — early but functional, and published** (latest tag on the
 [Releases](https://github.com/xkazm04/lighttrack/releases) page). Implemented: the core data plane
 (events / traces / cost / limits / scores), **all three store backends** (SQLite / Postgres /
 Firestore), the multi-provider judge + benchmark engine, scheduled online sampling

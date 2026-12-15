@@ -28,6 +28,26 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.12] — 2026-12-15
+
+The launch release. Lab #2 found that our own judge passed its trust bar while its prompt showed it
+half of the answer ([docs/LAB.md](docs/LAB.md)), and `lt demo` now replays that run. Also new: outcome
+labels and traffic replay, label sessions and judge forge, an MCP server builder, and an experimental
+harness bench.
+
+**Before you upgrade:**
+
+- `POST /v1/calibrations/compute` answers 400 `threshold_not_rubric` when an overall verdict is
+  calibrated at a `threshold` other than its rubric's own (breaking; D31).
+- Run reports and summaries count **paid** dollars in `budget_spent_usd` and `spend_usd`; seat calls
+  are in `budget_seat_usd` and `seat_usd` (D35). A dashboard that summed the old fields will read lower.
+- A case stopped by a spent seat is reported as `not_run`, no longer as an errored case (D60).
+- `POST /v1/benchmarks/{id}/enqueue` accepts the new `operate` key scope as well as admin, and a
+  project key must send `max_cost_usd` (D52, D53).
+- A `labeler` starting with `outcome:` is refused, and `lt demo` needs `--reset` on a server that
+  replayed an earlier recording.
+- Harness bench (`agent` targets) is experimental: it has not been run with the real `claude` CLI.
+
 ### Added
 
 - `lt demo` replays recording schema `lighttrack-case-recording/2` (see `cases/README.md`): every
@@ -42,6 +62,8 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   60-per-hour limit stops the fetch it keeps every recorded verdict and links the issues it could not
   load, so the numbers match the published ones without a token. "Next" links each judge's viewer page.
   Lab #1's files moved to `cases/issue-triage/lab1/`.
+- A verdict that names its case but no run (`case_index` without `run_id`) is grouped by that case in
+  the κ interval; it used to count as independent, which made the interval too narrow.
 - Lab tooling: `scripts/lab/judge_lab.py` scores a run's stored answers with every other judge
   through `lt-runner calibrate --rubric-id` and measures each judge's flips; `run_lab.py --api-bin`
   runs on released binaries; `export_recording.py` writes schema 2.

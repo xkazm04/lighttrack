@@ -1,5 +1,8 @@
 # Harness Bench — does an instruction file change what a coding agent gets right?
 
+> **Experimental (v0.0.12).** Tested end to end with a stand-in harness only; it has not yet been run
+> with the real `claude` CLI. Expect rough edges, and check the first run's patches by hand.
+
 A benchmark target is usually a model: it is handed a case and answers with text. An **agent
 target** is a coding harness with a set of instruction files. It is handed a task and answers with
 a **change to a repository**. The question it lets a benchmark ask is the one a team with a
