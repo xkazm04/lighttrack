@@ -24,6 +24,10 @@ pub(crate) struct Judge {
     /// The judge rubric as it is posted: `context_file` replaced by that file's text as `context`.
     pub(crate) rubric: Value,
     pub(crate) repeatability: Option<Repeatability>,
+    /// `judge_card: false`: this judge's verdicts are the run's pass rates, but it is not one of
+    /// the judges being compared, so it gets no Judge Card (Lab #2: the run judged with Fable, the
+    /// comparison was moved to Opus). Default true.
+    pub(crate) card: bool,
 }
 
 impl Judge {
@@ -85,6 +89,7 @@ fn parse_judge(j: &Value, read: Reader) -> Result<Judge> {
             .map(parse_repeatability)
             .transpose()
             .context("repeatability")?,
+        card: j.get("judge_card").and_then(Value::as_bool).unwrap_or(true),
         key,
     })
 }
@@ -95,6 +100,9 @@ fn judge_rubric(path: &str, read: Reader) -> Result<Value> {
     let obj = rubric
         .as_object_mut()
         .ok_or_else(|| anyhow!("not a JSON object"))?;
+    // A judge rubric may name the model that judged under it; that is the recording's `judge`
+    // field to read, not a rubric field to post.
+    obj.remove("judge");
     if let Some(cf) = obj.remove("context_file") {
         let rel = cf
             .as_str()
@@ -259,6 +267,22 @@ mod tests {
         );
         let err = load_with("primary-judge", &rec).err().expect("refused");
         assert!(format!("{err:#}").contains("primary judge"), "{err:#}");
+    }
+
+    #[test]
+    fn a_judge_may_opt_out_of_a_card_and_its_rubric_model_is_not_posted() {
+        let rec = RECORDING.replacen(
+            "\"key\": \"issue-only\",",
+            "\"key\": \"issue-only\", \"judge_card\": false,",
+            1,
+        );
+        let Loaded::Ready(p) = load_with("no-card", &rec).expect("loads") else {
+            panic!("a complete recording is ready");
+        };
+        assert!(!p.judges[0].card && p.judges[1].card);
+        for j in &p.judges {
+            assert!(j.rubric.get("judge").is_none(), "{}", j.key);
+        }
     }
 
     #[test]

@@ -95,6 +95,13 @@ maintainers. Everything in version 1 keeps its meaning; three things are added:
 }
 ```
 
+Two optional fields serve a recording whose compared judges run on a different model from the
+benchmark's own (Lab #2: the run judged with Fable, the comparison moved to Opus when that seat ran
+out): a judge rubric may carry `"judge": "<provider/model>"`, the model that judged under it (read by
+the Lab scripts, never posted as a rubric field), and a `judges[]` entry may set `"judge_card": false`
+— that judge's verdicts are still each row's `verdict` and the matrix's pass rates, but it is not one
+of the judges compared, so `lt demo` prints no Judge Card for it.
+
 Every judge scores the **same stored answer** with a prompt identical but for what its rubric
 changes: the primary judge's verdicts come from the benchmark run, the others from
 `lt-runner calibrate --rubric-id` over the same (input, expected, answer) triples, which sends the

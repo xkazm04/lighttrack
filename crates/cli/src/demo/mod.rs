@@ -130,7 +130,14 @@ pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
     }
 
     println!("\n{}", report::matrix(&aggs));
-    println!("{}", card::cards(&pack, &judges));
+    // A judge marked `judge_card: false` set the matrix's pass rates but is not being compared.
+    let carded: Vec<card::JudgeResult> = judges
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| pack.judges.get(*i).is_none_or(|j| j.card))
+        .map(|(_, j)| j)
+        .collect();
+    println!("{}", card::cards(&pack, &carded));
     print!(
         "{}",
         report::next_steps(api.base(), &project, judge, &rubric_id, &bench_id)
