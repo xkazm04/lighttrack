@@ -25,10 +25,6 @@ const OPTS_EXEMPT: &[(&str, &str)] = &[
         "crates/core/tests/time_golden/",
         "the golden guard checks all ten (SecondsFormat, use_z) renderings against chrono's record",
     ),
-    (
-        "crates/core/tests/time_oracle/",
-        "temporary: writes chrono's renderings into the golden record; removed with chrono",
-    ),
 ];
 
 fn exempt(path: &Path) -> bool {

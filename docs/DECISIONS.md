@@ -1412,3 +1412,23 @@ binaries are not bundled*: `lt-mcp` is started by name from `PATH`. Read from
 `code.claude.com/docs/en/plugin-marketplaces` and `code.claude.com/docs/en/plugins-reference` on this
 date. *Published:* the owner approved landing the file on the public default branch on
 2026-12-15, under the marketplace name `lighttrack`. It is submitted to no other marketplace.
+
+## D73 — chrono is replaced by one LightTrack time type; wire, storage and schema formats are unchanged (2026-12-15)
+`chrono` is unmaintained (RUSTSEC-2026-0543) and was the workspace's only time library: every stored
+row, API body, export and SDK model carried a `chrono::DateTime<Utc>`. *Decision:* `lighttrack_core::time`
+owns the one time type — `Timestamp`, with `Duration` and `Date` beside it — and nothing else in the
+workspace names a time library. It owns serde, `JsonSchema`, the storage form (`to_storage`, which
+`store::codec::fmt_ts` delegates to), the clock and the arithmetic, so a format can change in one
+place or not at all. *Formats are chrono's, byte for byte:* the stored `RFC3339(Nanos, Z)`, the JSON
+form (`AutoSi`, `Z`), the schema (`{"type": "string", "format": "date-time"}`), and what every parser
+accepts, rejects and says when it rejects. A golden record written by chrono 0.4.45 before it was
+removed (`crates/core/tests/time_golden`, `crates/store/tests/ts_golden.rs`) holds the type to that,
+and where chrono and the new code could disagree, chrono's answer is the one recorded. *Why not a
+bare `jiff::Timestamp`:* jiff's range ends at `9999-12-30T22:00:00.999999999Z` and has no leap
+second, while chrono accepted `9999-12-31T23:59:59Z` (a common "forever" sentinel), `…T23:59:60Z`,
+and the trace code saturates at chrono's `MAX_UTC`. Narrowing what a stored row or a client may send
+is a wire change, so the type keeps chrono's value space and its calendar code is a port of
+chrono's (MIT OR Apache-2.0). *jiff 1.1.1* (`Unlicense OR MIT`, read from
+`https://crates.io/api/v1/crates/jiff` on 2026-12-15) supplies the clock and the conversions
+(`From<jiff::Timestamp>`, `Timestamp::to_jiff`), so a later need for time zones starts from a
+maintained library.
