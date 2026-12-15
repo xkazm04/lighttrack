@@ -28,6 +28,19 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Security
+
+- **Dependencies updated past eleven RustSec advisories** (compatible updates, `Cargo.lock` only):
+  `rustls` 0.23.49 and `rustls-webpki` 0.103.17 (TLS 1.3 handshake messages accepted across
+  encryption levels, a ServerHello downgrade to classical key exchange, TLS secrets in `Debug`
+  output, unbounded Brotli certificate decompression, distrusted intermediates accepted);
+  `webpki-roots` and `webpki-root-certs` 1.0.12 (distrusted emSign intermediates); `serde_json`
+  1.0.157 (stack overflow on untrusted input, `RawValue` skipping validation, a non-UTF-8 error
+  message); `url` 2.5.9 (stack overflow in `Url::origin()`); `ctutils` 0.4.9 (non-constant-time
+  comparisons). `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases. `chrono` is
+  still reported as unmaintained (RUSTSEC-2026-0543): there is no maintained release to move to, and
+  replacing it is a separate change.
+
 ## [0.0.13] — 2026-12-15
 
 Your judge might be copying the answer. Ours was: in Lab #2 it passed its trust bar at κ 0.80 while a
