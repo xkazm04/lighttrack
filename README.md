@@ -19,12 +19,15 @@ lt ui                     # open the read-only web viewer at http://127.0.0.1:87
 
 *What `lt demo` puts in the viewer: four models triaging 72 real kubernetes issues, one model's cases,
 then the judge's own report card. Notice the last frame: this judge agrees with the project's
-maintainers at κ 0.43, below the 0.60 bar, so LightTrack marks it **Untrusted**.*
+maintainers at κ 0.43, below the 0.60 bar, so LightTrack marks it **Untrusted**, and warns that comparing
+one field, with no model, does better.*
 
-**We caught our own judge reading the answer key.** In [Lab #2](docs/LAB.md) that judge first scored
-κ 0.80 and passed. Its prompt had been showing it half of the answer; with that hidden, the same judge on
-the same 288 answers fell to 0.43. The verdicts behind both numbers are in this repository, and `lt demo`
-has your own server recompute the 0.43.
+**We caught our own judge reading the answer key.** In [Lab #2](docs/LAB.md) that judge first scored κ
+0.80 and passed. Its prompt had been showing it half of the answer; with that hidden, the same judge on
+the same 288 answers fell to 0.43. LightTrack now checks for this on your judges too: every calibration
+also scores the best simple rule, with no model, on the same labels, and warns when the judge does no
+better. The verdicts behind both numbers are in this repository, and `lt demo` has your own server
+recompute the 0.43.
 
 **Why it exists:** in 2026 most LLM observability tools were acquired by larger vendors. LightTrack is
 dual MIT/Apache, runs as one container on **SQLite, Postgres or Firestore**, gives you raw SQL over
@@ -40,7 +43,7 @@ trust exits `4 unverified`, not `3 regressed`.
 | Installing it | [Install](#install), [deploy/](deploy/README.md) | Container, prebuilt binaries, from source; Compose, Helm and Terraform; production notes |
 | Adding it to an app | [First event](#your-first-tracked-event), [SDKs](#supported-tooling-to-integrate-with), [OTLP](docs/OTLP.md), [Gateway](docs/GATEWAY.md) | `lt init` and `lt doctor`; Python, TypeScript and Rust clients; OpenTelemetry GenAI spans; a local endpoint over Claude and Codex seats |
 | Gating pull requests | [CI gate](docs/CI_GATE.md), [example](examples/eval-gate/) | The GitHub Action (no server needed), the spec file, committed per-case baselines, exit codes, the PR comment |
-| Proving a judge | [Calibration](docs/CALIBRATION.md) | Human labels, Cohen's κ and the trust bar, how often a judge disagrees with itself, drift alerts |
+| Proving a judge | [Calibration](docs/CALIBRATION.md) | Human labels, Cohen's κ and the trust bar, whether a rule with no model does as well, how often a judge disagrees with itself, drift alerts |
 | Designing evals | [Benchmark framework](docs/BENCHMARK_FRAMEWORK.md) | Datasets, multi-model comparison, deterministic checks, sandboxed and grounded dimensions, judge context, choosing a judge |
 | Learning from real traffic | [Outcomes](docs/OUTCOMES.md), [Replay](docs/REPLAY.md) | Labels derived from what people did with an answer; replaying recorded calls against a candidate model |
 | Building or testing agents | [MCP server](#use-from-claude-code-mcp), [MCP builder](docs/MCP_BUILDER.md), [Harness bench](docs/HARNESS_BENCH.md) (experimental) | LightTrack's tools inside Claude Code; building and evaluating your own MCP server; scoring a coding agent's patches |
@@ -152,7 +155,7 @@ controls — is [`docs/BENCHMARK_FRAMEWORK.md`](docs/BENCHMARK_FRAMEWORK.md) §3
 ```bash
 docker run -p 127.0.0.1:8787:8787 -v lt-data:/data \
   -e LIGHTTRACK_AUTH_MODE=enforced -e LIGHTTRACK_ADMIN_KEY="$(openssl rand -hex 24)" \
-  ghcr.io/xkazm04/lighttrack:v0.0.12
+  ghcr.io/xkazm04/lighttrack:v0.0.13
 curl localhost:8787/health        # -> ok
 ```
 Inside a container the API binds `0.0.0.0`, so it runs **enforced**: pass the same admin key to `lt`
@@ -256,7 +259,7 @@ and mount the **directory**, not the single file. Reads come from a connection p
   production: [`docs/MCP_BUILDER.md`](docs/MCP_BUILDER.md).
 
 ## Status
-**v0.0.12 — early but functional, and published** (latest tag on the
+**v0.0.13 — early but functional, and published** (latest tag on the
 [Releases](https://github.com/xkazm04/lighttrack/releases) page). Implemented: the core data plane
 (events / traces / cost / limits / scores), **all three store backends** (SQLite / Postgres /
 Firestore), the multi-provider judge + benchmark engine, scheduled online sampling

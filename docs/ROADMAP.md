@@ -237,8 +237,9 @@ public Lab run on released bytes.
       certifies nothing. docs/CALIBRATION.md, docs/CI_GATE.md.
 - [x] Lab #2 on a released build (2026-12-15): the judge passed its bar only while it could see half of
       the label (κ 0.80 → 0.43 blind); the SIG map made no measurable difference. See docs/LAB.md
-- [ ] `calibrate`: score a no-model baseline (the case's expected value against the human label) beside
-      the judge, and warn when the judge does no better (Lab #2)
+- [x] `calibrate`: score a rule with no model beside the judge and warn when the judge does no better;
+      rubric `hide_expected` (Lab #2; v0.0.13)
+- [ ] Spec files: accept a rubric's `context` (`hide_expected` is accepted, `context` is still refused)
 - [ ] Price book: entries for claude-fable-5-2 and gpt-5.6-sol (Lab #2)
 - [ ] Launch
 

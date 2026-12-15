@@ -51,7 +51,7 @@ prints this table from the committed files.
 - **Maintainers' labels are one triage decision, not an oracle.** Some "wrong SIG" answers are defensible.
 
 If you calibrate your own judge, ask what a rule with no model would score on the same labels. If the
-answer is "about the same", your κ is measuring the prompt.
+answer is "about the same", your κ is measuring the prompt. LightTrack asks this for you since v0.0.13.
 
 ### The models
 
@@ -86,8 +86,10 @@ while checking why κ was so high, and added the blind condition. Both are publi
 ### What the Lab found in LightTrack itself
 
 - **`calibrate` called a judge trusted when a rule with no model scored the same.** Nothing in the
-  product warns that a case's expected value overlaps the human label. Not fixed yet; it is on the
-  [roadmap](ROADMAP.md).
+  product warned that a case's expected value overlapped the human label. Fixed in v0.0.13: every
+  calibration scores the best rule with no model beside the judge and says when the judge is no better,
+  and a rubric's `hide_expected` keeps the expected value from the judge
+  ([Calibration](CALIBRATION.md#is-the-judge-better-than-a-rule)).
 - **A judge run after the benchmark got an interval that was too narrow.** The server resamples κ by case
   for benchmark cells, but a verdict attached to an event counted as independent, so the blind judge's
   interval came out near [0.31, 0.55] and "decided". Fixed with this recording: a verdict that names its

@@ -28,8 +28,37 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.13] — 2026-12-15
+
+Your judge might be copying the answer. Ours was: in Lab #2 it passed its trust bar at κ 0.80 while a
+rule with no model scored 0.81 ([docs/LAB.md](docs/LAB.md)). Calibration now checks for that. The
+MCP builder is also finished: tool-result evals, HTTP and OAuth templates, and a tools page in the
+viewer.
+
+**Before you upgrade:** a gate on a spec with a `mutants:` block can turn from passed to unverified
+(exit 4, `spec_blind`) when its checks would miss a mistake; `lt-runner spec check` names the cases.
+`lt demo` needs `--reset` on a project seeded by an earlier version.
+
 ### Added
 
+- **Is the judge better than a rule?** Every calibration also scores the best of a few rules with no
+  model on the same labelled pairs (one of the rubric's mechanical checks, or the case's expected value
+  found in the answer). It says when the judge is no better than the rule, or is ahead by less than the
+  labels can show. No extra judge calls. It never changes `trusted`, an exit code or a gate. Covers
+  `lt judges calibrate --from-labels`, `lt-runner calibrate` and label sprints; needs 30 labelled pairs.
+  Shown by `lt judges trust`, MCP `get_judge_trust`, the viewer's Judge Card, `lt demo` and `--report`.
+  See `docs/CALIBRATION.md`, "Is the judge better than a rule?".
+- `GET /v1/judges/trust` and `POST /v1/calibrations/compute` answer an optional `baseline` (`rule`,
+  `kappa`, `judge_kappa`, `lo`, `hi`, `n`, `standing`, `message`); records store `evidence.baseline`.
+  `POST /v1/calibrations` keeps a client's after a range check (an impossible one is a 400).
+- **Rubric setting `hide_expected`** keeps the case's expected answer out of the judge's prompt, in
+  single, batched and pairwise judging; mechanical checks still compare with it. Accepted on `POST
+  /v1/projects/{id}/rubrics` and `POST /v1/rubrics/{id}/versions` (omitted inherits; a non-boolean is a
+  400), in `lt rubrics create` and `version --file`, in a spec's `rubric:`, and by MCP `create_rubric`.
+  Changing it makes a new version, so trust starts again; the same name with another value is a 409.
+  New nullable column `rubrics.hide_expected` on SQLite and Postgres, added on start; Firestore takes
+  the field. Existing rubrics send the prompt they sent before. Judging on free text, without a rubric,
+  cannot hide it. See `docs/BENCHMARK_FRAMEWORK.md` §3i.
 - **Lane 2, "results are right" (MCP builder M8)**: rendered servers gain an eval harness
   (`npm run eval`, `python -m <module>.eval`), a loopback HTTP target that runs a model with the
   server's own tools, executes read-only calls, records destructive ones as intents and never runs
@@ -78,6 +107,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 - **A Claude Code plugin marketplace file (MCP builder M10)**: `.claude-plugin/marketplace.json` lists
   one plugin, the `lighttrack-mcp-builder` skill with `lt-mcp` as a read-only MCP server. Add a
   checkout with `/plugin marketplace add <path>`. The binaries are not bundled. D72.
+
+### Changed
+
+- `lt demo`'s judge rubrics now carry the benchmark's mechanical checks and `hide_expected`, so a
+  project seeded by an earlier version needs `lt demo --reset`; the command says so.
 
 ### Fixed
 

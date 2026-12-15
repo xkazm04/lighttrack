@@ -105,7 +105,7 @@ method, and a number measured by someone else's method does not share our units.
 
 ## Where LightTrack is weaker
 
-- **Young and small.** v0.0.12, mostly one maintainer, no hosted cloud and no support contract. Every
+- **Young and small.** v0.0.13, mostly one maintainer, no hosted cloud and no support contract. Every
   other tool here has a larger community and a company behind it.
 - **Few integrations.** Three SDKs (Python, TypeScript, Rust) and OTLP ingest; no LangChain,
   LlamaIndex or agent-SDK integrations of its own.
@@ -119,7 +119,7 @@ method, and a number measured by someone else's method does not share our units.
 ## Sources
 
 [^lighttrack-license]: MIT OR Apache-2.0; everything is in the one public repository, with no paid tier. [LICENSE-MIT](../../LICENSE-MIT), [LICENSE-APACHE](../../LICENSE-APACHE)
-[^lighttrack-owner]: Independent open-source project, mostly one maintainer (see the commit history); v0.0.12 released 2026-12-15. [CHANGELOG.md](../../CHANGELOG.md)
+[^lighttrack-owner]: Independent open-source project, mostly one maintainer (see the commit history); v0.0.13 released 2026-12-15. [CHANGELOG.md](../../CHANGELOG.md)
 [^lighttrack-self-host]: One API binary on SQLite by default; Postgres or Firestore optional; Docker Compose, Helm and Terraform assets. [docs/PACKAGING.md](../../docs/PACKAGING.md), [deploy/README.md](../../deploy/README.md)
 [^langfuse-license]: Core is MIT except the `ee` folders. Self-host Enterprise tier adds SCIM, audit logs, project-level RBAC, data retention, admin/instance APIs, server-side masking, protected prompt labels. LLM-as-judge, annotation queues, playground, SSO and the gateway are listed as free OSS. [source](https://langfuse.com/pricing-self-host) (checked 2026-12-14)
 [^langfuse-owner]: Acquired by ClickHouse (announced 2026-01-16); the post says no licensing changes are planned and self-hosting stays first-class. Very active: v4.98.0 tagged 11 Dec (year not shown on the page, assumed 2026), three releases in two days (see github.com/langfuse/langfuse/releases). [source](https://langfuse.com/blog/joining-clickhouse) (checked 2026-12-14)

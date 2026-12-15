@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.788686200Z",
+            "default": "2026-12-15T14:39:43.734652500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "79055e4d-5057-465e-807a-f7007a60a3eb",
+            "default": "a1ff69bb-c68a-41c5-9830-1216000c00b4",
             "type": "string"
           },
           "kind": {
@@ -290,7 +290,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.788915200Z",
+            "default": "2026-12-15T14:39:43.734883800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -309,7 +309,7 @@
             ]
           },
           "id": {
-            "default": "f5a1ae10-8caf-45d2-8791-8ba118ad2741",
+            "default": "100dd21d-82af-4df1-925b-bbebd7a8a85f",
             "type": "string"
           },
           "judge_model": {
@@ -602,7 +602,7 @@
             ]
           },
           "id": {
-            "default": "e15aa051-324d-4f82-9e8d-47bb2d014e7a",
+            "default": "c4285461-56b0-4a29-8f55-271c0e36ec8e",
             "type": "string"
           },
           "mean_score": {
@@ -645,7 +645,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-15T10:49:11.789338500Z",
+            "default": "2026-12-15T14:39:43.735324300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -681,6 +681,17 @@
                   "number",
                   "null"
                 ]
+              },
+              "baseline": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RuleBaseline"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The best rule with no model on the same labels. Qualifies the κ, never decides `trusted`.\n`None` = not measured (too few pairs, or nothing a rule could read)."
               },
               "bias": {
                 "description": "mean(judge) − mean(human): > 0 ⇒ the judge is more generous.",
@@ -789,13 +800,60 @@
               "flip_rate"
             ],
             "type": "object"
+          },
+          "RuleBaseline": {
+            "description": "The best rule found for one calibration, beside the judge on exactly the same pairs.",
+            "properties": {
+              "hi": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "judge_kappa": {
+                "description": "The judge's κ over the same pairs. Differs from the record's own κ only when the rule could\nnot be scored on every pair.",
+                "format": "double",
+                "type": "number"
+              },
+              "kappa": {
+                "description": "The rule's κ against the human labels.",
+                "format": "double",
+                "type": "number"
+              },
+              "lo": {
+                "description": "95% interval of `judge_kappa - kappa`, resampled by case. Absent when it could not be formed.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "n": {
+                "description": "Pairs both were scored on.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rule": {
+                "description": "`check:<dimension>`, `expected:equal`, `expected:json_value` or `expected:contained`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "kappa",
+              "judge_kappa",
+              "n"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.789575200Z",
+            "default": "2026-12-15T14:39:43.735582500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -834,7 +892,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "89b1ad1a-6af7-46c3-b21b-339328ff7315",
+            "default": "310f05c7-a469-44ba-82f0-fd4d445391dd",
             "type": "string"
           },
           "judge": {
@@ -1082,7 +1140,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-15T10:49:11.789795400Z",
+            "default": "2026-12-15T14:39:43.735804500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1153,7 +1211,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.790044800Z",
+            "default": "2026-12-15T14:39:43.736128600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1176,7 +1234,7 @@
             "type": "string"
           },
           "id": {
-            "default": "2a440412-3119-4b68-b881-5960b30a0864",
+            "default": "4a5a0b42-7f09-4d0e-aa7e-effc8ed6c0ae",
             "type": "string"
           },
           "projects_excluded": {
@@ -1250,7 +1308,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.790179400Z",
+            "default": "2026-12-15T14:39:43.736268200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1259,7 +1317,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "adcc7e87-50b3-43dd-8d6a-e75f56decaa4",
+            "default": "7766da98-e8bc-4b49-9096-4702bf02bf0b",
             "type": "string"
           },
           "name": {
@@ -1342,7 +1400,7 @@
             ]
           },
           "id": {
-            "default": "32af966b-2d23-4bb2-9d2b-4d9d83a433a4",
+            "default": "f12925a4-3a27-4b0f-b20e-1334f7987f70",
             "type": "string"
           },
           "input": {
@@ -1401,12 +1459,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.790350700Z",
+            "default": "2026-12-15T14:39:43.736502800Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "d46c7b84-5b04-4bb4-9c4b-4308879e1b77",
+            "default": "00e457c2-a982-4f31-8b46-60bdfbecb8c7",
             "type": "string"
           },
           "key_hash": {
@@ -1468,7 +1526,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.790446600Z",
+            "default": "2026-12-15T14:39:43.736668300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1486,7 +1544,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "7472156e-4264-4675-bcc2-71206066a36c",
+            "default": "4d218b23-6384-4432-843b-15811f5b25ba",
             "type": "string"
           },
           "max_attempts": {
@@ -1527,7 +1585,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T10:49:11.790450700Z",
+            "default": "2026-12-15T14:39:43.736674600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1762,7 +1820,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.790679400Z",
+            "default": "2026-12-15T14:39:43.737028800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1774,7 +1832,7 @@
             "type": "array"
           },
           "id": {
-            "default": "a76e9895-3c4e-4534-917c-56491dd7c7d0",
+            "default": "3ce10003-2ef9-4028-8eac-da94f4434339",
             "type": "string"
           },
           "labeler": {
@@ -1932,7 +1990,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.790972500Z",
+            "default": "2026-12-15T14:39:43.737534100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1954,7 +2012,7 @@
             ]
           },
           "id": {
-            "default": "773f4592-0ba3-44b8-a6e6-82059a170319",
+            "default": "7d631188-08ea-41a8-a1df-73786055ac7d",
             "type": "string"
           },
           "judge": {
@@ -2435,7 +2493,7 @@
             ]
           },
           "id": {
-            "default": "e9494885-1b45-44ac-a88e-8f0c5f5581d9",
+            "default": "737fedcf-7959-452f-8d2d-002ee2e92fcf",
             "type": "string"
           },
           "input": {
@@ -2509,7 +2567,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-15T10:49:11.791565900Z",
+            "default": "2026-12-15T14:39:43.738104200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2671,7 +2729,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-15T10:49:11.791939500Z",
+            "default": "2026-12-15T14:39:43.738490100Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2740,16 +2798,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.792025Z",
+            "default": "2026-12-15T14:39:43.738599200Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "8f027c5d-3e42-4d2d-9120-755c605ea057",
+            "default": "b3c43740-c3e7-4714-b8f5-5b4e2f6c0247",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-15T10:49:11.792021Z",
+            "default": "2026-12-15T14:39:43.738593200Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2913,7 +2971,7 @@
         "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.792150500Z",
+            "default": "2026-12-15T14:39:43.738718400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3187,7 +3245,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-15T10:49:11.792572900Z",
+                "default": "2026-12-15T14:39:43.739044Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -3235,12 +3293,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.792587200Z",
+            "default": "2026-12-15T14:39:43.739070800Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "910b04d8-1f13-4b12-93f7-31cd65cbcb24",
+            "default": "42096b75-7c75-411a-83f2-9acccda56f52",
             "type": "string"
           },
           "label_history": {
@@ -3269,7 +3327,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T10:49:11.792591Z",
+            "default": "2026-12-15T14:39:43.739075Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3292,12 +3350,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.792718200Z",
+            "default": "2026-12-15T14:39:43.739260400Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "0ec8d8f4-8ada-4a4b-9707-eeb289c78e1b",
+            "default": "3a89c446-883d-42b4-8830-8e4a7dc2417d",
             "type": "string"
           },
           "note": {
@@ -3390,7 +3448,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.792864300Z",
+            "default": "2026-12-15T14:39:43.739445100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3415,7 +3473,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "d4a087bc-54ac-43d7-8277-906704b6a433",
+            "default": "883148bc-6b00-49ea-9dab-c28a3f01908f",
             "type": "string"
           },
           "idempotency_key": {
@@ -3448,7 +3506,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-15T10:49:11.792855Z",
+            "default": "2026-12-15T14:39:43.739434300Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -3492,7 +3550,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T10:49:11.792868800Z",
+            "default": "2026-12-15T14:39:43.739450100Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3589,7 +3647,7 @@
             ]
           },
           "id": {
-            "default": "4dae247f-7078-445a-9f3a-42119a6cdbb4",
+            "default": "04f27f99-89c4-477a-9c88-efc592895ce1",
             "type": "string"
           },
           "kind": {
@@ -3628,7 +3686,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-15T10:49:11.793030800Z",
+            "default": "2026-12-15T14:39:43.739704300Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3779,7 +3837,7 @@
               },
               {
                 "const": "tool_call",
-                "description": "A tool-use check: the candidate's rendered calls (`{\"tool_calls\":[…]}`) against the case's\n`expected` calls ([`crate::tool_expect::ExpectedCalls`]). Mechanical, local and free like the\ntext kinds. `check.part` picks what is scored: `name` (the right tools were called), `args`\n(their arguments satisfy the case's constraints) or `extra` (nothing else was called).",
+                "description": "A tool-use check: the candidate's rendered calls (`{\"tool_calls\":[…]}`) against the case's\n`expected` calls ([`crate::tool_expect::ExpectedCalls`]). Mechanical, local and free like the\ntext kinds. `check.part` picks what is scored: `name` (the right tools were called), `args`\n(their arguments satisfy the case's constraints), `extra` (nothing else was called) or, for a\nharness that executes the calls, `result` (what they returned).",
                 "type": "string"
               }
             ]
@@ -3856,6 +3914,11 @@
                 "const": "extra",
                 "description": "0 when the candidate called more than was expected under `extra: forbid`.",
                 "type": "string"
+              },
+              {
+                "const": "result",
+                "description": "Lane 2: the fraction of `result` constraints the matched calls' results satisfy; 0 when\n`name` failed. Only a harness that executes the calls (an `/eval` HTTP target) can meet one.",
+                "type": "string"
               }
             ]
           }
@@ -3871,7 +3934,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.793276Z",
+            "default": "2026-12-15T14:39:43.740066500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3881,8 +3944,12 @@
             },
             "type": "array"
           },
+          "hide_expected": {
+            "description": "Keep the case's expected answer out of the judge's prompt. Mechanical checks still read it.\nFor a label that overlaps the expected answer: a judge shown it can agree with people by\ncopying (see [`crate::rule_baseline`]). Part of what a verdict means, so changing it is a new\nversion and trust starts again at unknown.",
+            "type": "boolean"
+          },
           "id": {
-            "default": "5fd718f5-6ba2-47fd-a7a9-e6a55955b12d",
+            "default": "f7fc908f-2ea3-425c-aa86-34822f515f71",
             "type": "string"
           },
           "name": {
@@ -3924,7 +3991,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T10:49:11.793545400Z",
+            "default": "2026-12-15T14:39:43.740359Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3933,7 +4000,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "4108ef43-5b82-489e-9cf4-68b2e49d38b0",
+            "default": "85574d07-db33-4479-a082-576cdc86683e",
             "type": "string"
           },
           "interval_secs": {
@@ -4421,7 +4488,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.793909800Z",
+            "default": "2026-12-15T14:39:43.740782600Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4443,7 +4510,7 @@
             ]
           },
           "id": {
-            "default": "377f77c3-89d2-4abc-9cc0-c24fc8c98bff",
+            "default": "720da228-991a-46fe-9aea-c8824316a00e",
             "type": "string"
           },
           "kind": {
@@ -4592,7 +4659,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T10:49:11.794339400Z",
+            "default": "2026-12-15T14:39:43.741166800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4611,7 +4678,7 @@
             "type": "array"
           },
           "id": {
-            "default": "6d9a6601-445a-43be-a151-65b3e069077e",
+            "default": "c862872d-3fa5-4566-a58f-6f5c7015f7f6",
             "type": "string"
           },
           "key": {
@@ -4642,7 +4709,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-15T10:49:11.794344400Z",
+            "default": "2026-12-15T14:39:43.741171800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4666,7 +4733,7 @@
   "info": {
     "description": "Self-hosted LLM observability, LLM-as-judge scoring and benchmarking. This document is generated from `lighttrack-contract`, the single table the axum router, the MCP tool catalog, the `lt` CLI and the Markdown renderer are all held to by test.",
     "title": "LightTrack API",
-    "version": "0.0.12"
+    "version": "0.0.13"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5918,7 +5985,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, interval?: { lo, hi, decided, labels_to_decide?, method }, calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval on kappa, resampled by case. `label_source` is `human` or the pinned `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
+                  "description": "{ recorded, trust, trust_reasons[], low_n?, metrics: { n, kappa|null, degenerate?, pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold, kappa_bar }, skips: { unlabelled_verdicts, unjudged_labels, superseded_verdicts, verdict_missing_dimension, label_missing_dimension, unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, interval?: { lo, hi, decided, labels_to_decide?, method }, baseline?: { rule, kappa, judge_kappa, lo?, hi?, n, standing, message? }, calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval on kappa, resampled by case. `baseline` is the best rule with no model on the same pairs. `label_source` is `human` or the pinned `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
                   "type": "object"
                 }
               }
@@ -8049,7 +8116,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, labels_to_decide?, method }, label_source?: human|outcome:<policy>@v<n>, outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` qualifies the verdict and never changes it. `trust` is measured against labels people entered; `outcome_trust` is the same question against an outcome policy's derived labels, reported beside it and merged into it never.",
+                  "description": "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, labels_to_decide?, method }, baseline?: { rule, kappa, judge_kappa, lo?, hi?, n, standing: no_better|not_shown|beaten, message? }, label_source?: human|outcome:<policy>@v<n>, outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is 'never measured', never 'failed'; `reasons` are `code: sentence` blockers (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` qualifies the verdict and never changes it, and so does `baseline`, the best rule with no model on the same labels: its `message` says the judge is no better than the rule, or not yet shown to be. `trust` is measured against labels people entered; `outcome_trust` is the same question against an outcome policy's derived labels, reported beside it and merged into it never.",
                   "type": "object"
                 }
               }
@@ -12243,6 +12310,10 @@
                     },
                     "type": "array"
                   },
+                  "hide_expected": {
+                    "description": "keep each case's expected answer out of the judge's prompt; mechanical checks still read it (default false)",
+                    "type": "boolean"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -14233,6 +14304,10 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "hide_expected": {
+                    "description": "whether the judge's prompt leaves out each case's expected answer; omitted ⇒ carried forward",
+                    "type": "boolean"
                   },
                   "threshold": {
                     "description": "the new pass threshold; omitted ⇒ carried forward",
