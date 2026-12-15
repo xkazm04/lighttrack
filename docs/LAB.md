@@ -39,7 +39,8 @@ prints this table from the committed files.
 ### What we can and cannot say
 
 - **The judge is not trusted for this task.** Blind, it misses half of the wrong kinds and 16 of the 20
-  answers whose only error is the SIG.
+  answers whose only error is the SIG. Its interval does reach the 0.60 bar, so this is "has not earned
+  trust", not "proven bad"; the viewer says about 58 more labels would decide it.
 - **The SIG map did not help, as far as this run can see.** Blind, κ moved by +0.01 (95%: −0.06 to
   +0.09); with the reference visible, by −0.02 (−0.06 to +0.02). Lab #1 guessed the judge lacked the
   project's ownership map. That guess is not supported. With only 20 SIG-only errors, a modest benefit
@@ -87,9 +88,10 @@ while checking why κ was so high, and added the blind condition. Both are publi
 - **`calibrate` called a judge trusted when a rule with no model scored the same.** Nothing in the
   product warns that a case's expected value overlaps the human label. Not fixed yet; it is on the
   [roadmap](ROADMAP.md).
-- **The server's κ interval treats every answer as independent.** For the blind judge it reports
-  about [0.30, 0.54] and calls the verdict decided; resampling by issue gives [0.25, 0.61], which reaches the
-  0.60 bar. Not fixed yet.
+- **A judge run after the benchmark got an interval that was too narrow.** The server resamples κ by case
+  for benchmark cells, but a verdict attached to an event counted as independent, so the blind judge's
+  interval came out near [0.31, 0.55] and "decided". Fixed with this recording: a verdict that names its
+  case is grouped by it.
 - **The price book has no entry for the judge or for `gpt-5.6-sol`**, so book-priced totals are lower
   bounds.
 - **Fixed in v0.0.11:** a seat's per-model limit was not recognised, `calibrate` went on calling a spent

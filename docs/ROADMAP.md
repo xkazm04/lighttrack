@@ -239,7 +239,6 @@ public Lab run on released bytes.
       the label (κ 0.80 → 0.43 blind); the SIG map made no measurable difference. See docs/LAB.md
 - [ ] `calibrate`: score a no-model baseline (the case's expected value against the human label) beside
       the judge, and warn when the judge does no better (Lab #2)
-- [ ] κ interval: resample by case when several answers share one (Lab #2)
 - [ ] Price book: entries for claude-fable-5-2 and gpt-5.6-sol (Lab #2)
 - [ ] Launch
 
