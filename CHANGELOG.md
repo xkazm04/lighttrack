@@ -200,6 +200,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   request. stdio stays the default entry. TypeScript adds `jose` and `@modelcontextprotocol/node`;
   Python pins PyJWT and uvicorn (both already required by `mcp`). A plan may declare
   `server.oauth: {scopes}`. D64-D66.
+- **`/ui/tools` in the viewer (MCP builder M10)**: each MCP tool's production numbers (calls,
+  errors, error rate, p95, last seen, from `tool_calls`) beside its tool-use eval (cases passed and
+  pass rate from the benchmark's newest run that lists cases), one row per tool with a reading:
+  *clean*, *passes eval, errors in production*, *fails eval, clean in production*, *fails both*,
+  *not called in production* or *no eval case*. `window=24h|7d|30d|all` (default `7d`) narrows the
+  production side. A Tools tab joins Overview · Runs · Judge. `lt mcp report --benchmark` prints the
+  same join from `lighttrack_core::tool_report`, now with a Reading column. D67.
 
 ### Changed
 
@@ -214,6 +221,10 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Fixed
 
+- **`lt mcp report --benchmark` read the oldest run, not the newest.** It picked "the latest run" by
+  a `created_at` field that benchmark runs do not have, so every run tied and the last of the
+  API's newest-first list (the oldest) won. It now takes the newest run by `started_at` whose report
+  lists cases, the same rule as `/ui/tools` (D67).
 - **`MF-SEC-02` no longer mistakes upstream credentials for authentication.** The rule ("no
   mutating tool on a non-stdio transport without authentication") was silenced by the plan's
   `server.auth`, which lists the credentials the server spends toward its API, not anything that

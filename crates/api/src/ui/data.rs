@@ -13,7 +13,7 @@ use serde_json::Value;
 use lighttrack_core::stats::CorrectedEstimate;
 use lighttrack_core::{
     Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord, JudgeTrustVerdict, Label,
-    LlmEvent, Score,
+    LlmEvent, Score, ToolCallStats,
 };
 
 use super::fmt::enc;
@@ -22,7 +22,8 @@ use crate::error::{ApiError, ErrorCode};
 use crate::guards::{authenticate, bearer};
 use crate::state::{spawn_db, AppState};
 use crate::{
-    benchmark_matrices, benchmarks, benchmarks_corrected, judges, labels, projects, rubrics, scores,
+    benchmark_matrices, benchmarks, benchmarks_corrected, judges, labels, projects, rubrics,
+    scores, tool_calls,
 };
 
 /// Why a page could not be rendered, in the vocabulary the page answers with.
@@ -144,6 +145,24 @@ impl Reader {
         match benchmark_matrices::get_benchmark_matrix(self.s(), self.headers.clone(), path).await {
             Ok(m) => Ok(Some(m.0)),
             Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// The project's per-tool production numbers since `since` (`GET /v1/tool-calls/stats`). `None`
+    /// when the backend records no tool calls (501), which the Tools page says in words.
+    pub(crate) async fn tool_stats(
+        &self,
+        project: &str,
+        since: Option<&str>,
+    ) -> UiResult<Option<Vec<ToolCallStats>>> {
+        let mut q = format!("/?project={}", enc(project));
+        if let Some(s) = since {
+            q.push_str(&format!("&since={}", enc(s)));
+        }
+        match tool_calls::tool_call_stats(self.s(), self.headers.clone(), query(&q)?).await {
+            Ok(rows) => Ok(Some(rows.0)),
+            Err(e) if e.code() == ErrorCode::Unsupported => Ok(None),
             Err(e) => Err(e.into()),
         }
     }

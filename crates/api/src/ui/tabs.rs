@@ -1,6 +1,6 @@
-//! The benchmark's views as tabs (Overview, Runs, Judge; the diff lives under Runs), and the theme
-//! toggle. Both are plain links and buttons: the tabs navigate without JavaScript, and the toggle,
-//! which only JavaScript can honour, stays hidden until a script unhides it.
+//! The benchmark's views as tabs (Overview, Runs, Judge, Tools; the diff lives under Runs), and the
+//! theme toggle. Both are plain links and buttons: the tabs navigate without JavaScript, and the
+//! toggle, which only JavaScript can honour, stays hidden until a script unhides it.
 
 use maud::{html, Html};
 
@@ -14,6 +14,7 @@ pub(crate) enum Page {
     Runs,
     Diff,
     Judge,
+    Tools,
 }
 
 impl Page {
@@ -24,6 +25,7 @@ impl Page {
             Page::Overview => "/ui/",
             Page::Runs | Page::Diff => "/ui/runs",
             Page::Judge => "/ui/judge",
+            Page::Tools => "/ui/tools",
         }
     }
 }
@@ -34,6 +36,7 @@ pub(crate) fn render(page: Page, project: &str, bench: &str) -> Html {
         (Page::Overview, "Overview", "/ui/"),
         (Page::Runs, "Runs", "/ui/runs"),
         (Page::Judge, "Judge", "/ui/judge"),
+        (Page::Tools, "Tools", "/ui/tools"),
     ];
     html! {
         nav .ptabs aria-label="Benchmark views" {

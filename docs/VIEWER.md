@@ -39,10 +39,11 @@ All pages are GET, server-rendered, and work without JavaScript. Each one is a U
 | Runs | `/ui/runs` | `project`, `benchmark`; optional `a`, `b` to preselect the compare pair |
 | Diff | `/ui/diff` | `project`, `benchmark`, `a` (baseline run id), `b` (compared run id), `filter` (`flipped`/`worse`/`better`), `case` (opens that case) |
 | Judge | `/ui/judge` | `project`, `benchmark`, `judge` (default: the benchmark's judge), `rubric_id` (default: the benchmark's rubric), `dimension` (default: the dimension last calibrated; `_overall` = the overall verdict) |
+| Tools | `/ui/tools` | `project`, `benchmark` (a tool-use suite), `window` (`24h`/`7d`/`30d`/`all`; default `7d`) |
 
 When `project`/`benchmark` are omitted, a page uses the most recently active benchmark the key can read, as the overview does.
 
-Tabs under the top bar: **Overview · Runs · Judge**. The diff opens from Runs (and shows as `Runs › Diff`). Switching benchmark in the switcher keeps you on the same view (from a diff you land on the new benchmark's Runs).
+Tabs under the top bar: **Overview · Runs · Judge · Tools**. The diff opens from Runs (and shows as `Runs › Diff`). Switching benchmark in the switcher keeps you on the same view (from a diff you land on the new benchmark's Runs).
 
 ### Runs (`/ui/runs`)
 Every run of the benchmark, newest first: started (relative, absolute on hover), run id, target, status, n, mean (with 95% CI when reported), pass rate, cost, p50 latency, and the judge that scored it with that judge's trust. Pick **A** (baseline) and **B** with the radio columns and press **Compare A → B**; it is a plain GET form to `/ui/diff`. Each row whose target has an earlier finished run has a **vs previous** link. Clicking a target opens that run's cases on the overview. While any run is unfinished the list re-reads itself every 5 s and stops once all are done; your A/B selection survives the refresh.
@@ -64,6 +65,18 @@ A is always the older run (the baseline) and B the newer; if you name them the o
 - **The trust rule**, checked against the newest record: κ ≥ bar (never below 0.60), ≥ 30 pairs, ≥ 10 human labels in each class. The rule card also says whether the server computed κ or a client posted it.
 - **Where the judge and people disagree**: across the newest 20 runs scored by this judge, every case where the judge's value and the human label fall on opposite sides of the calibration threshold (default 0.50). **Open case** goes to that case in the overview drill-in.
 - An uncalibrated judge shows the `lt judges calibrate --from-labels …` command. It is never shown as trusted.
+
+### Tools (`/ui/tools`)
+Each MCP tool's production numbers beside its tool-use eval, one row per tool: server, calls, errors,
+error rate, p95 and last seen from the `tool_calls` the server exported (see
+[MCP_BUILDER.md](MCP_BUILDER.md#connecting-a-server-to-lighttrack)), then eval cases passed and the
+eval pass rate from the benchmark's newest run whose report lists cases (a run that has not got that
+far does not blank the eval side). Cases count under the tool they expect first; the cases that
+expect no call are one `(no call)` row, read as *negative cases*. The **Reading** column says, without a threshold,
+what the row shows: *clean*, *passes eval, errors in production*, *fails eval, clean in production*,
+*fails both*, *not called in production* or *no eval case*. The window links (**24h · 7d · 30d ·
+all**) narrow the production side only. On a backend that records no tool calls (Firestore) the page
+says so instead of showing every tool as uncalled. `lt mcp report --benchmark` prints the same join.
 
 ### What each label means
 

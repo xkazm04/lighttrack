@@ -204,3 +204,36 @@ in plan order and calls one over real Streamable HTTP, and the upstream never se
 token; the HTTP config refuses a mutating server without OAuth (`MF-SEC-02`) and a non-loopback
 bind without OAuth. The lint fixture `sec02` still fires, and a plan with upstream credentials but
 no `oauth` now fires too.
+
+## M10 — the deferred tail
+
+Each item is its own commit, in BUILD order; one that cannot be done well is cut with the reason.
+
+### M10.1 — `/ui/tools`: each tool's eval beside its production calls (D29's viewer)
+
+`lt mcp report --benchmark` already prints the join (M5). The viewer gets the same screen as a tab
+of a benchmark — Overview, Runs, Judge, **Tools** — so the question "does this tool pass its eval
+and fail in production, or the reverse?" is one click from the run that answers the first half.
+
+- **One join, in core.** `lighttrack_core::tool_report` takes the project's `ToolCallStats` and the
+  benchmark's runs and returns one row per (server, tool) with its production numbers, joined by
+  tool name to the latest tool-use run's cases (keyed by first expected tool, as M5 defined), plus a
+  row for every tool only the eval names. The CLI and the page both call it. Moving it fixed a bug:
+  the CLI picked the "latest" run by a `created_at` field `BenchmarkRun` does not have, so on the
+  API's newest-first list it reported the *oldest* run; the latest is now the newest by
+  `started_at` (then id) whose report lists cases.
+- **A reading per row**, factual, no thresholds: `clean` (eval all pass, no production errors),
+  `passes eval, errors in production`, `fails eval, clean in production`, `fails both`, `not called
+  in production`, `no eval case`.
+- **Window.** Production numbers over `24h`, `7d` (default), `30d` or `all`, a URL parameter like
+  every other piece of viewer state.
+- **Reads are the API's own.** The page replays `GET /v1/tool-calls/stats` and the runs list with
+  the browser's key (D29's rule: never more than `curl` with that key). A backend without tool calls
+  (Firestore: 501) renders the eval side and says the backend records none.
+
+**Write set.** core `tool_report.rs`; cli `mcp/calls.rs` (calls core); api `ui/tools.rs`,
+`ui/tools_view.rs`, `ui/tests_tools.rs`, `ui/tabs.rs`, `ui/pages.rs`, `ui/mod.rs`,
+`ui/params.rs` (`window`), `ui/data.rs` (the stats read). **Acceptance.** Core unit tests (latest
+run, eval-only and production-only rows, the reading); the CLI test on the API's real shapes plus a
+newest-first regression test; a seeded viewer test that renders the joined table from the newest
+run and the tab on the other pages.

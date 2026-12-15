@@ -4,7 +4,8 @@
 //! `/ui/` answers three ways from one URL, chosen by htmx's `HX-Target` header: the whole document
 //! (a plain navigation, or no JavaScript), `#app` (a switch, or the enforced-mode bootstrap once a
 //! key is in sessionStorage), or one region (`#matrix` on a sort, `#drill` on a row click). The
-//! benchmark's other views — `/ui/runs`, `/ui/diff`, `/ui/judge` (see `pages`) — answer the same way.
+//! benchmark's other views — `/ui/runs`, `/ui/diff`, `/ui/judge`, `/ui/tools` (see `pages`) — answer
+//! the same way.
 
 mod answer;
 mod assets;
@@ -40,6 +41,8 @@ mod sort;
 mod states;
 mod status;
 mod tabs;
+mod tools;
+mod tools_view;
 
 #[cfg(test)]
 mod tests;
@@ -51,6 +54,8 @@ mod tests_corrected;
 mod tests_pages;
 #[cfg(test)]
 mod tests_repeat;
+#[cfg(test)]
+mod tests_tools;
 
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
@@ -75,6 +80,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/ui/runs", get(pages::runs))
         .route("/ui/diff", get(pages::diff))
         .route("/ui/judge", get(pages::judge))
+        .route("/ui/tools", get(pages::tools))
         .route("/ui/assets/{name}", get(assets::serve))
         .with_state(state)
 }

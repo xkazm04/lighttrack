@@ -18,6 +18,9 @@ lighttrack-render.workspace = true
 lighttrack-contract.workspace = true
 # `lt mcp …`: the MCP builder's scan, plan, lint, templates and eval skeletons.
 lighttrack-mcpgen = { path = "../mcpgen" }
+# `lt mcp report --benchmark`: the tool report's join (D67), shared with the viewer. Already in the
+# graph through mcpgen.
+lighttrack-core.workspace = true
 clap = { version = "4", features = ["derive", "env"] }
 # Blocking client. `rustls` (already in the workspace graph via runner/engine, so no new crates) lets
 # `lt demo` fetch issue text from api.github.com and lets `lt` reach an https deployment directly.

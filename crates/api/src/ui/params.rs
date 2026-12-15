@@ -26,6 +26,8 @@ pub(crate) struct Params {
     pub(crate) judge: Option<String>,
     pub(crate) rubric_id: Option<String>,
     pub(crate) dimension: Option<String>,
+    /// The Tools page's production window: `24h`, `7d` (default), `30d` or `all`.
+    pub(crate) window: Option<String>,
 }
 
 fn some(v: &Option<String>) -> Option<&str> {
@@ -80,11 +82,15 @@ impl Params {
         some(&self.dimension)
     }
 
+    pub(crate) fn window(&self) -> Option<&str> {
+        some(&self.window)
+    }
+
     pub(crate) fn href(&self) -> String {
         self.href_at("/ui/")
     }
 
-    /// The same state on another page: `/ui/runs`, `/ui/diff`, `/ui/judge`.
+    /// The same state on another page: `/ui/runs`, `/ui/diff`, `/ui/judge`, `/ui/tools`.
     pub(crate) fn href_at(&self, path: &str) -> String {
         let mut parts: Vec<String> = Vec::new();
         let mut push = |k: &str, v: &Option<String>| {
@@ -103,6 +109,7 @@ impl Params {
         push("judge", &self.judge);
         push("rubric_id", &self.rubric_id);
         push("dimension", &self.dimension);
+        push("window", &self.window);
         if let Some(c) = self.case {
             parts.push(format!("case={c}"));
         }

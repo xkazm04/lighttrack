@@ -1305,6 +1305,7 @@ dependencies = [
  "chrono",
  "clap",
  "lighttrack-contract",
+ "lighttrack-core",
  "lighttrack-mcpgen",
  "lighttrack-render",
  "regex",

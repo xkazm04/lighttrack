@@ -503,9 +503,12 @@ lt mcp report --project petstore --benchmark <tool-use benchmark id>  # beside e
 
 The same reads are `GET /v1/tool-calls` and `GET /v1/tool-calls/stats`, the read-only MCP tools
 `list_tool_calls` and `get_tool_call_stats`, and `tool_calls[]` on `GET /v1/traces/{id}`.
-`report --benchmark` takes that benchmark's newest run and groups its per-case `tool` facts by the
-first expected tool, so a tool that passes its eval and fails in production (or the reverse) is one
-row. Firestore deployments do not record tool calls (the routes answer 501; see `docs/PARITY.md`).
+`report --benchmark` takes that benchmark's newest run whose report lists cases and groups its
+per-case `tool` facts by the first expected tool, so a tool that passes its eval and fails in
+production (or the reverse) is one row, with a **Reading** column that says which. The viewer's
+`/ui/tools` page renders the same join in the browser, with a 24h/7d/30d/all window on the
+production side (see [VIEWER.md](VIEWER.md#tools-uitools)). Firestore deployments do not record tool
+calls (the routes answer 501, and the page says so; see `docs/PARITY.md`).
 
 **Smoke test with the MCP Inspector.** With a local `lt-api`, a project and an ingest key, from a
 rendered server's directory after `npm run build`:

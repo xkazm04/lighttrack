@@ -71,6 +71,7 @@ pub mod tool_call;
 pub mod tool_candidate;
 pub mod tool_catalog;
 pub mod tool_expect;
+pub mod tool_report;
 pub mod tool_synth;
 pub mod trace;
 pub mod trace_ref;
@@ -229,6 +230,9 @@ pub use tool_catalog::{
 };
 pub use tool_expect::{
     ArgConstraint, ArgOp, ArgRange, CallOrder, ExpectedCall, ExpectedCalls, ExtraPolicy,
+};
+pub use tool_report::{
+    latest_tool_run, tool_report, Reading, ToolEval, ToolReport, ToolReportRow, NO_CALL,
 };
 pub use tool_synth::{arg_type, known_good, known_good_result, known_good_value, type_default};
 pub use trace::{

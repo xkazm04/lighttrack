@@ -5,11 +5,11 @@
 //! That is the "quality over time" screen: a tool can pass its eval and fail in production, or the
 //! reverse, and the two numbers side by side say which.
 
-use std::collections::BTreeMap;
 use std::io::IsTerminal;
 
 use anyhow::{bail, Context, Result};
 use chrono::{Duration, SecondsFormat, Utc};
+use lighttrack_core::{latest_tool_run, tool_report, BenchmarkRun, ToolCallStats};
 use reqwest::Method;
 use serde_json::{json, Value};
 
@@ -115,7 +115,7 @@ pub(crate) fn report(
     };
     let stats = get(cli, &path)?;
     let runs = get(cli, &format!("/v1/benchmarks/{bench}/runs"))?;
-    let joined = join(&stats, &runs);
+    let joined = join(&stats, &runs)?;
     if cli.json || !std::io::stdout().is_terminal() {
         println!("{}", serde_json::to_string_pretty(&joined)?);
     } else {
@@ -138,46 +138,33 @@ fn get(cli: &Cli, path: &str) -> Result<Value> {
     serde_json::from_str(&text).with_context(|| format!("GET {path}: not JSON"))
 }
 
-/// Per tool: the latest eval run's pass rate (cases keyed by their first expected tool) beside the
-/// production counts. A tool with only one side shows `null` for the other.
-pub(crate) fn join(stats: &Value, runs: &Value) -> Value {
-    let latest = runs.as_array().into_iter().flatten().max_by(|a, b| {
-        let at = |r: &Value| r["created_at"].as_str().unwrap_or("").to_string();
-        at(a).cmp(&at(b))
-    });
-    let mut eval: BTreeMap<String, (u64, u64)> = BTreeMap::new();
-    for c in latest
-        .and_then(|r| r["report"]["cases"].as_array())
-        .into_iter()
-        .flatten()
-    {
-        let Some(t) = c.get("tool") else { continue };
-        let key = t["expected"][0].as_str().unwrap_or("(no call)").to_string();
-        let e = eval.entry(key).or_default();
-        e.0 += 1;
-        e.1 += u64::from(c["pass"].as_bool().unwrap_or(false));
-    }
-    let mut rows: BTreeMap<String, Value> = BTreeMap::new();
-    for s in stats.as_array().into_iter().flatten() {
-        let tool = s["tool"].as_str().unwrap_or("?").to_string();
-        rows.insert(
-            tool.clone(),
-            json!({ "tool": tool, "server": s["server"], "calls": s["calls"],
-                    "error_rate": s["error_rate"], "p95_ms": s["p95_ms"],
-                    "eval_cases": null, "eval_pass_rate": null }),
-        );
-    }
-    for (tool, (n, pass)) in eval {
-        let row = rows
-            .entry(tool.clone())
-            .or_insert_with(|| json!({ "tool": tool, "calls": 0, "error_rate": null }));
-        row["eval_cases"] = json!(n);
-        row["eval_pass_rate"] = json!(((pass as f64 / n as f64) * 1000.0).round() / 1000.0);
-    }
-    json!({
-        "benchmark_run": latest.map(|r| r["id"].clone()),
-        "tools": rows.into_values().collect::<Vec<_>>(),
-    })
+/// Per tool: the latest tool-use run's pass rate beside the production counts (D67's join, shared
+/// with the viewer's `/ui/tools`). A tool with only one side shows `null` for the other.
+pub(crate) fn join(stats: &Value, runs: &Value) -> Result<Value> {
+    let stats: Vec<ToolCallStats> =
+        serde_json::from_value(stats.clone()).context("tool-call stats: unexpected shape")?;
+    let runs: Vec<BenchmarkRun> =
+        serde_json::from_value(runs.clone()).context("benchmark runs: unexpected shape")?;
+    let report = tool_report(&stats, latest_tool_run(&runs));
+    let rate = |x: f64| (x * 1000.0).round() / 1000.0;
+    let tools: Vec<Value> = report
+        .rows
+        .iter()
+        .map(|r| {
+            let p = r.production.as_ref();
+            json!({
+                "tool": r.tool,
+                "server": p.map(|p| &p.server),
+                "calls": p.map_or(0, |p| p.calls),
+                "error_rate": p.map(|p| p.error_rate),
+                "p95_ms": p.and_then(|p| p.p95_ms),
+                "eval_cases": r.eval.as_ref().map(|e| e.cases),
+                "eval_pass_rate": r.eval.as_ref().map(|e| rate(e.pass_rate)),
+                "reading": r.reading().label(),
+            })
+        })
+        .collect();
+    Ok(json!({ "benchmark_run": report.benchmark_run, "tools": tools }))
 }
 
 fn table(v: &Value) -> String {
@@ -187,13 +174,13 @@ fn table(v: &Value) -> String {
             v["benchmark_run"].as_str().unwrap_or("none")
         ),
         String::new(),
-        "| Tool | Calls | Error rate | p95 | Eval cases | Eval pass |".to_string(),
-        "|---|---:|---:|---:|---:|---:|".to_string(),
+        "| Tool | Calls | Error rate | p95 | Eval cases | Eval pass | Reading |".to_string(),
+        "|---|---:|---:|---:|---:|---:|---|".to_string(),
     ];
     let opt = |x: &Value, f: &dyn Fn(f64) -> String| x.as_f64().map_or("—".to_string(), f);
     for r in v["tools"].as_array().into_iter().flatten() {
         out.push(format!(
-            "| {} | {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {} |",
             r["tool"].as_str().unwrap_or("?"),
             r["calls"].as_u64().unwrap_or(0),
             opt(&r["error_rate"], &|x| format!("{:.1}%", x * 100.0)),
@@ -202,6 +189,7 @@ fn table(v: &Value) -> String {
                 .as_u64()
                 .map_or("—".into(), |n| n.to_string()),
             opt(&r["eval_pass_rate"], &|x| format!("{:.1}%", x * 100.0)),
+            r["reading"].as_str().unwrap_or(""),
         ));
     }
     out.join("\n")
@@ -226,17 +214,22 @@ mod tests {
 
     #[test]
     fn report_joins_production_and_the_latest_eval_run() {
+        // The API's own shapes: `GET /v1/tool-calls/stats` rows and `GET /v1/benchmarks/{id}/runs`,
+        // which lists runs newest first.
         let stats = json!([{ "server": "pets", "tool": "petstore_find_pets", "calls": 10,
-                             "errors": 1, "error_rate": 0.1, "p95_ms": 40 }]);
+                             "errors": 1, "error_rate": 0.1, "p95_ms": 40,
+                             "last_seen": "2026-12-14T00:00:00Z" }]);
         let runs = json!([
-            { "id": "old", "created_at": "2026-12-01T00:00:00Z", "report": { "cases": [] } },
-            { "id": "new", "created_at": "2026-12-14T00:00:00Z", "report": { "cases": [
+            { "id": "new", "benchmark_id": "b", "started_at": "2026-12-14T00:00:00Z",
+              "report": { "cases": [
                 { "case": 1, "pass": true, "tool": { "expected": ["petstore_find_pets"] } },
                 { "case": 2, "pass": false, "tool": { "expected": ["petstore_find_pets"] } },
                 { "case": 3, "pass": true, "tool": { "expected": ["petstore_add_pet"] } },
             ] } },
+            { "id": "old", "benchmark_id": "b", "started_at": "2026-12-01T00:00:00Z",
+              "report": { "cases": [] } },
         ]);
-        let j = join(&stats, &runs);
+        let j = join(&stats, &runs).unwrap();
         assert_eq!(j["benchmark_run"], "new");
         let tools = j["tools"].as_array().unwrap();
         let find = tools
@@ -255,6 +248,8 @@ mod tests {
             (add["calls"].as_u64(), add["eval_cases"].as_u64()),
             (Some(0), Some(1))
         );
-        assert!(table(&j).contains("| petstore_find_pets | 10 | 10.0% | 40 ms | 2 | 50.0% |"));
+        assert!(table(&j)
+            .contains("| petstore_find_pets | 10 | 10.0% | 40 ms | 2 | 50.0% | fails both |"));
+        assert_eq!(add["reading"], "not called in production");
     }
 }

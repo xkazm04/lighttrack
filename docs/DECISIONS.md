@@ -1338,3 +1338,15 @@ MCP clients connect without a session store. It binds `127.0.0.1:8789` by defaul
 `Host` and `Origin` (DNS rebinding). stdio remains the default entry (`npm start`,
 `python -m <module>`); HTTP is a second entry point (`npm run start:http`,
 `python -m <module>.http`), not a mode switch on the first, so nothing a stdio user runs changed.
+
+## D67 — The tool report joins on the newest run with cases, in core (2026-12-15)
+`lt mcp report --benchmark` (M5) and the viewer's `/ui/tools` (M10.1) answer the same question, so
+the join lives once, in `lighttrack_core::tool_report`. *Decision:* the eval side is the newest run
+of the benchmark by `started_at` (then id) whose report lists cases — a run that recorded none, or
+is still starting, does not blank the column — with each case keyed by its first expected tool and a
+negative case as `(no call)`; the production side is one row per (server, tool) over the chosen
+window, and a tool only one side names still gets a row. Each row carries a factual reading (`clean`,
+`passes eval, errors in production`, `fails eval, clean in production`, `fails both`, `not called in
+production`, `no eval case`, and `negative cases` for the `(no call)` row) with no threshold in it. *Why written down:* the M5 version keyed
+"latest" on a `created_at` field runs do not have and so reported the oldest run; the rule is now
+tested against the API's real shapes.
