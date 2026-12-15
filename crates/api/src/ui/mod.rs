@@ -21,6 +21,7 @@ mod drill;
 mod drill_view;
 mod fmt;
 mod icons;
+mod judge_baseline;
 mod judge_chart;
 mod judge_context;
 mod judge_load;

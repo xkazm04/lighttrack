@@ -19,8 +19,11 @@ use crate::state::{spawn_db, AppState};
 use lighttrack_store::Scope as TenantScope;
 
 mod context;
+mod hide_expected;
 #[cfg(test)]
 mod tests_context;
+#[cfg(test)]
+mod tests_hide_expected;
 
 #[derive(Deserialize)]
 pub(crate) struct CreateRubricReq {
@@ -31,6 +34,9 @@ pub(crate) struct CreateRubricReq {
     /// Domain knowledge for the judge; blank is absent (see `context::normalize`).
     #[serde(default)]
     context: Option<String>,
+    /// Keep the case's expected answer out of the judge's prompt; omitted is false.
+    #[serde(default)]
+    hide_expected: Option<serde_json::Value>,
 }
 
 fn default_rubric_threshold() -> f64 {
@@ -133,6 +139,7 @@ pub(crate) async fn create_rubric(
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     validate_rubric(&req.name, &req.dimensions, req.threshold)?;
     let ctx = context::normalize(req.context)?;
+    let hide_expected = hide_expected::stated(req.hide_expected)?.unwrap_or(false);
     // Keyed by name within the project (crate::replay): an identical re-create is the stored rubric,
     // a changed one is a 409 pointing at the versions route. A check-then-insert, so two creates
     // racing on one name can both land — acceptable for a setup-time admin call.
@@ -143,6 +150,7 @@ pub(crate) async fn create_rubric(
         dimensions: &req.dimensions,
         threshold: req.threshold,
         context: ctx.as_deref(),
+        hide_expected,
     };
     if let Some(r) = replay::rubric_by_name(existing, &req.name, def)? {
         return Ok(Json(r));
@@ -158,7 +166,7 @@ pub(crate) async fn create_rubric(
         supersedes: None,
         created_at: Utc::now(),
         context: ctx,
-        hide_expected: false,
+        hide_expected,
     };
     let store = st.store.clone();
     let r2 = r.clone();
@@ -397,7 +405,7 @@ mod tests {
 
 /// Body for `POST /v1/rubrics/:id/versions` — a copy-with-changes of an existing rubric.
 ///
-/// Both fields are optional: a version that only re-weights the dimensions should not have to
+/// Every field is optional: a version that only re-weights the dimensions should not have to
 /// restate the threshold, and one that only moves the threshold should not have to restate the
 /// dimensions. Whatever is omitted is carried forward from the rubric being superseded.
 #[derive(Deserialize)]
@@ -407,6 +415,9 @@ pub(crate) struct NewVersionReq {
     /// Omitted inherits the parent's context; present but blank drops it (`context::for_version`).
     #[serde(default)]
     context: Option<String>,
+    /// Omitted inherits the parent's; `true` and `false` both replace it.
+    #[serde(default)]
+    hide_expected: Option<serde_json::Value>,
 }
 
 /// `POST /v1/rubrics/:id/versions` — the next generation of a rubric.
@@ -437,8 +448,10 @@ pub(crate) async fn create_rubric_version(
     let threshold = req.threshold.unwrap_or(prev.threshold);
     validate_rubric(&prev.name, &dimensions, threshold)?;
     let ctx = context::for_version(req.context, prev.context.as_deref())?;
+    let hide_expected = hide_expected::stated(req.hide_expected)?.unwrap_or(prev.hide_expected);
     let mut next = prev.next_version(dimensions, threshold);
     next.context = ctx;
+    next.hide_expected = hide_expected;
 
     let store = st.store.clone();
     let to_insert = next.clone();

@@ -75,27 +75,31 @@ fn version_body(file: Option<&str>, threshold: Option<f64>) -> Result<Value> {
         let text = fs::read_to_string(f).with_context(|| format!("reading {f}"))?;
         let src: Value =
             serde_json::from_str(&text).with_context(|| format!("{f}: invalid JSON"))?;
-        // The object form may also carry the judge `context`; it travels as given (a string
-        // replaces the parent's, `""` drops it) and is absent when the file leaves it out.
-        let mut context = None;
+        // The object form may also carry the judge `context` and `hide_expected`; both travel as
+        // given (`""` drops the parent's context) and are absent when the file leaves them out.
         let dims = match src {
-            Value::Array(dims) => dims,
+            Value::Array(dims) => Some(dims),
             Value::Object(mut o) => {
-                context = o.remove("context");
+                for key in ["context", "hide_expected"] {
+                    if let Some(v) = o.remove(key) {
+                        body[key] = v;
+                    }
+                }
                 match o.remove("dimensions") {
-                    Some(Value::Array(dims)) => dims,
+                    Some(Value::Array(dims)) => Some(dims),
+                    // Changing only what the judge is shown is a version of its own.
+                    None if body.get("hide_expected").is_some() => None,
                     _ => bail!("{f}: object form needs a \"dimensions\" array"),
                 }
             }
             _ => bail!("{f}: expected a dimensions array or an object carrying one"),
         };
-        if let Some(c) = context {
-            body["context"] = c;
+        if let Some(dims) = dims {
+            if dims.is_empty() {
+                bail!("{f}: a rubric version needs at least one dimension");
+            }
+            body["dimensions"] = Value::Array(dims);
         }
-        if dims.is_empty() {
-            bail!("{f}: a rubric version needs at least one dimension");
-        }
-        body["dimensions"] = Value::Array(dims);
     }
     if let Some(t) = threshold {
         body["threshold"] = json!(t);
@@ -182,6 +186,32 @@ mod tests {
         let body = version_body(f.to_str(), None).expect("version body");
         assert!(body.get("context").is_none(), "absent stays absent: {body}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hide_expected_passes_through_a_version_file_and_a_create_file() {
+        let dir = std::env::temp_dir().join(format!("lt-rubric-hide-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("tmp dir");
+        let f = dir.join("v.json");
+        let version = |file: Value| {
+            fs::write(&f, file.to_string()).expect("write");
+            version_body(f.to_str(), None)
+        };
+        // `false` is a statement, not an absence: it turns the parent's setting off.
+        for hide in [true, false] {
+            let body = version(json!({ "dimensions": dims(), "hide_expected": hide }));
+            assert_eq!(body.expect("version body")["hide_expected"], hide);
+            let body = version(json!({ "hide_expected": hide })).expect("only the setting");
+            assert_eq!(body, json!({ "hide_expected": hide }));
+        }
+        let body = version(json!({ "dimensions": dims() })).expect("version body");
+        assert!(body.get("hide_expected").is_none(), "inherited: {body}");
+        assert!(version(json!({ "dimension": dims() })).is_err(), "a typo");
+        let _ = fs::remove_dir_all(&dir);
+
+        let src = json!({ "name": "n", "dimensions": dims(), "hide_expected": true });
+        let body = build_body(src, None, None).expect("create body");
+        assert_eq!(body["hide_expected"], true);
     }
 
     fn dims() -> Value {

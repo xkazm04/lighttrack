@@ -14,7 +14,8 @@
 //! `threshold` is a 400 (`threshold_not_rubric`) unless `dry_run`, which records nothing.
 //!
 //! A subject is an event (`event:<id>` labels) or a verdict itself (`score:<id>` labels, which is
-//! how a benchmark cell is labelled). Every record gets a 95% interval on κ, resampled by case.
+//! how a benchmark cell is labelled). Every record gets a 95% interval on κ, resampled by case,
+//! and the best rule with no model on the same pairs ([`crate::calibration_baseline`]).
 //!
 //! Nothing that could not be paired is folded in as a zero: every skipped row is counted by reason
 //! (`skips`), so a dimension calibration over legacy verdicts that carry no breakdown reads as
@@ -30,6 +31,9 @@ use lighttrack_core::{
 };
 use lighttrack_store::ScoreFilter;
 
+use crate::baseline_view;
+use crate::calibration_baseline::{self, Measured};
+use crate::calibration_interval::{interval_pairs, owners_of};
 use crate::error::ApiError;
 use crate::guards::authenticate;
 use crate::labels::{calibration_response, write_project};
@@ -199,16 +203,24 @@ pub(crate) async fn compute_calibration(
     rec.dimension = dimension;
     // The 95% interval on κ, resampled by case. The server holds the pairs, so it can say how far
     // the point could move; a measurement too thin or too one-sided to resample carries none.
-    let grouped = crate::calibration_interval::interval_pairs(
-        &st,
-        &project,
-        rubric_id.as_deref(),
-        &paired,
-        threshold,
-    )
-    .await?;
+    let owners = owners_of(&st, &project, rubric_id.as_deref(), &paired).await?;
+    let grouped = interval_pairs(&paired, &owners, threshold);
     if let Some((lo, hi)) = lighttrack_core::kappa_interval::bootstrap_interval(&grouped, None) {
         (rec.kappa_lo, rec.kappa_hi) = (Some(lo), Some(hi));
+    }
+    // The best rule with no model on the same pairs. Evidence beside κ: `trusted` never reads it.
+    let cells = calibration_baseline::cells(&grouped, &paired, &scores);
+    let of = Measured {
+        project: &project,
+        rubric_id: rubric_id.as_deref(),
+        dimension: rec.dimension.as_deref(),
+        threshold,
+        owners: &owners,
+        strata: None,
+    };
+    let baseline = calibration_baseline::measure(&st, &of, &cells).await;
+    if let Some(e) = rec.evidence.as_mut() {
+        e.baseline = baseline;
     }
     rec.label_source = source.stored();
     rec.recompute_trusted();
@@ -225,6 +237,9 @@ pub(crate) async fn compute_calibration(
     out["low_n"] = json!(rec.low_n());
     if let Some(interval) = rec.interval() {
         out["interval"] = json!(interval);
+    }
+    if let Some(b) = baseline_view::view(&st, &rec).await {
+        out["baseline"] = json!(b);
     }
     out["calibration"] = calibration_response(&rec)?;
     Ok(Json(out))

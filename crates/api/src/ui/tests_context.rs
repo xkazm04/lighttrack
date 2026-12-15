@@ -1,8 +1,8 @@
-//! The case drill-in shows the rubric's judge context when the verdict's rubric carries one, and
-//! nothing at all when it does not.
+//! The case drill-in shows the rubric's judge context when the verdict's rubric carries one, says
+//! when that rubric hides the expected answer, and shows nothing at all otherwise.
 
 use chrono::Utc;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::tests::{post, region};
 use crate::redact::Redactor;
@@ -10,8 +10,8 @@ use crate::tests_ingest::setup;
 
 const MAP: &str = "sig-node: kubelet <cri>\nsig-network: kube-proxy";
 
-/// A one-case run on a benchmark whose rubric carries `context`; returns the case-body fragment.
-async fn opened_case(context: Option<&str>) -> String {
+/// A one-case run on a benchmark whose rubric also has `extra`; returns the case-body fragment.
+async fn opened_case(extra: Value) -> String {
     let (state, _s) = setup(Redactor::off());
     let api = crate::build_router(state.clone());
     let app = super::router(state);
@@ -20,8 +20,8 @@ async fn opened_case(context: Option<&str>) -> String {
         "name": "triage",
         "dimensions": [{ "key": "owner", "description": "right SIG", "weight": 1.0 }]
     });
-    if let Some(c) = context {
-        rubric["context"] = json!(c);
+    for (k, v) in extra.as_object().unwrap() {
+        rubric[k] = v.clone();
     }
     let rid = post(&api, "/v1/projects/p1/rubrics", rubric).await["id"]
         .as_str()
@@ -55,7 +55,7 @@ async fn opened_case(context: Option<&str>) -> String {
 
 #[tokio::test]
 async fn a_rubric_with_context_shows_it_folded_with_its_size() {
-    let body = opened_case(Some(MAP)).await;
+    let body = opened_case(json!({ "context": MAP })).await;
     assert!(body.contains("routed to sig-node"), "{body}");
     assert!(body.contains("<details"), "{body}");
     assert!(body.contains("Judge context · "), "{body}");
@@ -69,8 +69,20 @@ async fn a_rubric_with_context_shows_it_folded_with_its_size() {
 
 #[tokio::test]
 async fn a_rubric_without_context_renders_nothing_for_it() {
-    let body = opened_case(None).await;
+    let body = opened_case(json!({})).await;
     assert!(body.contains("routed to sig-node"), "{body}");
     assert!(!body.contains("Judge context"), "{body}");
     assert!(!body.contains("judge-context"), "{body}");
+    assert!(!body.contains("hidden from the judge"), "{body}");
+}
+
+#[tokio::test]
+async fn a_rubric_that_hides_the_expected_answer_says_so_in_the_judge_column() {
+    let body = opened_case(json!({ "hide_expected": true })).await;
+    let note = body
+        .find("Expected answer hidden from the judge")
+        .unwrap_or_else(|| panic!("{body}"));
+    let judge = body.find("<h3>Judge").expect("the judge column");
+    let reasoning = body.find("routed to sig-node").expect("its reasoning");
+    assert!(judge < note && note < reasoning, "{body}");
 }

@@ -227,7 +227,7 @@ pub(crate) fn body(c: &CasePair, input: Option<&str>, answers: &[Option<Answer>;
                                     (answer::full(answers[i].as_ref()))
                                 }
                                 @let dims = s.detail.as_ref().map(|x| x.dimensions.as_slice()).unwrap_or(&[]);
-                                (judge_panel(s, dims))
+                                (judge_panel(s, dims, html! {}))
                             }
                         }
                     }

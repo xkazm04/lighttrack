@@ -12,7 +12,7 @@ use super::ResolvedSpec;
 pub(crate) fn spec_digest(spec: &ResolvedSpec, default_judge: &str) -> String {
     let mut doc = json!({
         // The rubric's name is a label, not a measurement: renaming it must not orphan a baseline.
-        "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
+        "rubric": spec.rubric.definition(),
         "targets": spec.targets,
         "cases": spec.cases,
         "judge": spec.identity_judge(default_judge),
@@ -43,7 +43,7 @@ pub(crate) fn family_digest(spec: &ResolvedSpec, default_judge: &str) -> String 
         })
         .collect();
     let doc = json!({
-        "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
+        "rubric": spec.rubric.definition(),
         "targets": targets,
         "cases": spec.cases,
         "judge": spec.identity_judge(default_judge),
@@ -57,7 +57,7 @@ pub(crate) fn case_digest(spec: &ResolvedSpec, case: usize) -> String {
     let c = &spec.cases[case];
     sha256(&json!({
         "input": c.input, "expected": c.expected,
-        "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
+        "rubric": spec.rubric.definition(),
     }))
 }
 

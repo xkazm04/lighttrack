@@ -43,8 +43,16 @@ pub(crate) fn ensure_project(api: &Api, id: &str) -> Result<bool> {
 
 /// The rubric, keyed by name: an identical re-post answers the stored one.
 pub(crate) fn ensure_rubric(api: &Api, project: &str, rubric: &Value) -> Result<String> {
-    let v = api.post(&format!("/v1/projects/{project}/rubrics"), rubric)?;
-    id_of(&v, "rubric")
+    let path = format!("/v1/projects/{project}/rubrics");
+    match api.send(Method::POST, &path, Some(rubric))? {
+        (s, v) if (200..300).contains(&s) => id_of(&v, "rubric"),
+        // The rubric changed between releases: this project holds an earlier version's replay.
+        (409, _) => bail!(
+            "project '{project}' already holds a replay from another lt version, whose rubric of the \
+             same name differs. Run `lt demo --reset` to replay into a fresh project."
+        ),
+        (s, v) => bail!("creating the rubric answered HTTP {s}: {}", reason(&v)),
+    }
 }
 
 /// The benchmark the recorded runs belong to, found by name or created with the fetched cases.

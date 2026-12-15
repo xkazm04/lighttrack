@@ -110,9 +110,11 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
              superseded_verdicts, verdict_missing_dimension, label_missing_dimension, \
              unanchored_verdicts }, scanned: { verdicts, labels }, truncated, label_source, \
              interval?: { lo, hi, decided, labels_to_decide?, method }, \
+             baseline?: { rule, kappa, judge_kappa, lo?, hi?, n, standing, message? }, \
              calibration?: CalibrationRecord } — a server-computed calibration. Labels pair by \
              `event:<id>` or by `score:<id>` (a benchmark cell); `interval` is the 95% interval \
-             on kappa, resampled by case. `label_source` is `human` or the pinned \
+             on kappa, resampled by case. `baseline` is the best rule with no model on the same \
+             pairs. `label_source` is `human` or the pinned \
              `outcome:<policy>@v<n>`; `scanned.labels` counts that source only.",
         ),
         cli: Some(&["judges", "calibrate"]),
@@ -162,11 +164,15 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
         response: TypeRef::Untyped(
             "{ trust: trusted|untrusted|unknown, reasons?: [string], calibration: \
              CalibrationRecord?, interval?: { lo, hi, decided: trusted|untrusted|undecided, \
-             labels_to_decide?, method }, label_source?: human|outcome:<policy>@v<n>, \
+             labels_to_decide?, method }, baseline?: { rule, kappa, judge_kappa, lo?, hi?, n, \
+             standing: no_better|not_shown|beaten, message? }, \
+             label_source?: human|outcome:<policy>@v<n>, \
              outcome_trust?: { trust, reasons?, calibration?, label_source } } — `unknown` is \
              'never measured', never 'failed'; `reasons` are `code: sentence` blockers \
              (kappa_below_bar, insufficient_n, insufficient_class, no_class_counts). `interval` \
-             qualifies the verdict and never changes it. `trust` is measured against labels \
+             qualifies the verdict and never changes it, and so does `baseline`, the best rule \
+             with no model on the same labels: its `message` says the judge is no better than the \
+             rule, or not yet shown to be. `trust` is measured against labels \
              people entered; `outcome_trust` is the same question against an outcome policy's \
              derived labels, reported beside it and merged into it never.",
         ),

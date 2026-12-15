@@ -803,6 +803,7 @@ CREATE TABLE IF NOT EXISTS outcome_policies (
 --   ALTER TABLE rubrics ADD COLUMN version INTEGER NOT NULL DEFAULT 1
 --   ALTER TABLE rubrics ADD COLUMN supersedes TEXT
 --   ALTER TABLE rubrics ADD COLUMN context TEXT
+--   ALTER TABLE rubrics ADD COLUMN hide_expected INTEGER
 --   ALTER TABLE jobs ADD COLUMN failures INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE jobs ADD COLUMN stale_reclaims INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE jobs ADD COLUMN project_id TEXT

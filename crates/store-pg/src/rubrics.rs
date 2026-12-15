@@ -9,14 +9,16 @@ use lighttrack_store::Result;
 use crate::util::{fmt_ts, parse_ts, pgerr};
 
 const COLS: &str =
-    "id, project_id, name, dimensions, threshold, created_at, version, supersedes, context";
+    "id, project_id, name, dimensions, threshold, created_at, version, supersedes, context, \
+     hide_expected";
 
 pub(crate) async fn create(pool: &PgPool, r: &Rubric) -> Result<()> {
     let dims = serde_json::to_string(&r.dimensions)?;
     sqlx::query(
         "INSERT INTO rubrics \
-         (id, project_id, name, dimensions, threshold, created_at, version, supersedes, context) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+         (id, project_id, name, dimensions, threshold, created_at, version, supersedes, context, \
+          hide_expected) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
     )
     .bind(r.id.clone())
     .bind(r.project_id.clone())
@@ -27,6 +29,7 @@ pub(crate) async fn create(pool: &PgPool, r: &Rubric) -> Result<()> {
     .bind(r.version as i32)
     .bind(r.supersedes.clone())
     .bind(r.context.clone())
+    .bind(r.hide_expected)
     .execute(pool)
     .await
     .map_err(pgerr)?;
@@ -75,7 +78,11 @@ fn from_row(row: &PgRow) -> Result<Rubric> {
             .max(1) as u32,
         supersedes: row.try_get(7).map_err(pgerr)?,
         context: row.try_get(8).map_err(pgerr)?,
-        hide_expected: false,
+        // NULL on every row written before the column: the judge was shown the expected answer.
+        hide_expected: row
+            .try_get::<Option<bool>, _>(9)
+            .map_err(pgerr)?
+            .unwrap_or(false),
     })
 }
 

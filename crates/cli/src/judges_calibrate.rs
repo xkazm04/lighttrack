@@ -110,6 +110,16 @@ mod tests {
         );
     }
 
+    /// The compute answer has no table, so a terminal shows it as JSON, warning included.
+    #[test]
+    fn the_no_model_baseline_warning_reaches_the_terminal() {
+        let m = "No better than a rule: the `kind` check alone, with no model, does as well.";
+        let answer =
+            json!({ "trust": "trusted", "baseline": { "rule": "check:kind", "message": m } });
+        let shown = crate::http::present(&answer.to_string(), "compute_calibration", true).unwrap();
+        assert!(shown.contains(m), "{shown}");
+    }
+
     /// M32: the judge can be measured against an outcome policy's derived labels instead.
     #[test]
     fn the_label_source_is_sent_when_named_and_only_with_the_server_side_form() {

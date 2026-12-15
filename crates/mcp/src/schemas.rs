@@ -221,6 +221,17 @@ fn judge_trust_resp() -> Value {
                     "labels_to_decide": {"type":"integer"},
                     "method": {"type":"string"}
                 }
+            },
+            "baseline": {
+                "type": "object",
+                "description": "the best rule with no model, scored on the same labels. Qualifies the verdict; never changes it. `message` is present unless the judge has beaten the rule",
+                "properties": {
+                    "rule": {"type":"string"},
+                    "kappa": {"type":"number"}, "judge_kappa": {"type":"number"},
+                    "lo": {"type":"number"}, "hi": {"type":"number"}, "n": {"type":"integer"},
+                    "standing": {"type":"string","enum":["no_better","not_shown","beaten"]},
+                    "message": {"type":"string"}
+                }
             }
         }
     })

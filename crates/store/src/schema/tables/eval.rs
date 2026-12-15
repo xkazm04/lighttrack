@@ -103,6 +103,11 @@ pub static RUBRICS: Table = Table::new(
              guide). Part of what a verdict means, so a changed context is a new version. NULL \
              when the rubric carries none.",
         ),
+        C::new("hide_expected", Bool).added("hide-expected").doc(
+            "Keep the case's expected answer out of the judge's prompt; mechanical checks still \
+             read it. Part of what a verdict means, so a changed value is a new version. NULL on \
+             every row written before the column, and reads as false.",
+        ),
     ],
 )
 .doc("Weighted, anchored rubrics.")

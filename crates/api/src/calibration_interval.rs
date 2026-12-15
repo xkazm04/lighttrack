@@ -65,37 +65,39 @@ fn cluster_of(
     }
 }
 
-/// The paired values binarized at `threshold` (the same `>=` rule `agreement` applies), each with
-/// the case it is resampled with.
-pub(crate) async fn interval_pairs(
+/// [`run_owners`] for a set of pairs, read only when one of them belongs to a run.
+pub(crate) async fn owners_of(
     st: &AppState,
     project: &str,
     rubric_id: Option<&str>,
     paired: &Paired,
-    threshold: f64,
-) -> Result<Vec<IntervalPair>, ApiError> {
-    let owners = if paired.anchors.iter().any(|a| a.run_id.is_some()) {
-        run_owners(st, project, rubric_id).await?
+) -> Result<HashMap<String, String>, ApiError> {
+    if paired.anchors.iter().any(|a| a.run_id.is_some()) {
+        run_owners(st, project, rubric_id).await
     } else {
-        HashMap::new()
-    };
-    Ok(paired
+        Ok(HashMap::new())
+    }
+}
+
+/// The paired values binarized at `threshold` (the same `>=` rule `agreement` applies), each with
+/// the case it is resampled with.
+pub(crate) fn interval_pairs(
+    paired: &Paired,
+    owners: &HashMap<String, String>,
+    threshold: f64,
+) -> Vec<IntervalPair> {
+    paired
         .pairs
         .iter()
         .zip(&paired.subjects)
         .zip(&paired.anchors)
         .map(|((&(human, judge), subject), anchor)| IntervalPair {
             subject: subject.clone(),
-            cluster: cluster_of(
-                subject,
-                anchor.run_id.as_deref(),
-                anchor.case_index,
-                &owners,
-            ),
+            cluster: cluster_of(subject, anchor.run_id.as_deref(), anchor.case_index, owners),
             human_pass: human >= threshold,
             judge_pass: judge >= threshold,
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]

@@ -111,3 +111,28 @@ async fn an_unmeasured_judge_shows_a_dash_not_zero() {
         "{body}"
     );
 }
+
+/// The server's sentence about the best rule with no model, under the interval of the same card.
+#[tokio::test]
+async fn the_judge_page_carries_the_no_model_baseline() {
+    let baseline = |kappa: f64, lo: f64, hi: f64| {
+        json!({ "human_pass": 0, "human_fail": 0, "judge_pass": 0, "judge_fail": 0,
+            "baseline": { "rule": "check:kind", "kappa": kappa, "judge_kappa": 0.7,
+                          "lo": lo, "hi": hi, "n": 40 } })
+    };
+    for (ev, standing, text) in [
+        (
+            baseline(0.7, -0.1, 0.1),
+            "no_better",
+            "No better than a rule",
+        ),
+        (baseline(0.6, -0.1, 0.3), "not_shown", "Not shown to beat"),
+        (baseline(0.36, 0.2, 0.5), "beaten", "Beats the <code>kind"),
+    ] {
+        let (app, bid) = seeded(ev).await;
+        let (_, body, _) = get(&app, &format!("/ui/judge?benchmark={bid}"), KEY).await;
+        let shown = format!("data-standing=\"{standing}\"");
+        assert!(body.contains(&shown) && body.contains(text), "{body}");
+        assert!(body.contains("verdict v-trusted"), "still trusted: {body}");
+    }
+}

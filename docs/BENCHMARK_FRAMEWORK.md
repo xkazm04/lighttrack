@@ -697,8 +697,8 @@ surface, so rubrics are append-only in practice — an "edit" is a new rubric wi
 what keeps an old score interpretable against the exact contract that produced it.
 
 A rubric's **name is its key within the project**, so a setup script can be re-run: re-creating a
-name whose newest generation has the same `dimensions` and `threshold` answers `200` with the stored
-rubric (its id, not a new one); a different definition under that name is a `409` that names the
+name whose newest generation has the same `dimensions`, `threshold`, `context` and `hide_expected`
+answers `200` with the stored rubric (its id, not a new one); a different definition under that name is a `409` that names the
 rubric's id and the explicit path to change it, `POST /v1/rubrics/{id}/versions`. (The same replay
 rule as every client-keyed write — `docs/API.md`, "Replays". It is a check-then-insert, so two
 creates racing on one new name can still both land.)
@@ -1256,6 +1256,46 @@ repeats it per dimension and buries the anchors. A rubric can carry it once, as 
   a new one replaces it, and an explicit `""` drops it. A new version starts uncalibrated, as always.
 - **Visible in the viewer.** An opened case shows `Judge context · N KB` folded under the judge's
   reasoning, so a reader can see what the judge was told besides the case.
+
+### 3i. Hiding the expected answer from the judge
+
+When a case has an `expected` answer, the judge is shown it under `REFERENCE / EXPECTED`. That helps
+when the judge has to check an answer against a reference. It hurts when **the human label you
+calibrate against overlaps the expected answer**: the judge can then agree with people by copying, and
+κ measures the prompt instead of the judge.
+
+This happened to us. In [Lab #2](LAB.md), each case's expected answer was the issue's `kind`, and the
+human label was "`kind` and `sig` are both right". Shown the `kind`, the judge scored κ 0.80 and was
+trusted. With the `kind` hidden, the same judge on the same 288 answers fell to κ 0.43.
+
+Set `hide_expected` on the rubric to keep the expected answer out of the judge's prompt:
+
+```json
+{ "name": "issue-triage", "threshold": 0.7, "hide_expected": true,
+  "dimensions": [
+    { "key": "triage_correct", "description": "kind and SIG are both right", "weight": 1.0 },
+    { "key": "kind", "description": "the maintainers' kind", "weight": 1.0, "kind": "exact" }] }
+```
+
+- **When to use it.** Set it when the expected answer is part of what the human label says. Leave it off
+  when the judge is meant to compare with a reference and the label was made independently of it. If a
+  rule with no model scores about as well as your judge, try it.
+- **What the judge sees.** Exactly the prompt of a case that has no expected answer, in single and
+  batched judging. Nothing in it says that an answer was held back. Without the setting the prompt is
+  unchanged.
+- **Mechanical checks still read it.** `exact`, `contains`, `numeric` and the other checks compare with
+  the expected answer as before. Only the model is kept from it.
+- **It makes a new version, so trust restarts.** A judge that sees the answer and one that does not are
+  two different judges. Change it on an existing rubric through `POST /v1/rubrics/{id}/versions`:
+  `{"hide_expected": true}` alone is enough, an omitted field keeps the parent's value, and `false` turns
+  it off. The new version has no calibration until you calibrate it. Re-creating a rubric by name with a
+  different value is a 409. In a spec file, `hide_expected: true` goes under `rubric:`, and changing it
+  starts a new baseline.
+- **Judging without a rubric cannot hide it.** A benchmark or calibration judged on free text
+  (`--rubric "…"`) has nowhere to keep the setting, so it always shows an expected answer. Create a rubric.
+- **`bench --pairwise` hides it too.** That phase has its own prompt, built from the same rubric.
+- **Visible in the viewer.** An opened case says "Expected answer hidden from the judge" in the judge's
+  column.
 
 ## 4. Async benchmark queue (non-blocking)  (#4)
 Benchmark runs must never block ingestion. A **jobs** table + a worker loop in `lt-runner`:

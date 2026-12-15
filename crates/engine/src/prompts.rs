@@ -247,12 +247,14 @@ pub(crate) fn build_pairwise_schema() -> Value {
 /// Only the rubric's LLM-judged dimensions are narrated. Deterministic dimensions
 /// ([`lighttrack_core::DimensionKind`]) are evaluated locally and are deliberately invisible here, so
 /// the model never scores — and so never double-counts — a check the engine already decided.
+/// `expected` is left out entirely under a rubric that hides it (`prompts/expected.rs`).
 pub fn build_rubric_prompt(
     rubric: &Rubric,
     input: &str,
     expected: Option<&str>,
     output: &str,
 ) -> Prompt {
+    let expected = expected::shown(rubric, expected);
     let dims = narrate_dims(rubric);
     let mut fence = Fence::new();
     let context = context::block(rubric, &mut fence);
@@ -302,7 +304,7 @@ pub(crate) fn build_batch_rubric_prompt(rubric: &Rubric, cases: &[BatchEntry<'_>
     for c in cases {
         ids.push(format!("\"{}\"", c.id));
         blocks.push_str(&fence.wrap(&format!("CASE {} — USER INPUT", c.id), c.input));
-        if let Some(e) = c.expected {
+        if let Some(e) = expected::shown(rubric, c.expected) {
             blocks.push_str(&fence.wrap(&format!("CASE {} — REFERENCE / EXPECTED", c.id), e));
         }
         blocks.push_str(&fence.wrap(&format!("CASE {} — ASSISTANT OUTPUT", c.id), c.output));
@@ -364,6 +366,7 @@ fn narrate_dims(rubric: &Rubric) -> String {
 }
 
 mod context;
+mod expected;
 pub(crate) mod grounding;
 
 #[cfg(test)]

@@ -119,10 +119,17 @@ fn rubric(v: &Value, at: &str) -> Result<SpecRubric> {
             .as_f64()
             .ok_or_else(|| anyhow!("{at}: `threshold` must be a number"))?,
     };
+    let hide_expected = match v.get("hide_expected") {
+        None => false,
+        Some(h) => h
+            .as_bool()
+            .ok_or_else(|| anyhow!("{at}: `hide_expected` must be true or false"))?,
+    };
     Ok(SpecRubric {
         name: v.get("name").and_then(Value::as_str).map(str::to_string),
         threshold,
         dimensions,
+        hide_expected,
     })
 }
 

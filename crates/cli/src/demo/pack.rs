@@ -125,6 +125,20 @@ pub(crate) fn rubric_weight(rubric: &Value, key: &str) -> f64 {
         .unwrap_or(1.0)
 }
 
+/// The rubric's dimensions a model does not judge.
+pub(crate) fn mechanical_dimensions(rubric: &Value) -> impl Iterator<Item = &Value> {
+    rubric
+        .get("dimensions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|d| {
+            d.get("kind")
+                .and_then(Value::as_str)
+                .is_some_and(|k| k != "llm")
+        })
+}
+
 /// A pack, or the reason this build carries none (the placeholder files a release ships before the
 /// Lab run is exported).
 pub(crate) enum Loaded {
@@ -173,7 +187,11 @@ pub(crate) fn parse_with(
         }
     }
     let judges = if v2 {
-        let judges = parse_judges(&rec, &recording.judge, read).context("recording.json")?;
+        let mut judges = parse_judges(&rec, &recording.judge, read).context("recording.json")?;
+        // Every judge scored answers the benchmark's mechanical checks had also scored. Carrying
+        // those checks on its rubric lets the server compare the judge with a check alone; a judge
+        // is never shown them, so its prompt is what it was.
+        judges.iter_mut().for_each(|j| j.add_checks(&rubric));
         check_verdicts(&judges, &recording.results).context("recording.json")?;
         judges
     } else {

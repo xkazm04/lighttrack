@@ -13,6 +13,7 @@ use maud::{html, Html};
 use super::charts;
 use super::fmt;
 use super::icons;
+use super::judge_baseline;
 use super::overview::JudgeCard;
 use super::states::command;
 
@@ -134,6 +135,7 @@ fn measured(c: &JudgeCard, r: &CalibrationRecord) -> Html {
             }
             (charts::kappa_gauge(Some(r.kappa), bar, verdict_class(t)))
             @if let Some(iv) = &c.verdict.interval { (interval(iv)) }
+            (judge_baseline::line(c.baseline.as_ref()))
             @if !c.verdict.reasons.is_empty() {
                 ul .reasons aria-label="Why it is not trusted" {
                     @for reason in &c.verdict.reasons {

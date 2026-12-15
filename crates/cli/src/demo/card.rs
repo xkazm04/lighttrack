@@ -126,6 +126,9 @@ pub(crate) fn judge_card(c: &CardInput) -> String {
                 (v, false) => format!("no ({v}) — {}", reasons.join("; ")),
             };
             kv("trusted?", why);
+            if let Some(line) = baseline_line(t) {
+                kv("baseline", line);
+            }
             server_flips = rec.and_then(flips_line);
         }
         Err(why) => kv("trusted?", format!("unknown: {why}")),
@@ -148,6 +151,17 @@ pub(crate) fn judge_card(c: &CardInput) -> String {
         ),
     );
     out
+}
+
+/// The best rule with no model on the same labels, as the trust answer words it. Absent from an
+/// older server's answer, and when there were too few pairs.
+fn baseline_line(t: &Value) -> Option<String> {
+    let b = t.get("baseline")?;
+    if let Some(m) = b.get("message").and_then(Value::as_str) {
+        return Some(m.to_string());
+    }
+    let (rule, k) = (b.get("rule")?.as_str()?, b.get("kappa")?.as_f64()?);
+    Some(format!("beats the rule `{rule}` ({k:.2})"))
 }
 
 /// The judge against itself, from a trust answer's `calibration.evidence.repeatability`.
@@ -206,6 +220,22 @@ mod tests {
             "{card}"
         );
         assert!(!card.contains("flips"), "unmeasured: no Flips line: {card}");
+        assert!(!card.contains("baseline"), "unmeasured: {card}");
+    }
+
+    #[test]
+    fn the_baseline_line_is_the_servers_sentence_or_the_rule_that_was_beaten() {
+        let line = |b: Value| baseline_line(&json!({ "trust": "trusted", "baseline": b }));
+        let warned = json!({"rule": "check:kind", "kappa": 0.807, "judge_kappa": 0.807, "n": 288,
+                            "standing": "no_better", "message": "No better than a rule: x"});
+        assert_eq!(line(warned).as_deref(), Some("No better than a rule: x"));
+        let beaten = json!({"rule": "check:kind", "kappa": 0.36, "judge_kappa": 0.8, "n": 288,
+                            "standing": "beaten"});
+        assert_eq!(
+            line(beaten).as_deref(),
+            Some("beats the rule `check:kind` (0.36)")
+        );
+        assert_eq!(baseline_line(&json!({ "trust": "unknown" })), None);
     }
 
     #[test]

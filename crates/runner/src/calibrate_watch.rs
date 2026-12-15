@@ -222,6 +222,14 @@ fn run_cycle(
             dataset_id: p.set.dataset_id.as_deref(),
             cost: c.cost,
             repeatability: None,
+            // Each cycle's record becomes the one trust is read from, so a cycle without it would
+            // drop the warning. It costs no call.
+            baseline: crate::calibrate_baseline::measure(
+                items,
+                &c.runs,
+                rubric.as_ref(),
+                p.threshold,
+            ),
         },
         &c.agreement,
         reserved,

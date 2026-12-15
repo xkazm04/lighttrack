@@ -111,6 +111,7 @@
     "properties": {
       "context": "string",
       "dimensions": "array",
+      "hide_expected": "boolean",
       "name": "string",
       "project": "string",
       "threshold": "number"

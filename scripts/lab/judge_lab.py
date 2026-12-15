@@ -16,10 +16,12 @@ user's would. Reports (per-item rows included) land in --state for export_record
 
     python scripts/lab/judge_lab.py --state <scratch>/lab --start-api [--case <case.json>] [--blind]
 
-`--blind` leaves the maintainers' `kind` out of the judge's prompt. The benchmark needs it there for
-its exact `kind` check, and shows it to the judge as REFERENCE / EXPECTED; but the human label is
-"kind AND sig are right", so a judge that reads the reference is handed half of the label it is
-calibrated against. Lab #2 measured both conditions. Blind results live in their own files.
+Each case carries the maintainers' `kind` as its expected value, for the benchmark's exact `kind` check,
+and a judge is shown it unless its rubric says otherwise. The human label is "kind AND sig are right",
+so a judge that reads it is handed half of the label it is calibrated against. `--blind` runs the
+judges as their rubrics declare them (`hide_expected: true`); without it they are shown the value, the
+condition Lab #2 published as inflated. Blind results live in their own files. Needs v0.0.13 or later:
+Lab #2 itself ran on v0.0.11 with the value left out of the items, which builds the same prompt.
 """
 
 import argparse
@@ -81,14 +83,12 @@ def stored_answers(base, project, st, expected):
     return rows
 
 
-def write_items(path, rows, blind):
+def write_items(path, rows):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         for r in rows:
-            it = {"input": r["input"], "output": r["output"], "human_score": r["human"],
-                  "note": f"{r['item']}|{r['target']}"}
-            if not blind:
-                it["expected"] = r["expected"]
-            f.write(json.dumps(it, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"input": r["input"], "expected": r["expected"], "output": r["output"],
+                                "human_score": r["human"], "note": f"{r['item']}|{r['target']}"},
+                               ensure_ascii=False) + "\n")
 
 
 def calibrate(a, st, judge, rubric_id, items_path, report_path, repeat=None):
@@ -112,7 +112,7 @@ def main():
     ap.add_argument("--tag", default="full")
     ap.add_argument("--case", default=os.path.join(CASE_DIR, "case.json"))
     ap.add_argument("--start-api", action="store_true")
-    ap.add_argument("--blind", action="store_true", help="judge without the reference `kind`")
+    ap.add_argument("--blind", action="store_true", help="run the judges as their rubrics say: without the expected `kind`")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--slice", type=int, default=36, help="answers re-judged for the flip floor")
@@ -146,12 +146,12 @@ def main():
         rows = stored_answers(st["base"], st["project"], st, expected)
         print(f"{len(rows)} stored answers over {len(st['items'])} items x {len(st['targets'])} targets")
         all_items = os.path.join(a.state, f"judge-items-{sfx}.jsonl")
-        write_items(all_items, rows, a.blind)
+        write_items(all_items, rows)
         # A fixed, spread slice: every k-th answer in item x target order, so it covers every target
         # and the whole item range, and a rerun picks the same answers.
         step = max(1, len(rows) // a.slice)
         slice_items = os.path.join(a.state, f"judge-slice-{sfx}.jsonl")
-        write_items(slice_items, rows[::step][: a.slice], a.blind)
+        write_items(slice_items, rows[::step][: a.slice])
 
         judges = out.setdefault("judges", {})
 
@@ -168,6 +168,10 @@ def main():
             j["judge"] = judge
             # The benchmark already judged every answer with the run's judge under this prompt.
             from_bench = key == PRIMARY and judge == st["judge"] and not a.blind
+            if not a.blind:
+                # Another judge, so another rubric: trust in one must not read as trust in the other.
+                body.pop("hide_expected", None)
+                body["name"] += "-sees-expected"
             if "rubric_id" not in j:
                 j["rubric_id"] = api(st["base"], "POST", f"/v1/projects/{st['project']}/rubrics",
                                      body)["id"]

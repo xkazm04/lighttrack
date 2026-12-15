@@ -4,8 +4,8 @@
 //!
 //! The judging core (`judge_set`) is shared with the watch-mode drift sentinel (`calibrate_watch`),
 //! so a one-shot run and a scheduled cycle compute κ identically. Judging one item lives in
-//! `calibrate_judge`, `--repeat` in `calibrate_repeat`, the per-item report rows in
-//! `calibrate_report`.
+//! `calibrate_judge`, `--repeat` in `calibrate_repeat`, the best rule with no model in
+//! `calibrate_baseline`, the per-item report rows in `calibrate_report`.
 
 use std::fs;
 
@@ -14,6 +14,7 @@ use anyhow::{bail, Context, Result};
 use lighttrack_core::{Agreement, CalibrationItem, ModelPriceRow, Rubric};
 use lighttrack_engine::{parse_judge_spec, EngineConfig};
 
+use crate::calibrate_baseline;
 use crate::calibrate_repeat::{ItemRuns, RepeatReport};
 use crate::cli::Cli;
 use crate::http::get;
@@ -125,6 +126,17 @@ pub(crate) fn calibrate(
         true,
     );
 
+    // Over a set cut short by a spent seat it would describe the same unchosen subset κ does.
+    let baseline = (!c.seat_spent)
+        .then(|| calibrate_baseline::measure(items, &c.runs, rubric.as_ref(), threshold))
+        .flatten();
+    if let Some(m) = baseline
+        .as_ref()
+        .and_then(|b| calibrate_baseline::message(b, rubric.as_ref()))
+    {
+        println!("  {m}");
+    }
+
     // Record the measurement, so `GET /v1/judges/trust` and both promotion gates can read it. This
     // is what turns a one-shot calibration from a number on somebody's terminal into the fact a
     // gate consults. Best-effort and *loud*: the measurement is already printed and correct, so an
@@ -143,6 +155,7 @@ pub(crate) fn calibrate(
         // Only the overall record is posted from here, so only the overall floor is evidence;
         // per-dimension flips are printed and written to --report.
         repeatability: c.repeat.as_ref().and_then(|r| r.overall.repeatability()),
+        baseline: baseline.clone(),
     };
     let reserved = crate::calibrate_watch::reserved_rubric(&jp, &jm);
     // An undefined κ (no pairs, or one class on a side) is "measured nothing": nothing is posted
@@ -177,6 +190,9 @@ pub(crate) fn calibrate(
         if let (Some(n), Some(r)) = (repeat, &c.repeat) {
             report["repeat"] = serde_json::json!(n);
             report["repeatability"] = r.json();
+        }
+        if let Some(b) = &baseline {
+            report["baseline"] = calibrate_baseline::json(b, rubric.as_ref());
         }
         fs::write(p, serde_json::to_string_pretty(&report)?)
             .with_context(|| format!("writing {p}"))?;

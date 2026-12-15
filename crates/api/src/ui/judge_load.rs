@@ -6,6 +6,7 @@ use lighttrack_core::{Benchmark, BenchmarkRun, CalibrationRecord, JudgeTrust, Ju
 use serde_json::Value;
 
 use super::data::{Reader, UiResult};
+use crate::baseline_view::{BaselineView, TrustAnswer};
 
 pub(crate) struct JudgeCard {
     pub(crate) judge: String,
@@ -14,6 +15,8 @@ pub(crate) struct JudgeCard {
     /// The dimension this card's verdict is about; `None` = the overall verdict.
     pub(crate) dimension: Option<String>,
     pub(crate) verdict: JudgeTrustVerdict,
+    /// The best rule with no model, on the labels the verdict rests on.
+    pub(crate) baseline: Option<BaselineView>,
     /// Every calibration with the same (judge, rubric, dimension) key, oldest first.
     pub(crate) history: Vec<CalibrationRecord>,
 }
@@ -56,7 +59,7 @@ pub(crate) async fn card(
         DimPick::Overall => None,
         DimPick::Named(d) => Some(d.to_string()),
     };
-    let verdict = r
+    let TrustAnswer { verdict, baseline } = r
         .trust(project, judge, rubric_id, dimension.as_deref())
         .await?;
     // M32: the ledger also holds calibrations measured against outcome-derived labels. The series
@@ -81,6 +84,7 @@ pub(crate) async fn card(
         rubric_name,
         dimension,
         verdict,
+        baseline,
         history,
     })
 }

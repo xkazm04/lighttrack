@@ -127,17 +127,12 @@ fn create(
     spec: &ResolvedSpec,
     judge: &str,
 ) -> Result<Benchmark> {
-    let rubric_body = json!({
-        "name": spec.rubric.name.clone().unwrap_or_else(|| spec.name.clone()),
-        "threshold": spec.rubric.threshold,
-        "dimensions": spec.rubric.dimensions,
-    });
     let rubric: Rubric = serde_json::from_value(
         post(
             cli,
             http,
             &format!("/v1/projects/{pid}/rubrics"),
-            &rubric_body,
+            &spec.rubric.body(&spec.name),
         )
         .context("creating the spec's rubric")?,
     )
@@ -171,7 +166,9 @@ pub(crate) fn definition_matches(
         return false;
     };
     let same_rubric = rubric.is_some_and(|r| {
-        r.threshold == spec.rubric.threshold && json!(r.dimensions) == json!(spec.rubric.dimensions)
+        r.threshold == spec.rubric.threshold
+            && r.hide_expected == spec.rubric.hide_expected
+            && json!(r.dimensions) == json!(spec.rubric.dimensions)
     });
     let judge_ok = !spec.model_judged() || b.judge_model == judge;
     b.dataset_ref.is_none()

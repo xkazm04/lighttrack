@@ -134,7 +134,7 @@ Each completed cycle writes one **`CalibrationRecord`**, keyed by `(project, rub
 | `dataset_id` / `dataset_version` | what was measured, when it came from a stored set |
 | `provenance` | `client_claimed` (a client computed κ and posted it — every `POST /v1/calibrations`, and every pre-WP7 row) or `server_computed` (`POST /v1/calibrations/compute`). A client cannot send `server_computed`: the API overwrites it |
 | `dimension` | the rubric dimension measured (`containment`); absent = the overall verdict. Part of the trust key |
-| `evidence` | `{human_pass, human_fail, judge_pass, judge_fail, threshold?, agreement?, bias?}` — the class balance κ rests on. On a posted record it is built from the `human_pass`/`judge_pass` counts the body sent; absent when none were sent |
+| `evidence` | `{human_pass, human_fail, judge_pass, judge_fail, threshold?, agreement?, bias?, repeatability?, baseline?}` — the class balance κ rests on, and what qualifies it ([repeatability](#repeatability-the-judge-against-itself), [the best rule with no model](#is-the-judge-better-than-a-rule)). On a posted record it is built from the `human_pass`/`judge_pass` counts the body sent; absent when none were sent |
 
 | `kappa_lo` / `kappa_hi` | the 95% interval on `kappa`, resampled by case (see [The interval on κ](#the-interval-on-κ)). Only a server-computed record carries one; the API clears them on a posted record |
 | `session_id` | the label session this record certifies, when a sprint produced it |
@@ -229,7 +229,7 @@ lt judges calibrate --from-labels --judge opus --rubric-id <rubric-id> \
   there is no judge score on that dimension to agree or disagree with.
 - **Response.** `{ recorded, trust, trust_reasons[], low_n?, metrics: {n, kappa|null, degenerate?,
   pearson, mae, rmse, bias, agreement, human_pass, human_fail, judge_pass, judge_fail, threshold,
-  kappa_bar}, skips: {...}, scanned: {verdicts, labels}, truncated, calibration? }`. A set whose κ is
+  kappa_bar}, skips: {...}, scanned: {verdicts, labels}, truncated, baseline?, calibration? }`. A set whose κ is
   undefined (no pairs, one class on a side) records nothing and answers `recorded: false`.
 - The record is `provenance: server_computed`, keyed by `(project, rubric_id, judge, dimension)`.
   `GET /v1/judges/trust?...&dimension=containment` reads it; the overall lookup never does.
@@ -316,6 +316,7 @@ lt judges history --project myproj          # the κ series, newest first
 GET /v1/judges/trust?project=&rubric_id=&judge=[&dimension=][&source=human|outcome]
 → { "trust": "trusted" | "untrusted" | "unknown", "reasons": ["code: sentence", …] | absent,
     "calibration": { … } | absent,
+    "baseline": { "rule", "kappa", "judge_kappa", "lo"?, "hi"?, "n", "standing", "message"? } | absent,
     "label_source": "human" | "outcome:<policy>@v<n>" | absent,
     "outcome_trust": { "trust", "reasons"?, "calibration"?, "label_source" } | absent }
 ```
@@ -633,6 +634,78 @@ Configure the server-side channel on the **API** (see `docs/ALERTS.md`); the rel
 | `--threshold <t>` | pass/fail cutoff for binarizing scores (drives κ) | `0.7` |
 | `--samples <n>` | judge each item n× and average (rubric mode) | `1` |
 | `--repeat <n>` | one-shot only: judge each item n× (2..=10) independently and report the flip rate - see [Repeatability](#repeatability-the-judge-against-itself) | off |
+
+## Is the judge better than a rule?
+
+κ says the judge agrees with people. It does not say the judge is what agrees. In Lab #2
+([LAB.md](LAB.md)) our judge reached κ 0.807 over 288 answers and passed the trust bar. A rule with
+no model in it, "the answer's `kind` equals the reference `kind`", scored 0.807 on the same answers.
+The judge's prompt had shown it the expected `kind`. With that hidden, the Opus judge on the same
+answers fell from κ 0.796 to 0.430.
+
+So every calibration also scores the best of a few simple rules on the same labelled pairs, and says
+when the judge is not better than it. There are two levels:
+
+| `standing` | Meaning | What is printed |
+|---|---|---|
+| `no_better` | the rule's κ is at least the judge's | "No better than a rule: ..." |
+| `not_shown` | the judge is ahead, but the 95% interval of the difference reaches zero (or could not be formed) | "Not shown to beat a rule yet: ..." |
+| `beaten` | the judge is ahead and the whole interval says so | nothing; the viewer notes "Beats the `kind` check alone (0.36)" |
+
+Lab #1 is the second level: the judge scored 0.572 and the `kind` check 0.536 over 144 answers, which
+is a lead that those labels cannot tell from luck.
+
+### The four rules
+
+| `rule` | Passes an answer when |
+|---|---|
+| `check:<dimension>` | the rubric's own mechanical dimension (`exact`, `regex`, `json_valid`, ...) scored at or above the pass line |
+| `expected:equal` | the answer equals the case's expected value (trimmed, ignoring case; or the same JSON) |
+| `expected:json_value` | some field of the answer's JSON equals the expected value |
+| `expected:contained` | the expected value appears in the answer's text |
+
+Model-judged dimensions are never a rule, and neither is `grounding`, whose claims a model extracts.
+A dimension calibration leaves its own dimension out. Picking the best of several rules flatters the
+rule slightly, which is the cautious direction, and the list is kept this short so it stays slight.
+
+### What to do about a warning
+
+1. **Hide the expected answer.** A judge is shown the case's expected value when there is one. Make a
+   new rubric version with `hide_expected: true` (see `docs/BENCHMARK_FRAMEWORK.md`), judge again and
+   calibrate that version. Mechanical checks still read the expected value.
+2. **If the rule really is enough, use the rule.** A mechanical dimension costs nothing and never
+   drifts.
+3. **If the judge is ahead but not shown to be, label more.** The interval narrows with more cases,
+   not with more answers to the same cases.
+
+### It never changes trust
+
+`trusted`, its reasons, every exit code and the gate read what they read before. A judge that only
+matches a rule still agrees with people, so a gate that reads it is not wrong. What is unproven is
+that the judge adds anything.
+
+### Where it is measured
+
+- **On the server** (`lt judges calibrate --from-labels`, dry runs included). `check:*` reads the
+  judge's stored verdict. `expected:*` needs a benchmark cell: the expected value comes from the
+  benchmark's case and the answer from the one stored on the verdict, skipped when it was truncated.
+- **In the runner** (`lt-runner calibrate`, one-shot and `--watch`). Read from the first run of each
+  item, at no extra judge call, and posted as `evidence.baseline`. The server checks its ranges and
+  keeps it as sent. Items are grouped by the part of `note` before `|` when every item has one
+  (`36|claude/opus`), and by equal input otherwise.
+- **In a label sprint** (blind sessions). A sprint draws half its queue from the cells the judge failed
+  and reweights κ to the whole run; the rule is weighted the same way, so both figures describe the run
+  and not the sample.
+
+A rule is compared only on the pairs it could be scored on, so `n` and `judge_kappa` can differ from
+the record's own. Below 30 such pairs, or when no rule agrees with people better than chance, there
+is no `baseline` key.
+
+The stored record carries `evidence.baseline`: `{rule, kappa, judge_kappa, lo?, hi?, n}`, where
+`lo`/`hi` is the 95% interval of judge κ minus rule κ, resampled by case. The compute answer and
+`GET /v1/judges/trust` add `standing` and `message` in a top-level `baseline`. `lt judges trust`, the
+MCP tool `get_judge_trust`, the viewer's Judge Card, the Judge Card of `lt demo` and the runner's
+summary and `--report` all print that same `message`.
 
 ## Repeatability (the judge against itself)
 

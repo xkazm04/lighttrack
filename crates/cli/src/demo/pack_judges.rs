@@ -6,7 +6,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde_json::Value;
 
 use super::aggregate::TRIAGE_DIM;
-use super::pack::{rubric_dimension, Reader, Row};
+use super::pack::{mechanical_dimensions, rubric_dimension, Reader, Row};
 
 /// The judge against itself, as the recording measured it (`lt-runner calibrate --repeat`).
 pub(crate) struct Repeatability {
@@ -36,6 +36,21 @@ impl Judge {
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or(&self.key)
+    }
+
+    /// Put the benchmark rubric's mechanical checks ahead of this judge's own dimensions.
+    pub(crate) fn add_checks(&mut self, bench: &Value) {
+        let missing: Vec<Value> = mechanical_dimensions(bench)
+            .filter(|d| rubric_dimension(&self.rubric, d["key"].as_str().unwrap_or("")).is_none())
+            .cloned()
+            .collect();
+        if let Some(dims) = self
+            .rubric
+            .get_mut("dimensions")
+            .and_then(Value::as_array_mut)
+        {
+            dims.splice(0..0, missing);
+        }
     }
 }
 

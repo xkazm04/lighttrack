@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::bodies::{event_id, provenance_note, slug};
 use super::derive::Cell;
-use super::pack::{rubric_weight, Pack};
+use super::pack::{mechanical_dimensions, rubric_weight, Pack};
 use super::pack_judges::Judge;
 
 /// `None` when the recording carries no verdict by this judge on the cell (it failed on that row).
@@ -18,10 +18,24 @@ pub(crate) fn score(
     rubric_id: &str,
 ) -> Option<Value> {
     let v = cell.row.verdict_of(&judge.key)?;
-    let dims: Vec<Value> = v
-        .dimensions
+    // The benchmark's mechanical checks of the same answer, then what this judge said.
+    let scored: Vec<(&str, f64)> = mechanical_dimensions(&judge.rubric)
+        .filter_map(|d| d["key"].as_str())
+        .filter_map(|k| Some((k, cell.row.verdict.dimension(k)?)))
+        .chain(v.dimensions.iter().map(|(k, x)| (k.as_str(), *x)))
+        .collect();
+    let weight = |k: &str| rubric_weight(&judge.rubric, k);
+    let total: f64 = scored.iter().map(|(k, _)| weight(k)).sum();
+    let overall = if total > 0.0 {
+        scored.iter().map(|(k, x)| weight(k) * x).sum::<f64>() / total
+    } else {
+        v.overall
+    };
+    // 0.7 is what the API gives a rubric that names no threshold.
+    let line = judge.rubric["threshold"].as_f64().unwrap_or(0.7);
+    let dims: Vec<Value> = scored
         .iter()
-        .map(|(k, x)| json!({ "key": k, "value": x, "weight": rubric_weight(&judge.rubric, k) }))
+        .map(|(k, x)| json!({ "key": k, "value": x, "weight": weight(k) }))
         .collect();
     let ev = event_id(project, cell);
     let mut s = json!({
@@ -35,9 +49,9 @@ pub(crate) fn score(
         // the server's kappa interval resamples issues rather than the four answers to each.
         "case_index": cell.case_index,
         "kind": "rubric",
-        "value": v.overall,
+        "value": overall,
         "max": 1.0,
-        "pass": v.pass,
+        "pass": overall >= line,
         "reasoning": format!(
             "recorded verdict of judge '{}' ({}), replayed from the bundled Lab run",
             judge.key, judge.label
@@ -100,9 +114,15 @@ mod tests {
             assert_eq!(s["scored_by"], "anthropic/claude-fable-5-2");
             assert_eq!(s["kind"], "rubric");
             assert!(s.get("run_id").is_none());
-            assert_eq!(s["detail"]["dimensions"][0]["key"], TRIAGE_DIM);
-            assert_eq!(s["detail"]["dimensions"][0]["weight"], 2.0);
+            let dims = s["detail"]["dimensions"].as_array().expect("dims");
+            let dim = |k: &str| dims.iter().find(|d| d["key"] == k);
+            assert_eq!(dim(TRIAGE_DIM).expect("judged")["weight"], 2.0);
+            // The benchmark's mechanical check of the same answer, so the server can compare the
+            // judge with the check alone.
+            assert_eq!(dim("kind").expect("check")["value"], 1.0);
         }
+        // kind 1.0 and triage 0.0, both weight 2: the stored overall matches its own breakdown.
+        assert_eq!(scores[1]["value"], 0.5);
         assert_eq!(scores[0]["cost_usd"], 0.004);
         assert!(
             scores[1].get("cost_usd").is_none(),

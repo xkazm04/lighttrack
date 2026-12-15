@@ -66,11 +66,14 @@ pub(crate) async fn finish_session(
     if !done && (!stop || !s.blind) {
         return Ok(Json(standing(&st, &s, &prog).await?));
     }
-    let rec = if s.blind {
+    let mut rec = if s.blind {
         record(&s, &prog, stop)
     } else {
         None
     };
+    if let Some(e) = rec.as_mut().and_then(|r| r.evidence.as_mut()) {
+        e.baseline = crate::calibration_baseline::for_session(&st, &s, &prog).await;
+    }
     let end = SessionEnd {
         status: if stop {
             SessionStatus::Stopped

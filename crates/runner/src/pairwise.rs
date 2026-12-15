@@ -60,6 +60,12 @@ struct GenCell {
     gen: Option<CellGen>,
 }
 
+/// The expected answer a pairwise judge may see. Its criteria come from the rubric, so the rubric's
+/// `hide_expected` holds here as it does in the rubric prompts.
+fn shown<'a>(rubric: &Option<Rubric>, expected: Option<&'a str>) -> Option<&'a str> {
+    expected.filter(|_| !rubric.as_ref().is_some_and(|r| r.hide_expected))
+}
+
 /// Judge criteria for the pairwise prompt: the structured rubric's dimensions, else the freeform text.
 fn criteria_of(rubric: &Option<Rubric>, bench: &Benchmark) -> Option<String> {
     let text = match rubric {
@@ -237,7 +243,7 @@ pub(crate) fn run_pairwise_matrix(
                 jp,
                 jm,
                 &cases[ci].input,
-                cases[ci].expected.as_deref(),
+                shown(rubric, cases[ci].expected.as_deref()),
                 output(i, ci).unwrap_or_default(),
                 output(j, ci).unwrap_or_default(),
                 criteria.as_deref(),
@@ -560,6 +566,17 @@ mod tests {
 
     fn approx(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
+    }
+
+    #[test]
+    fn a_rubric_that_hides_the_expected_answer_hides_it_from_the_pairwise_judge_too() {
+        let mut r: Rubric =
+            serde_json::from_value(serde_json::json!({ "name": "r", "dimensions": [] }))
+                .expect("rubric");
+        assert_eq!(shown(&None, Some("bug")), Some("bug"));
+        assert_eq!(shown(&Some(r.clone()), Some("bug")), Some("bug"));
+        r.hide_expected = true;
+        assert_eq!(shown(&Some(r), Some("bug")), None);
     }
 
     #[test]

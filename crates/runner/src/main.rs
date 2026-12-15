@@ -23,6 +23,7 @@ mod bench_cmd;
 mod billing;
 mod budget;
 mod calibrate;
+mod calibrate_baseline;
 mod calibrate_batch;
 mod calibrate_items;
 mod calibrate_judge;

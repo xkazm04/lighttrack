@@ -108,6 +108,6 @@ Every judge scores the **same stored answer** with a prompt identical but for wh
 changes: the primary judge's verdicts come from the benchmark run, the others from
 `lt-runner calibrate --rubric-id` over the same answers, which builds the benchmark's prompt. In Lab #2
 the compared judges ran **blind**: that prompt without the reference `kind`, which is half of the human
-label (see [docs/LAB.md](../docs/LAB.md)). `lt demo` seeds one score set per judge and shows one Judge Card
+label; their rubrics say so with `hide_expected: true` (see [docs/LAB.md](../docs/LAB.md)). `lt demo` seeds one score set per judge and shows one Judge Card
 each, κ recomputed by your server.
 

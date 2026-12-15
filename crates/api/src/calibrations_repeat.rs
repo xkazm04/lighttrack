@@ -1,9 +1,10 @@
-//! `evidence.repeatability` on `POST /v1/calibrations`: the judge against itself
-//! (`lt-runner calibrate --repeat N`).
+//! What a client may add to a posted record's evidence on `POST /v1/calibrations`:
+//! `repeatability`, the judge against itself (`lt-runner calibrate --repeat N`), and `baseline`, the
+//! best rule with no model on the same labels.
 //!
-//! The server replaces a posted record's evidence with the class counts it can check, so this one
-//! client-reported field is carried across explicitly - validated, then kept as sent. It never
-//! touches `trusted`: a flip rate is the noise floor a κ is read against, not part of the rule.
+//! The server replaces a posted record's evidence with the class counts it can check, so these
+//! client-reported fields are carried across explicitly - validated, then kept as sent. Neither
+//! touches `trusted`: both say how to read a κ, and the rule reads only κ, n and the class balance.
 
 use lighttrack_core::{CalibrationEvidence, Repeatability};
 
@@ -44,26 +45,36 @@ pub(crate) fn refusal(r: &Repeatability, n: u32) -> Option<String> {
     None
 }
 
-/// Put the client's repeatability on the evidence the server rebuilt. Without class counts there
-/// is no evidence to carry it on, and inventing a zero-count one would rewrite "never reported" as
+/// Put what the client `sent` on the evidence the server rebuilt. Without class counts there is no
+/// evidence to carry it on, and inventing a zero-count one would rewrite "never reported" as
 /// "0 pass / 0 fail" - so that combination is refused rather than silently dropped.
 pub(crate) fn carry(
-    sent: Option<Repeatability>,
-    evidence: Option<CalibrationEvidence>,
+    sent: Option<CalibrationEvidence>,
+    rebuilt: Option<CalibrationEvidence>,
     n: u32,
 ) -> Result<Option<CalibrationEvidence>, ApiError> {
-    let Some(r) = sent else { return Ok(evidence) };
-    if let Some(why) = refusal(&r, n) {
+    let (repeatability, baseline) = sent.map_or((None, None), |e| (e.repeatability, e.baseline));
+    let why = repeatability
+        .as_ref()
+        .and_then(|r| refusal(r, n))
+        .or_else(|| baseline.as_ref().and_then(|b| b.refusal(n)));
+    if let Some(why) = why {
         return Err(ApiError::bad_request(why));
     }
-    match evidence {
-        Some(mut e) => {
-            e.repeatability = Some(r);
-            Ok(Some(e))
-        }
-        None => Err(ApiError::bad_request(
-            "evidence.repeatability needs the class counts (human_pass, judge_pass) it rides beside",
-        )),
+    let field = match (&repeatability, &baseline) {
+        (None, None) => return Ok(rebuilt),
+        (Some(_), _) => "repeatability",
+        (None, Some(_)) => "baseline",
+    };
+    match rebuilt {
+        Some(e) => Ok(Some(CalibrationEvidence {
+            repeatability,
+            baseline,
+            ..e
+        })),
+        None => Err(ApiError::bad_request(format!(
+            "evidence.{field} needs the class counts (human_pass, judge_pass) it rides beside"
+        ))),
     }
 }
 
@@ -167,6 +178,59 @@ mod tests {
         // Unmeasured: the key is absent, not null.
         let (_, v) = call(&app, "POST", "/v1/calibrations", Some(record(Value::Null))).await;
         assert!(v["evidence"].get("repeatability").is_none(), "{v}");
+    }
+
+    /// The runner's baseline, kept as sent and read back with its sentence; `trusted` ignores it.
+    #[tokio::test]
+    async fn a_client_baseline_round_trips_and_a_bad_one_is_a_400() {
+        let (state, _s) = setup(Redactor::off());
+        let app = crate::build_router(state);
+        let ev = |extra: Value| {
+            let mut e = json!({"human_pass": 0, "human_fail": 0, "judge_pass": 0, "judge_fail": 0});
+            e.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            e
+        };
+        let good = json!({"rule": "check:kind", "kappa": 0.9, "judge_kappa": 0.8,
+                          "lo": -0.3, "hi": 0.1, "n": 40});
+        let rep = json!({"repeats": 3, "items": 40, "flipped": 5, "flip_rate": 0.125});
+        let both = ev(json!({"baseline": good, "repeatability": rep}));
+        let (st, v) = call(&app, "POST", "/v1/calibrations", Some(record(both))).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        assert_eq!(v["evidence"]["baseline"], good, "{v}");
+        assert_eq!(v["evidence"]["repeatability"], rep, "{v}");
+        assert_eq!(v["trusted"], true, "a baseline never decides trust: {v}");
+
+        let uri = "/v1/judges/trust?project=p1&judge=anthropic/haiku&rubric_id=rb1";
+        let (_, t) = call(&app, "GET", uri, None).await;
+        assert_eq!(t["trust"], "trusted", "{t}");
+        assert_eq!(t["baseline"]["standing"], "no_better", "{t}");
+        let m = t["baseline"]["message"].as_str().unwrap();
+        assert!(
+            !m.contains("hide_expected"),
+            "no rubric is stored here, so nothing is said about its setting: {m}"
+        );
+
+        for (k, bad) in [
+            ("kappa", json!(1.5)),
+            ("n", json!(41)),
+            ("n", json!(0)),
+            ("lo", json!(0.5)),
+            ("rule", json!(" ")),
+        ] {
+            let mut b = good.clone();
+            b[k] = bad;
+            let body = record(ev(json!({ "baseline": b })));
+            let (st, v) = call(&app, "POST", "/v1/calibrations", Some(body)).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{k}: {v}");
+            assert!(v.to_string().contains("baseline."), "{v}");
+        }
+        let mut no_counts = record(ev(json!({ "baseline": good })));
+        no_counts.as_object_mut().unwrap().remove("human_pass");
+        let (st, v) = call(&app, "POST", "/v1/calibrations", Some(no_counts)).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{v}");
+        assert!(v.to_string().contains("class counts"), "{v}");
     }
 
     #[tokio::test]

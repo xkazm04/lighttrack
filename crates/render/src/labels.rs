@@ -171,6 +171,11 @@ pub(crate) fn trust(v: &Value) -> Option<String> {
         out.push('\n');
         out.push_str(&line);
     }
+    // The server's own sentence: the judge is no better, or not shown to be, than a rule with no
+    // model on the same labels. Absent when it has beaten the rule.
+    if let Some(m) = v.get("baseline").and_then(|b| opt_s(b, "message")) {
+        out.push_str(&format!("\n{m}\n"));
+    }
     out.push_str(&outcome_trust_line(v));
     Some(out)
 }
@@ -272,6 +277,31 @@ mod tests {
                                      "method":"bootstrap_by_case"})))
         .expect("rendered");
         assert!(out.contains("**decided** (trusted)"), "{out}");
+    }
+
+    /// The no-model baseline is printed in the server's words, and only when it has any.
+    #[test]
+    fn the_baseline_warning_is_printed_verbatim_and_a_beaten_rule_prints_nothing() {
+        let base = |baseline: Value| {
+            trust(&json!({
+                "trust":"trusted", "baseline": baseline,
+                "calibration":{"judge":"anthropic/haiku","kappa":0.807,"kappa_bar":0.6,"n":288,
+                               "pearson":0.7,"mae":0.2,"rmse":0.25,
+                               "created_at":"2026-01-02T03:04:05.000000000Z"},
+            }))
+            .expect("rendered")
+        };
+        let m = "No better than a rule: the `kind` check alone, with no model, scores the same.";
+        let out = base(
+            json!({"rule":"check:kind","kappa":0.807,"judge_kappa":0.807,"n":288,
+                              "standing":"no_better","message":m}),
+        );
+        assert!(out.contains(m) && out.contains("**trusted**"), "{out}");
+        let beaten = base(
+            json!({"rule":"check:kind","kappa":0.36,"judge_kappa":0.807,"n":288,
+                                 "standing":"beaten"}),
+        );
+        assert!(!beaten.contains("rule"), "{beaten}");
     }
 
     #[test]

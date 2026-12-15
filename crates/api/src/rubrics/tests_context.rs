@@ -10,7 +10,7 @@ use lighttrack_core::MAX_RUBRIC_CONTEXT_CHARS;
 use crate::redact::Redactor;
 use crate::tests_ingest::setup;
 
-async fn post(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, Value) {
+pub(super) async fn post(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, Value) {
     let req = Request::builder()
         .method("POST")
         .uri(uri)
@@ -24,7 +24,7 @@ async fn post(app: &axum::Router, uri: &str, body: Value) -> (StatusCode, Value)
     (status, serde_json::from_slice(&b).unwrap_or(Value::Null))
 }
 
-async fn get(app: &axum::Router, uri: &str) -> Value {
+pub(super) async fn get(app: &axum::Router, uri: &str) -> Value {
     let req = Request::builder()
         .uri(uri)
         .header("authorization", "Bearer admin-secret")

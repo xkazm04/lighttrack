@@ -76,6 +76,15 @@ impl Table {
         self.pass_pass + self.pass_fail + self.fail_pass + self.fail_fail
     }
 
+    pub(crate) fn plus(&self, o: &Table) -> Table {
+        Table {
+            pass_pass: self.pass_pass + o.pass_pass,
+            pass_fail: self.pass_fail + o.pass_fail,
+            fail_pass: self.fail_pass + o.fail_pass,
+            fail_fail: self.fail_fail + o.fail_fail,
+        }
+    }
+
     /// Cohen's κ. `None` when undefined: nothing measured, or one class on either side, which is
     /// the same rule [`crate::calibration::degenerate_reason`] applies to a stored calibration.
     pub fn kappa(&self) -> Option<f64> {
@@ -122,21 +131,37 @@ impl Counts {
         self.ff += k.ff;
     }
 
-    /// The table these counts estimate. With `strata`, each judge stratum is scaled to its
-    /// population size; `None` when a stratum that has cells has no labelled pair to speak for it.
-    pub(crate) fn table(&self, strata: Option<&Strata>) -> Option<Table> {
+    /// What each pair the judge passed, and each it failed, stands for. With `strata`, each judge
+    /// stratum is scaled to its population size; `None` when a stratum that has cells has no
+    /// labelled pair to speak for it. Only meaningful on the judge's own counts.
+    pub(crate) fn weights(&self, strata: Option<&Strata>) -> Option<(f64, f64)> {
         let (n_pass, n_fail) = (self.pp + self.pf, self.fp + self.ff);
-        let (w_pass, w_fail) = match strata {
-            None => (1.0, 1.0),
+        match strata {
+            None => Some((1.0, 1.0)),
             Some(s) => {
                 let w = |population: u32, sampled: f64| match (population, sampled > 0.0) {
                     (0, _) => Some(0.0),
                     (_, false) => None,
                     (p, true) => Some(p as f64 / sampled),
                 };
-                (w(s.judge_pass, n_pass)?, w(s.judge_fail, n_fail)?)
+                Some((w(s.judge_pass, n_pass)?, w(s.judge_fail, n_fail)?))
             }
-        };
+        }
+    }
+
+    /// These counts scaled by one weight, as a table another can be added to.
+    pub(crate) fn scaled(&self, w: f64) -> Table {
+        Table {
+            pass_pass: self.pp * w,
+            pass_fail: self.pf * w,
+            fail_pass: self.fp * w,
+            fail_fail: self.ff * w,
+        }
+    }
+
+    /// The table these counts estimate: plain, or each judge stratum at its population size.
+    pub(crate) fn table(&self, strata: Option<&Strata>) -> Option<Table> {
+        let (w_pass, w_fail) = self.weights(strata)?;
         Some(Table {
             pass_pass: self.pp * w_pass,
             pass_fail: self.pf * w_pass,

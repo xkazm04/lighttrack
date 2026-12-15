@@ -23,6 +23,8 @@ mod tests;
 mod tests_agent;
 #[cfg(test)]
 mod tests_cases;
+#[cfg(test)]
+mod tests_hide_expected;
 mod tools;
 #[cfg(test)]
 mod tools_tests;
@@ -48,6 +50,29 @@ pub(crate) struct SpecRubric {
     pub(crate) name: Option<String>,
     pub(crate) threshold: f64,
     pub(crate) dimensions: Vec<RubricDimension>,
+    pub(crate) hide_expected: bool,
+}
+
+impl SpecRubric {
+    /// Everything but the name: what is posted, digested and compared. `hide_expected` is a key
+    /// only when set, so a spec without it digests exactly as it did before the setting existed.
+    pub(crate) fn definition(&self) -> serde_json::Value {
+        let mut v = serde_json::json!({
+            "threshold": self.threshold,
+            "dimensions": self.dimensions,
+        });
+        if self.hide_expected {
+            v["hide_expected"] = serde_json::json!(true);
+        }
+        v
+    }
+
+    /// The `POST /v1/projects/:id/rubrics` body, named after the spec when the rubric is not.
+    pub(crate) fn body(&self, spec_name: &str) -> serde_json::Value {
+        let mut v = self.definition();
+        v["name"] = serde_json::json!(self.name.as_deref().unwrap_or(spec_name));
+        v
+    }
 }
 
 /// A spec with every file read and every target mapped onto the API's types.

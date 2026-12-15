@@ -1,10 +1,41 @@
-//! The rubric's judge context on an opened case: what the judge read besides the case itself.
+//! What the rubric told the judge, on an opened case: the context it read besides the case itself,
+//! and whether the case's expected answer was kept from it.
 //!
-//! Folded by default. It is the same text on every case of a run, and often kilobytes long; what
+//! The context is folded by default. It is the same text on every case of a run, and often kilobytes long; what
 //! a reader needs at a glance is that the verdict was reached with reference material, and how
 //! much of it, not the material pushed between the input and the judge's reasoning.
 
+use std::sync::Arc;
+
 use maud::{html, Html};
+use serde_json::Value;
+
+/// The parts of a cited rubric that decide what its judge was shown.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct JudgeSetup {
+    pub(crate) context: Option<Arc<str>>,
+    pub(crate) expected_hidden: bool,
+}
+
+impl JudgeSetup {
+    /// Read off the rubric's JSON view.
+    pub(crate) fn of(rubric: &Value) -> Self {
+        JudgeSetup {
+            context: rubric.get("context").and_then(Value::as_str).map(Arc::from),
+            expected_hidden: rubric.get("hide_expected").and_then(Value::as_bool) == Some(true),
+        }
+    }
+
+    /// The line the judge's column opens with when its rubric hides the expected answer: a reader
+    /// who can see that answer must not assume the judge could.
+    pub(crate) fn note(&self) -> Html {
+        html! {
+            @if self.expected_hidden {
+                p .muted .judge-blind { "Expected answer hidden from the judge" }
+            }
+        }
+    }
+}
 
 /// `Judge context · N KB` over the text, or nothing when the rubric carries none. The text is
 /// operator-authored but rendered through maud like any other string, so it is escaped.
@@ -35,6 +66,14 @@ mod tests {
     fn absent_or_blank_renders_nothing() {
         assert_eq!(panel(None).into_string(), "");
         assert_eq!(panel(Some("  \n")).into_string(), "");
+    }
+
+    #[test]
+    fn the_note_appears_only_when_the_rubric_hides_the_expected_answer() {
+        let of = |v: Value| JudgeSetup::of(&v).note().into_string();
+        assert!(of(serde_json::json!({ "hide_expected": true })).contains("hidden from the judge"));
+        assert_eq!(of(serde_json::json!({ "hide_expected": false })), "");
+        assert_eq!(of(Value::Null), "", "a rubric that is gone says nothing");
     }
 
     #[test]

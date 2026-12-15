@@ -60,20 +60,21 @@ pub(crate) fn settle<T: Serialize>(
     }
 }
 
-/// What a rubric create says the rubric IS — everything a replay must match. The judge context is
-/// part of it: it changes what the judge reads, so it changes what a verdict means.
+/// What a rubric create says the rubric IS — everything a replay must match. The judge context and
+/// `hide_expected` are part of it: they change what the judge reads, so what a verdict means.
 #[derive(Serialize)]
 pub(crate) struct RubricDef<'a> {
     pub(crate) dimensions: &'a [RubricDimension],
     pub(crate) threshold: f64,
     pub(crate) context: Option<&'a str>,
+    pub(crate) hide_expected: bool,
 }
 
 /// A rubric is keyed by its **name** within a project: a setup script re-run must not mint a
-/// second "safety" rubric beside the first. The newest generation of that name decides — the
-/// same dimensions, threshold and context answer it (200, the stored rubric); anything else is a
-/// 409 that names the explicit path to change a rubric, `POST /v1/rubrics/:id/versions`. Changing
-/// a rubric in place would rewrite what its stored verdicts claim to have measured.
+/// second "safety" rubric beside the first. The newest generation of that name decides — the same
+/// definition answers it (200, the stored rubric); anything else is a 409 that names the explicit
+/// path to change a rubric, `POST /v1/rubrics/:id/versions`. Changing a rubric in place would
+/// rewrite what its stored verdicts claim to have measured.
 pub(crate) fn rubric_by_name(
     existing: Vec<Rubric>,
     name: &str,
@@ -90,6 +91,7 @@ pub(crate) fn rubric_by_name(
         dimensions: &newest.dimensions,
         threshold: newest.threshold,
         context: newest.context.as_deref(),
+        hide_expected: newest.hide_expected,
     };
     if same(&sent, &stored) {
         return Ok(Some(newest));
@@ -198,6 +200,7 @@ mod tests {
             dimensions: &stored.dimensions,
             threshold: stored.threshold,
             context,
+            hide_expected: stored.hide_expected,
         };
         let again = rubric_by_name(
             vec![stored.clone()],

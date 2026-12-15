@@ -9,6 +9,10 @@ use crate::codec::*;
 use crate::rest::Rest;
 
 pub(crate) fn create_rubric(rest: &Rest, r: &Rubric) -> Result<()> {
+    rest.put_doc("rubrics", &r.id, &fields(r)?)
+}
+
+fn fields(r: &Rubric) -> Result<Fields> {
     let mut m = Fields::new();
     m.insert("id".into(), json!(r.id));
     m.insert("project_id".into(), json!(r.project_id));
@@ -28,7 +32,11 @@ pub(crate) fn create_rubric(rest: &Rest, r: &Rubric) -> Result<()> {
     if let Some(c) = &r.context {
         m.insert("context".into(), json!(c));
     }
-    rest.put_doc("rubrics", &r.id, &m)
+    // An integer like every other flag here: `fbool` reads a stored boolean as false.
+    if r.hide_expected {
+        m.insert("hide_expected".into(), json!(1));
+    }
+    Ok(m)
 }
 
 pub(crate) fn get_rubric(rest: &Rest, project: Option<&str>, id: &str) -> Result<Option<Rubric>> {
@@ -61,6 +69,29 @@ fn rubric_from(m: &Fields) -> Result<Rubric> {
         version: fi64(m, "version").unwrap_or(1).max(1) as u32,
         supersedes: fstr(m, "supersedes"),
         context: fstr(m, "context"),
-        hide_expected: false,
+        hide_expected: fbool(m, "hide_expected"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Through the typed wire encoding and back, since that is where a flag's type is decided. The
+    /// emulator-gated conformance suite covers the same round trip against a real server.
+    #[test]
+    fn hide_expected_survives_the_document_encoding_and_absent_is_false() {
+        for hide in [true, false] {
+            let mut r: Rubric = serde_json::from_value(json!({
+                "name": "triage", "dimensions": [], "threshold": 0.7
+            }))
+            .expect("rubric literal");
+            r.hide_expected = hide;
+            let m = fields(&r).expect("fields");
+            assert_eq!(m.contains_key("hide_expected"), hide, "omitted when false");
+            let doc = json!({ "fields": encode_fields(&m) });
+            let back = rubric_from(&decode_doc(&doc)).expect("decode");
+            assert_eq!(back.hide_expected, hide);
+        }
+    }
 }

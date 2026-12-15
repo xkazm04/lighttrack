@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::calibration_trust::MIN_TRUST_N;
-use crate::kappa_interval::{quantile, resamples_for, Counts, SplitMix64};
+use crate::kappa_interval::{quantile, resamples_for, Counts, SplitMix64, Strata};
 
 /// Prefix of a rule that reads one mechanical rubric dimension: `check:<dimension key>`.
 pub const CHECK_PREFIX: &str = "check:";
@@ -206,25 +206,55 @@ pub struct BaselineRow {
     pub rules: Vec<(String, bool)>,
 }
 
-/// `(judge, rule)` tables of some rows for one rule.
-type Pair = (Counts, Counts);
+/// The judge's counts over some rows, and one rule's counts split by the judge's own verdict: a
+/// label session samples by that verdict, so a row's weight follows it and not the rule's.
+#[derive(Clone, Copy, Default)]
+struct Tally {
+    judge: Counts,
+    rule_where_judge_passed: Counts,
+    rule_where_judge_failed: Counts,
+}
+
+impl Tally {
+    fn add(&mut self, r: &BaselineRow, rule_pass: bool) {
+        self.judge.add(r.judge_pass, r.human_pass);
+        if r.judge_pass {
+            &mut self.rule_where_judge_passed
+        } else {
+            &mut self.rule_where_judge_failed
+        }
+        .add(rule_pass, r.human_pass);
+    }
+
+    fn merge(&mut self, o: &Tally) {
+        self.judge.merge(&o.judge);
+        self.rule_where_judge_passed
+            .merge(&o.rule_where_judge_passed);
+        self.rule_where_judge_failed
+            .merge(&o.rule_where_judge_failed);
+    }
+
+    /// `(judge kappa, rule kappa)`, both at the population's weights when `strata` is given.
+    fn kappas(&self, strata: Option<&Strata>) -> Option<(f64, f64)> {
+        let (pass, fail) = self.judge.weights(strata)?;
+        let rule = self
+            .rule_where_judge_passed
+            .scaled(pass)
+            .plus(&self.rule_where_judge_failed.scaled(fail));
+        Some((self.judge.table(strata)?.kappa()?, rule.kappa()?))
+    }
+}
+
 /// The rows one rule could be scored on, with what it said.
 type Scored<'a> = Vec<(&'a BaselineRow, bool)>;
 
-fn add(into: &mut Pair, r: &BaselineRow, rule_pass: bool) {
-    into.0.add(r.judge_pass, r.human_pass);
-    into.1.add(rule_pass, r.human_pass);
-}
-
-fn kappas(p: &Pair) -> Option<(f64, f64)> {
-    Some((p.0.table(None)?.kappa()?, p.1.table(None)?.kappa()?))
-}
-
-/// The best rule on these rows, with the judge measured on the same ones.
+/// The best rule on these rows, with the judge measured on the same ones. `strata` is the population
+/// a label session drew them from, split by the judge's verdict: both κ are then the population's,
+/// like the session's own.
 ///
 /// `None` below [`MIN_TRUST_N`] rows (trust is already withheld for sample size, and a comparison
 /// would only add noise) and when no rule agrees with people better than chance.
-pub fn best_rule_baseline(rows: &[BaselineRow]) -> Option<RuleBaseline> {
+pub fn best_rule_baseline(rows: &[BaselineRow], strata: Option<&Strata>) -> Option<RuleBaseline> {
     let mut by_rule: BTreeMap<&str, (usize, Scored)> = BTreeMap::new();
     for r in rows {
         for (i, (name, pass)) in r.rules.iter().enumerate() {
@@ -237,9 +267,9 @@ pub fn best_rule_baseline(rows: &[BaselineRow]) -> Option<RuleBaseline> {
         if (scored.len() as u32) < MIN_TRUST_N {
             continue;
         }
-        let mut all = Pair::default();
-        scored.iter().for_each(|(r, p)| add(&mut all, r, *p));
-        let Some((judge_kappa, kappa)) = kappas(&all) else {
+        let mut all = Tally::default();
+        scored.iter().for_each(|(r, p)| all.add(r, *p));
+        let Some((judge_kappa, kappa)) = all.kappas(strata) else {
             continue;
         };
         if kappa <= 0.0 {
@@ -262,7 +292,7 @@ pub fn best_rule_baseline(rows: &[BaselineRow]) -> Option<RuleBaseline> {
         }
     }
     let (mut found, _, scored) = best?;
-    if let Some((lo, hi)) = difference_interval(&found.rule, &scored) {
+    if let Some((lo, hi)) = difference_interval(&found.rule, &scored, strata) {
         (found.lo, found.hi) = (Some(lo), Some(hi));
     }
     Some(found)
@@ -270,12 +300,16 @@ pub fn best_rule_baseline(rows: &[BaselineRow]) -> Option<RuleBaseline> {
 
 /// 95% interval of judge κ minus rule κ: both are recomputed on the same resampled cases, so what
 /// they share cancels.
-fn difference_interval(rule: &str, scored: &[(&BaselineRow, bool)]) -> Option<(f64, f64)> {
-    let mut clusters: BTreeMap<&str, Pair> = BTreeMap::new();
+fn difference_interval(
+    rule: &str,
+    scored: &[(&BaselineRow, bool)],
+    strata: Option<&Strata>,
+) -> Option<(f64, f64)> {
+    let mut clusters: BTreeMap<&str, Tally> = BTreeMap::new();
     for (r, p) in scored {
-        add(clusters.entry(r.cluster.as_str()).or_default(), r, *p);
+        clusters.entry(r.cluster.as_str()).or_default().add(r, *p);
     }
-    let clusters: Vec<Pair> = clusters.into_values().collect();
+    let clusters: Vec<Tally> = clusters.into_values().collect();
     if clusters.len() < 2 {
         return None;
     }
@@ -285,13 +319,11 @@ fn difference_interval(rule: &str, scored: &[(&BaselineRow, bool)]) -> Option<(f
     let rounds = resamples_for(scored.len());
     let mut diffs: Vec<f64> = Vec::with_capacity(rounds);
     for _ in 0..rounds {
-        let mut sum = Pair::default();
+        let mut sum = Tally::default();
         for _ in 0..clusters.len() {
-            let c = &clusters[rng.below(clusters.len())];
-            sum.0.merge(&c.0);
-            sum.1.merge(&c.1);
+            sum.merge(&clusters[rng.below(clusters.len())]);
         }
-        if let Some((j, k)) = kappas(&sum) {
+        if let Some((j, k)) = sum.kappas(strata) {
             diffs.push(j - k);
         }
     }

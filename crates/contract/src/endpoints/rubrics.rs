@@ -32,13 +32,18 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
                 JsonTy::String,
                 "domain knowledge the judge reads before each case; blank = none, over the cap = 400",
             ),
+            b(
+                "hide_expected",
+                JsonTy::Boolean,
+                "keep each case's expected answer out of the judge's prompt; mechanical checks still read it (default false)",
+            ),
         ],
         response: TypeRef::Named("Rubric"),
         mcp: Some(McpTool {
             name: "create_rubric",
             description: "Create a structured, weighted rubric for per-dimension judging.",
             read_only: false,
-            args: &["id", "name", "dimensions", "threshold", "context"],
+            args: &["id", "name", "dimensions", "threshold", "context", "hide_expected"],
             ..McpTool::DEFAULT
         }),
         cli: Some(&["rubrics", "create"]),
@@ -107,6 +112,11 @@ pub(crate) const ENDPOINTS: &[Endpoint] = &[
                 "context",
                 JsonTy::String,
                 "the new judge context; omitted ⇒ carried forward, blank ⇒ dropped",
+            ),
+            b(
+                "hide_expected",
+                JsonTy::Boolean,
+                "whether the judge's prompt leaves out each case's expected answer; omitted ⇒ carried forward",
             ),
         ],
         response: TypeRef::Named("Rubric"),

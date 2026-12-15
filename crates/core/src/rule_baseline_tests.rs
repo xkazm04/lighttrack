@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::kappa_interval::Strata;
 
 /// One recording's rows: the answers, the human rule, and the rules a calibration would score.
 /// `judge` picks the verdict from a result row.
@@ -71,7 +72,7 @@ fn run_judge(r: &Value) -> f64 {
 /// "trusted".
 #[test]
 fn lab_2s_judge_is_no_better_than_comparing_one_field() {
-    let b = best_rule_baseline(&lab_rows(LAB2.0, LAB2.1, run_judge)).expect("baseline");
+    let b = best_rule_baseline(&lab_rows(LAB2.0, LAB2.1, run_judge), None).expect("baseline");
     assert_eq!(b.rule, "check:kind");
     assert_eq!((format!("{:.3}", b.kappa), b.n), ("0.807".into(), 288));
     assert_eq!(format!("{:.3}", b.judge_kappa), "0.807");
@@ -87,7 +88,7 @@ fn lab_2s_judge_is_no_better_than_comparing_one_field() {
 /// Lab #1's judge was ahead on the point (0.572 against 0.536), so a point comparison stays silent.
 #[test]
 fn lab_1s_judge_is_ahead_but_not_shown_to_be() {
-    let b = best_rule_baseline(&lab_rows(LAB1.0, LAB1.1, run_judge)).expect("baseline");
+    let b = best_rule_baseline(&lab_rows(LAB1.0, LAB1.1, run_judge), None).expect("baseline");
     assert_eq!(
         format!("{:.3} {:.3}", b.judge_kappa, b.kappa),
         "0.572 0.536"
@@ -111,7 +112,7 @@ fn the_expected_value_rule_stands_in_for_a_missing_check() {
     let mut rows = lab_rows(LAB2.0, LAB2.1, run_judge);
     rows.iter_mut()
         .for_each(|r| r.rules.retain(|(n, _)| n.starts_with(EXPECTED_PREFIX)));
-    let b = best_rule_baseline(&rows).expect("baseline");
+    let b = best_rule_baseline(&rows, None).expect("baseline");
     assert_eq!(
         (b.rule.as_str(), format!("{:.3}", b.kappa)),
         ("expected:json_value", "0.807".into())
@@ -142,7 +143,7 @@ fn synthetic(n: usize, judge_wrong: usize, rule_wrong: usize) -> Vec<BaselineRow
 
 #[test]
 fn a_judge_well_ahead_of_the_rule_is_not_warned_about() {
-    let b = best_rule_baseline(&synthetic(300, 20, 4)).expect("baseline");
+    let b = best_rule_baseline(&synthetic(300, 20, 4), None).expect("baseline");
     assert!(b.judge_kappa > 0.8 && b.kappa < 0.6, "{b:?}");
     assert_eq!(b.standing(), BaselineStanding::Beaten);
     assert_eq!(b.message(Some(false)), None);
@@ -150,13 +151,13 @@ fn a_judge_well_ahead_of_the_rule_is_not_warned_about() {
 
 #[test]
 fn nothing_is_claimed_from_too_few_pairs_or_a_rule_worse_than_chance() {
-    assert_eq!(best_rule_baseline(&synthetic(29, 20, 4)), None);
+    assert_eq!(best_rule_baseline(&synthetic(29, 20, 4), None), None);
     let mut rows = synthetic(60, 20, 0);
     rows.iter_mut().for_each(|r| r.rules[0].1 = !r.human_pass);
-    assert_eq!(best_rule_baseline(&rows), None);
+    assert_eq!(best_rule_baseline(&rows, None), None);
     rows.iter_mut().for_each(|r| r.rules[0].1 = true);
     assert_eq!(
-        best_rule_baseline(&rows),
+        best_rule_baseline(&rows, None),
         None,
         "a rule that always passes has no kappa"
     );
@@ -170,7 +171,7 @@ fn the_judge_is_measured_on_the_rules_own_pairs() {
         r.rules.clear();
         r.judge_pass = !r.human_pass;
     });
-    let b = best_rule_baseline(&rows).expect("baseline");
+    let b = best_rule_baseline(&rows, None).expect("baseline");
     assert_eq!(b.n, 60);
     assert!(
         b.judge_kappa > 0.5,
@@ -183,7 +184,10 @@ fn the_same_pairs_give_the_same_interval_in_any_order() {
     let rows = synthetic(120, 10, 8);
     let mut reversed = rows.clone();
     reversed.reverse();
-    assert_eq!(best_rule_baseline(&rows), best_rule_baseline(&reversed));
+    assert_eq!(
+        best_rule_baseline(&rows, None),
+        best_rule_baseline(&reversed, None)
+    );
 }
 
 #[test]
@@ -249,4 +253,40 @@ fn an_impossible_client_baseline_is_refused() {
     ] {
         assert!(bad.refusal(40).is_some(), "{bad:?}");
     }
+}
+
+/// A label session labels half its queue from the cells the judge failed. Weighted back to the
+/// population, the sample's two kappas are the whole recording's.
+#[test]
+fn a_sample_drawn_by_the_judges_verdict_is_weighted_back_to_the_population() {
+    let all = lab_rows(LAB2.0, LAB2.1, run_judge);
+    let whole = best_rule_baseline(&all, None).expect("whole");
+    let passed = all.iter().filter(|r| r.judge_pass).count() as u32;
+    let strata = Strata {
+        judge_pass: passed,
+        judge_fail: all.len() as u32 - passed,
+    };
+    // Every judged failure, and every third pass: failures are three times over-represented.
+    let mut seen = 0;
+    let sample: Vec<BaselineRow> = all
+        .into_iter()
+        .filter(|r| {
+            seen += u32::from(r.judge_pass);
+            !r.judge_pass || seen % 3 == 0
+        })
+        .collect();
+    let plain = best_rule_baseline(&sample, None).expect("plain");
+    let weighted = best_rule_baseline(&sample, Some(&strata)).expect("weighted");
+    let off = |b: &RuleBaseline| {
+        (b.kappa - whole.kappa)
+            .abs()
+            .max((b.judge_kappa - whole.judge_kappa).abs())
+    };
+    assert!(off(&weighted) < 0.08, "{weighted:?} against {whole:?}");
+    assert!(off(&weighted) < off(&plain), "{weighted:?} / {plain:?}");
+    assert_eq!(
+        weighted.n,
+        sample.len() as u32,
+        "n counts labels, not weights"
+    );
 }

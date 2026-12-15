@@ -54,7 +54,7 @@ pub(crate) const CASE_SOURCE: &[&str] = &["event", "sha256"];
 pub(crate) const CASE_MINED: &[&str] = &["signal", "at"];
 /// The `mutants:` block (`lt-runner spec check`).
 pub(crate) const MUTANTS: &[&str] = &["operators", "per_case", "must_kill"];
-const RUBRIC: &[&str] = &["name", "threshold", "dimensions"];
+const RUBRIC: &[&str] = &["name", "threshold", "dimensions", "hide_expected"];
 
 /// Refuse any key of `map` (at `at`, e.g. `targets[1]`) that is not in `allowed`.
 pub(crate) fn check(map: &Value, allowed: &[&str], at: &str) -> Result<()> {

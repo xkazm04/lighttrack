@@ -102,8 +102,8 @@ pub(crate) fn body(c: &Case) -> Html {
         div .case-body id=(format!("case-body-{idx}")) {
             (input_panel(c))
             (answer_panel(c))
-            (judge_panel(&c.score, dims))
-            (judge_context::panel(c.judge_context.as_deref()))
+            (judge_panel(&c.score, dims, c.judge_setup.note()))
+            (judge_context::panel(c.judge_setup.context.as_deref()))
         }
     }
 }
@@ -139,11 +139,13 @@ fn answer_panel(c: &Case) -> Html {
 }
 
 /// The judge's side of one verdict: each dimension with its reasoning, then the overall reasoning.
-pub(crate) fn judge_panel(s: &Score, dims: &[lighttrack_core::ScoreDim]) -> Html {
+/// `setup` is said first: what the rubric kept from the judge, or nothing.
+pub(crate) fn judge_panel(s: &Score, dims: &[lighttrack_core::ScoreDim], setup: Html) -> Html {
     let notes = s.detail.as_ref().map(|d| d.notes.as_slice()).unwrap_or(&[]);
     html! {
         section .panel {
             h3 { "Judge" span .muted .panel-sub { (s.scored_by) } }
+            (setup)
             @if dims.is_empty() {
                 p .muted { "No per-dimension breakdown on this verdict." }
             }

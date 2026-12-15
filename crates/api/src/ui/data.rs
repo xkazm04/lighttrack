@@ -12,12 +12,14 @@ use serde_json::Value;
 
 use lighttrack_core::stats::CorrectedEstimate;
 use lighttrack_core::{
-    Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord, JudgeTrustVerdict, Label,
-    LlmEvent, Score, ToolCallStats,
+    Benchmark, BenchmarkMatrix, BenchmarkRun, CalibrationRecord, Label, LlmEvent, Score,
+    ToolCallStats,
 };
 
 use super::fmt::enc;
+use super::judge_context::JudgeSetup;
 use crate::auth::{AuthMode, Principal};
+use crate::baseline_view::TrustAnswer;
 use crate::error::{ApiError, ErrorCode};
 use crate::guards::{authenticate, bearer};
 use crate::state::{spawn_db, AppState};
@@ -200,7 +202,7 @@ impl Reader {
         judge: &str,
         rubric_id: Option<&str>,
         dimension: Option<&str>,
-    ) -> UiResult<JudgeTrustVerdict> {
+    ) -> UiResult<TrustAnswer> {
         let mut qs = format!("/?project={}&judge={}", enc(project), enc(judge));
         if let Some(r) = rubric_id {
             qs.push_str(&format!("&rubric_id={}", enc(r)));
@@ -217,22 +219,21 @@ impl Reader {
     /// The rubric's display name, read through its JSON view. `None` when the rubric is gone: the
     /// card then shows the id it was judged against rather than failing the page.
     pub(crate) async fn rubric_name(&self, id: &str) -> UiResult<Option<String>> {
-        self.rubric_field(id, "name").await
+        let v = self.rubric(id).await?;
+        Ok(v.get("name").and_then(Value::as_str).map(str::to_string))
     }
 
-    /// The rubric's judge context, the same way: `None` when it carries none or is gone.
-    pub(crate) async fn rubric_context(&self, id: &str) -> UiResult<Option<String>> {
-        self.rubric_field(id, "context").await
+    /// What the rubric tells the judge, the same way: nothing said when the rubric is gone.
+    pub(crate) async fn judge_setup(&self, id: &str) -> UiResult<JudgeSetup> {
+        Ok(JudgeSetup::of(&self.rubric(id).await?))
     }
 
-    async fn rubric_field(&self, id: &str, key: &str) -> UiResult<Option<String>> {
+    /// The rubric's JSON view, `Null` when it is gone.
+    async fn rubric(&self, id: &str) -> UiResult<Value> {
         let path = Path(id.to_string());
         match rubrics::get_rubric(self.s(), self.headers.clone(), path).await {
-            Ok(view) => {
-                let v = serde_json::to_value(&view.0).unwrap_or(Value::Null);
-                Ok(v.get(key).and_then(Value::as_str).map(str::to_string))
-            }
-            Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
+            Ok(view) => Ok(serde_json::to_value(&view.0).unwrap_or(Value::Null)),
+            Err(e) if e.code() == ErrorCode::NotFound => Ok(Value::Null),
             Err(e) => Err(e.into()),
         }
     }

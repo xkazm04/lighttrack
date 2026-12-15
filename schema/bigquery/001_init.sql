@@ -213,7 +213,11 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.rubrics` (
   -- Domain knowledge the judge reads before each case (an ownership map, a style guide). Part
   -- of what a verdict means, so a changed context is a new version. NULL when the rubric
   -- carries none.
-  context STRING
+  context STRING,
+  -- Keep the case's expected answer out of the judge's prompt; mechanical checks still read it.
+  -- Part of what a verdict means, so a changed value is a new version. NULL on every row
+  -- written before the column, and reads as false.
+  hide_expected BOOL
 );
 
 -- Background job queue: enqueue returns immediately; lt-runner serve executes.

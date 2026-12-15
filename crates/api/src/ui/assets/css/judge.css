@@ -67,6 +67,14 @@
 .sw-pass { background: color-mix(in oklab, var(--good) 72%, var(--surface)); }
 .sw-fail { background: color-mix(in oklab, var(--crit) 72%, var(--surface)); margin-left: 8px; }
 .bias { font-size: 12px; color: var(--ink-2); margin-top: 10px; line-height: 1.45; }
+/* Qualifies the κ above it: amber, never the red or green of a verdict. */
+.baseline-warn {
+  display: flex; align-items: flex-start; gap: 8px; margin-top: 10px;
+  padding: 7px 10px; border-radius: 9px; font-size: 12.5px; line-height: 1.45;
+  background: var(--warn-soft); border: 1px solid var(--warn-line);
+}
+.baseline-warn > .ic { color: var(--warn); margin-top: 1px; }
+.baseline-warn > span { min-width: 0; overflow-wrap: anywhere; }
 
 .metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
 .metrics > div { padding: 6px 10px; }

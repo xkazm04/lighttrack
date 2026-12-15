@@ -65,12 +65,8 @@ impl<'a> LocalRun<'a> {
         targets: impl Iterator<Item = &'t BenchTarget>,
     ) -> Result<Self> {
         refuse_tool_targets(targets)?;
-        let rubric = serde_json::from_value(json!({
-            "name": s.rubric.name.clone().unwrap_or_else(|| s.name.clone()),
-            "threshold": s.rubric.threshold,
-            "dimensions": s.rubric.dimensions,
-        }))
-        .context("building the rubric")?;
+        let rubric =
+            serde_json::from_value(s.rubric.body(&s.name)).context("building the rubric")?;
         let book = PriceBook::from_json_str(PRICING)
             .map_err(|e| anyhow!("the compiled-in price book: {e}"))?;
         Ok(LocalRun {

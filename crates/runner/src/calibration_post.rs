@@ -13,7 +13,9 @@
 use anyhow::Result;
 use serde_json::json;
 
-use lighttrack_core::{Agreement, CalibrationRecord, JudgeTrustVerdict, Repeatability, ScoreKind};
+use lighttrack_core::{
+    Agreement, CalibrationRecord, JudgeTrustVerdict, Repeatability, RuleBaseline, ScoreKind,
+};
 
 use crate::cli::Cli;
 use crate::http::{get, post};
@@ -27,6 +29,8 @@ pub(crate) struct Measured<'a> {
     pub(crate) cost: f64,
     /// `calibrate --repeat`: the judge against itself on this record's verdict.
     pub(crate) repeatability: Option<Repeatability>,
+    /// The best rule with no model on the same items.
+    pub(crate) baseline: Option<RuleBaseline>,
 }
 
 /// Write the record, then the derived score. The record is written first because it is the durable
@@ -64,6 +68,7 @@ fn record_body(m: &Measured, a: &Agreement) -> Result<(CalibrationRecord, serde_
     rec.dataset_id = m.dataset_id.map(str::to_string);
     if let Some(ev) = rec.evidence.as_mut() {
         ev.repeatability = m.repeatability;
+        ev.baseline = m.baseline.clone();
     }
     let mut body = serde_json::to_value(&rec)?;
     if let Some(o) = body.as_object_mut() {
@@ -176,6 +181,7 @@ mod tests {
             dataset_id: None,
             cost: 0.0,
             repeatability: None,
+            baseline: None,
         };
         let a = lighttrack_core::agreement(&[], 0.7, 0.6);
         let err = persist(&cli, &http, &m, &a, "lt:calibration:x").unwrap_err();
@@ -194,6 +200,7 @@ mod tests {
             dataset_id: None,
             cost: 0.0,
             repeatability: None,
+            baseline: None,
         };
         // n=1 and an all-pass set: κ is undefined, so nothing may reach the (dead) API.
         for pairs in [vec![(0.9, 0.9)], vec![(0.9, 0.9), (0.8, 0.8), (0.95, 0.9)]] {
@@ -203,9 +210,10 @@ mod tests {
         }
     }
 
-    /// `--repeat` lands in the posted record's evidence, beside the class counts.
+    /// `--repeat` and the no-model baseline land in the posted record's evidence, beside the class
+    /// counts.
     #[test]
-    fn repeatability_rides_in_the_posted_evidence() {
+    fn repeatability_and_the_baseline_ride_in_the_posted_evidence() {
         let pairs: Vec<(f64, f64)> = (0..40)
             .map(|i| if i % 2 == 0 { (0.9, 0.9) } else { (0.1, 0.2) })
             .collect();
@@ -223,16 +231,28 @@ mod tests {
             dataset_id: None,
             cost: 0.0,
             repeatability: Some(rep),
+            baseline: None,
         };
         let (rec, body) = record_body(&m, &a).unwrap();
         assert_eq!(rec.evidence.unwrap().repeatability, Some(rep));
         assert_eq!(body["evidence"]["repeatability"]["flipped"], 5);
         assert_eq!(body["evidence"]["repeatability"]["repeats"], 3);
         assert!(body.get("project_id").is_none());
+        assert!(body["evidence"].get("baseline").is_none(), "{body}");
         // Unmeasured: the key is absent, not null.
         m.repeatability = None;
-        let (_, body) = record_body(&m, &a).unwrap();
+        m.baseline = Some(RuleBaseline {
+            rule: "check:kind".into(),
+            kappa: 0.8,
+            judge_kappa: 1.0,
+            lo: None,
+            hi: None,
+            n: 40,
+        });
+        let (rec, body) = record_body(&m, &a).unwrap();
         assert!(body["evidence"].get("repeatability").is_none(), "{body}");
+        assert_eq!(body["evidence"]["baseline"]["rule"], "check:kind", "{body}");
+        assert_eq!(rec.evidence.unwrap().baseline, m.baseline);
     }
 
     #[test]

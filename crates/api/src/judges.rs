@@ -22,6 +22,7 @@ use lighttrack_core::{
     canonical_judge_key, CalibrationRecord, JudgeTrust, JudgeTrustVerdict, Project,
 };
 
+use crate::baseline_view::TrustAnswer;
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project, NO_PROJECT_MSG};
 use crate::state::{spawn_db, AppState};
@@ -42,12 +43,13 @@ pub(crate) struct TrustParams {
     source: Option<String>,
 }
 
-/// The trust of one `(project, rubric, judge)` triple, with the record that decided it.
+/// The trust of one `(project, rubric, judge)` triple, with the record that decided it and that
+/// record's no-model baseline.
 pub(crate) async fn judge_trust(
     State(st): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<TrustParams>,
-) -> Result<Json<JudgeTrustVerdict>, ApiError> {
+) -> Result<Json<TrustAnswer>, ApiError> {
     let p = authenticate(&st, &headers).await?;
     let project = resolve_read_project(&p, q.project.as_deref())?
         .ok_or_else(|| ApiError::bad_request(NO_PROJECT_MSG))?;
@@ -65,7 +67,8 @@ pub(crate) async fn judge_trust(
         }
     };
     let v = lookup_dimension(&st, &project, q.rubric_id.as_deref(), &q.judge, dimension).await?;
-    Ok(Json(if outcome_only { outcome_sourced(v) } else { v }))
+    let v = if outcome_only { outcome_sourced(v) } else { v };
+    Ok(Json(TrustAnswer::of(&st, v).await))
 }
 
 /// The answer to `source=outcome`: the outcome-sourced verdict as `trust`, or `unknown` when no
