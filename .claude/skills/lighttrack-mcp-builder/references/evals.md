@@ -56,6 +56,11 @@ mutant; `BLIND` lists the cases where it does not.
 
 Exit 1 means a case cannot be satisfied as written — typically a `regex` without an `example`.
 
+After the first real run, repeat it with `--from-run <run id>` (the gate report's
+`targets[].run_id`). It breaks the answers the model actually gave, and lists `unchecked` arguments: ones
+the model sends that no case constrains. Constrain an unchecked argument when a wrong value would
+hurt the user (a page size rarely does; a date range usually does); leave the rest.
+
 ## Lane 2: the results (`results.yml`)
 
 Lane 2 runs the calls through the rendered server's eval harness and checks what came back and what

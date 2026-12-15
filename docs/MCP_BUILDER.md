@@ -216,6 +216,31 @@ must_kill, text_cases}`. `lt-runner bench --spec … --report` adds the same `mu
 gate report (and a line to the PR comment) whenever the spec has a case to mutate, recomputed for
 free beside the run. Text `expected` cases are not mutated in this build.
 
+**Real answers: `--from-run`.** A synthesised answer holds only what its case names, so it cannot
+show what a model adds on its own. After a run, break the answers it passed as well:
+
+```text
+lt-runner spec check --spec evals/mcp/lighttrack.yml --from-run <run id>   # repeatable
+```
+
+This reads the run's stored answers from the API (`GET /v1/scores?run=`, so not a run made with
+`--no-store-answers`) and still calls no model. The run must be one of a benchmark with the spec's
+name. Each answer is first re-scored by the spec as it stands now; one that did not pass, no longer
+passes, was cut at the storage cap or whose case is gone is left out, and the output counts each
+reason. The rest are broken by the same operators into a second table, held to `must_kill` on its
+own: an operator is blind when either table misses the bar. Two more things come out of it:
+
+- **`unchecked petstore_find_pets.limit: sent in pet-001, pet-002`**: the model sent an argument no
+  constraint looks at, and changing it changes no score. It does not fail the check, because not
+  listing an argument may be the author's choice; constrain it if its value matters.
+- A case that could not be synthesised (a `regex` with no `example`) stops being an error when a
+  real answer passes it.
+
+A run with no usable answer exits 4. The report's `mutation` block gains `from_run{runs[], answers,
+duplicates, skipped{reason: n}, by_operator{}, unchecked[{arg, cases}]}`. The gate's own `mutation`
+block never includes real answers: whether a gate is blind must not depend on what a model said that
+day (D68).
+
 ## Tuning descriptions: `lt-runner try`
 
 ```text

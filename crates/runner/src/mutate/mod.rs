@@ -10,21 +10,27 @@
 //! A case whose known-good answer cannot be built, or does not itself pass, is **unsynthesizable**:
 //! the case cannot be satisfied as written, which is a spec error before it is a sensitivity
 //! question.
+//!
+//! `spec check --from-run` (D68) breaks the answers a real run passed the same way, in [`real`].
 
+mod check;
+mod from_run;
 mod json_ops;
+mod real;
+#[cfg(test)]
+mod real_tests;
 mod report;
+mod siblings;
 #[cfg(test)]
 mod tests;
 mod tool_ops;
 
-use anyhow::{Context, Result};
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use lighttrack_core::{known_good, BenchmarkCase, ExpectedCalls, Rubric, ToolCatalog};
-use lighttrack_engine::EngineConfig;
+use lighttrack_core::{BenchmarkCase, ExpectedCalls};
 
-use crate::spec::ResolvedSpec;
-
+pub(crate) use check::{check, check_with};
+pub(crate) use from_run::fetch;
 pub(crate) use report::{block, exit_code, kill_table};
 
 /// Operators on tool-call cases, in report order. `result_perturb` (M8) is last so the existing
@@ -88,6 +94,18 @@ pub(crate) struct Tally {
     pub(crate) survivors: Vec<(String, String)>,
 }
 
+impl Tally {
+    /// Count one mutant of `case`: killed, or a survivor named by what it changed.
+    fn count(&mut self, case: &str, what: String, killed: bool) {
+        self.n += 1;
+        if killed {
+            self.killed += 1;
+        } else {
+            self.survivors.push((case.to_string(), what));
+        }
+    }
+}
+
 /// The whole check's outcome.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Outcome {
@@ -100,141 +118,37 @@ pub(crate) struct Outcome {
     pub(crate) text_cases: usize,
     /// Set when the rubric has no deterministic dimension a mutant could be killed by.
     pub(crate) no_checks: bool,
+    /// What breaking a real run's passing answers showed, under `--from-run`.
+    pub(crate) real: Option<real::Real>,
 }
 
 impl Outcome {
-    /// Operators that produced mutants and killed fewer than `must_kill` of them.
+    /// Operators that produced mutants and killed fewer than `must_kill` of them, synthesised or
+    /// real: each tally is held to the bar on its own.
     pub(crate) fn blind(&self) -> Vec<&'static str> {
-        self.by_operator
-            .iter()
-            .filter(|(_, t)| t.n > 0 && (t.killed as f64) < self.must_kill * t.n as f64 - 1e-9)
-            .map(|(op, _)| *op)
-            .collect()
+        let real = self.real.iter().flat_map(|r| &r.by_operator);
+        let mut out: Vec<&'static str> = Vec::new();
+        for (op, t) in self.by_operator.iter().chain(real) {
+            if self.misses(t) && !out.contains(op) {
+                out.push(*op);
+            }
+        }
+        out
     }
 
+    /// Did this tally fall short of `must_kill`? One with no mutants did not.
+    pub(crate) fn misses(&self, t: &Tally) -> bool {
+        t.n > 0 && (t.killed as f64) < self.must_kill * t.n as f64 - 1e-9
+    }
+
+    /// Mutants scored, synthesised and real.
     pub(crate) fn mutants(&self) -> usize {
-        self.by_operator.iter().map(|(_, t)| t.n).sum()
+        let real = self.real.iter().flat_map(|r| &r.by_operator);
+        self.by_operator.iter().chain(real).map(|(_, t)| t.n).sum()
     }
 }
 
 /// A case's id for reports: its `id`, else its 1-based position (`#3`).
 pub(crate) fn case_label(c: &BenchmarkCase, i: usize) -> String {
     c.id.clone().unwrap_or_else(|| format!("#{}", i + 1))
-}
-
-/// The rubric a mutant is scored by: the spec's deterministic, local dimensions. Model-judged and
-/// `exec` dimensions are dropped — the check makes no call of any kind.
-pub(crate) fn local_rubric(spec: &ResolvedSpec) -> Result<Rubric> {
-    let dims: Vec<_> = spec
-        .rubric
-        .dimensions
-        .iter()
-        .filter(|d| d.kind.is_mechanical() && !d.kind.is_exec())
-        .cloned()
-        .collect();
-    serde_json::from_value(json!({
-        "name": spec.rubric.name.clone().unwrap_or_else(|| spec.name.clone()),
-        "threshold": spec.rubric.threshold,
-        "dimensions": dims,
-    }))
-    .context("building the deterministic rubric")
-}
-
-/// `(overall, pass)` for one answer under the local rubric. No model is called: the rubric holds
-/// no `llm` or `grounding` dimension, so the judge runs zero samples.
-fn score(rubric: &Rubric, case: &BenchmarkCase, output: &str) -> Result<(f64, bool)> {
-    let o = lighttrack_engine::run_rubric_judge(
-        &EngineConfig::default(),
-        "none",
-        "none",
-        rubric,
-        &case.input,
-        case.expected.as_deref(),
-        output,
-        1,
-        1,
-    )
-    .map_err(|e| anyhow::anyhow!("{e}"))?;
-    Ok((o.overall, o.pass))
-}
-
-/// The catalog mutants draw sibling tools from: the first target that carries one.
-fn catalog(spec: &ResolvedSpec) -> Option<&ToolCatalog> {
-    spec.targets.iter().find_map(|t| t.tools.as_ref())
-}
-
-/// Run every enabled operator over every case.
-pub(crate) fn check(spec: &ResolvedSpec) -> Result<Outcome> {
-    let settings = &spec.loop_settings.mutants;
-    let enabled: Vec<&'static str> = all_operators()
-        .filter(|op| settings.operators.is_empty() || settings.operators.iter().any(|o| o == op))
-        .collect();
-    let mut out = Outcome {
-        by_operator: enabled.iter().map(|op| (*op, Tally::default())).collect(),
-        must_kill: settings.must_kill,
-        ..Outcome::default()
-    };
-    let rubric = local_rubric(spec)?;
-    if rubric.dimensions.is_empty() {
-        out.no_checks = true;
-        return Ok(out);
-    }
-    let cat = catalog(spec);
-    let tools = tool_ops::Siblings::new(cat, &spec.cases);
-    let docs: Vec<Option<Value>> = spec
-        .cases
-        .iter()
-        .map(|c| match subject(c.expected.as_deref()) {
-            Subject::Json(v) => Some(v),
-            _ => None,
-        })
-        .collect();
-
-    for (i, case) in spec.cases.iter().enumerate() {
-        let id = case_label(case, i);
-        let (good, mutants) = match subject(case.expected.as_deref()) {
-            Subject::Text => {
-                out.text_cases += 1;
-                continue;
-            }
-            Subject::Tools(exp) => match known_good(&exp, cat) {
-                Ok(k) => {
-                    let m = tool_ops::mutants(&exp, &k, &tools, &case.input, settings.per_case);
-                    (k.render(), m)
-                }
-                Err(why) => {
-                    out.unsynthesizable.push((id, why));
-                    continue;
-                }
-            },
-            Subject::Json(doc) => {
-                let m = json_ops::mutants(&doc, i, &docs, settings.per_case);
-                (doc.to_string(), m)
-            }
-        };
-        let (base, pass) = score(&rubric, case, &good)?;
-        if !pass {
-            out.unsynthesizable.push((
-                id,
-                format!(
-                    "the known-good answer does not pass the rubric (overall {base:.3}): {good}"
-                ),
-            ));
-            continue;
-        }
-        for m in mutants {
-            let Some((_, tally)) = out.by_operator.iter_mut().find(|(op, _)| *op == m.operator)
-            else {
-                continue;
-            };
-            let (overall, mpass) = score(&rubric, case, &m.output)?;
-            tally.n += 1;
-            if overall + 1e-9 < base || !mpass {
-                tally.killed += 1;
-            } else {
-                tally.survivors.push((id.clone(), m.what));
-            }
-        }
-    }
-    Ok(out)
 }

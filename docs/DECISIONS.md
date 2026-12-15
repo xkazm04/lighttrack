@@ -1350,3 +1350,15 @@ window, and a tool only one side names still gets a row. Each row carries a fact
 production`, `no eval case`, and `negative cases` for the `(no call)` row) with no threshold in it. *Why written down:* the M5 version keyed
 "latest" on a `created_at` field runs do not have and so reported the oldest run; the rule is now
 tested against the API's real shapes.
+
+## D68 — Real answers are broken beside the synthesised ones, and never in the gate (2026-12-15)
+`spec check --from-run <run id>` mutates the answers a finished run passed. *Decision:* (1) an answer
+is used only after it passes the spec as it stands now, and it is reduced to the calls that answer an
+expected one, so a survivor always means a blind rubric and never a stale or irrelevant answer; (2)
+real and synthesised mutants are tallied apart and each is held to `must_kill`, because 48 easy
+synthesised kills would otherwise hide 5 real survivors; (3) an argument the model sent that no case
+lists is perturbed and reported as `unchecked`, without failing the check: the case grammar says
+unlisted arguments are not checked, so this is the author's choice made visible; (4) the gate's
+`mutation` block stays synthesised only, so whether a gate is blind depends on the spec and not on
+what a model said that day. *Why not a merged table:* it is shorter, and it is how a blind spot gets
+averaged away.

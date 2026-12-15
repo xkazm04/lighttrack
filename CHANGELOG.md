@@ -207,6 +207,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   *not called in production* or *no eval case*. `window=24h|7d|30d|all` (default `7d`) narrows the
   production side. A Tools tab joins Overview · Runs · Judge. `lt mcp report --benchmark` prints the
   same join from `lighttrack_core::tool_report`, now with a Reading column. D67.
+- **`lt-runner spec check --from-run <run id>` (MCP builder M10)**: also breaks the answers that run
+  passed, read back from the API, at zero model calls. A second kill table is held to `must_kill` on
+  its own, arguments the model sends that no case constrains are listed as `unchecked`, and a case
+  with no synthesisable answer is cleared when a real one passes it. Reported as
+  `mutation.from_run`. D68.
 
 ### Changed
 

@@ -237,3 +237,36 @@ and fail in production, or the reverse?" is one click from the run that answers 
 run, eval-only and production-only rows, the reading); the CLI test on the API's real shapes plus a
 newest-first regression test; a seeded viewer test that renders the joined table from the newest
 run and the tab on the other pages.
+
+### M10.2 — `--from-run`: mutate the answers a real run passed
+
+`spec check` breaks a known-good answer *synthesised* from each case. That answer holds only what the
+case names, so the check cannot see what a model adds on its own, and a case whose constraints name no
+value (a `regex` without `example`) cannot be checked at all. A finished run has real passing answers.
+
+- **`lt-runner spec check --spec <file> --from-run <run id>`** (repeatable, one per target run) reads
+  those answers from the API (`GET /v1/scores?run=`, the stored `detail.candidate`) and breaks each
+  one with the same operators, still at zero model calls. The run must belong to a benchmark named
+  like the spec; a case is found by its `id` when the run logged one, else by position.
+- **An answer earns its place first.** Each is re-scored by the spec *as it stands now*. One that no
+  longer passes, was cut at the storage cap, was not stored, or whose case is gone is skipped and
+  counted by reason. An answer equal to the synthesised one adds nothing and is counted as such.
+- **What is broken.** Only the calls that answer an expected call, and only arguments whose
+  constraint holds in that answer: an extra call under `extra: allow`, or an argument already wrong
+  in an answer that passed on the threshold, would survive any mutation and report a blindness the
+  case never had.
+- **Separate tallies.** Real and synthesised mutants are counted apart (`mutation.from_run`), and an
+  operator is blind when *either* tally misses `must_kill`, so many easy synthesised kills cannot
+  hide a real survivor. The gate's own `mutation` block stays synthesised only: whether a gate is
+  blind must not depend on what a model said that day.
+- **Unchecked arguments.** An argument the answer sent that the case does not list is perturbed too;
+  a survivor is listed under `unchecked` (`petstore_find_pets.limit`, with its cases) and does not
+  fail the check — not listing an argument is a choice the author may have made, but now it is a
+  visible one.
+- **A real passing answer proves a case satisfiable**, so a case that could not be synthesised stops
+  being a spec error when one passes it. A run with no usable answer proves nothing: exit 4.
+
+**Write set.** runner `mutate/real.rs` (bases, tallies), `mutate/from_run.rs` (the API reads),
+`mutate/{mod,tool_ops,json_ops,report}.rs`, `spec_check.rs`, `cli.rs`. **Acceptance.** Unit tests for
+the base rules above; an integration test that gates a run against the stub API, then checks the spec
+`--from-run` it with zero model requests.

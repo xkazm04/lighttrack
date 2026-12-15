@@ -555,8 +555,12 @@ fn run() -> Result<()> {
                     proposal: proposal.as_deref(),
                 },
             ),
-            cli::SpecCmd::Check { spec, report } => {
-                let code = spec_check::run(&cli, spec, report.as_deref())?;
+            cli::SpecCmd::Check {
+                spec,
+                from_run,
+                report,
+            } => {
+                let code = spec_check::run(&cli, &http, spec, from_run, report.as_deref())?;
                 if code != 0 {
                     std::process::exit(code);
                 }

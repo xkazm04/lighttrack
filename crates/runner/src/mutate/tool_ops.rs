@@ -12,104 +12,13 @@
 //! - `no_call`: prose instead of the expected call;
 //! - `spurious_call`: on a negative case, a call to the tool that best matches the request.
 
-use std::collections::BTreeSet;
-
 use serde_json::{json, Value};
 
-use lighttrack_core::{
-    ArgOp, BenchmarkCase, CandidateCall, CandidateCalls, ExpectedCalls, ExtraPolicy, ToolCatalog,
-};
+use lighttrack_core::{ArgOp, CandidateCall, CandidateCalls, ExpectedCalls, ExtraPolicy};
+use lighttrack_engine::{arg_satisfied, match_tool_calls};
 
-use super::{subject, Mutant, Subject};
-
-/// The tool names mutants may swap in, with the text their similarity is measured over.
-pub(crate) struct Siblings {
-    tools: Vec<(String, BTreeSet<String>)>,
-}
-
-fn words(s: &str) -> BTreeSet<String> {
-    s.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 2)
-        .map(str::to_lowercase)
-        .collect()
-}
-
-fn name_words(name: &str) -> BTreeSet<String> {
-    words(&name.replace(['_', '-', '.'], " "))
-}
-
-fn jaccard(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
-    let union = a.union(b).count();
-    if union == 0 {
-        return 0.0;
-    }
-    a.intersection(b).count() as f64 / union as f64
-}
-
-impl Siblings {
-    /// From the catalog when there is one (name + title + description); else from every tool name
-    /// the spec's cases expect.
-    pub(crate) fn new(cat: Option<&ToolCatalog>, cases: &[BenchmarkCase]) -> Siblings {
-        let tools = match cat {
-            Some(c) => c
-                .tools
-                .iter()
-                .map(|t| {
-                    let mut w = name_words(&t.name);
-                    w.extend(words(t.title.as_deref().unwrap_or("")));
-                    w.extend(words(&t.description));
-                    (t.name.clone(), w)
-                })
-                .collect(),
-            None => {
-                let mut names = BTreeSet::new();
-                for c in cases {
-                    if let Subject::Tools(e) = subject(c.expected.as_deref()) {
-                        names.extend(e.calls.into_iter().map(|c| c.name));
-                    }
-                }
-                names
-                    .into_iter()
-                    .map(|n| {
-                        let w = name_words(&n);
-                        (n, w)
-                    })
-                    .collect()
-            }
-        };
-        Siblings { tools }
-    }
-
-    fn text_of(&self, name: &str) -> BTreeSet<String> {
-        self.tools
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, w)| w.clone())
-            .unwrap_or_else(|| name_words(name))
-    }
-
-    /// The tool most similar to `text` that is not in `avoid` (ties: the first in catalog order).
-    pub(crate) fn closest(&self, text: &BTreeSet<String>, avoid: &[&str]) -> Option<String> {
-        let mut best: Option<(&str, f64)> = None;
-        for (n, w) in &self.tools {
-            if avoid.contains(&n.as_str()) {
-                continue;
-            }
-            let s = jaccard(text, w);
-            if best.is_none_or(|(_, b)| s > b) {
-                best = Some((n, s));
-            }
-        }
-        best.map(|(n, _)| n.to_string())
-    }
-
-    /// The most similar other tool to `name`.
-    pub(crate) fn sibling(&self, name: &str, avoid: &[&str]) -> Option<String> {
-        let mut skip = avoid.to_vec();
-        skip.push(name);
-        self.closest(&self.text_of(name), &skip)
-    }
-}
+use super::siblings::{words, Siblings};
+use super::Mutant;
 
 /// A value that differs from `v` and that a constraint written for `v` should refuse.
 fn perturb(v: &Value, op: Option<ArgOp<'_>>) -> Value {
@@ -172,7 +81,11 @@ impl Sink {
     }
 }
 
-/// Every mutant of one tool-call case, at most `per_case` per operator.
+/// Every mutant of one answer to a tool-call case, at most `per_case` per operator.
+///
+/// Only the calls that answer an expected call are broken, and only where their constraint holds:
+/// breaking an argument that is already wrong changes no score, and would read as blindness. A
+/// synthesised answer is all matched and all satisfied; a real one (`--from-run`) need not be.
 pub(crate) fn mutants(
     exp: &ExpectedCalls,
     good: &CandidateCalls,
@@ -185,45 +98,55 @@ pub(crate) fn mutants(
         per_case,
     };
     let calls = &good.tool_calls;
+    let text = good.content.as_deref();
     if exp.is_negative() {
         if let Some(t) = sib.closest(&words(input), &[]) {
             let call = CandidateCall::new(t.clone(), json!({}));
             sink.push(
                 "spurious_call",
                 format!("called {t}"),
-                render(vec![call], None),
+                render(vec![call], text),
             );
         }
         return sink.out;
     }
+    // An invalid `regex` is the spec's error; scoring the unbroken answer reports it.
+    let Ok(matched) = match_tool_calls(exp, calls) else {
+        return sink.out;
+    };
 
     let expected: Vec<&str> = exp.calls.iter().map(|c| c.name.as_str()).collect();
-    for (i, c) in calls.iter().enumerate() {
-        if let Some(s) = sib.sibling(&c.name, &expected) {
+    for (_, ci) in &matched.pairs {
+        let name = &calls[*ci].name;
+        if let Some(s) = sib.sibling(name, &expected) {
             let mut m = calls.clone();
-            m[i].name = s.clone();
-            sink.push("tool_swap", format!("{} -> {s}", c.name), render(m, None));
+            m[*ci].name = s.clone();
+            sink.push("tool_swap", format!("{name} -> {s}"), render(m, text));
         }
     }
-    for (i, want) in exp.calls.iter().enumerate() {
+    for (ei, ci) in &matched.pairs {
+        let want = &exp.calls[*ei];
         for (arg, con) in &want.args {
+            let Some(v) = calls[*ci].arguments.get(arg).cloned() else {
+                continue;
+            };
+            if !arg_satisfied(con, Some(&v)).unwrap_or(false) {
+                continue;
+            }
             if con.constrains() {
                 let mut m = calls.clone();
-                if let Some(o) = m[i].arguments.as_object_mut() {
+                if let Some(o) = m[*ci].arguments.as_object_mut() {
                     o.remove(arg);
                 }
                 sink.push(
                     "arg_drop",
                     format!("{}.{arg} dropped", want.name),
-                    render(m, None),
+                    render(m, text),
                 );
             }
-            let Some(v) = calls[i].arguments.get(arg).cloned() else {
-                continue;
-            };
             let p = perturb(&v, con.op().ok());
             let mut m = calls.clone();
-            m[i].arguments[arg.as_str()] = p.clone();
+            m[*ci].arguments[arg.as_str()] = p.clone();
             let declared = if con.constrains() {
                 ""
             } else {
@@ -232,23 +155,27 @@ pub(crate) fn mutants(
             sink.push(
                 "arg_perturb",
                 format!("{}.{arg}: {v} -> {p}{declared}", want.name),
-                render(m, None),
+                render(m, text),
             );
         }
     }
-    for (i, want) in exp.calls.iter().enumerate() {
+    for (ei, ci) in &matched.pairs {
+        let want = &exp.calls[*ei];
         for (at, con) in want.result.iter().filter(|(_, c)| c.constrains()) {
             let mut m = calls.clone();
-            let Some(slot) = m[i].result.as_mut().and_then(|r| r.pointer_mut(at)) else {
+            let Some(slot) = m[*ci].result.as_mut().and_then(|r| r.pointer_mut(at)) else {
                 continue;
             };
             let v = slot.clone();
+            if !arg_satisfied(con, Some(&v)).unwrap_or(false) {
+                continue;
+            }
             let p = perturb(&v, con.op().ok());
             *slot = p.clone();
             sink.push(
                 "result_perturb",
                 format!("{} result {at}: {v} -> {p}", want.name),
-                render(m, None),
+                render(m, text),
             );
         }
     }
@@ -257,7 +184,7 @@ pub(crate) fn mutants(
             if let Some(s) = sib.sibling(&last.name, &[]) {
                 let mut m = calls.clone();
                 m.push(CandidateCall::new(s.clone(), json!({})));
-                sink.push("extra_call", format!("also called {s}"), render(m, None));
+                sink.push("extra_call", format!("also called {s}"), render(m, text));
             }
         }
     }
@@ -267,4 +194,45 @@ pub(crate) fn mutants(
         render(Vec::new(), Some("I can't do that from here.")),
     );
     sink.out
+}
+
+/// The answer reduced to the calls that answer an expected one. A call beyond them is one the case
+/// allows (`extra: allow`) or the rubric does not check, so breaking it proves nothing.
+pub(crate) fn matched_only(exp: &ExpectedCalls, cand: &CandidateCalls) -> CandidateCalls {
+    let Ok(m) = match_tool_calls(exp, &cand.tool_calls) else {
+        return cand.clone();
+    };
+    let kept = cand.tool_calls.iter().enumerate();
+    CandidateCalls {
+        tool_calls: kept
+            .filter(|(i, _)| m.pairs.iter().any(|(_, ci)| ci == i))
+            .map(|(_, c)| c.clone())
+            .collect(),
+        content: cand.content.clone(),
+    }
+}
+
+/// One mutant per argument the answer sent that its expected call does not list, as
+/// `(tool.arg, the answer with that argument changed)`.
+pub(crate) fn unlisted(exp: &ExpectedCalls, good: &CandidateCalls) -> Vec<(String, String)> {
+    let calls = &good.tool_calls;
+    let Ok(matched) = match_tool_calls(exp, calls) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (ei, ci) in &matched.pairs {
+        let want = &exp.calls[*ei];
+        for (arg, v) in calls[*ci].arguments.as_object().into_iter().flatten() {
+            if want.args.contains_key(arg) || v.is_null() {
+                continue;
+            }
+            let mut m = calls.clone();
+            m[*ci].arguments[arg.as_str()] = perturb(v, None);
+            out.push((
+                format!("{}.{arg}", want.name),
+                render(m, good.content.as_deref()),
+            ));
+        }
+    }
+    out
 }

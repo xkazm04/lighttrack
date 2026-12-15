@@ -3,7 +3,8 @@
 
 use serde_json::{json, Map, Value};
 
-use super::Outcome;
+use super::real::Real;
+use super::{Outcome, Tally};
 use crate::gate::{EXIT_ERROR, EXIT_NO_BASELINE};
 
 /// Survivors kept per operator in the report; the count is always exact.
@@ -13,21 +14,26 @@ const SHOWN: usize = 5;
 
 /// 0 when every operator reaches `must_kill`; 1 when a case cannot be satisfied as written (a spec
 /// error); otherwise 4 — unverified, the gate's existing meaning — for a blind operator, a rubric
-/// with no deterministic dimension, or a spec with nothing to mutate.
+/// with no deterministic dimension, a spec with nothing to mutate, or a `--from-run` run with no
+/// answer to break.
 pub(crate) fn exit_code(o: &Outcome) -> i32 {
     if !o.unsynthesizable.is_empty() {
         EXIT_ERROR
-    } else if o.no_checks || o.mutants() == 0 || !o.blind().is_empty() {
+    } else if o.no_checks || o.mutants() == 0 || unusable(o) || !o.blind().is_empty() {
         EXIT_NO_BASELINE
     } else {
         0
     }
 }
 
-/// `mutation{by_operator{op:{n,killed,survivors[]}}, blind[], unsynthesizable[]}`.
-pub(crate) fn block(o: &Outcome) -> Value {
+/// `--from-run` was asked for and no real answer could be used: the question it asks has no answer.
+fn unusable(o: &Outcome) -> bool {
+    o.real.as_ref().is_some_and(|r| !r.usable())
+}
+
+fn tallies(by_operator: &[(&'static str, Tally)]) -> Map<String, Value> {
     let mut by = Map::new();
-    for (op, t) in &o.by_operator {
+    for (op, t) in by_operator {
         let survivors: Vec<Value> = t
             .survivors
             .iter()
@@ -39,8 +45,29 @@ pub(crate) fn block(o: &Outcome) -> Value {
             json!({ "n": t.n, "killed": t.killed, "survivors": survivors }),
         );
     }
+    by
+}
+
+/// `from_run{runs[], answers, duplicates, skipped{reason:n}, by_operator{}, unchecked[]}`.
+fn real_block(r: &Real) -> Value {
+    let unchecked = r.unchecked.iter();
     json!({
-        "by_operator": by,
+        "runs": r.runs,
+        "answers": r.answers,
+        "duplicates": r.duplicates,
+        "skipped": r.skipped,
+        "by_operator": tallies(&r.by_operator),
+        "unchecked": unchecked
+            .map(|(arg, cases)| json!({ "arg": arg, "cases": cases }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// `mutation{by_operator{op:{n,killed,survivors[]}}, blind[], unsynthesizable[]}`, with `from_run`
+/// beside them under `--from-run`.
+pub(crate) fn block(o: &Outcome) -> Value {
+    let mut b = json!({
+        "by_operator": tallies(&o.by_operator),
         "blind": o.blind(),
         "unsynthesizable": o
             .unsynthesizable
@@ -49,16 +76,72 @@ pub(crate) fn block(o: &Outcome) -> Value {
             .collect::<Vec<_>>(),
         "must_kill": o.must_kill,
         "text_cases": o.text_cases,
-    })
+    });
+    if let Some(r) = &o.real {
+        b["from_run"] = real_block(r);
+    }
+    b
 }
 
-fn verdict(o: &Outcome, op: &str, n: usize) -> &'static str {
-    if n == 0 {
+fn verdict(o: &Outcome, t: &Tally) -> &'static str {
+    if t.n == 0 {
         "n/a"
-    } else if o.blind().contains(&op) {
+    } else if o.misses(t) {
         "BLIND"
     } else {
         "ok"
+    }
+}
+
+/// One table: a row per operator, then the survivors of each blind one.
+fn rows(o: &Outcome, by_operator: &[(&'static str, Tally)], out: &mut Vec<String>) {
+    out.push(format!(
+        "{:<16} {:>7} {:>7}  verdict",
+        "operator", "mutants", "killed"
+    ));
+    for (op, t) in by_operator {
+        let v = verdict(o, t);
+        out.push(format!("{op:<16} {:>7} {:>7}  {v}", t.n, t.killed));
+    }
+    for (op, t) in by_operator.iter().filter(|(_, t)| o.misses(t)) {
+        out.push(format!("{op}: {} survivor(s)", t.survivors.len()));
+        for (case, what) in t.survivors.iter().take(SHOWN) {
+            out.push(format!("  {case}: {what}"));
+        }
+        if t.survivors.len() > SHOWN {
+            out.push(format!("  ...and {} more", t.survivors.len() - SHOWN));
+        }
+    }
+}
+
+/// What the run's own answers showed.
+fn real_lines(o: &Outcome, r: &Real, out: &mut Vec<String>) {
+    let same = match r.duplicates {
+        0 => String::new(),
+        n => format!(", {n} with nothing new"),
+    };
+    out.push(String::new());
+    out.push(format!(
+        "from run {}: {} passing answer(s) broken{same}",
+        r.runs.join(", "),
+        r.answers
+    ));
+    for (why, n) in &r.skipped {
+        out.push(format!("  {n} left out: {why}"));
+    }
+    if r.answers > 0 {
+        rows(o, &r.by_operator, out);
+    }
+    for (arg, cases) in &r.unchecked {
+        let named: Vec<&str> = cases.iter().take(SHOWN).map(String::as_str).collect();
+        let more = match cases.len().saturating_sub(SHOWN) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        out.push(format!(
+            "unchecked {arg}: sent in {}{more}; any value passes there",
+            named.join(", ")
+        ));
     }
 }
 
@@ -73,30 +156,9 @@ pub(crate) fn kill_table(o: &Outcome) -> String {
         );
         return out.join("\n") + "\n";
     }
-    out.push(format!(
-        "{:<16} {:>7} {:>7}  verdict",
-        "operator", "mutants", "killed"
-    ));
-    for (op, t) in &o.by_operator {
-        out.push(format!(
-            "{:<16} {:>7} {:>7}  {}",
-            op,
-            t.n,
-            t.killed,
-            verdict(o, op, t.n)
-        ));
-    }
-    for (op, t) in &o.by_operator {
-        if !o.blind().contains(op) {
-            continue;
-        }
-        out.push(format!("{op}: {} survivor(s)", t.survivors.len()));
-        for (case, what) in t.survivors.iter().take(SHOWN) {
-            out.push(format!("  {case}: {what}"));
-        }
-        if t.survivors.len() > SHOWN {
-            out.push(format!("  ...and {} more", t.survivors.len() - SHOWN));
-        }
+    rows(o, &o.by_operator, &mut out);
+    if let Some(r) = &o.real {
+        real_lines(o, r, &mut out);
     }
     for (case, why) in &o.unsynthesizable {
         out.push(format!("unsatisfiable {case}: {why}"));
@@ -126,6 +188,12 @@ fn summary(o: &Outcome) -> String {
         );
     }
     let blind = o.blind();
+    if blind.is_empty() && unusable(o) {
+        return format!(
+            "spec check: no answer in the run could be broken, so --from-run proved nothing; \
+             exit {code}"
+        );
+    }
     if blind.is_empty() {
         return format!(
             "spec check: {} mutants, every operator at or above must_kill {}; exit {code}",

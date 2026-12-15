@@ -11,17 +11,23 @@ use serde_json::{json, Value};
 use super::Mutant;
 
 /// Every scalar leaf's JSON Pointer, in document order.
-fn leaves(v: &Value, at: String, out: &mut Vec<String>) {
+pub(super) fn leaves(v: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    walk(v, String::new(), &mut out);
+    out
+}
+
+fn walk(v: &Value, at: String, out: &mut Vec<String>) {
     match v {
         Value::Object(o) => {
             for (k, x) in o {
                 let key = k.replace('~', "~0").replace('/', "~1");
-                leaves(x, format!("{at}/{key}"), out);
+                walk(x, format!("{at}/{key}"), out);
             }
         }
         Value::Array(a) => {
             for (i, x) in a.iter().enumerate() {
-                leaves(x, format!("{at}/{i}"), out);
+                walk(x, format!("{at}/{i}"), out);
             }
         }
         _ if !at.is_empty() => out.push(at),
@@ -64,15 +70,15 @@ fn swapped(doc: &Value, ptr: &str, me: usize, docs: &[Option<Value>]) -> Option<
     })
 }
 
-/// Every mutant of one JSON-document case (`me` is its index into `docs`).
+/// Every mutant of one JSON answer at the leaves `ptrs` names (`me` is its case's index into
+/// `docs`).
 pub(crate) fn mutants(
     doc: &Value,
+    ptrs: &[String],
     me: usize,
     docs: &[Option<Value>],
     per_case: usize,
 ) -> Vec<Mutant> {
-    let mut ptrs = Vec::new();
-    leaves(doc, String::new(), &mut ptrs);
     let mut out = Vec::new();
     for p in ptrs.iter().take(per_case) {
         if let Some(d) = without(doc, p) {
@@ -83,19 +89,19 @@ pub(crate) fn mutants(
             });
         }
     }
-    for p in ptrs.iter().take(per_case) {
-        let Some(new) = swapped(doc, p, me, docs) else {
-            continue;
-        };
-        let mut d = doc.clone();
-        if let Some(slot) = d.pointer_mut(p) {
-            let was = std::mem::replace(slot, new.clone());
-            out.push(Mutant {
-                operator: "json/label_swap",
-                what: format!("{p}: {was} -> {new}"),
-                output: d.to_string(),
-            });
-        }
-    }
+    let swaps = ptrs.iter().take(per_case);
+    out.extend(swaps.filter_map(|p| swap(doc, p, me, docs)));
     out
+}
+
+/// `doc` with the leaf at `ptr` replaced.
+pub(super) fn swap(doc: &Value, ptr: &str, me: usize, docs: &[Option<Value>]) -> Option<Mutant> {
+    let new = swapped(doc, ptr, me, docs)?;
+    let mut d = doc.clone();
+    let was = std::mem::replace(d.pointer_mut(ptr)?, new.clone());
+    Some(Mutant {
+        operator: "json/label_swap",
+        what: format!("{ptr}: {was} -> {new}"),
+        output: d.to_string(),
+    })
 }

@@ -2,11 +2,12 @@ use serde_json::json;
 
 use lighttrack_core::{known_good, ToolCatalog};
 
-use super::tool_ops::{mutants, Siblings};
+use super::siblings::Siblings;
+use super::tool_ops::mutants;
 use super::{check, exit_code, subject, Subject};
 
 /// Write a spec (and its cases) into a fresh scratch directory and load it.
-fn load(tag: &str, spec: &str, cases: &str) -> crate::spec::ResolvedSpec {
+pub(super) fn load(tag: &str, spec: &str, cases: &str) -> crate::spec::ResolvedSpec {
     let dir = std::env::temp_dir().join(format!("lt-mutate-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("cases.jsonl"), cases).unwrap();

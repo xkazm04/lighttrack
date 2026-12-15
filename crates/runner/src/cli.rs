@@ -692,9 +692,16 @@ pub(crate) enum SpecCmd {
     /// constraints, break it one way at a time, and count which mistakes the deterministic rubric
     /// catches. Exit 0 when every operator reaches `mutants.must_kill`, 4 (unverified) when one is
     /// blind, 1 when a case cannot be satisfied as written.
+    ///
+    /// With `--from-run`, the answers that run passed are broken the same way, beside the
+    /// synthesised ones.
     Check {
         #[arg(long)]
         spec: String,
+        /// Also break the passing answers this run stored on the server (repeatable). Reads the
+        /// API, never a model. Exit 4 when the run has no answer that still passes the spec.
+        #[arg(long, value_name = "RUN_ID")]
+        from_run: Vec<String>,
         /// Write the `lighttrack-spec-check/1` report (its `mutation` block) here.
         #[arg(long)]
         report: Option<String>,

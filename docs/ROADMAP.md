@@ -290,8 +290,9 @@ Build an MCP server and prove models pick its tools, with no human labels.
       audience check, `MF-SEC-02` enforced at startup and in the lint; D64-D66)
 - [ ] M10: the deferred tail, one commit each
   - [x] `/ui/tools`: production beside the eval, one reading per tool (D67)
-  - [ ] `--from-run` mutants, the case-admission lock, `spec_blind` in the gate, Anthropic tool
-        translation, a plugin marketplace entry
+  - [x] `spec check --from-run`: break the answers a real run passed (D68)
+  - [ ] the case-admission lock, `spec_blind` in the gate, Anthropic tool translation, a plugin
+        marketplace entry
 
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);
