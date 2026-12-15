@@ -34,7 +34,11 @@ DIM = "triage_correct"
 
 
 def load_judges():
-    """[(key, rubric body)] in key order with the primary first; `context_file` inlined as `context`."""
+    """[(key, rubric body)] in key order with the primary first; `context_file` inlined as `context`.
+
+    A judge rubric may name its own `judge` model (stripped before the rubric is posted); without
+    one it is the run's judge, and the PRIMARY key with the run's judge is the benchmark's own.
+    """
     out = []
     for path in sorted(glob.glob(os.path.join(CASE_DIR, "judges", "*.json"))):
         key = os.path.splitext(os.path.basename(path))[0]
@@ -80,9 +84,9 @@ def write_items(path, rows):
                                ensure_ascii=False) + "\n")
 
 
-def calibrate(a, st, rubric_id, items_path, report_path, repeat=None):
+def calibrate(a, st, judge, rubric_id, items_path, report_path, repeat=None):
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")}
-    env.update(LIGHTTRACK_URL=st["base"], LIGHTTRACK_JUDGE_MODEL=st["judge"])
+    env.update(LIGHTTRACK_URL=st["base"], LIGHTTRACK_JUDGE_MODEL=judge)
     cmd = [st["runner"], "--jobs", str(a.jobs), "calibrate", "--file", items_path,
            "--rubric-id", rubric_id, "--threshold", "0.5", "--report", report_path]
     if repeat:
@@ -142,18 +146,22 @@ def main():
 
         judges = out.setdefault("judges", {})
         for key, body in load_judges():
+            judge = body.pop("judge", None) or st["judge"]
             j = judges.setdefault(key, {})
+            j["judge"] = judge
+            # The benchmark already judged every answer with the run's judge under this prompt.
+            from_bench = key == PRIMARY and judge == st["judge"]
             if "rubric_id" not in j:
                 j["rubric_id"] = api(st["base"], "POST", f"/v1/projects/{st['project']}/rubrics",
                                      body)["id"]
                 j["context_chars"] = len(body.get("context") or "")
-            if "score" in phases and key != PRIMARY and "report" not in j:
+            if "score" in phases and not from_bench and "report" not in j:
                 rep = os.path.join(a.state, f"judge-{key}-{a.tag}.json")
-                calibrate(a, st, j["rubric_id"], all_items, rep)
+                calibrate(a, st, judge, j["rubric_id"], all_items, rep)
                 j["report"] = rep
             if "repeat" in phases and "repeat_report" not in j:
                 rep = os.path.join(a.state, f"judge-{key}-repeat-{a.tag}.json")
-                calibrate(a, st, j["rubric_id"], slice_items, rep, repeat=a.repeat)
+                calibrate(a, st, judge, j["rubric_id"], slice_items, rep, repeat=a.repeat)
                 j["repeat_report"] = rep
             out["updated_at"] = now()
             # Written after every judge, so a seat that gives out mid-way keeps what already ran.

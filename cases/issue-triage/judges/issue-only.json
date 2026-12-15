@@ -1,5 +1,6 @@
 {
   "name": "k8s-triage-judge-issue-only",
+  "judge": "anthropic/claude-opus-5-5",
   "threshold": 0.5,
   "dimensions": [
     {

@@ -134,22 +134,31 @@ def flips(repeat_report):
 
 
 def add_judges(recording, judges_path, judge_id):
-    """Upgrade the recording to schema 2: every judge, its flips, and the others' per-row verdicts."""
+    """Upgrade the recording to schema 2: every judge, its flips, and the others' per-row verdicts.
+
+    When every judge in judges/ was scored apart from the benchmark (Lab #2 moved both to another
+    model), the benchmark's own judge is listed first as `run`: its verdicts are the matrix's pass
+    rates, and `judge_card: false` says it is not one of the judges being compared.
+    """
     with open(judges_path, encoding="utf-8") as f:
         judges = json.load(f)["judges"]
     order = sorted(judges, key=lambda k: k != "issue-only")
     recording["schema"] = "lighttrack-case-recording/2"
     recording["judges"] = []
+    if all(judges[k].get("report") for k in judges):
+        recording["judges"].append({"key": "run", "judge": judge_id, "rubric": "rubric.json",
+                                    "label": "the run's judge (pass rates only)",
+                                    "judge_card": False})
     by_row = {(r["item"], r["target"]): r for r in recording["results"]}
     for key in order:
         j = judges[key]
-        entry = {"key": key, "judge": judge_id, "rubric": f"judges/{key}.json",
+        entry = {"key": key, "judge": j.get("judge", judge_id), "rubric": f"judges/{key}.json",
                  "label": LABELS.get(key, key)}
         if j.get("repeat_report") and (fl := flips(j["repeat_report"])):
             entry["repeatability"] = fl
         recording["judges"].append(entry)
-        if key == "issue-only" or not j.get("report"):
-            continue
+        if not j.get("report"):
+            continue  # the benchmark's own judge: its verdicts are each row's `verdict`
         with open(j["report"], encoding="utf-8") as f:
             items = json.load(f)["items"]
         scored = 0
