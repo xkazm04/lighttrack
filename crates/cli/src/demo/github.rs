@@ -39,7 +39,24 @@ pub(crate) struct FetchReport {
     pub(crate) missing: usize,
     /// Set when GitHub refused for rate: how many items had been fetched by then.
     pub(crate) rate_limited_after: Option<usize>,
+    /// The items never fetched because of it, in pack order.
+    pub(crate) unfetched: Vec<String>,
     pub(crate) total: usize,
+}
+
+impl IssueText {
+    /// Stands in for text GitHub's rate limit withheld. The recorded answers, verdicts and labels do
+    /// not need the text, so the issue keeps them and shows where to read it: dropping it instead
+    /// would give a user without a token a different kappa from the published one.
+    pub(crate) fn link(repo: &str, id: &str) -> Self {
+        IssueText {
+            title: format!("{repo}#{id}"),
+            body: format!(
+                "(issue text not fetched: GitHub's rate limit; read it at \
+                 https://github.com/{repo}/issues/{id})"
+            ),
+        }
+    }
 }
 
 /// Fetch every item's text through `fetch`, skipping and counting what no longer matches, and
@@ -70,6 +87,7 @@ pub(crate) fn fetch_all(
             Fetched::Missing => rep.missing += 1,
             Fetched::RateLimited => {
                 rep.rate_limited_after = Some(rep.texts.len());
+                rep.unfetched = items[i..].iter().map(|it| it.id.clone()).collect();
                 break;
             }
         }
@@ -196,6 +214,12 @@ mod tests {
         assert_eq!(calls, 2, "no request after the refusal");
         assert_eq!(rep.rate_limited_after, Some(1));
         assert_eq!(rep.texts.len(), 1);
+        let rest: Vec<&str> = pack.case.items[1..].iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(rep.unfetched, rest, "every item the limit withheld");
+        let t = IssueText::link("o/r", rest[0]);
+        assert!(t
+            .body
+            .contains(&format!("https://github.com/o/r/issues/{}", rest[0])));
     }
 
     #[test]

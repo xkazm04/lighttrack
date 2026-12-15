@@ -293,7 +293,7 @@ outcome trust: **untrusted** (kappa_below_bar)
 0 labels entered by hand
 ```
 
-That block is a real run: the recorded Lab #1 traffic in `cases/issue-triage/` (36 kubernetes
+That block is a real run: the recorded Lab #1 traffic in `cases/issue-triage/lab1/` (36 kubernetes
 issues × 4 models), with the maintainers' triage posted as 144 `labels_applied` outcomes and the
 policy shown above. It reproduces the agreement [LAB.md](LAB.md) publishes with no label entered by
 hand, and `crates/api/src/tests_outcomes_lab.rs` holds the numbers.

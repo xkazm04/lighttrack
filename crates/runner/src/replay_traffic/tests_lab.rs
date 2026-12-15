@@ -3,7 +3,7 @@
 //! API, the candidate endpoints and (for the side-by-side test) an OpenAI-shaped judge.
 //!
 //! Nothing here is invented: the served answers and the candidate's are rows of
-//! `cases/issue-triage/recording.json`, and the outcomes are `case.json`'s `expected` labels.
+//! `cases/issue-triage/lab1/recording.json`, and the outcomes are `case.json`'s `expected` labels.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -28,7 +28,7 @@ pub(super) const AA_FLIP: &str = "141434";
 
 fn fixture(name: &str) -> Value {
     let path = format!(
-        "{}/../../cases/issue-triage/{name}",
+        "{}/../../cases/issue-triage/lab1/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
     serde_json::from_str(&std::fs::read_to_string(&path).expect("lab fixture")).expect("json")

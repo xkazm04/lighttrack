@@ -76,17 +76,23 @@ pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
     seed::seed_cells(&api, &project, &pack, &rubric_id, &cells, &mut counts)?;
     let judge = pack.recording.judge.as_str();
     let primary = pack.judges.first();
-    let mut judges = vec![card::JudgeResult {
-        judge,
-        label: primary
-            .filter(|_| pack.multi_judge())
-            .map(|j| j.label.as_str()),
-        rubric: pack.rubric_name(),
-        computed: seed::calibrate(&api, &project, judge, &rubric_id),
-        trust: seed::trust(&api, &project, judge, &rubric_id),
-        rubric_id: rubric_id.clone(),
-        repeatability: primary.and_then(|j| j.repeatability.as_ref()),
-    }];
+    let mut judges = Vec::new();
+    // A judge marked `judge_card: false` set the matrix's pass rates but is not one of the judges
+    // being measured (Lab #2: its prompt showed half of the label). It is not calibrated either: the
+    // viewer would lead with the trust it did not earn.
+    if primary.is_none_or(|j| j.card) {
+        judges.push(card::JudgeResult {
+            judge,
+            label: primary
+                .filter(|_| pack.multi_judge())
+                .map(|j| j.label.as_str()),
+            rubric: pack.rubric_name(),
+            computed: seed::calibrate(&api, &project, judge, &rubric_id),
+            trust: seed::trust(&api, &project, judge, &rubric_id),
+            rubric_id: rubric_id.clone(),
+            repeatability: primary.and_then(|j| j.repeatability.as_ref()),
+        });
+    }
     for j in pack.judges.iter().skip(1) {
         let rid = seed::seed_judge(&api, &project, &pack, j, &cells, &mut counts)?;
         judges.push(card::JudgeResult {
@@ -130,17 +136,18 @@ pub(crate) fn run(cli: &Cli, args: &DemoArgs) -> Result<()> {
     }
 
     println!("\n{}", report::matrix(&aggs));
-    // A judge marked `judge_card: false` set the matrix's pass rates but is not being compared.
-    let carded: Vec<card::JudgeResult> = judges
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _)| pack.judges.get(*i).is_none_or(|j| j.card))
-        .map(|(_, j)| j)
+    println!("{}", card::cards(&pack, &judges));
+    let shown: Vec<report::ShownJudge> = judges
+        .iter()
+        .map(|j| report::ShownJudge {
+            label: j.label,
+            judge: j.judge,
+            rubric_id: &j.rubric_id,
+        })
         .collect();
-    println!("{}", card::cards(&pack, &carded));
     print!(
         "{}",
-        report::next_steps(api.base(), &project, judge, &rubric_id, &bench_id)
+        report::next_steps(api.base(), &project, judge, &shown, &bench_id)
     );
     Ok(())
 }
@@ -167,7 +174,7 @@ fn fetch_issues(pack: &Pack, token: Option<&str>) -> Result<github::FetchReport>
     let repo = pack.case.repo.as_str();
     let cache_root = cache::root();
     let mut cached = 0usize;
-    let rep = github::fetch_all(
+    let mut rep = github::fetch_all(
         &pack.case.items,
         |it| {
             if let Some(hit) = cache_root.as_deref().and_then(|r| cache::get(r, repo, it)) {
@@ -199,9 +206,27 @@ fn fetch_issues(pack: &Pack, token: Option<&str>) -> Result<github::FetchReport>
         rep.missing
     );
     if let Some(n) = rep.rate_limited_after {
+        for it in pack
+            .case
+            .items
+            .iter()
+            .filter(|it| rep.unfetched.contains(&it.id))
+        {
+            let hit = cache_root.as_deref().and_then(|r| cache::get(r, repo, it));
+            let text = match hit {
+                Some(github::Fetched::Issue { title, body, .. }) => {
+                    github::IssueText { title, body }
+                }
+                _ => github::IssueText::link(repo, &it.id),
+            };
+            rep.texts.insert(it.id.clone(), text);
+        }
         println!(
-            "  GitHub rate-limited the fetch after {n} issue(s); the demo continues with those. \
-             Set GITHUB_TOKEN (or --github-token) to raise the 60/hour unauthenticated limit."
+            "  GitHub rate-limited the fetch after {n} issue(s). The other {} keep their recorded \
+             answers, verdicts and labels, so every number below is complete; they show a link in \
+             place of the issue text. For the text: set GITHUB_TOKEN (or --github-token) and rerun \
+             with --reset.",
+            rep.unfetched.len()
         );
     }
     if rep.texts.is_empty() {

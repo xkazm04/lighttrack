@@ -1,4 +1,4 @@
-//! Golden numbers on the recorded `cases/issue-triage` run (144 pairs, 36 cases, 4 targets).
+//! Golden numbers on the recorded `cases/issue-triage/lab1` run (144 pairs, 36 cases, 4 targets).
 
 use super::*;
 use crate::lab_fixture::{LabCell, LabFixture};
