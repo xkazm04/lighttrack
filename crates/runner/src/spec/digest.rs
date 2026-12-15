@@ -24,13 +24,7 @@ pub(crate) fn spec_digest(spec: &ResolvedSpec, default_judge: &str) -> String {
     if !spec.sources.is_empty() {
         doc["sources"] = json!(spec.sources);
     }
-    let mut hasher = Sha256::new();
-    hasher.update(canonical(&doc).as_bytes());
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    sha256(&doc)
 }
 
 /// The `try` ledger's family: [`spec_digest`] with each target's catalog reduced to its sorted tool
@@ -54,13 +48,27 @@ pub(crate) fn family_digest(spec: &ResolvedSpec, default_judge: &str) -> String 
         "cases": spec.cases,
         "judge": spec.identity_judge(default_judge),
     });
-    let mut hasher = Sha256::new();
-    hasher.update(canonical(&doc).as_bytes());
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    sha256(&doc)
+}
+
+/// What a regression case tests, as `spec admit` proves it: the request, the expectation and the
+/// rubric. A case whose digest moved since its admission has to earn it again.
+pub(crate) fn case_digest(spec: &ResolvedSpec, case: usize) -> String {
+    let c = &spec.cases[case];
+    sha256(&json!({
+        "input": c.input, "expected": c.expected,
+        "rubric": { "threshold": spec.rubric.threshold, "dimensions": spec.rubric.dimensions },
+    }))
+}
+
+/// A catalog's tools, whatever the file says about when or from where they were captured.
+pub(crate) fn catalog_digest(cat: &lighttrack_core::ToolCatalog) -> String {
+    sha256(&json!(cat.tools))
+}
+
+fn sha256(doc: &Value) -> String {
+    let digest = Sha256::digest(canonical(doc).as_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Compact JSON with every object's keys sorted, so the digest is a function of the content and

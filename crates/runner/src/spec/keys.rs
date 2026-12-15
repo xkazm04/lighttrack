@@ -43,9 +43,10 @@ pub(crate) const TARGET: &[&str] = &[
 /// A target's `agent`: the harness, the config files under test, and the ref they are read from.
 pub(crate) const TARGET_AGENT: &[&str] = &["harness", "config", "config_ref"];
 // Track residue (M32) appended `id` … `env`, in this order; other tracks append after them.
-// mcp-forge appended `holdout`: a case `lt-runner try` never runs and the gate always does.
+// mcp-forge appended `holdout`: a case `lt-runner try` never runs and the gate always does; and
+// `fixes`: the production failure a regression case reproduces, which `spec admit` must prove.
 pub(crate) const CASE: &[&str] = &[
-    "input", "expected", "id", "source", "tier", "mined", "ref", "env", "holdout",
+    "input", "expected", "id", "source", "tier", "mined", "ref", "env", "holdout", "fixes",
 ];
 /// A case's `source`: the recorded event its input is, and the sha256 that input must hash to.
 pub(crate) const CASE_SOURCE: &[&str] = &["event", "sha256"];

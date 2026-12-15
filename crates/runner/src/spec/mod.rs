@@ -33,13 +33,13 @@ use lighttrack_core::{BenchTarget, BenchmarkCase};
 
 pub(crate) use baseline::{read_file as read_baseline, seed, write_file as write_baseline};
 pub(crate) use case::CaseSource;
-pub(crate) use digest::{family_digest, spec_digest};
+pub(crate) use digest::{case_digest, catalog_digest, family_digest, spec_digest};
 pub(crate) use parse::load;
 pub(crate) use sources::{
     case_input, holds_partial, resolve as resolve_sources, sha256_text, unresolved_extra,
     Unresolved,
 };
-pub(crate) use tools::LoopSettings;
+pub(crate) use tools::{read_catalog, Fix, LoopSettings};
 pub(crate) use upsert::{find, upsert};
 
 /// A rubric as the spec gives it: the `POST /v1/projects/:id/rubrics` body.
@@ -62,6 +62,9 @@ pub(crate) struct ResolvedSpec {
     /// Cases that name a recorded event instead of carrying their input (track residue). Empty
     /// for a spec that names none, and empty again once [`resolve_sources`] has run.
     pub(crate) sources: Vec<CaseSource>,
+    /// Regression cases (`fixes:`), which `spec check` holds to a recorded admission. Provenance,
+    /// so never part of the digest.
+    pub(crate) fixes: Vec<Fix>,
     pub(crate) baseline_score: Option<f64>,
     /// `attempts:` and `mutants:` — read by `try` and `spec check`, never part of the digest:
     /// neither changes what a run measures.

@@ -1362,3 +1362,15 @@ unlisted arguments are not checked, so this is the author's choice made visible;
 `mutation` block stays synthesised only, so whether a gate is blind depends on the spec and not on
 what a model said that day. *Why not a merged table:* it is shorter, and it is how a blind spot gets
 averaged away.
+
+## D69 — A regression case is admitted by failing on the old catalog and passing on the new (2026-12-15)
+A case added because a tool failed in production looks the same whether or not it catches that
+failure. *Decision:* a case may say what it `fixes`, and `spec check` then exits 4 until `lt-runner
+spec admit` has recorded that **every** answer failed on the pre-fix catalog and **every** answer
+passed on the current one, on at least one target, with no target failing after the fix. Both sides go
+to the attempt ledger as one `lighttrack-admission/1` line per target, refusals included, and the
+latest record for the case and rubric as they read now decides. *Why all of a side, not most:* with a
+majority rule a case that passes at random is admitted 25% of the time at 3 samples; with all of them,
+1.6%. *Why the lock is in `spec check` and not the gate:* it costs no call, it already runs beside the
+gate, and a missing proof is a fact about the suite and not a regression. *Why `fixes` is outside the
+digest:* it changes nothing the run measures, so marking a case must not orphan a baseline.

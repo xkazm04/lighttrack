@@ -20,14 +20,18 @@
 //! simulation in-process.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use lighttrack_core::stats::normal::{bonferroni_alpha, two_sided_p};
 use lighttrack_core::stats::{paired_z, Summary, ALPHA, Z_95};
 
 pub(crate) const SCHEMA: &str = "lighttrack-attempt/1";
+/// The other line this file holds (`crate::admission`): a regression case's proof, not a try.
+pub(crate) const ADMISSION: &str = "lighttrack-admission/1";
 
 /// One ledger line: one target's result on one try.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,24 +59,52 @@ pub(crate) struct Attempt {
     pub(crate) at: String,
 }
 
-/// Every line of the ledger at `path`; a missing file is an empty ledger.
+/// The ledger of a spec: `.lighttrack/attempts/<spec-name>.jsonl` under the current directory.
+pub(crate) fn default_path(spec_name: &str) -> PathBuf {
+    let keep = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    let safe: String = spec_name
+        .chars()
+        .map(|c| if keep(c) { c } else { '-' })
+        .collect();
+    Path::new(".lighttrack")
+        .join("attempts")
+        .join(format!("{safe}.jsonl"))
+}
+
+/// Every try in the ledger at `path`; a missing file is an empty ledger.
 pub(crate) fn read(path: &Path) -> Result<Vec<Attempt>, String> {
+    lines(path, SCHEMA)
+}
+
+/// The lines of `path` that carry `schema`. A line of the ledger's other kind is skipped; one of no
+/// known kind is an error, because a skipped line is a try nobody counts.
+pub(crate) fn lines<T: DeserializeOwned>(path: &Path, schema: &str) -> Result<Vec<T>, String> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(format!("reading {}: {e}", path.display())),
     };
-    text.lines()
+    let mut out = Vec::new();
+    for (i, l) in text
+        .lines()
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(i, l)| {
-            serde_json::from_str(l).map_err(|e| format!("{} line {}: {e}", path.display(), i + 1))
-        })
-        .collect()
+    {
+        let at = |why: String| format!("{} line {}: {why}", path.display(), i + 1);
+        let v: Value = serde_json::from_str(l).map_err(|e| at(e.to_string()))?;
+        match v["schema"].as_str() {
+            Some(s) if s == schema => {
+                out.push(serde_json::from_value(v).map_err(|e| at(e.to_string()))?);
+            }
+            Some(SCHEMA | ADMISSION) => {}
+            other => return Err(at(format!("unknown schema {other:?}"))),
+        }
+    }
+    Ok(out)
 }
 
 /// Append lines, creating the directory and file as needed.
-pub(crate) fn append(path: &Path, lines: &[Attempt]) -> Result<(), String> {
+pub(crate) fn append<T: Serialize>(path: &Path, lines: &[T]) -> Result<(), String> {
     use std::io::Write;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;

@@ -35,12 +35,51 @@ pub(super) fn tools_file(
         lighttrack_engine::refuse_tools_on(p).map_err(|e| anyhow!("{at}: {e}"))?;
     }
     let path = super::parse::rel(dir, f, &format!("{at}.tools_file"))?;
-    let doc = super::parse::read_doc(&path)?;
+    read_catalog(&path).map(Some)
+}
+
+/// A `lighttrack-tool-catalog/1` file that lists at least one tool.
+pub(crate) fn read_catalog(path: &Path) -> Result<ToolCatalog> {
+    let doc = super::parse::read_doc(path)?;
     let cat = ToolCatalog::parse(&doc).map_err(|e| anyhow!("{}: {e}", path.display()))?;
     if cat.tools.is_empty() {
         bail!("{}: the catalog lists no tools", path.display());
     }
-    Ok(Some(cat))
+    Ok(cat)
+}
+
+/// A case that says which failure it `fixes`: its position, and the failure as the file names it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Fix {
+    pub(crate) case: usize,
+    pub(crate) what: String,
+}
+
+/// Every regression case of a spec. Each needs an `id` (its admission is found by it after the list
+/// moves) and may not be held out: the fix was written against it.
+pub(super) fn fixes(raw: &[Value]) -> Result<Vec<Fix>> {
+    let mut out = Vec::new();
+    for (case, c) in raw.iter().enumerate() {
+        let at = format!("cases[{case}]");
+        let what = match c.get("fixes") {
+            None | Some(Value::Null) => continue,
+            Some(Value::String(s)) if !s.trim().is_empty() => s.trim().to_string(),
+            Some(_) => bail!(
+                "{at}: `fixes` must say which failure the case reproduces (a tool call id, or a \
+                 few words)"
+            ),
+        };
+        if c.get("id").is_none_or(Value::is_null) {
+            bail!("{at}: a case with `fixes` needs an `id`, which its admission is recorded under");
+        }
+        if holdout(c, &at)? {
+            bail!(
+                "{at}: a case with `fixes` cannot be `holdout: true`: the fix was written against it"
+            );
+        }
+        out.push(Fix { case, what });
+    }
+    Ok(out)
 }
 
 /// A case's `expected`: text as before, or — new — a JSON object or array, stored as compact JSON

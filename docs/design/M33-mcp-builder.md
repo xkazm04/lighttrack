@@ -270,3 +270,39 @@ value (a `regex` without `example`) cannot be checked at all. A finished run has
 `mutate/{mod,tool_ops,json_ops,report}.rs`, `spec_check.rs`, `cli.rs`. **Acceptance.** Unit tests for
 the base rules above; an integration test that gates a run against the stub API, then checks the spec
 `--from-run` it with zero model requests.
+
+### M10.3 — the case-admission lock (E5)
+
+When a tool fails in production, the fix is usually a description, and the case added beside it is
+what stops the failure coming back. Nothing checks that the case catches the failure: one that
+passed all along looks exactly like one that proves the fix.
+
+- **`fixes: "<tool call id, or what broke>"`** is a case key. It marks a regression case and needs an
+  `id`. It may not be `holdout: true`: the fix was written against it, so it cannot be held out. It
+  is provenance, not measurement, so it is outside the spec digest (like `mined`).
+- **`lt-runner spec admit --spec <file> --case <id> --before <pre-fix catalog>`** asks each
+  tool-bearing target the case's request `--samples` times (default 3) with the pre-fix catalog and
+  as many times with the spec's current one, and scores every answer with the spec's rubric. A target
+  **admits** the case when all the pre-fix answers fail and all the post-fix answers pass. All of
+  them, because one lucky answer on either side is how a useless case gets in: a case that passes
+  half the time whatever the catalog is admitted by chance 1.6% of the time at 3 samples.
+- **Verdicts.** `admitted`; `passes_before` (it does not reproduce the failure); `fails_after` (the
+  fix does not fix it); `errored` (a call failed, and a failed call is not a failed answer). The case
+  is admitted when at least one target admits it and none says `fails_after` or `errored`: a model
+  that never had the problem is not a reason to refuse. Two catalogs with the same tools are refused
+  before any call.
+- **Both sides are recorded**, whatever the verdict: one `lighttrack-admission/1` line per target in
+  the attempt ledger, with each side's catalog digest, passes and the tools called, and a digest of
+  what was tested (request, expectation, rubric). Every attempt stays on the record, so re-rolling
+  until a case gets in is visible as `try`.
+- **The lock is in `spec check`**: a `fixes` case whose *latest* admission, for the case and rubric as
+  they read now, is not an admitted one makes the check exit 4. Editing the case or the rubric needs a
+  new admission; editing descriptions afterwards does not, because from then on the gate runs it.
+- `try` skips the new lines (they are not tries) and shares its local scoring with `admit`.
+
+**Write set.** runner `admission.rs` (the record and rules), `admit.rs` (the command),
+`local_run.rs` (scoring shared with `try_cmd.rs`), `ledger.rs`, `spec/{keys,case,parse,digest,tools}.rs`,
+`spec_check.rs`, `cli.rs`, `main.rs`; the skill's new step 9. **Acceptance.** Rule tests; an
+integration test with a mock model that only finds the tool once its description is fixed: the check
+exits 4, `admit` refuses a case that already passed, admits the one that failed, and the check then
+exits 0 until the case is edited.

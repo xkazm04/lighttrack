@@ -424,7 +424,7 @@ pub(crate) enum Cmd {
     },
     /// Work on a spec file without running it. Residue (M32): `propose`, `apply` and `explain`
     /// review its case list from evidence. mcp-forge: `check` proves its checks catch real
-    /// mistakes.
+    /// mistakes, and `admit` proves a regression case catches the failure it names.
     Spec {
         #[command(subcommand)]
         action: SpecCmd,
@@ -694,7 +694,8 @@ pub(crate) enum SpecCmd {
     /// blind, 1 when a case cannot be satisfied as written.
     ///
     /// With `--from-run`, the answers that run passed are broken the same way, beside the
-    /// synthesised ones.
+    /// synthesised ones. A case with `fixes` must also have been admitted (`spec admit`), or the
+    /// check exits 4.
     Check {
         #[arg(long)]
         spec: String,
@@ -702,8 +703,36 @@ pub(crate) enum SpecCmd {
         /// API, never a model. Exit 4 when the run has no answer that still passes the spec.
         #[arg(long, value_name = "RUN_ID")]
         from_run: Vec<String>,
+        /// The ledger admissions are read from (default `.lighttrack/attempts/<spec-name>.jsonl`).
+        #[arg(long)]
+        ledger: Option<String>,
         /// Write the `lighttrack-spec-check/1` report (its `mutation` block) here.
         #[arg(long)]
         report: Option<String>,
+    },
+    /// Prove a case added because a tool failed in production: every answer must fail with the
+    /// catalog that had the failure and pass with the spec's current one. Both sides are recorded
+    /// in the attempt ledger, whatever the verdict. Exit 0 when the case is admitted, 4 when not.
+    ///
+    /// Calls the spec's tool-bearing targets 2 x `--samples` times each, so their provider keys
+    /// must be set. Never writes to the API.
+    Admit {
+        #[arg(long)]
+        spec: String,
+        /// The case's `id`.
+        #[arg(long)]
+        case: String,
+        /// The tool catalog as it was when the tool failed (`git show <sha>:evals/mcp/tools.json`).
+        #[arg(long)]
+        before: String,
+        /// Prove it on the target with this label only (default: every target with a `tools_file`).
+        #[arg(long)]
+        target: Option<String>,
+        /// Answers asked for on each side. All of them must agree.
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..=20))]
+        samples: u32,
+        /// The ledger file (default `.lighttrack/attempts/<spec-name>.jsonl`).
+        #[arg(long)]
+        ledger: Option<String>,
     },
 }

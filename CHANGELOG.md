@@ -212,6 +212,11 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   its own, arguments the model sends that no case constrains are listed as `unchecked`, and a case
   with no synthesisable answer is cleared when a real one passes it. Reported as
   `mutation.from_run`. D68.
+- **`lt-runner spec admit` and the case key `fixes` (MCP builder M10)**: a case added because a tool
+  failed in production must fail with the catalog that had the failure (`--before`) and pass with the
+  current one, every answer of `--samples` on both sides. Both are recorded in the attempt ledger
+  (`lighttrack-admission/1`), and `spec check` exits 4 while a `fixes` case has no admission for the
+  case as it reads now. D69.
 
 ### Changed
 

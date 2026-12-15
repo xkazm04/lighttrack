@@ -13,6 +13,8 @@
 //! Layout: `cli` (args), `http` (API client), `util` (helpers), `judge_spec` (the `--rubric` /
 //! `--rubric-id` contract), `score`, `dataset`, `bench` (+`compare`, `rubric`), `serve`.
 
+mod admission;
+mod admit;
 mod agent_target;
 mod answers;
 mod batch;
@@ -49,6 +51,7 @@ mod judge_forge;
 mod judge_spec;
 mod labels;
 mod ledger;
+mod local_run;
 mod mine;
 mod mutate;
 mod pairwise;
@@ -558,9 +561,33 @@ fn run() -> Result<()> {
             cli::SpecCmd::Check {
                 spec,
                 from_run,
+                ledger,
                 report,
             } => {
-                let code = spec_check::run(&cli, &http, spec, from_run, report.as_deref())?;
+                let (ledger, report) = (ledger.as_deref(), report.as_deref());
+                let code = spec_check::run(&cli, &http, spec, from_run, ledger, report)?;
+                if code != 0 {
+                    std::process::exit(code);
+                }
+                Ok(())
+            }
+            cli::SpecCmd::Admit {
+                spec,
+                case,
+                before,
+                target,
+                samples,
+                ledger,
+            } => {
+                let args = admit::AdmitArgs {
+                    spec,
+                    case,
+                    before,
+                    target: target.as_deref(),
+                    samples: *samples,
+                    ledger: ledger.as_deref(),
+                };
+                let code = admit::run(&cli, &engine, &args)?;
                 if code != 0 {
                     std::process::exit(code);
                 }

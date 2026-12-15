@@ -8,19 +8,19 @@
 //! claim rule.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, bail, Result};
 use chrono::Utc;
 use serde_json::{json, Value};
 
-use lighttrack_core::{BenchTarget, PriceBook, Rubric, TokenUsage};
-use lighttrack_engine::{parse_judge_spec, run_rubric_judge, EngineConfig};
+use lighttrack_core::BenchTarget;
+use lighttrack_engine::EngineConfig;
 
 use crate::cli::Cli;
 use crate::ledger::{self, Attempt};
+use crate::local_run::{LocalRun, Spent};
 use crate::report::tools::{self, Row};
-use crate::targets::ResolvedTarget;
 use crate::{mutate, spec, util};
 
 pub(crate) struct TryArgs<'a> {
@@ -36,108 +36,46 @@ pub(crate) struct TryArgs<'a> {
 const MAX_FAILING: usize = 12;
 /// Confusions and argument misses printed, at most.
 const MAX_ROWS: usize = 5;
-/// A try never calls the API, so a generation the provider did not price is priced by its tokens
-/// from the book the source tree ships (the API's own compiled-in fallback).
-const PRICING: &str = include_str!("../../../config/pricing.json");
-
-fn label(t: &BenchTarget) -> String {
+/// A target's label: its own, else its model.
+pub(crate) fn label(t: &BenchTarget) -> String {
     t.label.clone().unwrap_or_else(|| t.model.clone())
 }
 
-fn ledger_path(spec_name: &str) -> PathBuf {
-    let safe: String = spec_name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    Path::new(".lighttrack")
-        .join("attempts")
-        .join(format!("{safe}.jsonl"))
-}
-
 /// One target's pass over the dev cases.
+#[derive(Default)]
 struct Pass {
     per_case: BTreeMap<String, u8>,
     facts: Vec<(Value, bool)>,
     failing: Vec<String>,
     errored: usize,
-    cost: f64,
-    unpriced: usize,
+    spent: Spent,
 }
 
 fn run_target(
     cli: &Cli,
-    engine: &EngineConfig,
+    local: &LocalRun,
     s: &spec::ResolvedSpec,
-    rubric: &Rubric,
     dev: &[usize],
     t: &BenchTarget,
-    book: &PriceBook,
 ) -> Pass {
-    let rt = ResolvedTarget::literal(t.clone());
-    let (jp, jm) = parse_judge_spec(s.judge_or(&cli.model));
-    let results = util::parallel_map(dev.len(), cli.jobs, |k| {
-        let c = &s.cases[dev[k]];
-        let g = rt.generate(engine, &c.input, c.expected.as_deref(), true)?;
-        let o = run_rubric_judge(
-            engine,
-            &jp,
-            &jm,
-            rubric,
-            &c.input,
-            c.expected.as_deref(),
-            &g.output,
-            1,
-            1,
-        )?;
-        Ok::<_, lighttrack_engine::EngineError>((g, o))
-    });
-    let mut p = Pass {
-        per_case: BTreeMap::new(),
-        facts: Vec::new(),
-        failing: Vec::new(),
-        errored: 0,
-        cost: 0.0,
-        unpriced: 0,
-    };
+    let results = util::parallel_map(dev.len(), cli.jobs, |k| local.answer(t, &s.cases[dev[k]]));
+    let mut p = Pass::default();
     for (k, r) in results.into_iter().enumerate() {
-        let idx = dev[k];
-        let id = mutate::case_label(&s.cases[idx], idx);
+        let case = &s.cases[dev[k]];
+        let id = mutate::case_label(case, dev[k]);
         match r {
             Err(e) => {
                 eprintln!("try: case {id}: {e}");
                 p.errored += 1;
             }
-            Ok((g, o)) => {
-                // An all-deterministic rubric sampled no judge: no call, so nothing unpriced.
-                let judged = (o.samples > 0).then_some(o.cost_usd);
-                let usage = TokenUsage {
-                    input: g.input_tokens.unwrap_or(0),
-                    output: g.output_tokens.unwrap_or(0),
-                    ..Default::default()
-                };
-                let gen = g
-                    .cost_usd
-                    .or_else(|| book.cost_usd(&t.provider, &t.model, &usage));
-                for c in [Some(gen), judged].into_iter().flatten() {
-                    match c {
-                        Some(x) => p.cost += x,
-                        None => p.unpriced += 1,
-                    }
-                }
-                p.per_case.insert(id.clone(), u8::from(o.pass));
-                if !o.pass {
+            Ok(a) => {
+                p.spent.add(a.spent);
+                p.per_case.insert(id.clone(), u8::from(a.pass));
+                if !a.pass {
                     p.failing.push(id);
                 }
-                if let Some(f) =
-                    tools::case_facts(s.cases[idx].expected.as_deref(), Some(&g.output))
-                {
-                    p.facts.push((f, o.pass));
+                if let Some(f) = tools::case_facts(case.expected.as_deref(), Some(&a.output)) {
+                    p.facts.push((f, a.pass));
                 }
             }
         }
@@ -183,26 +121,20 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
             a.target.unwrap_or("")
         );
     }
-    let rubric: Rubric = serde_json::from_value(json!({
-        "name": s.rubric.name.clone().unwrap_or_else(|| s.name.clone()),
-        "threshold": s.rubric.threshold,
-        "dimensions": s.rubric.dimensions,
-    }))
-    .context("building the rubric")?;
-    let book = PriceBook::from_json_str(PRICING)
-        .map_err(|e| anyhow!("the compiled-in price book: {e}"))?;
-    let path = a.ledger.map_or_else(|| ledger_path(&s.name), PathBuf::from);
+    let local = LocalRun::new(cli, engine, &s)?;
+    let path = a
+        .ledger
+        .map_or_else(|| ledger::default_path(&s.name), PathBuf::from);
     let history = ledger::read(&path).map_err(|e| anyhow!(e))?;
     let resets = ledger::resets(&history, &family);
     let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
 
     let (mut lines, mut rows_out, mut facts) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut failing, mut cost, mut unpriced, mut errored, mut attempt) =
-        (Vec::new(), 0.0, 0, 0, 0);
+    let (mut failing, mut spent, mut errored, mut attempt) = (Vec::new(), Spent::default(), 0, 0);
     let mut alpha_used = 0.0;
     for t in &targets {
         let name = label(t);
-        let p = run_target(cli, engine, &s, &rubric, &dev, t, &book);
+        let p = run_target(cli, &local, &s, &dev, t);
         let n = p.per_case.len();
         let pass_rate = if n == 0 {
             0.0
@@ -241,8 +173,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
             }
         }
         facts.extend(p.facts.into_iter().map(|(f, pass)| (name.clone(), f, pass)));
-        cost += p.cost;
-        unpriced += p.unpriced;
+        spent.add(p.spent);
         errored += p.errored;
     }
     ledger::append(&path, &lines).map_err(|e| anyhow!(e))?;
@@ -271,7 +202,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
         "attempt": attempt, "budget": budget, "family": family, "resets": resets, "tier": "dev",
         "n": dev.len(), "targets": rows_out, "alpha_used": alpha_used,
         "confusions": cut(&block["confusions"]), "arg_misses": cut(&block["arg_misses"]),
-        "failing": failing, "cost": { "api_usd": (cost * 1e6).round() / 1e6 },
+        "failing": failing, "cost": spent.json(),
         "next": if attempt > budget {
             "budget spent: claims are refused from here; report the best of k tries to the user"
         } else {
@@ -280,9 +211,6 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
     });
     if more > 0 {
         v["failing_more"] = json!(more);
-    }
-    if unpriced > 0 {
-        v["cost"]["unpriced_calls"] = json!(unpriced);
     }
     if errored > 0 {
         v["errored"] = json!(errored);

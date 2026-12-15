@@ -66,6 +66,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
         bail!("the spec has no cases");
     }
     let (cases, sources) = super::case::all(&raw_cases)?;
+    let fixes = super::tools::fixes(&raw_cases)?;
     let opt_str = |k: &str| -> Result<Option<String>> {
         match doc.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -88,6 +89,7 @@ pub(crate) fn from_str(text: &str, dir: &Path) -> Result<ResolvedSpec> {
         targets,
         cases,
         sources,
+        fixes,
         baseline_score,
         loop_settings: super::tools::loop_settings(&doc)?,
     })

@@ -173,3 +173,22 @@ Smoke with a read-only tool, never a destructive one. Then tell the user, in thi
 built or changed; the gate's verdict and held-out pass rate; the tries you ran (step 6); the
 `lt mcp report --benchmark <id>` view that puts each tool's eval pass rate beside its production
 errors; and what is still a stub or unverified.
+
+### 9. When a tool fails in production
+
+`lt mcp report --benchmark <id>` reads "passes eval, errors in production", or a user shows you a
+request that went to the wrong tool. Fix it so it stays fixed:
+
+1. Find the call: `lt mcp calls --project <p> --status error`. Keep its id. Save the catalog that
+   failed: `git show <sha>:evals/mcp/tools.json > before.json`.
+2. Add a dev case with the request the user actually made, the call that would have been right, and
+   `"fixes": "<tool call id>"`. Never mark it `holdout`.
+3. Change the description and re-capture the catalog (step 4).
+4. `lt-runner spec admit --spec evals/mcp/lighttrack.yml --case <id> --before before.json`. Exit 0
+   admits it. `passes_before` means your case does not reproduce the failure: go back to the real
+   request, do not make the case harder until it fails. `fails_after` means the fix is not one yet.
+5. Commit the case, the catalog and `.lighttrack/attempts/` together, then run the gate. `spec check`
+   exits 4 for a `fixes` case that was never admitted.
+
+If the tool was the right choice and its handler failed, the catalog is not the problem: fix the
+handler and add a unit test beside it; this step has nothing to prove.

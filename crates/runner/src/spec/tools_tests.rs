@@ -121,3 +121,43 @@ fn a_duplicate_case_id_and_a_malformed_constraint_are_refused() {
     let e = format!("{:#}", from_str(&bad, &dir).unwrap_err());
     assert!(e.contains("operators"), "{e}");
 }
+
+#[test]
+fn a_fixes_case_needs_an_id_and_may_not_be_held_out() {
+    let read = |case: serde_json::Value| super::tools::fixes(&[case]);
+    let ok = read(json!({ "id": "r", "input": "x", "fixes": " tc-1 " })).unwrap();
+    assert_eq!((ok[0].case, ok[0].what.as_str()), (0, "tc-1"));
+    assert!(read(json!({ "id": "r", "input": "x" })).unwrap().is_empty());
+    for (case, why) in [
+        (json!({ "input": "x", "fixes": "tc-1" }), "needs an `id`"),
+        (
+            json!({ "id": "r", "fixes": "tc-1", "holdout": true }),
+            "cannot be `holdout: true`",
+        ),
+        (json!({ "id": "r", "fixes": "" }), "must say which failure"),
+        (
+            json!({ "id": "r", "fixes": true }),
+            "must say which failure",
+        ),
+    ] {
+        let e = read(case).unwrap_err().to_string();
+        assert!(e.contains(why), "{e}");
+    }
+}
+
+/// Saying which failure a case fixes is provenance: it must not orphan the spec's baseline.
+#[test]
+fn fixes_does_not_move_the_spec_digest() {
+    let digest = |fixes: &str| {
+        let text = format!(
+            "name: s\nrubric: {{ dimensions: [{{ key: n, kind: exact }}] }}\n\
+             targets: [{{ provider: openai, model: m }}]\n\
+             cases: [{{ id: a, input: x, expected: y{fixes} }}]\n"
+        );
+        let s = from_str(&text, Path::new(".")).unwrap();
+        (s.fixes.len(), spec_digest(&s, "j"))
+    };
+    let (plain, marked) = (digest(""), digest(", fixes: tc-1"));
+    assert_eq!((plain.0, marked.0), (0, 1));
+    assert_eq!(plain.1, marked.1);
+}

@@ -290,6 +290,42 @@ price book; `cost.unpriced_calls` counts the rest. `errored` counts cases whose 
 are left out of `n` and the pairing). The command exits 0 whatever the verdict: a try informs, the
 gate decides.
 
+## Fixing a production failure: `lt-runner spec admit`
+
+A tool that errors or is never picked in production (`lt mcp calls --status error`, `lt mcp report
+--benchmark`) is usually fixed by editing a description, and kept fixed by a case. That case is worth
+having only if it catches the failure, so it has to prove it once:
+
+```text
+git show <sha of the failing release>:evals/mcp/tools.json > before.json
+lt-runner spec admit --spec evals/mcp/lighttrack.yml --case pet-031 --before before.json
+```
+
+Write the case with the request the user made, the call that would have been right, and `"fixes":
+"<tool call id>"` (or a few words). `admit` asks every target with a `tools_file` that request
+`--samples` times (default 3) with the pre-fix catalog and as many with the spec's current one,
+scores the answers with the spec's rubric, and prints one JSON verdict:
+
+| Verdict, per target | Means | Next |
+|---|---|---|
+| `admitted` | every pre-fix answer failed, every post-fix answer passed | commit the case and the ledger |
+| `passes_before` | a pre-fix answer passed | the case does not reproduce the failure: use the real request |
+| `fails_after` | a post-fix answer failed | keep editing the description |
+| `errored` | a call failed, so a side was not measured | fix the call and run it again |
+
+The case is admitted (exit **0**) when at least one target admits it and none says `fails_after` or
+`errored`; otherwise exit **4**. A model that never had the problem does not block it. The command
+calls the targets, so their provider keys must be set; it never writes to the API.
+
+**The lock.** `lt-runner spec check` exits 4 while a case with `fixes` has no admission on record for
+the case and rubric *as they read now*; the latest one decides. So commit the ledger with the case.
+Editing the case or the rubric needs a new admission; editing a description later does not, because
+the gate runs the case from then on. A `fixes` case needs an `id` and cannot be `holdout: true`: the
+fix was written against it. Two limits: only a target given a catalog can be run on another one, so a
+bug in a tool's handler (lane 2, an `http` target) has no pre-fix side to run here; and a case that
+passes half the time whatever the catalog is still admitted by luck about 1.6% of the time at 3
+samples (raise `--samples` for a request the model finds hard). D69.
+
 ## Lane 2: results are right
 
 Lane 1 proves the model picked the right tool with the right arguments. Lane 2 runs the calls and
@@ -633,7 +669,8 @@ input_schema, output_schema?, annotations}]}`. The snake_case form of a `tools/l
 ### `evals/mcp/cases.jsonl` and `lighttrack.yml`
 
 One case per line: `{"id", "input", "expected": {"calls": [{"name", "args": {"<arg>": {<one
-operator>, "example"?, "ci"?}}}], "order"?, "extra"?}, "holdout"?: true}`. The spec is an ordinary
+operator>, "example"?, "ci"?}}}], "order"?, "extra"?}, "holdout"?: true, "fixes"?: "<tool call id or
+what broke>"}`. The spec is an ordinary
 `bench --spec` file (see [the tool-call lane](#the-tool-call-lane)).
 
 ### `.lighttrack/attempts/<spec-name>.jsonl` — `lighttrack-attempt/1`
@@ -643,8 +680,15 @@ id>: 0|1}, pass_rate, delta?, ci95?, alpha_used, claim, resets, at}`. `variant` 
 `tier` is `dev`, `claim` is `exploratory`, `improved` or `refused`, `at` is fixed-width RFC 3339
 (nanoseconds, `Z`), like every stored timestamp.
 `per_case` is keyed by case `id` (else `#<position>`), so a try pairs with the previous one even
-when cases were reordered. The file is the agent's working state; commit it or ignore it as you
-prefer — nothing reads it but `try`.
+when cases were reordered.
+
+The same file holds `lighttrack-admission/1` lines, one per target per `spec admit`, whatever the
+verdict: `{schema, case, case_digest, fixes?, target, before, after, verdict, at}`, where each side
+is `{catalog, samples, passed, errored?, called[]}`, `catalog` is the sha256 of that side's tools and
+`case_digest` covers the request, the expectation and the rubric.
+
+Tries are the agent's working state, and only `try` reads them; commit them or not. Admissions are
+evidence `spec check` reads, so a suite with a `fixes` case commits the file.
 
 ## Pinned versions
 
