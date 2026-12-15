@@ -623,6 +623,23 @@ second copy to drift, and a test fails when a file there is not embedded. Agent 
 `name` equals the directory, the description stays under 1,024 characters, `SKILL.md` under 500
 lines. Nothing is overwritten without `--force`.
 
+### As a Claude Code plugin
+
+[`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) makes a checkout of this
+repository a plugin marketplace with one plugin: the same skill, plus `lt-mcp` as a read-only MCP
+server. In Claude Code, with `lt`, `lt-runner` and `lt-mcp` on `PATH`:
+
+```text
+/plugin marketplace add <path to this checkout>
+/plugin install lighttrack-mcp-builder@lighttrack
+```
+
+It has two options: the LightTrack URL (default `http://127.0.0.1:8787`) and a key. Use a
+`read`-scope key, or leave it empty for a server in dev mode; Claude Code stores it as a sensitive
+value, not in this repository. Writes stay off: the entry does not set
+`LIGHTTRACK_MCP_ALLOW_WRITES`. Install the skill one way or the other, not both, or your agent sees
+it twice. Check an edit to the file with `claude plugin validate . --strict`.
+
 The skill's path for a server you already have: capture `tools/list` with the MCP Inspector, lint it
 into a catalog, `evals init`, write the requests, `evals check`, `spec check`, then
 `bench --spec … --gate` in CI.

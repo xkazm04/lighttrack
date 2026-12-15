@@ -1,0 +1,49 @@
+{
+  "name": "lighttrack",
+  "description": "Build MCP servers whose tool choice is measured, and read what they do in production.",
+  "owner": {
+    "name": "LightTrack",
+    "url": "https://github.com/xkazm04/lighttrack"
+  },
+  "plugins": [
+    {
+      "name": "lighttrack-mcp-builder",
+      "displayName": "LightTrack MCP builder",
+      "source": "./.claude/skills/lighttrack-mcp-builder",
+      "description": "The lighttrack-mcp-builder skill (scan an API, plan and lint tools, turn them into a deterministic tool-use eval and a CI gate) with the lt-mcp server, read-only. Needs LightTrack's lt, lt-runner and lt-mcp binaries on PATH.",
+      "author": {
+        "name": "LightTrack"
+      },
+      "homepage": "https://github.com/xkazm04/lighttrack/blob/main/docs/MCP_BUILDER.md",
+      "repository": "https://github.com/xkazm04/lighttrack",
+      "license": "MIT OR Apache-2.0",
+      "category": "development",
+      "keywords": ["mcp", "evals", "tool-use", "observability", "ci"],
+      "userConfig": {
+        "lighttrack_url": {
+          "type": "string",
+          "title": "LightTrack URL",
+          "description": "Where your LightTrack API listens.",
+          "default": "http://127.0.0.1:8787"
+        },
+        "lighttrack_key": {
+          "type": "string",
+          "title": "LightTrack key",
+          "description": "A read-scope key (lt keys create --scope read). Leave it empty for a local server in dev mode.",
+          "default": "",
+          "sensitive": true
+        }
+      },
+      "mcpServers": {
+        "lighttrack": {
+          "command": "lt-mcp",
+          "args": [],
+          "env": {
+            "LIGHTTRACK_URL": "${user_config.lighttrack_url}",
+            "LIGHTTRACK_KEY": "${user_config.lighttrack_key}"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -320,6 +320,7 @@ prompt.
 - Windows path is `target/debug/lt-mcp.exe`; on Linux/macOS change it to `target/debug/lt-mcp`.
 - In `enforced` auth mode, add `"LIGHTTRACK_KEY": "<admin-or-project-key>"` to the server's `env`.
 - Equivalent manual registration: `claude mcp add lighttrack -- <abs-path-to>/lt-mcp.exe`.
+- With the MCP-builder skill, as one Claude Code plugin: [`docs/MCP_BUILDER.md`](docs/MCP_BUILDER.md#as-a-claude-code-plugin).
 
 ## What the traffic already knows (track residue)
 

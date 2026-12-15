@@ -288,13 +288,13 @@ Build an MCP server and prove models pick its tools, with no human labels.
       `answer_correct`, the destructive-as-intent rule (D61-D63)
 - [x] M9 streamable HTTP and an OAuth 2.1 resource server in both templates (RFC 9728 metadata,
       audience check, `MF-SEC-02` enforced at startup and in the lint; D64-D66)
-- [ ] M10: the deferred tail, one commit each
+- [x] M10: the deferred tail, one commit each
   - [x] `/ui/tools`: production beside the eval, one reading per tool (D67)
   - [x] `spec check --from-run`: break the answers a real run passed (D68)
   - [x] the case-admission lock: `spec admit` and `fixes` (D69)
   - [x] `spec_blind`: a pass on a suite that declares `mutants:` and is blind is unverified (D70)
   - [x] Anthropic tool translation: the tool lane and the gateway on the Messages API (D71)
-  - [ ] a plugin marketplace entry
+  - [x] a plugin marketplace entry: the skill with `lt-mcp`, a file only, nothing published (D72)
 
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);

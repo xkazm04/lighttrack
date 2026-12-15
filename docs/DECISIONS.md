@@ -946,7 +946,8 @@ refused by name, before any call. *Superseded by D71.*
 
 ## D40 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
 *Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
-outward-facing publication from a public repository, which is the owner's call.
+outward-facing publication from a public repository, which is the owner's call. *D72 adds the file;
+publishing it is still the owner's call.*
 
 ## D41 — Tool calls never count against usage limits or cost (2026-12-14)
 *Default, owner to confirm* (owner decision 5). D4 applies limits to incoming LLM traffic; a tool
@@ -1399,3 +1400,14 @@ while reading and checking the spec needs no key. *The gateway's invariant is un
 of the whole request:* every target in the chain must be able to carry it, or no seat is spent. *Not
 run:* a live Anthropic call (it costs money); the shapes are the documented ones as of this date,
 tested against a mock.
+
+## D72 — The plugin marketplace entry is a file in the repository, read-only, with the skill's directory as its root (2026-12-15)
+*Default, owner to confirm.* D40 left a marketplace entry out because publishing one is the owner's
+call. *Decision:* `.claude-plugin/marketplace.json` exists and nothing is published: no push, no
+submission to any marketplace. It becomes installable by others only when the owner puts it on the
+public default branch. *The plugin's root is the skill's directory*, not the repository, so there is
+one copy of the skill and the repository's development `.mcp.json` is not shipped with it. *The server
+is read-only*: the entry neither sets `LIGHTTRACK_MCP_ALLOW_WRITES` nor offers it as an option. *The
+binaries are not bundled*: `lt-mcp` is started by name from `PATH`. Read from
+`code.claude.com/docs/en/plugin-marketplaces` and `code.claude.com/docs/en/plugins-reference` on this
+date. *For the owner:* the marketplace name `lighttrack`, which users type, and whether to publish.

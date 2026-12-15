@@ -225,6 +225,9 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `tools_file`, and `lt-gateway` serves `tools` and `tool_calls` on an `anthropic` target, when
   `ANTHROPIC_API_KEY` is set. Requests and answers keep the OpenAI shape. Without the key the run (or
   the gateway request) is refused before any call, naming it. D71.
+- **A Claude Code plugin marketplace file (MCP builder M10)**: `.claude-plugin/marketplace.json` lists
+  one plugin, the `lighttrack-mcp-builder` skill with `lt-mcp` as a read-only MCP server. Add a
+  checkout with `/plugin marketplace add <path>`. The binaries are not bundled. D72.
 
 ### Changed
 

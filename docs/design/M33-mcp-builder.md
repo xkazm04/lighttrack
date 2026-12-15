@@ -372,3 +372,35 @@ OpenRouter: another bill, another router, and not the API the team ships on.
 mock received is the Messages API's shape; parallel calls and a replayed loop round-trip; the petstore
 suite passes `try` on a mock Claude with its spec changed only in `provider` and `model`; without a key
 it is refused before any request; a judge call's body is unchanged.
+
+### M10.6 — A plugin marketplace entry
+
+`lt mcp skill install` needs `lt` first and wires no MCP server. Claude Code's plugin marketplaces
+install both at once from a catalog file in a repository.
+
+- **One file, `.claude-plugin/marketplace.json`.** It lists one plugin, `lighttrack-mcp-builder`: the
+  skill, and `lt-mcp` as its MCP server. There is no `plugin.json`: the entry is the manifest.
+- **The plugin's root is the skill's own directory** (`source:
+  "./.claude/skills/lighttrack-mcp-builder"`), where a root `SKILL.md` loads as the plugin's one
+  skill. So the plugin, `lt mcp skill install` and this checkout read the same files. With the
+  repository as the source, its development `.mcp.json` (a `target/debug` path) and `CLAUDE.md` would
+  sit at the plugin's root too.
+- **`lt-mcp` by name, from `PATH`.** A plugin cannot carry a binary for every platform, and the skill
+  needs `lt` and `lt-runner` installed anyway. The description says so.
+- **Two options, asked at install time:** `lighttrack_url` (default `http://127.0.0.1:8787`) and
+  `lighttrack_key` (sensitive, may be empty for a dev-mode server). The key is never in the file.
+- **Read-only.** `LIGHTTRACK_MCP_ALLOW_WRITES` is not set and not offered as an option, so the write
+  gate stays the deliberate act it is today.
+- **No version field:** a plugin without one is versioned by commit, so there is no second number to
+  keep in step with the workspace's.
+
+**Nothing is published by this change.** The file does something for others only once it is on the
+public remote's default branch, and pushing is the owner's call (D40, D72).
+
+**Checked against** `code.claude.com/docs/en/plugin-marketplaces` and `.../plugins-reference` on
+2026-12-15, and with `claude plugin validate . --strict` (Claude Code 2.1.347).
+
+**Write set.** `.claude-plugin/marketplace.json`, `crates/mcp/tests/plugin_entry.rs`, docs.
+**Acceptance.** The source directory holds the skill the entry names; `lt-mcp` started exactly as the
+entry says, with the options' defaults, lists tools and every one is read-only; every option used is
+declared; no key and no write switch in the file.
