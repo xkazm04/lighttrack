@@ -170,9 +170,11 @@ pub(super) fn secret_args(v: &ToolView) -> Vec<Finding> {
         .collect()
 }
 
-/// `MF-SEC-02`: a mutating tool served over a network transport with no authentication.
+/// `MF-SEC-02`: a mutating tool served over a network transport with no inbound authentication.
+/// `server.auth` does not count: it lists the credentials the server spends upstream, so a reachable
+/// port in front of them is the case this rule exists for (D65).
 pub(super) fn transport(plan: &Plan) -> Vec<Finding> {
-    if plan.server.transport == "stdio" || !plan.server.auth.is_empty() {
+    if plan.server.transport == "stdio" || plan.server.oauth.is_some() {
         return Vec::new();
     }
     plan.tools
@@ -185,7 +187,8 @@ pub(super) fn transport(plan: &Plan) -> Vec<Finding> {
                 &t.name,
                 format!(
                     "a mutating tool on the `{}` transport with no authentication; anyone who \
-                     can reach the port can call it",
+                     can reach the port can call it (declare `server.oauth` and serve it as an \
+                     OAuth resource server; upstream credentials in `server.auth` do not count)",
                     plan.server.transport
                 ),
             )

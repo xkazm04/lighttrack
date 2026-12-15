@@ -83,3 +83,34 @@ fn the_clean_catalog_is_clean_and_files_are_told_apart_by_schema() {
     let e = lint_value(&serde_json::json!({ "schema": "nope" })).unwrap_err();
     assert!(e.contains("lighttrack-tool-catalog/1"), "{e}");
 }
+
+/// D65: `MF-SEC-02` reads inbound authentication. Upstream credentials (`server.auth`) no longer
+/// silence it; declaring `server.oauth` does, and so does stdio.
+#[test]
+fn mf_sec_02_reads_inbound_auth_not_upstream_credentials() {
+    let sec02 = |plan: &serde_json::Value| {
+        let (_, findings) = lint_value(plan).unwrap();
+        findings.iter().filter(|f| f.rule == "MF-SEC-02").count()
+    };
+    let base = load("sec02.plan.json");
+    let mutating = sec02(&base);
+    assert!(mutating > 0);
+
+    let mut upstream = base.clone();
+    upstream["server"]["auth"] = serde_json::json!([
+        { "id": "api_key", "kind": "api_key", "in": "header", "name": "api_key", "env": "PETSTORE_API_KEY" }
+    ]);
+    assert_eq!(
+        sec02(&upstream),
+        mutating,
+        "upstream credentials must not count"
+    );
+
+    let mut oauth = upstream.clone();
+    oauth["server"]["oauth"] = serde_json::json!({ "scopes": ["petstore"] });
+    assert_eq!(sec02(&oauth), 0);
+
+    let mut stdio = base;
+    stdio["server"]["transport"] = serde_json::json!("stdio");
+    assert_eq!(sec02(&stdio), 0);
+}

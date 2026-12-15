@@ -56,8 +56,9 @@ neighbour). `lt mcp lint mcp/plan.json` must exit 0.
 
 ### 3. Build, or bring your own server
 
-`lt mcp new --plan mcp/plan.json --lang ts --out <dir>` renders a TypeScript server (stdio, zod
-schemas, one file per tool, vitest, the LightTrack connector), every package pinned and locked;
+`lt mcp new --plan mcp/plan.json --lang ts --out <dir>` renders a TypeScript server (stdio, plus a
+Streamable HTTP entry that is an OAuth 2.1 resource server; zod schemas, one file per tool, vitest,
+the LightTrack connector), every package pinned and locked;
 `--lang py` renders the Python one (`MCPServer`, the plan's schemas enforced by middleware, pytest,
 the same connector), direct dependencies pinned exactly. Either refuses a plan with lint errors and
 never overwrites without `--force`. Then:
@@ -74,6 +75,12 @@ descriptions, schemas and annotations exactly. Before rendering, check the pins 
 (`npm view <package> version`, or `https://pypi.org/pypi/<package>/json`, against `VERSIONS.toml`)
 and tell the user when one is behind; do not bump it yourself. For another language, implement the
 plan with that official SDK. An existing server skips 1–3.
+
+When the user needs the server remote, it runs as `npm run start:http` / `python -m <module>.http`
+with their authorization server's `MCP_AUTH_ISSUER` and `MCP_AUTH_JWKS_URL` and the public
+`MCP_RESOURCE_URL` registered there as the token audience. Without them it refuses to serve a
+mutating tool (`MF-SEC-02`); never work around that refusal, and never put a token in a committed
+file.
 
 ### 4. Capture the catalog
 

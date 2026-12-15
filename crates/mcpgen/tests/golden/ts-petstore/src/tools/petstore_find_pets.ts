@@ -29,6 +29,13 @@ export const outputSchema = z.object({
   next_cursor: z.string().optional().meta({ description: "Cursor for the next page; absent on the last." }),
 });
 
+export const annotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
 export function register(server: McpServer): void {
   server.registerTool(
     name,
@@ -37,12 +44,7 @@ export function register(server: McpServer): void {
       description: "Find pets in the store by status or tag. Lists pets, newest first. Filter by sale status or by tag; both filters combine with AND. Read-only: it does not change anything. Returns one page; when the result has `nextCursor`, call again with it as `cursor` for the next page. No argument is required.",
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+      annotations,
     },
     captured((args: z.infer<typeof inputSchema>) =>
       run(async () => {

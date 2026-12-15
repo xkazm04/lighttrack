@@ -36,4 +36,7 @@ tool is never destructive. A DELETE is destructive; a PUT is idempotent.
 
 - No tool mints, rotates or returns credentials; no argument carries one. Credentials come from
   the server's environment.
-- A remote (HTTP) server authenticates its callers; stdio servers inherit the client's trust.
+- A remote (HTTP) server authenticates its callers; stdio servers inherit the client's trust. For
+  a server served over HTTP, set `server.transport: "streamable_http"` and declare
+  `server.oauth: {"scopes": [...]}` in the plan; `server.auth` (the credentials the server uses
+  toward its API) does not count as authenticating anyone, and `MF-SEC-02` says so.

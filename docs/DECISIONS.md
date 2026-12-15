@@ -1298,3 +1298,43 @@ OpenAI-compatible chat-completions endpoint (`MCP_EVAL_BASE_URL`, `MCP_EVAL_MODE
 `MCP_EVAL_API_KEY`), reached with the platform's `fetch` / `urllib`, so the templates gained no
 dependency; the TypeScript harness imports the MCP client, which stays a dev dependency, so a
 production install leaves the harness out.
+
+## D64 — Rendered servers are OAuth resource servers that verify JWT access tokens locally (2026-12-15)
+*Default, owner to confirm.* M9 adds streamable HTTP to both templates, and with it the 2026-07-28
+authorization model: the MCP server is an OAuth 2.1 resource server, never an authorization server.
+*Decision:* a rendered server verifies **JWT access tokens against the authorization server's JWKS**
+(`MCP_AUTH_JWKS_URL`): asymmetric signature (RS/PS/ES/EdDSA; `none` and HMAC refused), `iss` equal
+to `MCP_AUTH_ISSUER`, `aud` containing the canonical resource URL (RFC 8707; `MCP_RESOURCE_URL`),
+`exp` required, required scopes from `MCP_AUTH_SCOPES` or the plan's `server.oauth.scopes`. It serves
+RFC 9728 metadata at the path-inserted well-known URI and answers 401 / 403 with the
+`resource_metadata` challenge. The client's token is never forwarded: the upstream API is called
+with the server's own credential. *Why JWT and not introspection:* the hosted authorization servers
+a team is likely to use (Entra, Auth0, Okta, Cognito, Keycloak) issue JWT access tokens and publish a
+JWKS; local verification needs no client secret on the resource server and no per-request call.
+*Cost:* opaque tokens (RFC 7662 introspection) are not supported in this build; a team whose
+authorization server only issues them replaces `verifier()` in `src/http/auth.ts` / `http/auth.py`.
+*Dependencies:* TypeScript gains `jose` (zero dependencies of its own) and starts using the reserved
+`@modelcontextprotocol/node`; Python pins PyJWT and uvicorn, both already required by `mcp`.
+
+## D65 — `MF-SEC-02` reads inbound authentication, and the HTTP entry enforces it (2026-12-15)
+`MF-SEC-02` ("no mutating tool on a non-stdio transport without authentication") was silenced by
+the plan's `server.auth`, which lists the credentials the server uses *upstream*. Those authenticate
+the server to its API, not callers to the server; a network port in front of a stored API key is the
+case the rule exists for. *Decision:* the rule reads a new optional `server.oauth` (`{scopes}`:
+serve as an OAuth resource server) and fires on every non-read-only tool when the transport is not
+`stdio` and `oauth` is absent. Its runtime twin lives in each template's HTTP config: the HTTP entry
+refuses to start when a registered tool is not `readOnlyHint: true` and OAuth is not configured
+(message names `MF-SEC-02`), and refuses a non-loopback bind without OAuth even for a read-only
+server. Mutating tools are read from the registered tools' annotations at startup, so a hand-added
+tool counts. A plan that was clean only because it listed upstream credentials now fails the lint;
+that is the fix, not a regression.
+
+## D66 — Templates serve stateless Streamable HTTP with the SDKs' 2025-era fallback (2026-12-15)
+*Default, owner to confirm.* The HTTP entry serves `POST /mcp` per the 2026-07-28 revision
+(stateless, no sessions, no GET stream) through each SDK's own handler — `createMcpHandler` in
+TypeScript, `streamable_http_app(stateless_http=True)` in Python — and keeps their default
+stateless fallback for clients that still speak `initialize` (2025-11-25 and earlier), so today's
+MCP clients connect without a session store. It binds `127.0.0.1:8789` by default and validates
+`Host` and `Origin` (DNS rebinding). stdio remains the default entry (`npm start`,
+`python -m <module>`); HTTP is a second entry point (`npm run start:http`,
+`python -m <module>.http`), not a mode switch on the first, so nothing a stdio user runs changed.

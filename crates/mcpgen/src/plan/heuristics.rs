@@ -56,6 +56,7 @@ pub fn propose(inv: &Inventory) -> Plan {
             transport: "stdio".into(),
             base_url: inv.service.base_url.clone(),
             auth: inv.service.auth.clone(),
+            oauth: None,
         },
         prompts: prompts(&prefix, inv, &tools),
         tools,

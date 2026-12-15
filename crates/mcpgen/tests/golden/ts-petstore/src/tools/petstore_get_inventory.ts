@@ -20,6 +20,13 @@ export const outputSchema = z.object({
   sold: z.int().optional().meta({ description: "Pets sold.", minimum: undefined, maximum: undefined }),
 });
 
+export const annotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
 export function register(server: McpServer): void {
   server.registerTool(
     name,
@@ -28,12 +35,7 @@ export function register(server: McpServer): void {
       description: "Count pets by sale status. Read-only: it does not change anything. No argument is required.",
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+      annotations,
     },
     captured((args: z.infer<typeof inputSchema>) =>
       run(async () => {

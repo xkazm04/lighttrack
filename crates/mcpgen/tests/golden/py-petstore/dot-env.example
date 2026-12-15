@@ -23,3 +23,14 @@ MCP_EVAL_API_KEY=
 MCP_EVAL_PORT=8788
 # 1 = the upstream is a sandbox, so non-destructive writes run too. Destructive tools never run.
 MCP_EVAL_SANDBOX=0
+
+# HTTP entry (`python -m petstore_mcp.http`): Streamable HTTP on MCP_HTTP_HOST:MCP_HTTP_PORT.
+# With an issuer and its JWKS it is an OAuth 2.1 resource server; without them it refuses to
+# serve a mutating tool (MF-SEC-02).
+MCP_HTTP_HOST=127.0.0.1
+MCP_HTTP_PORT=8789
+MCP_RESOURCE_URL=
+MCP_AUTH_ISSUER=
+MCP_AUTH_JWKS_URL=
+# Space-separated; empty means the plan's default (none).
+MCP_AUTH_SCOPES=

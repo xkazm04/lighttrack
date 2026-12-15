@@ -1,5 +1,6 @@
-//! The TypeScript template: `@modelcontextprotocol/server` over stdio, zod v4 schemas, vitest
-//! through an in-memory client, and the LightTrack connector in `src/telemetry.ts`.
+//! The TypeScript template: `@modelcontextprotocol/server` over stdio and Streamable HTTP (an OAuth
+//! resource server, `src/http/`), zod v4 schemas, vitest through an in-memory client, and the
+//! LightTrack connector in `src/telemetry.ts`.
 
 mod project;
 mod tool;
@@ -36,11 +37,16 @@ pub(super) const TEMPLATES: &[(&str, &str)] = &[
     template!("src/eval/model.ts"),
     template!("src/eval/policy.ts"),
     template!("src/eval/serve.ts"),
+    template!("src/http/app.ts"),
+    template!("src/http/auth.ts"),
+    template!("src/http/config.ts"),
+    template!("src/http/serve.ts"),
     template!("src/index.ts"),
     template!("src/result.ts"),
     template!("src/telemetry.ts"),
     template!("src/upstream.ts"),
     template!("test/eval.test.ts"),
+    template!("test/http.test.ts"),
     template!("test/tools.test.ts"),
     template!("tsconfig.json"),
 ];

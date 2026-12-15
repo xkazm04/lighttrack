@@ -50,12 +50,25 @@ pub struct PlanServer {
     pub version: String,
     /// The shared tool-name prefix, e.g. `petstore` (`MF-NAME-02`).
     pub prefix: String,
-    /// `stdio` in this build; `streamable_http` is reserved for the HTTP template.
+    /// How clients reach the server: `stdio`, or `streamable_http` (both templates render both
+    /// entry points; this is what the plan declares, and what `MF-SEC-02` reads).
     pub transport: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// Credentials the server uses *upstream*, toward its API. They never authenticate callers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub auth: Vec<AuthScheme>,
+    /// Serve as an OAuth 2.1 resource server over HTTP (M9, D64). Absent: no inbound
+    /// authentication, which `MF-SEC-02` refuses for a mutating tool off stdio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<PlanOAuth>,
+}
+
+/// Inbound authentication for the HTTP entry: which scopes every request's token must carry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanOAuth {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<String>,
 }
 
 /// Where one tool argument goes on the upstream request.

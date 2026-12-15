@@ -64,7 +64,7 @@ The plan heuristics turn every operation into one tool unless a rule excludes it
 | `MF-PAGE-01` | List tools take `cursor`, return `nextCursor`, default `limit` ≤ 50 | warn |
 | `MF-OUT-01` | An object `outputSchema` is declared | warn |
 | `MF-SEC-01` | No secret-minting or credential tool; no credential argument (including one mirrored via `x-mcp-header`) | error |
-| `MF-SEC-02` | No mutating tool on a non-stdio transport without authentication | error |
+| `MF-SEC-02` | No mutating tool on a non-stdio transport without inbound authentication (`server.oauth`; upstream credentials in `server.auth` do not count) | error |
 | `MF-CRUD-01` | Five or more tools on one resource: consider consolidating (plan only) | info |
 
 Each rule has a must-fail fixture under `fixtures/mcp/lint/`, and
@@ -345,6 +345,7 @@ overwrites a file without `--force`.
 | `package.json`, `package-lock.json`, `README.md`, `.env.example` | substituted | versions from `VERSIONS.toml`; the lockfile pins every transitive package with its hash |
 | `src/index.ts`, `src/upstream.ts`, `src/result.ts`, `src/telemetry.ts`, `test/tools.test.ts`, `scripts/catalog.ts`, `tsconfig.json`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, the connector, the test suite, the catalog export |
 | `src/eval/{policy,model,harness,http,serve}.ts`, `test/eval.test.ts` | copied | the lane-2 eval harness (`npm run eval`) and its tests |
+| `src/http/{config,auth,app,serve}.ts`, `test/http.test.ts` | copied | the Streamable HTTP entry (`npm run start:http`), an OAuth resource server, and its tests |
 
 What the rendered server does by construction:
 
@@ -392,6 +393,7 @@ cursor paging, credentials by env name only, and the LightTrack connector.
 | `src/<pkg>/otel_json.py` | copied from `clients/python/lighttrack/otel_json.py` | the OTLP/JSON exporter (the client is not on PyPI) |
 | `__main__.py`, `upstream.py`, `result.py`, `validation.py`, `tooling.py`, `telemetry.py`, `.gitignore`, `evals/mcp/README.md` | copied | wiring, the API client, result shaping, argument checking, tool definition, the connector |
 | `src/<pkg>/eval/{policy,model,harness,endpoint,__main__}.py`, `tests/test_eval.py` | copied · substituted | the lane-2 eval harness (`python -m <pkg>.eval`) and its tests |
+| `src/<pkg>/http/{config,auth,app,__main__}.py`, `tests/test_http.py` | copied · substituted | the Streamable HTTP entry (`python -m <pkg>.http`), an OAuth resource server, and its tests |
 
 Where it has to differ from the TypeScript one:
 
@@ -426,6 +428,50 @@ unknown argument) and `crates/api/src/otlp/tests_tools_python.rs` holds it to tw
 The Inspector smoke in the next section works the same with `.venv/Scripts/python.exe -m petstore_mcp` (or
 `.venv/bin/python`) as the command; run on 2026-12-14, the row appeared with `error_type:
 tool_error`.
+
+### Serving over HTTP: an OAuth 2.1 resource server
+
+Both templates render a second entry point beside stdio: `npm run start:http` (TypeScript) or
+`python -m <pkg>.http` (Python) serves the same tools over Streamable HTTP, MCP `2026-07-28`
+(stateless: `POST /mcp` only, no sessions), through each SDK's own handler — `createMcpHandler`
+behind `@modelcontextprotocol/node`'s `toNodeHandler`, and `MCPServer.streamable_http_app(
+stateless_http=True)` under uvicorn — which also answers clients that still send `initialize`.
+stdio stays the default (`npm start`, `python -m <pkg>`) and did not change (D66).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | `127.0.0.1`, `8789` | where it listens (8787 is LightTrack, 8788 the eval harness, 8790 the gateway) |
+| `MCP_RESOURCE_URL` | `http://<host>:<port>/mcp` | the endpoint's canonical URL: the tokens' audience, the metadata's `resource`, and the path served |
+| `MCP_AUTH_ISSUER`, `MCP_AUTH_JWKS_URL` | unset | the authorization server; both set turns the gate on |
+| `MCP_AUTH_SCOPES` | the plan's `server.oauth.scopes` | scopes every token must carry |
+| `MCP_ALLOWED_ORIGINS` | none | extra browser origins (hostnames) |
+
+**With an issuer** the server is a resource server and nothing more (D64): it serves RFC 9728
+metadata at `/.well-known/oauth-protected-resource/mcp` (`resource`, `authorization_servers`,
+`scopes_supported`, `bearer_methods_supported`), and accepts a request only with a bearer JWT whose
+signature verifies against the JWKS with an asymmetric algorithm (`none` and HMAC refused), whose
+`iss` equals the issuer, whose `aud` names the resource URL (RFC 8707), which has not expired and
+which carries the required scopes (`scope`, or `scp`). A missing or bad token is `401` with
+`WWW-Authenticate: Bearer error="invalid_token", resource_metadata="…"`; a missing scope is `403
+insufficient_scope`; keys that cannot be fetched are a `500`, not the client's fault. The token is
+never forwarded: the upstream API is still called with the server's own credential. Issuer, JWKS and
+resource URLs must be HTTPS unless loopback. Client registration (CIMD, DCR) happens between the
+client and the authorization server; nothing in the resource server takes part.
+
+**Without an issuer** the entry refuses to start when any registered tool is not `readOnlyHint:
+true` — the runtime twin of `MF-SEC-02`, which names the rule and the tools — and refuses any
+non-loopback bind or resource URL, so an unauthenticated HTTP server is a read-only one on loopback
+(D65). Mutating tools are read from the registered tools' annotations at startup, so a tool added by
+hand counts. `Host` and `Origin` are checked on every route before anything else (DNS rebinding):
+loopback names when bound to loopback, else the resource URL's host, plus `MCP_ALLOWED_ORIGINS`.
+
+`test/http.test.ts` and `tests/test_http.py` (14 tests each) hold all of it, offline: tokens are
+signed in the test with a fresh key, the upstream is stubbed, and a real SDK client talks Streamable
+HTTP to the app, lists the tools in plan order, calls one, and the test asserts the upstream never saw
+the client's token. Both run in the `test-mcp-templates` lane. On 2026-12-15 both entries were also
+started on a real port: without an issuer the petstore server exits 1 naming `MF-SEC-02` and its four
+mutating tools; with one, the metadata answered 200, an unauthenticated POST 401 with the
+`resource_metadata` challenge, and a foreign `Origin` 403.
 
 ## Connecting a server to LightTrack
 
@@ -541,11 +587,13 @@ byte-identical. Credentials appear only as environment variable *names* (`env`).
 
 ### `mcp/plan.json` — `lighttrack-mcp-plan/1`
 
-`{schema, inventory_digest, server{name, title?, version, prefix, transport, base_url?, auth[]},
+`{schema, inventory_digest, server{name, title?, version, prefix, transport, base_url?, auth[], oauth?{scopes[]}},
 tools[], resources[], prompts[], workflows[], excluded[], findings[]}`. A planned tool carries
 `name, title?, description, operation, method, path, input_schema, output_schema?, annotations
 {read_only, destructive, idempotent, open_world}, paging, response_format, bindings[], auth[]`.
-`excluded[]` rows are `{operation, rule, reason}`.
+`excluded[]` rows are `{operation, rule, reason}`. `server.auth` lists the credentials the server
+uses toward its API; `server.oauth` says it serves HTTP as an OAuth resource server and which scopes
+every token must carry (the HTTP entry's default `MCP_AUTH_SCOPES`).
 
 ### `evals/mcp/tools.json` — `lighttrack-tool-catalog/1`
 
@@ -575,24 +623,29 @@ prefer — nothing reads it but `try`.
 `crates/mcpgen/templates/VERSIONS.toml` is the single source. Each row carries the URL it was read
 from and the date; a bump is a reviewed diff to that file.
 
-| Item | Pin | Read from (2026-12-14) |
+| Item | Pin | Read from (2026-12-14; MCP rows re-read 2026-12-15) |
 |---|---|---|
 | MCP specification | `2026-07-28` | https://modelcontextprotocol.io/specification/versioning |
-| TypeScript SDK | `@modelcontextprotocol/server` 2.5.0, `@modelcontextprotocol/client` 2.5.0 (tests, catalog), `zod` 4.6.7; `@modelcontextprotocol/node` 2.1.2 reserved for HTTP | https://registry.npmjs.org/@modelcontextprotocol/server |
+| TypeScript SDK | `@modelcontextprotocol/server` 2.5.0, `@modelcontextprotocol/client` 2.5.0 (tests, catalog, eval harness), `@modelcontextprotocol/node` 2.1.2 (the HTTP entry), `zod` 4.6.7 | https://registry.npmjs.org/@modelcontextprotocol/server |
+| TypeScript HTTP auth | `jose` 6.3.1 (JWT and JWKS, no dependencies) | https://registry.npmjs.org/jose |
 | OpenTelemetry JS | `@opentelemetry/api` 1.9.1, `sdk-trace-node` 2.12.1, `resources` 2.12.1, `exporter-trace-otlp-http` 0.223.2 (the 2.x line: the MCP SDK pins api ~1.9.0, and the 0.30x exporters need ^1.10) | https://registry.npmjs.org/@opentelemetry/sdk-trace-node |
 | TypeScript toolchain | `typescript` 7.0.2, `vitest` 5.1.2, `@types/node` 24.19.5 | https://registry.npmjs.org/typescript |
 | Python SDK | `mcp` 2.3.0 (`from mcp.server import MCPServer`) | https://pypi.org/pypi/mcp/json |
-| Python template | `opentelemetry-api`/`-sdk` 1.46.1, `jsonschema` 4.26.0, `anyio` 4.16.0, `pytest` 9.2.0, `hatchling` 1.33.0 | https://pypi.org/pypi/opentelemetry-sdk/json |
+| Python template | `opentelemetry-api`/`-sdk` 1.46.1, `jsonschema` 4.26.0, `anyio` 4.16.0, `pyjwt[crypto]` 2.15.1, `uvicorn` 0.57.0, `pytest` 9.2.0, `hatchling` 1.33.0 | https://pypi.org/pypi/opentelemetry-sdk/json |
 | Inspector | `@modelcontextprotocol/inspector` 2.19.0 | https://registry.npmjs.org/@modelcontextprotocol/inspector |
 | OTel MCP semconv | v0.1.0, status Development | https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md |
 
 ## Deferred, with reasons
 
 - **Upgrading `lt-mcp` itself to 2026-07-28.** LightTrack's own MCP server still negotiates
-  2025-06-18 (`crates/mcp/src/rpc.rs`). Not in this build; the first follow-up.
+  2025-06-18 (`crates/mcp/src/rpc.rs`) and is stdio-only. Since M9 a rendered server can be served
+  remotely behind OAuth while LightTrack's own cannot; a user who registers both in one client sees
+  two revisions, which clients handle, but cannot point a remote agent at LightTrack's tools. Not in
+  this build (D38); the first follow-up.
 - **Anthropic and Gemini tool translation in the engine.** The tool lane runs on `openai` and
   `openrouter` targets; Claude models are reachable through OpenRouter.
-- **Streamable HTTP and OAuth 2.1 in the templates.** The templates are stdio. The official guidance
-  prefers remote HTTP for cloud APIs; this build's primary user runs local clients.
+- **Opaque access tokens in the HTTP entry.** It verifies JWT access tokens against a JWKS (D64); an
+  authorization server that only issues opaque tokens needs RFC 7662 introspection, which a team
+  adds by replacing the verifier in `src/http/auth.ts` / `http/auth.py`.
 - **OTLP protobuf.** LightTrack's OTLP door is JSON only; Python servers export through
   `lighttrack.otel_json.JsonSpanExporter`.

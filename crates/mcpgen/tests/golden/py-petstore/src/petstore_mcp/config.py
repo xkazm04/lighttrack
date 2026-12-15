@@ -21,3 +21,6 @@ AUTH: dict[str, dict[str, str]] = {
         "name": "X-API-Key",
     },
 }
+
+#: Scopes every HTTP request's token must carry unless MCP_AUTH_SCOPES says otherwise.
+OAUTH_SCOPES: list[str] = []

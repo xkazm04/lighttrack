@@ -22,6 +22,13 @@ export const outputSchema = z.object({
   status: z.enum(["placed", "approved", "delivered"]).meta({ description: "The order's state." }),
 });
 
+export const annotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+
 export function register(server: McpServer): void {
   server.registerTool(
     name,
@@ -30,12 +37,7 @@ export function register(server: McpServer): void {
       description: "Place an order for a pet. It changes data on the server. Requires `pet_id`, `quantity`.",
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
+      annotations,
     },
     captured((args: z.infer<typeof inputSchema>) =>
       run(async () => {

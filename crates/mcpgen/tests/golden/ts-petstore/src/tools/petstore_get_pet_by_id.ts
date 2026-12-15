@@ -22,6 +22,13 @@ export const outputSchema = z.object({
   tag: z.string().optional().meta({ description: "A free-text tag, e.g. a breed." }),
 });
 
+export const annotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
 export function register(server: McpServer): void {
   server.registerTool(
     name,
@@ -30,12 +37,7 @@ export function register(server: McpServer): void {
       description: "Get one pet by its id. Read-only: it does not change anything. Requires `pet_id`.",
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+      annotations,
     },
     captured((args: z.infer<typeof inputSchema>) =>
       run(async () => {

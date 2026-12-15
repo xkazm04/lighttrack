@@ -45,18 +45,30 @@ pub(super) fn config(plan: &Plan, env: &Env) -> RenderedFile {
          export const DEFAULT_BASE_URL = {base};\n\
          export const BASE_URL_ENV = {base_env};\n\n\
          export interface AuthScheme {{\n  kind: string;\n  scheme?: string;\n  in?: string;\n  name?: string;\n  env: string;\n}}\n\n\
-         export const AUTH: Record<string, AuthScheme> = {{\n{auth}}};\n",
+         export const AUTH: Record<string, AuthScheme> = {{\n{auth}}};\n\n\
+         /** Scopes every HTTP request's token must carry unless `MCP_AUTH_SCOPES` says otherwise. */\n\
+         export const OAUTH_SCOPES: readonly string[] = {scopes};\n",
         name = js_str(&s.name),
         version = js_str(&s.version),
         spec = js_str(crate::versions::spec_revision()),
         base = js_str(&env.base_url),
         base_env = js_str(&env.base_url_env),
         auth = auth.concat(),
+        scopes = oauth_scopes(plan),
     );
     RenderedFile {
         path: "src/config.ts".into(),
         contents,
     }
+}
+
+/// The plan's `server.oauth.scopes` as a JSON array, which is also a TypeScript literal.
+fn oauth_scopes(plan: &Plan) -> Value {
+    json!(plan
+        .server
+        .oauth
+        .as_ref()
+        .map_or(&[][..], |o| &o.scopes[..]))
 }
 
 pub(super) fn server(tools: &[Rendered]) -> RenderedFile {

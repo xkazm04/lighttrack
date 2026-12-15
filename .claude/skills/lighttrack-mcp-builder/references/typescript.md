@@ -14,6 +14,7 @@ What `lt mcp new` writes, and which parts are yours to change.
 | `test/tools.test.ts`, `test/samples.ts` | In-memory client tests: order, annotations, `isError`, output schema, paging, credentials | Add cases; keep the rest |
 | `scripts/catalog.ts` | `npm run catalog`: `tools/list` → `evals/mcp/tools.json` | No |
 | `src/eval/*.ts`, `test/eval.test.ts` | The lane-2 eval harness (`npm run eval`): runs a model with these tools on loopback, never runs a destructive tool | No |
+| `src/http/*.ts`, `test/http.test.ts` | Streamable HTTP (`npm run start:http`), an OAuth 2.1 resource server: JWT checks, RFC 9728 metadata, Host/Origin guards, the `MF-SEC-02` refusal | Only `auth.ts`, for an authorization server with opaque tokens |
 | `package.json`, `package-lock.json` | Pinned and locked versions | Bump deliberately |
 
 Rules for a tool file:
@@ -30,6 +31,10 @@ Rules for a tool file:
 - **Credentials stay in the environment.** Never take a key as a tool argument, never log one,
   never echo one in an error. `upstream.ts` names the missing variable, not its value.
 - **stdout is the protocol.** Diagnostics go to `console.error` only.
+- **Remote means OAuth.** Serve over HTTP only with `MCP_AUTH_ISSUER` and `MCP_AUTH_JWKS_URL` set
+  (the entry refuses a mutating tool without them). Never forward the caller's token upstream;
+  never loosen the audience check to make a token work: register `MCP_RESOURCE_URL` as the
+  audience at the authorization server instead.
 
 After any change: `npm run build && npm test`, then `npm run catalog` and
 `lt mcp lint evals/mcp/tools.json`, then the eval loop (steps 5 and 6).

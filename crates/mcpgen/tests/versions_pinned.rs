@@ -22,7 +22,8 @@ fn rendered(path: &str) -> Value {
 }
 
 /// Every requirement in the rendered `pyproject.toml` (build system, runtime, the `test` extra) as
-/// `(name, exact version)`; a requirement without `==` fails the test.
+/// `(name, exact version)`, with any `[extra]` dropped from the name; a requirement without `==`
+/// fails the test.
 fn python_requirements() -> Vec<(String, String)> {
     let doc: toml::Table =
         toml::from_str(&rendered_text(Lang::Python, "pyproject.toml")).expect("TOML");
@@ -41,6 +42,7 @@ fn python_requirements() -> Vec<(String, String)> {
             let (name, version) = r
                 .split_once("==")
                 .unwrap_or_else(|| panic!("`{r}` is not an exact pin"));
+            let name = name.split_once('[').map_or(name, |(n, _)| n);
             (name.trim().to_string(), version.trim().to_string())
         })
         .collect()
@@ -53,7 +55,7 @@ fn pyproject_carries_exactly_the_pinned_versions() {
         let want = pinned("pypi", name).unwrap_or_else(|| panic!("{name} has no pypi pin"));
         assert_eq!(version, &want, "pyproject.toml {name}");
     }
-    assert_eq!(reqs.len(), 7);
+    assert_eq!(reqs.len(), 9);
     let readme = rendered_text(Lang::Python, "README.md");
     let inspector = pinned("npm", "@modelcontextprotocol/inspector").expect("inspector pin");
     assert!(readme.contains(&format!("@modelcontextprotocol/inspector@{inspector} ")));
@@ -85,7 +87,7 @@ fn package_json_and_the_lockfile_carry_exactly_the_pinned_versions() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 10);
+    assert_eq!(seen, 12);
     assert_eq!(lock["name"], pkg["name"]);
     let inspector = pinned("npm", "@modelcontextprotocol/inspector").expect("inspector pin");
     assert!(pkg["scripts"]["inspect"]

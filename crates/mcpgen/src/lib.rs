@@ -24,6 +24,6 @@ pub use inventory::{
 };
 pub use lighttrack_core::{ToolAnnotations, ToolCatalog, ToolDef, ToolServer, TOOL_CATALOG_SCHEMA};
 pub use plan::{
-    ArgBinding, Exclusion, Plan, PlanServer, PlannedPrompt, PlannedResource, PlannedTool,
-    PromptArg, Workflow, PLAN_SCHEMA,
+    ArgBinding, Exclusion, Plan, PlanOAuth, PlanServer, PlannedPrompt, PlannedResource,
+    PlannedTool, PromptArg, Workflow, PLAN_SCHEMA,
 };

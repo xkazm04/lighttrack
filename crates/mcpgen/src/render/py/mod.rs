@@ -41,6 +41,11 @@ pub(super) const TEMPLATES: &[(&str, &str)] = &[
     template!("src/pkg/eval/harness.py"),
     template!("src/pkg/eval/model.py"),
     template!("src/pkg/eval/policy.py"),
+    template!("src/pkg/http/__init__.py"),
+    template!("src/pkg/http/__main__.py"),
+    template!("src/pkg/http/app.py"),
+    template!("src/pkg/http/auth.py"),
+    template!("src/pkg/http/config.py"),
     template!("src/pkg/result.py"),
     template!("src/pkg/telemetry.py"),
     template!("src/pkg/tooling.py"),
@@ -48,6 +53,7 @@ pub(super) const TEMPLATES: &[(&str, &str)] = &[
     template!("src/pkg/upstream.py"),
     template!("src/pkg/validation.py"),
     template!("tests/test_eval.py.tmpl"),
+    template!("tests/test_http.py.tmpl"),
     template!("tests/test_tools.py.tmpl"),
 ];
 

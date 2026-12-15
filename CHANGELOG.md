@@ -190,6 +190,16 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `lt mcp evals init --results` writes `results.yml` with an `answer_correct` dimension;
   `lt mcp evals check` refuses result constraints on destructive tools (`MF-EVAL-INTENT`);
   `lt-runner spec check` gains the `result_perturb` operator. D61-D63.
+- **Streamable HTTP and an OAuth 2.1 resource server in both MCP templates (MCP builder M9)**:
+  `npm run start:http` / `python -m <module>.http` serve the same tools over stateless Streamable
+  HTTP (MCP 2026-07-28, with the SDKs' fallback for clients that still send `initialize`) on
+  `127.0.0.1:8789/mcp`. With `MCP_AUTH_ISSUER` and `MCP_AUTH_JWKS_URL` set the server verifies JWT
+  access tokens (asymmetric signature, issuer, audience = `MCP_RESOURCE_URL`, expiry, scopes),
+  serves RFC 9728 Protected Resource Metadata and answers 401 / 403 with the `resource_metadata`
+  challenge; the client's token never reaches the upstream API. Host and Origin are checked on every
+  request. stdio stays the default entry. TypeScript adds `jose` and `@modelcontextprotocol/node`;
+  Python pins PyJWT and uvicorn (both already required by `mcp`). A plan may declare
+  `server.oauth: {scopes}`. D64-D66.
 
 ### Changed
 
@@ -204,6 +214,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Fixed
 
+- **`MF-SEC-02` no longer mistakes upstream credentials for authentication.** The rule ("no
+  mutating tool on a non-stdio transport without authentication") was silenced by the plan's
+  `server.auth`, which lists the credentials the server spends toward its API, not anything that
+  authenticates callers. It now reads `server.oauth`; a plan that was clean only because it listed
+  upstream credentials now fails the lint. The rendered HTTP entry enforces the same rule at
+  startup: it refuses to serve a tool that is not read-only without OAuth, and refuses any
+  non-loopback bind without it (D65).
 - **A benchmark naming a bare judge model finds its calibration.** `GET /v1/benchmarks/{id}/gate`,
   the promotion gate and `GET /v1/judges/trust` looked the judge up by the caller's exact string,
   while the runner records calibrations under `provider/model`; `judge_model: "claude-haiku-4-5"`

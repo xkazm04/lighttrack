@@ -9,17 +9,20 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/index.js",
+    "start:http": "node dist/src/http/serve.js",
     "test": "vitest run",
     "catalog": "tsc -p tsconfig.json && node dist/scripts/catalog.js",
     "eval": "node dist/src/eval/serve.js",
     "inspect": "npx -y @modelcontextprotocol/inspector@{{pin:@modelcontextprotocol/inspector}} node dist/src/index.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/node": "{{pin:@modelcontextprotocol/node}}",
     "@modelcontextprotocol/server": "{{pin:@modelcontextprotocol/server}}",
     "@opentelemetry/api": "{{pin:@opentelemetry/api}}",
     "@opentelemetry/exporter-trace-otlp-http": "{{pin:@opentelemetry/exporter-trace-otlp-http}}",
     "@opentelemetry/resources": "{{pin:@opentelemetry/resources}}",
     "@opentelemetry/sdk-trace-node": "{{pin:@opentelemetry/sdk-trace-node}}",
+    "jose": "{{pin:jose}}",
     "zod": "{{pin:zod}}"
   },
   "devDependencies": {

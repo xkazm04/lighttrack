@@ -80,6 +80,12 @@ pub(super) fn render(t: &PlannedTool, env: &Env) -> Result<Rendered, String> {
          export const name = {name};\n\n\
          export const inputSchema = {input};\n\n\
          export const outputSchema = {output};\n\n\
+         export const annotations = {{\n\
+         \x20 readOnlyHint: {ro},\n\
+         \x20 destructiveHint: {de},\n\
+         \x20 idempotentHint: {id},\n\
+         \x20 openWorldHint: {ow},\n\
+         }};\n\n\
          export function register(server: McpServer): void {{\n\
          \x20 server.registerTool(\n\
          \x20   name,\n\
@@ -87,12 +93,7 @@ pub(super) fn render(t: &PlannedTool, env: &Env) -> Result<Rendered, String> {
          \x20     description: {description},\n\
          \x20     inputSchema,\n\
          \x20     outputSchema,\n\
-         \x20     annotations: {{\n\
-         \x20       readOnlyHint: {ro},\n\
-         \x20       destructiveHint: {de},\n\
-         \x20       idempotentHint: {id},\n\
-         \x20       openWorldHint: {ow},\n\
-         \x20     }},\n\
+         \x20     annotations,\n\
          \x20   }},\n\
          \x20   captured((args: z.infer<typeof inputSchema>) =>\n\
          \x20     run(async () => {{\n\

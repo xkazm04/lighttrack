@@ -23,3 +23,6 @@ export interface AuthScheme {
 export const AUTH: Record<string, AuthScheme> = {
   api_key: { kind: "api_key", in: "header", name: "X-API-Key", env: "PETSTORE_API_KEY" },
 };
+
+/** Scopes every HTTP request's token must carry unless `MCP_AUTH_SCOPES` says otherwise. */
+export const OAUTH_SCOPES: readonly string[] = [];

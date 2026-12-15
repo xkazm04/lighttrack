@@ -2,6 +2,8 @@
 tools/list answers in."""
 
 from mcp.server import MCPServer
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.settings import AuthSettings
 
 from .config import SERVER
 from .telemetry import Capture
@@ -27,7 +29,10 @@ TOOLS = [
 ]
 
 
-def create_server() -> MCPServer:
+def create_server(
+    *, token_verifier: TokenVerifier | None = None, auth: AuthSettings | None = None
+) -> MCPServer:
+    # `token_verifier` and `auth` are the HTTP entry's (http/app.py); stdio passes neither.
     # The SDK records one span per request (its OpenTelemetry middleware is on by default); it
     # goes nowhere until telemetry.py registers an exporter. These middlewares run inside that
     # span: arguments are checked first, so a rejected call is never captured.
@@ -37,4 +42,6 @@ def create_server() -> MCPServer:
         version=SERVER["version"],
         tools=list(TOOLS),
         middleware=[StrictArguments(TOOLS), Capture()],
+        token_verifier=token_verifier,
+        auth=auth,
     )

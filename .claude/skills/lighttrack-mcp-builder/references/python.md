@@ -18,6 +18,7 @@ yours to change. The package is the server name with `-` and `.` as `_` (`petsto
 | `tests/test_tools.py`, `tests/samples.py` | In-process client tests: order, annotations, `isError`, output schema, paging, credentials | Add cases; keep the rest |
 | `scripts/catalog.py` | `tools/list` → `evals/mcp/tools.json` | No |
 | `src/<pkg>/eval/`, `tests/test_eval.py` | The lane-2 eval harness (`python -m <pkg>.eval`): runs a model with these tools on loopback, never runs a destructive tool | No |
+| `src/<pkg>/http/`, `tests/test_http.py` | Streamable HTTP (`python -m <pkg>.http`), an OAuth 2.1 resource server: JWT checks, RFC 9728 metadata, Host/Origin guard, the `MF-SEC-02` refusal | Only `auth.py`, for an authorization server with opaque tokens |
 | `pyproject.toml` | Exact pins for the direct dependencies | Bump deliberately |
 
 How it differs from the TypeScript template, and why:

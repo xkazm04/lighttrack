@@ -134,3 +134,73 @@ name failed); judge-view tests (identity without a `tool_call` dimension); `judg
 rendered TS and Python harness tests against a stubbed model and upstream: a read call executes and
 its result is in the transcript, a destructive call never reaches the upstream, `expected` never
 reaches the model, a bad signature is refused; `spec check` kills `result_perturb` on the fixture.
+
+## M9 — streamable HTTP and an OAuth 2.1 resource server in both templates
+
+**Read first (2026-12-15).** The current revision is still `2026-07-28`
+(https://modelcontextprotocol.io/specification/versioning). Its Streamable HTTP is stateless: one
+MCP endpoint, POST only, no `Mcp-Session-Id`, no GET stream; a server MUST validate `Origin` (403
+when present and invalid) and SHOULD bind loopback when local
+(https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). Its
+authorization is optional, and when present the server is an OAuth 2.1 *resource server*: it MUST
+serve RFC 9728 Protected Resource Metadata with at least one `authorization_servers` entry, MUST
+validate that a token was issued for it (RFC 8707 audience), answers 401 for a missing or invalid
+token with `WWW-Authenticate: Bearer resource_metadata="…"` and 403 `insufficient_scope` for missing
+scopes, and MUST NOT pass a client's token through to anything else
+(https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization and
+`…/authorization/authorization-server-discovery`). Client registration (CIMD, DCR) is between the
+client and the authorization server; a resource server has nothing to implement for it. SDKs
+unchanged since M7: `@modelcontextprotocol/server` 2.5.0 ships `createMcpHandler` (stateless, with a
+stateless fallback for 2025-era clients), `requireBearerAuth` (with `expectedResource`), the host
+and origin guards and `getOAuthProtectedResourceMetadataUrl`; `@modelcontextprotocol/node` 2.1.2
+ships `toNodeHandler`. Python `mcp` 2.3.0's `MCPServer(token_verifier=…, auth=AuthSettings(…))`
+plus `streamable_http_app(stateless_http=True)` serves the metadata route, the bearer middleware
+(`validate_token_resource`) and loopback DNS-rebinding protection. Both were exercised in a scratch
+project before this design was written.
+
+**What a rendered project gains.** A second entry point beside stdio (stdio stays the default and is
+untouched): `npm run start:http` / `python -m <module>.http`, serving `POST /mcp` on
+`127.0.0.1:8789` (`MCP_HTTP_HOST`, `MCP_HTTP_PORT`; 8787 is LightTrack, 8788 the eval harness, 8790
+the gateway). With `MCP_AUTH_ISSUER` set it is a resource server:
+
+- **Protected Resource Metadata** at `/.well-known/oauth-protected-resource/mcp` (RFC 9728 §3.1 path
+  insertion): `resource` (the canonical URL, `MCP_RESOURCE_URL`, default `http://<host>:<port>/mcp`),
+  `authorization_servers: [issuer]`, `scopes_supported` (when any are required),
+  `bearer_methods_supported: ["header"]`, `resource_name`.
+- **Tokens are JWT access tokens verified locally** against the authorization server's JWKS
+  (`MCP_AUTH_JWKS_URL`): signature with an asymmetric algorithm only (RS/PS/ES/EdDSA; `none` and
+  HMAC refused), `iss` equal to the issuer, `aud` containing the resource URL, `exp` required.
+  Scopes come from `scope` (RFC 9068) or `scp`; required ones from `MCP_AUTH_SCOPES`, defaulting to
+  the plan's `server.oauth.scopes`. TypeScript uses `jose` (no dependencies of its own); Python uses
+  PyJWT, which `mcp` already depends on, now pinned directly. Opaque tokens (RFC 7662
+  introspection) are not supported in this build and the README says so.
+- **No passthrough.** The upstream API is still called with the server's own credential from the
+  environment; the client's token never leaves the auth gate. A test asserts it.
+- **Host and Origin.** Host must be a loopback name when bound to loopback, or the resource URL's
+  host; a present `Origin` must be one of those or listed in `MCP_ALLOWED_ORIGINS`; else 403.
+
+**`MF-SEC-02`, enforced twice.** The lint rule read the plan's *upstream* credentials
+(`server.auth`) as if they authenticated callers; they authenticate the server to its API, and a
+reachable port with a stored API key is the worst case, not a mitigation. It now reads
+`server.oauth` (new, optional: `{scopes: [...]}` — "serve as an OAuth resource server"): a mutating
+tool on a non-stdio transport without it is an error. The runtime twin is in each template's HTTP
+config: the HTTP entry **refuses to start** when any registered tool is not `readOnlyHint: true`
+and `MCP_AUTH_ISSUER` is unset (the message names `MF-SEC-02`), and refuses any non-loopback bind
+without OAuth even for a read-only server (anyone who can reach the port spends the server's
+upstream credential). Mutating tools are read from the registered tools' annotations at startup,
+not from a list rendered once, so a tool added by hand counts. Issuer and JWKS URLs must be HTTPS
+unless loopback; the resource URL must be HTTPS unless its host is loopback.
+
+**Write set.** mcpgen `plan/mod.rs` (`oauth`), `lint/sec.rs`, `render/{ts,py}` (template lists,
+`OAUTH_SCOPES` in config, TS tool modules export `annotations`), templates `src/http/*` (TS),
+`http/*` (Python), `test/http.test.ts`, `tests/test_http.py`, package.json / lockfile / pyproject
+pins, README and `.env.example`; `VERSIONS.toml` (`jose`, PyJWT, uvicorn; `@modelcontextprotocol/node`
+moves from reserved to used); goldens; docs. Nothing in `lt-mcp` (D38).
+
+**Acceptance.** The `test-mcp-templates` lane runs both suites: metadata served and correct; no
+token → 401 with `resource_metadata`; wrong audience, wrong issuer, expired, HMAC-signed → 401;
+missing scope → 403 `insufficient_scope`; bad Origin or Host → 403; a valid token lists the tools
+in plan order and calls one over real Streamable HTTP, and the upstream never sees the client's
+token; the HTTP config refuses a mutating server without OAuth (`MF-SEC-02`) and a non-loopback
+bind without OAuth. The lint fixture `sec02` still fires, and a plan with upstream credentials but
+no `oauth` now fires too.

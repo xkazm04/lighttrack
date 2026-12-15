@@ -44,12 +44,15 @@ pub(super) fn config(plan: &Plan, env: &Env, module: &str) -> RenderedFile {
          DEFAULT_BASE_URL = {base}\n\
          BASE_URL_ENV = {base_env}\n\n\
          #: Security schemes by id: `kind`, optional `scheme` / `in` / `name`, and the `env` variable.\n\
-         AUTH: dict[str, dict[str, str]] = {auth}\n",
+         AUTH: dict[str, dict[str, str]] = {auth}\n\n\
+         #: Scopes every HTTP request's token must carry unless MCP_AUTH_SCOPES says otherwise.\n\
+         OAUTH_SCOPES: list[str] = {scopes}\n",
         server = lit(&server, 0),
         spec = py_str(crate::versions::spec_revision()),
         base = py_str(&env.base_url),
         base_env = py_str(&env.base_url_env),
         auth = lit(&Value::Object(auth), 0),
+        scopes = lit(&json!(plan.server.oauth.as_ref().map_or(&[][..], |o| &o.scopes[..])), 0),
     );
     RenderedFile {
         path: format!("src/{module}/config.py"),
@@ -69,13 +72,18 @@ pub(super) fn server(tools: &[Rendered], module: &str) -> RenderedFile {
     let contents = format!(
         "\"\"\"{HEADER} Tools register in plan order, which is the order\n\
          tools/list answers in.\"\"\"\n\n\
-         from mcp.server import MCPServer\n\n\
+         from mcp.server import MCPServer\n\
+         from mcp.server.auth.provider import TokenVerifier\n\
+         from mcp.server.auth.settings import AuthSettings\n\n\
          from .config import SERVER\n\
          from .telemetry import Capture\n\
          {imports}\
          from .validation import StrictArguments\n\n\
          TOOLS = [\n{list}]\n\n\n\
-         def create_server() -> MCPServer:\n\
+         def create_server(\n\
+         \x20   *, token_verifier: TokenVerifier | None = None, auth: AuthSettings | None = None\n\
+         ) -> MCPServer:\n\
+         \x20   # `token_verifier` and `auth` are the HTTP entry's (http/app.py); stdio passes neither.\n\
          \x20   # The SDK records one span per request (its OpenTelemetry middleware is on by default); it\n\
          \x20   # goes nowhere until telemetry.py registers an exporter. These middlewares run inside that\n\
          \x20   # span: arguments are checked first, so a rejected call is never captured.\n\
@@ -85,6 +93,8 @@ pub(super) fn server(tools: &[Rendered], module: &str) -> RenderedFile {
          \x20       version=SERVER[\"version\"],\n\
          \x20       tools=list(TOOLS),\n\
          \x20       middleware=[StrictArguments(TOOLS), Capture()],\n\
+         \x20       token_verifier=token_verifier,\n\
+         \x20       auth=auth,\n\
          \x20   )\n",
     );
     RenderedFile {

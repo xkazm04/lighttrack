@@ -18,6 +18,13 @@ export const outputSchema = z.object({
   ok: z.boolean(),
 });
 
+export const annotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
 export function register(server: McpServer): void {
   server.registerTool(
     name,
@@ -26,12 +33,7 @@ export function register(server: McpServer): void {
       description: "Delete a pet from the store. Destructive: it deletes or overwrites data and cannot be undone. Requires `pet_id`.",
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
+      annotations,
     },
     captured((args: z.infer<typeof inputSchema>) =>
       run(async () => {

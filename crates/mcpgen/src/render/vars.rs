@@ -82,7 +82,16 @@ pub(crate) fn common(plan: &Plan, env: &Env) -> Vec<(&'static str, String)> {
         ("base_url_env", env.base_url_env.clone()),
         ("base_url", env.base_url.clone()),
         ("credential_lines", credential_lines),
+        ("oauth_scopes", oauth_scopes(plan)),
     ]
+}
+
+/// The plan's default required scopes for the HTTP entry, as the README and `.env.example` name them.
+fn oauth_scopes(plan: &Plan) -> String {
+    match plan.server.oauth.as_ref().map(|o| o.scopes.as_slice()) {
+        Some(scopes) if !scopes.is_empty() => format!("`{}`", scopes.join(" ")),
+        _ => "none".into(),
+    }
 }
 
 fn first_sentence(s: &str) -> String {
