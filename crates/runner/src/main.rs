@@ -44,6 +44,8 @@ mod dispatch;
 mod enqueue;
 mod gate;
 mod gate_outcome;
+#[cfg(test)]
+mod gate_spec_blind_tests;
 mod gen_report;
 mod history;
 mod http;

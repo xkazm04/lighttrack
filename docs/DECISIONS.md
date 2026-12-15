@@ -1374,3 +1374,14 @@ majority rule a case that passes at random is admitted 25% of the time at 3 samp
 1.6%. *Why the lock is in `spec check` and not the gate:* it costs no call, it already runs beside the
 gate, and a missing proof is a fact about the suite and not a regression. *Why `fixes` is outside the
 digest:* it changes nothing the run measures, so marking a case must not orphan a baseline.
+
+## D70 — A pass on a blind suite is unverified, when the spec states its bar (2026-12-15)
+*Default, owner to confirm.* The gate printed "this suite would not notice a wrong argument" in its
+report and then exited 0. *Decision:* `gate::decide` takes the operators the spec's own mutation check
+found blind, and a `passed` run with any is unverified (exit 4, reason `spec_blind: …`). A regression
+keeps its exit 3, because blindness hides mistakes and does not invent them; a run that was already
+unverified keeps the reason it had. *Who is held to it:* only a spec with a `mutants:` block. A JSON
+`expected` whose rubric reads one field on purpose is blind to the rest by design, and such gates are
+in use; turning them yellow on upgrade would punish a choice the spec never called a mistake. Every
+spec `lt mcp evals init` writes has the block. *The setting to confirm:* whether the block should be
+required (so that every blind suite is unverified) at the next major version.

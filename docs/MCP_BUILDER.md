@@ -216,6 +216,10 @@ must_kill, text_cases}`. `lt-runner bench --spec … --report` adds the same `mu
 gate report (and a line to the PR comment) whenever the spec has a case to mutate, recomputed for
 free beside the run. Text `expected` cases are not mutated in this build.
 
+**The gate acts on it.** When the spec has a `mutants:` block (`lt mcp evals init` writes one) and an
+operator is blind, a run that passed is unverified: exit 4, with `spec_blind:` and the operators in
+the decision's reason. A regression still exits 3. Delete the block and the check only reports (D70).
+
 **Real answers: `--from-run`.** A synthesised answer holds only what its case names, so it cannot
 show what a model adds on its own. After a run, break the answers it passed as well:
 

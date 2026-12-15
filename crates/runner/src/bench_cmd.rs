@@ -16,7 +16,7 @@ use lighttrack_engine::EngineConfig;
 
 use crate::cli::Cli;
 use crate::http::get;
-use crate::{bench, case_subset, gate, gate_outcome, report, runctl, spec};
+use crate::{bench, case_subset, gate, gate_outcome, mutate, report, runctl, spec};
 
 /// The `bench` subcommand's arguments, borrowed from the parsed CLI.
 pub(crate) struct BenchArgs<'a> {
@@ -160,9 +160,16 @@ pub(crate) fn run(
         .iter()
         .filter_map(|r| r["report"]["n"].as_u64())
         .collect();
+    // The spec's own mutation check, which costs no call: the decision reads what it is blind to,
+    // and the report prints it.
+    let mutation = loaded.as_ref().and_then(mutate::beside_gate);
+    let blind = match (&loaded, &mutation) {
+        (Some(s), Some(o)) => mutate::gated_blind(s, o),
+        _ => Vec::new(),
+    };
     let decision = gate::nothing_judged(
         gate::unused_baseline(
-            gate::decide(&status, trust.trust.as_deref()),
+            gate::decide_with(&status, trust.trust.as_deref(), &blind),
             unused.as_deref(),
         ),
         &judged,
@@ -182,7 +189,7 @@ pub(crate) fn run(
             notes: &notes,
         });
         if let Some(s) = &loaded {
-            report::mcp::attach(&mut r, s, &runs);
+            report::mcp::attach(&mut r, s, mutation.as_ref(), &runs);
         }
         if let Some(f) = a.report {
             std::fs::write(f, serde_json::to_string_pretty(&r)? + "\n")

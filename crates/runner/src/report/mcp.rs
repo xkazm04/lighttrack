@@ -1,5 +1,5 @@
-//! The MCP builder's report blocks: `mutation` (this spec's `spec check`, recomputed for free beside
-//! the gate) and `tools` (per-tool pass, confusions, argument misses, the holdout gap), with their
+//! The MCP builder's report blocks: `mutation` (this spec's `spec check`, made for free beside the
+//! gate) and `tools` (per-tool pass, confusions, argument misses, the holdout gap), with their
 //! pull-request comment rows. One top-level block per feature, per the report's ownership rule, so
 //! nothing here touches another block.
 
@@ -12,13 +12,14 @@ use crate::{mutate, spec::ResolvedSpec};
 
 /// Add the blocks a spec earns to a built gate report. A spec with no tool-call or JSON case gets
 /// none, so an existing gate's report is byte-identical.
-pub(crate) fn attach(r: &mut Value, spec: &ResolvedSpec, runs: &[BenchmarkRun]) {
-    match mutate::check(spec) {
-        Ok(o) if o.mutants() > 0 || !o.unsynthesizable.is_empty() => {
-            r["mutation"] = mutate::block(&o);
-        }
-        Ok(_) => {}
-        Err(e) => eprintln!("report: mutation check skipped ({e:#})"),
+pub(crate) fn attach(
+    r: &mut Value,
+    spec: &ResolvedSpec,
+    mutation: Option<&mutate::Outcome>,
+    runs: &[BenchmarkRun],
+) {
+    if let Some(o) = mutation.filter(|o| o.mutants() > 0 || !o.unsynthesizable.is_empty()) {
+        r["mutation"] = mutate::block(o);
     }
     let mut rows = Vec::new();
     let mut truncated = false;

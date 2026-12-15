@@ -29,7 +29,9 @@ use serde_json::Value;
 
 use lighttrack_core::{BenchmarkCase, ExpectedCalls};
 
-pub(crate) use check::{check, check_with};
+use crate::spec::ResolvedSpec;
+
+pub(crate) use check::check_with;
 pub(crate) use from_run::fetch;
 pub(crate) use report::{block, exit_code, kill_table};
 
@@ -145,6 +147,25 @@ impl Outcome {
     pub(crate) fn mutants(&self) -> usize {
         let real = self.real.iter().flat_map(|r| &r.by_operator);
         self.by_operator.iter().chain(real).map(|(_, t)| t.n).sum()
+    }
+}
+
+/// The check a gated run makes beside itself, from the synthesised answers only: whether a gate is
+/// blind must not depend on what a model said that day. `None`, with the reason on stderr, when the
+/// spec cannot be checked.
+pub(crate) fn beside_gate(spec: &ResolvedSpec) -> Option<Outcome> {
+    check_with(spec, None)
+        .map_err(|e| eprintln!("gate: mutation check skipped ({e:#})"))
+        .ok()
+}
+
+/// The operators that make a pass of this spec unverified: the blind ones, when the spec states the
+/// bar it is held to (`mutants:`).
+pub(crate) fn gated_blind(spec: &ResolvedSpec, o: &Outcome) -> Vec<&'static str> {
+    if spec.loop_settings.mutants.declared {
+        o.blind()
+    } else {
+        Vec::new()
     }
 }
 

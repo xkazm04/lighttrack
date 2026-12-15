@@ -120,6 +120,9 @@ pub(crate) struct LoopSettings {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct MutantSettings {
+    /// The spec has a `mutants:` block: it states the bar its checks must reach, so the gate holds
+    /// its passes to that bar (D70). Without one the check only reports.
+    pub(crate) declared: bool,
     /// Operators to run; empty = every operator.
     pub(crate) operators: Vec<String>,
     /// Mutants per case per operator, at most.
@@ -133,6 +136,7 @@ pub(crate) const DEFAULT_ATTEMPTS: u32 = 20;
 impl Default for MutantSettings {
     fn default() -> Self {
         MutantSettings {
+            declared: false,
             operators: Vec::new(),
             per_case: 4,
             must_kill: 1.0,
@@ -152,6 +156,7 @@ pub(super) fn loop_settings(doc: &Value) -> Result<LoopSettings> {
     let mut mutants = MutantSettings::default();
     if let Some(m) = doc.get("mutants").filter(|m| !m.is_null()) {
         super::keys::check(m, super::keys::MUTANTS, "mutants")?;
+        mutants.declared = true;
         if let Some(ops) = m.get("operators") {
             mutants.operators = serde_json::from_value(ops.clone())
                 .context("`mutants.operators` must be a list of operator names")?;

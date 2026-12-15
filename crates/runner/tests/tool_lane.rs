@@ -206,6 +206,17 @@ fn serve(state: Shared) -> String {
 /// Run the petstore spec against a stub model; returns the exit code, the stub's state, and the
 /// gate report.
 fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State, Value) {
+    let tag = if wrong_tool { "wrong" } else { "right" };
+    run_edited(tag, wrong_tool, baseline_score, |spec| spec)
+}
+
+/// [`run`] on the spec as `edit` leaves it.
+fn run_edited(
+    tag: &str,
+    wrong_tool: bool,
+    baseline_score: Option<f64>,
+    edit: impl Fn(String) -> String,
+) -> (i32, State, Value) {
     let mut st = State {
         wrong_tool,
         ..State::default()
@@ -221,11 +232,7 @@ fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State, Value) {
 
     // A scratch directory: the spec is copied in (its relative paths point back at the fixtures),
     // optionally with a floor, and the runner runs from here so no developer `.env` is loaded.
-    let dir = std::env::temp_dir().join(format!(
-        "lt-tool-lane-{}-{}",
-        std::process::id(),
-        u8::from(wrong_tool)
-    ));
+    let dir = std::env::temp_dir().join(format!("lt-tool-lane-{}-{tag}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scratch dir");
     let fx = fixtures().canonicalize().expect("fixtures dir");
     let mut spec = std::fs::read_to_string(fx.join("lighttrack.petstore.yml")).expect("spec");
@@ -236,6 +243,7 @@ fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State, Value) {
     if let Some(b) = baseline_score {
         spec.push_str(&format!("baseline_score: {b}\n"));
     }
+    let spec = edit(spec);
     let spec_path = dir.join("lighttrack.yml");
     std::fs::write(&spec_path, spec).expect("write spec");
 
@@ -256,7 +264,7 @@ fn run(wrong_tool: bool, baseline_score: Option<f64>) -> (i32, State, Value) {
         .unwrap_or(Value::Null);
     let _ = std::fs::remove_dir_all(&dir);
     let code = out.status.code().unwrap_or(-1);
-    if code != 0 && code != 3 {
+    if ![0, 3, 4].contains(&code) {
         panic!(
             "lt-runner exited {code}\nstdout:\n{}\nstderr:\n{}",
             String::from_utf8_lossy(&out.stdout),
@@ -324,5 +332,46 @@ fn a_model_that_picks_the_wrong_tool_fails_the_gate() {
     assert_eq!(
         (gap["dev"].as_f64(), gap["holdout"].as_f64()),
         (Some(0.111), Some(0.333))
+    );
+}
+
+/// The petstore spec without its arguments dimension: it would pass a call with any argument.
+fn without_args(spec: String) -> String {
+    let kept: Vec<&str> = spec.lines().filter(|l| !l.contains("tool_args")).collect();
+    assert!(
+        kept.len() < spec.lines().count(),
+        "the fixture lost its tool_args dimension"
+    );
+    kept.join("\n") + "\n"
+}
+
+#[test]
+fn a_pass_on_a_blind_suite_is_unverified_and_a_regression_on_it_still_fails() {
+    let (code, _, report) = run_edited("blind", false, Some(0.9), without_args);
+    assert_eq!(code, 4, "{report}");
+    let d = &report["decision"];
+    assert_eq!(d["verdict"], "unverified", "{d}");
+    let reason = d["reason"].as_str().unwrap_or_default();
+    assert!(reason.starts_with("spec_blind: "), "{reason}");
+    assert!(reason.contains("arg_drop, arg_perturb"), "{reason}");
+    assert_eq!(
+        report["mutation"]["blind"],
+        json!(["arg_drop", "arg_perturb"])
+    );
+
+    let (code, _, report) = run_edited("blind-wrong", true, Some(0.9), without_args);
+    assert_eq!(code, 3, "what it did catch is still a regression: {report}");
+}
+
+/// A spec that never stated a bar is reported on, not held to one.
+#[test]
+fn a_blind_suite_with_no_mutants_block_passes_as_it_always_did() {
+    let (code, _, report) = run_edited("undeclared", false, Some(0.9), |s| {
+        without_args(s).replace("mutants: { per_case: 4, must_kill: 1.0 }", "")
+    });
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(
+        report["mutation"]["blind"],
+        json!(["arg_drop", "arg_perturb"])
     );
 }

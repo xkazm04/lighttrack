@@ -306,3 +306,28 @@ passed all along looks exactly like one that proves the fix.
 integration test with a mock model that only finds the tool once its description is fixed: the check
 exits 4, `admit` refuses a case that already passed, admits the one that failed, and the check then
 exits 0 until the case is edited.
+
+### M10.4 — `spec_blind` in `gate::decide`
+
+`spec check` says a suite is blind to a mistake, and exits 4. The gate computes the same block for its
+report and then passes the build anyway, so a workflow that runs only the gate reads green from a
+suite that would not notice a wrong argument.
+
+- **One more reason in the decision.** `gate::decide_with(status, trust, blind)` is `decide` told which
+  operators the spec's own mutation check found blind; `decide(status, trust)` is the same function
+  with none, so every outcome it had is unchanged and its tests are untouched.
+- **What it changes.** A `passed` run on a blind spec is **unverified** (exit 4), and the reason starts
+  with `spec_blind:` and names the operators (then the judge caveat, when there was one). A
+  `regressed` run stays exactly what it was: blindness means mistakes can be missed, not that the one
+  it caught is not real. A status that is already unverified keeps its own explanation; the report's
+  mutation line names the blindness beside it.
+- **Who is held to it.** Only a spec with a `mutants:` block, the block that states the bar
+  (`must_kill`). A JSON `expected` whose spec checks one field on purpose is blind to the others by
+  design, and such gates exist today: without the block nothing about them changes.
+- The outcome is computed once per run and shared by the decision and the report, from the
+  synthesised answers only (D68).
+
+**Write set.** runner `gate.rs`, `gate_spec_blind_tests.rs`, `bench_cmd.rs`, `report/mcp.rs`,
+`spec/tools.rs` (`declared`), `mutate/mod.rs`. **Acceptance.** `decide`'s existing tests unchanged; the
+new rule pinned for every status and trust; end to end, the same passing run exits 4 when the spec
+declares `mutants:` and its rubric does not check arguments, and 0 when it does not declare it.

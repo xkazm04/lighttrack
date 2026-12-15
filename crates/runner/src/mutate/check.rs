@@ -127,12 +127,8 @@ impl<'a> Bench<'a> {
     }
 }
 
-/// Run every enabled operator over every case's synthesised known-good answer.
-pub(crate) fn check(spec: &ResolvedSpec) -> Result<Outcome> {
-    check_with(spec, None)
-}
-
-/// [`check`], and the same operators over the answers `runs` passed (`--from-run`).
+/// Run every enabled operator over every case's synthesised known-good answer and, with `runs`,
+/// over the answers those runs passed (`--from-run`).
 pub(crate) fn check_with(spec: &ResolvedSpec, runs: Option<RealRuns>) -> Result<Outcome> {
     let bench = Bench::new(spec)?;
     let mut out = Outcome {

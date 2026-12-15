@@ -128,6 +128,32 @@ fn judge_applies(cli: &crate::cli::Cli, http: &reqwest::blocking::Client, id: &s
 /// green build must not be silently green. `trusted` changes nothing, and neither does
 /// [`TRUST_NOT_APPLICABLE`] — a mechanically scored verdict has no judge to distrust.
 pub(crate) fn decide(status: &str, trust: Option<&str>) -> GateDecision {
+    decide_with(status, trust, &[])
+}
+
+/// [`decide`], told which mistakes the spec's own mutation check found its rubric blind to
+/// (`spec_blind`, D70); none is `decide` exactly.
+///
+/// A pass means "nothing this spec checks got worse", and a blind spec does not check what it says it
+/// does, so its pass is **unverified**. A regression stands as it was decided: being blind to one
+/// mistake does not unmake another that was caught.
+pub(crate) fn decide_with(status: &str, trust: Option<&str>, spec_blind: &[&str]) -> GateDecision {
+    let d = on_trust(status, trust);
+    if d.code != 0 || spec_blind.is_empty() {
+        return d;
+    }
+    let also = d.reason.map(|r| format!("; {r}")).unwrap_or_default();
+    GateDecision {
+        code: EXIT_NO_BASELINE,
+        reason: Some(format!(
+            "spec_blind: the suite's checks would pass a wrong answer ({}), so this pass proves \
+             less than it says; `lt-runner spec check` names the cases{also}",
+            spec_blind.join(", ")
+        )),
+    }
+}
+
+fn on_trust(status: &str, trust: Option<&str>) -> GateDecision {
     let code = gate_exit_code(status);
     let why = match trust {
         // Trusted, or no judge to trust: the verdict stands as the runner stated it.

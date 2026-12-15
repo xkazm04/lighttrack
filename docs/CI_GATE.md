@@ -34,7 +34,7 @@ It always writes the job summary and keeps one comment per spec on the PR.
 | --- | --- | --- |
 | 0 passed | success | ✅ PASSED |
 | 3 regressed | fails | ❌ REGRESSED |
-| 4 unverified (no comparable baseline, partial run, unused baseline, untrusted judge on a regression) | warning, success under `on-unverified: warn` (default); fails under `fail` | ⚠️ UNVERIFIED |
+| 4 unverified (no comparable baseline, partial run, unused baseline, untrusted judge on a regression, a pass on a blind suite) | warning, success under `on-unverified: warn` (default); fails under `fail` | ⚠️ UNVERIFIED |
 | 1 errored (spec error, no target judged a case) | fails | ⛔ ERRORED |
 
 Unverified is never shown green. A spec is YAML (`name`, `rubric` or `rubric_file`, `targets` with
@@ -58,6 +58,9 @@ case's `expected` may be a JSON object of expected tool `calls` with per-argumen
 rubric: a regression exits 3 with no labels and no calibration. Cases may carry an `id` and
 `holdout: true`. Put `lt-runner spec check --spec <file>` in the same workflow before the gate: it
 makes no model call and exits 4 when the suite's checks are blind to a mistake (mutation testing).
+The gate holds itself to the same finding: when the spec has a `mutants:` block and its checks are
+blind to a mistake, a `passed` run is **unverified** (exit 4, reason `spec_blind: …` naming the
+operators). A regression still exits 3, and a spec with no `mutants:` block is only reported on.
 The report then carries a `tools` block (per-tool pass, confusions, argument misses and the
 dev-against-holdout gap) and the PR comment a **Tools:** line.
 See [MCP_BUILDER](MCP_BUILDER.md#the-tool-call-lane).
@@ -180,7 +183,8 @@ Exit `4` means **unverified**: `no_baseline` has nothing to gate against; `parti
 did not judge every case — it was halted by `--max-cost`, or at least one case got no verdict (the
 judge call failed, its output was unparseable, or a gating dimension could not be measured), and a
 mean over the rest says nothing about those; `aborted` is a run the cost pre-flight refused to
-start; `cancelled` is a run an operator stopped. CI can treat "unverified" differently from a real
+start; `cancelled` is a run an operator stopped. A `passed` run also exits `4` when the spec's own
+mutation check finds it blind (`spec_blind`, above). CI can treat "unverified" differently from a real
 regression (e.g. warn instead of hard-fail).
 
 A run is also `partial` when a target's **seat or quota ran out** part-way (track residue). The

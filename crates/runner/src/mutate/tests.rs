@@ -4,7 +4,11 @@ use lighttrack_core::{known_good, ToolCatalog};
 
 use super::siblings::Siblings;
 use super::tool_ops::mutants;
-use super::{check, exit_code, subject, Subject};
+use super::{check_with, exit_code, subject, Outcome, Subject};
+
+fn check(s: &crate::spec::ResolvedSpec) -> anyhow::Result<Outcome> {
+    check_with(s, None)
+}
 
 /// Write a spec (and its cases) into a fresh scratch directory and load it.
 pub(super) fn load(tag: &str, spec: &str, cases: &str) -> crate::spec::ResolvedSpec {

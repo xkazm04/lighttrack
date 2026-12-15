@@ -217,6 +217,10 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   current one, every answer of `--samples` on both sides. Both are recorded in the attempt ledger
   (`lighttrack-admission/1`), and `spec check` exits 4 while a `fixes` case has no admission for the
   case as it reads now. D69.
+- **The gate reads its own mutation check (MCP builder M10)**: a `passed` run whose spec has a
+  `mutants:` block and whose checks are blind to a mistake now exits 4 (unverified) with the reason
+  `spec_blind: …`. **This can turn a green gate yellow**: `lt-runner spec check` names the cases to
+  tighten, and a spec with no `mutants:` block is unaffected. Regressions still exit 3.
 
 ### Changed
 
