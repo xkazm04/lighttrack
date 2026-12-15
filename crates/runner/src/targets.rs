@@ -15,8 +15,8 @@ use serde::Deserialize;
 
 use lighttrack_core::{BenchTarget, INPUT_PLACEHOLDER};
 use lighttrack_engine::{
-    generate_candidate, generate_candidate_with_tools, generate_http, refuse_tools_on,
-    EngineConfig, GenOutcome,
+    generate_candidate, generate_candidate_with_tools, generate_http, tools_ready, EngineConfig,
+    GenOutcome,
 };
 
 use crate::cli::Cli;
@@ -137,7 +137,7 @@ pub(crate) fn resolve_targets(
     targets: &[BenchTarget],
     override_version: Option<(&str, u32)>,
 ) -> Result<Vec<ResolvedTarget>> {
-    refuse_tool_targets(targets)?;
+    refuse_tool_targets(targets.iter())?;
     targets
         .iter()
         .map(|t| {
@@ -173,17 +173,20 @@ pub(crate) fn resolve_targets(
 }
 
 /// Refuse, before the first paid call, any target whose tools cannot reach its model: an `http`
-/// target (its endpoint owns its tools) or a provider without a caller-tool interface. A spec is
-/// refused at parse time already; this holds a benchmark created through the API to the same rule.
-pub(crate) fn refuse_tool_targets(targets: &[BenchTarget]) -> Result<()> {
-    for t in targets.iter().filter(|t| t.tools.is_some()) {
+/// target (its endpoint owns its tools), a provider without a caller-tool interface, or one whose
+/// tool path has no key here. A spec is refused at parse time for the first two already; this holds a
+/// benchmark created through the API to the same rule.
+pub(crate) fn refuse_tool_targets<'a>(
+    targets: impl Iterator<Item = &'a BenchTarget>,
+) -> Result<()> {
+    for t in targets.filter(|t| t.tools.is_some()) {
         if t.http_url().is_some() {
             anyhow::bail!(
                 "target {} is an http endpoint and carries tools; its endpoint owns its own tools",
                 t.display_label()
             );
         }
-        refuse_tools_on(&t.provider)
+        tools_ready(&t.provider)
             .map_err(|e| anyhow::anyhow!("target {}: {e}", t.display_label()))?;
     }
     Ok(())

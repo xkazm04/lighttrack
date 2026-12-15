@@ -36,6 +36,8 @@ mod wire;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_tools;
 
 use std::path::PathBuf;
 use std::sync::Arc;

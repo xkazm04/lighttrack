@@ -221,6 +221,10 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `mutants:` block and whose checks are blind to a mistake now exits 4 (unverified) with the reason
   `spec_blind: …`. **This can turn a green gate yellow**: `lt-runner spec check` names the cases to
   tighten, and a spec with no `mutants:` block is unaffected. Regressions still exit 3.
+- **Caller tools on the Anthropic Messages API (MCP builder M10)**: an `anthropic` target may carry
+  `tools_file`, and `lt-gateway` serves `tools` and `tool_calls` on an `anthropic` target, when
+  `ANTHROPIC_API_KEY` is set. Requests and answers keep the OpenAI shape. Without the key the run (or
+  the gateway request) is refused before any call, naming it. D71.
 
 ### Changed
 

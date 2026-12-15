@@ -125,12 +125,15 @@ a score.
 
 **Refused by name, before any call:** `tools_file` on an `http:` target (its endpoint owns its
 tools), next to `schema_file`, or on a provider that cannot take caller tools. The lane runs on
-`openai` and `openrouter` targets in this build; Claude models are reachable through OpenRouter.
+`anthropic`, `openai` and `openrouter` targets. `anthropic` means the Messages API here, so it needs
+`ANTHROPIC_API_KEY`: without one LightTrack reaches Claude through `claude -p`, which takes no tools,
+and a run or a try stops before its first case and says so (D71). `spec check` needs no key.
 
 `crates/runner/tests/tool_lane.rs` runs the real `lt-runner bench --spec … --gate` against a
 loopback stub that plays the API and an OpenAI-shaped model: a model calling the expected tools
 passes, one that picks the wrong tool exits 3. The fixture suite is
-`fixtures/mcp/lighttrack.petstore.yml` (12 cases, 3 held out, 2 negative).
+`fixtures/mcp/lighttrack.petstore.yml` (12 cases, 3 held out, 2 negative). `anthropic_lane.rs` tries
+the same suite on a mock Messages API, with only the target's `provider` and `model` changed.
 
 **The `tools` report block.** `lt-runner bench --spec … --report` adds a `tools` block to the gate
 report whenever a run case carried tool calls, and one **Tools:** line to the PR comment:
@@ -718,8 +721,8 @@ from and the date; a bump is a reviewed diff to that file.
   remotely behind OAuth while LightTrack's own cannot; a user who registers both in one client sees
   two revisions, which clients handle, but cannot point a remote agent at LightTrack's tools. Not in
   this build (D38); the first follow-up.
-- **Anthropic and Gemini tool translation in the engine.** The tool lane runs on `openai` and
-  `openrouter` targets; Claude models are reachable through OpenRouter.
+- **Gemini tool translation in the engine.** The tool lane runs on `anthropic`, `openai` and
+  `openrouter` targets; Gemini models are reachable through OpenRouter.
 - **Opaque access tokens in the HTTP entry.** It verifies JWT access tokens against a JWKS (D64); an
   authorization server that only issues opaque tokens needs RFC 7662 introspection, which a team
   adds by replacing the verifier in `src/http/auth.ts` / `http/auth.py`.

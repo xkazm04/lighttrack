@@ -52,7 +52,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &AdmitArgs) -> Result<i32
     let fixes = s.fixes.iter().find(|f| f.case == at);
     let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
 
-    let local = LocalRun::new(cli, engine, &s)?;
+    let local = LocalRun::new(cli, engine, &s, targets.iter().map(|(t, _)| *t))?;
     let mut spent = Spent::default();
     let mut lines: Vec<Admission> = Vec::new();
     for (t, after) in &targets {

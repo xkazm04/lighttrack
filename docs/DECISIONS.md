@@ -942,7 +942,7 @@ builder pins generated servers to 2026-07-28. Upgrading it (hand-rolled stateles
 ## D39 — No Anthropic tool translation in the engine before M7 (2026-12-14)
 *Default, owner to confirm* (owner decision 3). The tool-call lane runs on `openai` and `openrouter`
 targets; Claude models are reached through OpenRouter. An `anthropic` target with `tools_file` is
-refused by name, before any call.
+refused by name, before any call. *Superseded by D71.*
 
 ## D40 — The skill ships embedded in `lt`, installed by `lt mcp skill install` (2026-12-14)
 *Default, owner to confirm* (owner decision 4). No plugin-marketplace entry: that is an
@@ -1385,3 +1385,17 @@ unverified keeps the reason it had. *Who is held to it:* only a spec with a `mut
 in use; turning them yellow on upgrade would punish a choice the spec never called a mistake. Every
 spec `lt mcp evals init` writes has the block. *The setting to confirm:* whether the block should be
 required (so that every blind suite is unverified) at the next major version.
+
+## D71 — Anthropic tools are translated in the engine, and what cannot be carried is refused (2026-12-15)
+A Claude model's tool choice was measured through OpenRouter because the engine refused caller tools on
+the Anthropic path (D39, which this supersedes). *Decision:* the engine keeps one tool vocabulary
+(OpenAI's shape, which the scorer, the gateway and every recorded run already use) and translates it to
+the Messages API and back in `anthropic_tools`. Four things are refused before the request instead of approximated: a schema beside
+tools (a schema answer is itself a forced tool call there), tool history sent without its `tools`, a
+tool that is not a function, and call arguments that are not a JSON object. A model that rejects a
+forced `tool_choice` returns its 400; softening it to `auto` would change the question. *Only with
+`ANTHROPIC_API_KEY`:* `claude -p` takes no tools, so without a key the run stops before its first case,
+while reading and checking the spec needs no key. *The gateway's invariant is unchanged and now asked
+of the whole request:* every target in the chain must be able to carry it, or no seat is spent. *Not
+run:* a live Anthropic call (it costs money); the shapes are the documented ones as of this date,
+tested against a mock.

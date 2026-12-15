@@ -113,8 +113,9 @@ that request names — rules in `references/evals.md`. Then:
    survivors name (an `eq` or `in` instead of `any` / `present`), or add the missing rubric part.
    Exit 1 is a case that cannot be satisfied as written: fix the case.
 3. `lt-runner bench --spec evals/mcp/lighttrack.yml --gate` runs every case, held-out ones
-   included, against the targets in `lighttrack.yml` (an `openai` or `openrouter` key is needed;
-   Claude models are reached through OpenRouter). Because the rubric has no judge model, a
+   included, against the targets in `lighttrack.yml` (`provider: anthropic`, `openai` or
+   `openrouter`, with that provider's API key: a Claude seat through `claude -p` takes no tools).
+   Because the rubric has no judge model, a
    regression exits 3 with no calibration and no labels. Wire it into CI with the GitHub Action in
    `docs/CI_GATE.md`, and commit a baseline (`--write-baseline .lighttrack/baseline.json`).
 

@@ -17,12 +17,17 @@ what it can, refusing the rest **before** any request rather than dropping it si
 | Target | Turns | Tools | Streaming |
 |---|---|---|---|
 | `openai`, `openrouter` (OpenAI wire shape) | native message array, including assistant `tool_calls` and `tool` results | **passed through verbatim**; the answer comes back as `tool_calls` with `finish_reason: tool_calls` | chunked delivery |
-| `google` (Gemini), `anthropic` with `ANTHROPIC_API_KEY` | native `user`/`model` (`assistant`) turns | refused (400 names the target) | chunked delivery |
+| `anthropic` with `ANTHROPIC_API_KEY` (Messages API) | native `user`/`assistant` turns | **translated** both ways: definitions, `tool_choice`, replayed calls and results; the answer comes back as OpenAI `tool_calls`. Refused when the request also carries a JSON schema, replays tool history without its `tools`, or has no counterpart there | chunked delivery |
+| `google` (Gemini) | native `user`/`model` turns | refused (400 names the target) | chunked delivery |
 | `anthropic` via `claude -p`, `codex` | **rendered into one prompt** with role labels; the response says so (`lighttrack.transcript: true`) | refused | chunked delivery |
 
 - **Tools on a route are checked up front, for every target in the chain.** A route whose
   fallback cannot run tools would otherwise serve tool-less prose during a limit window and call
-  it a fallback; the gateway refuses the request instead and names the target.
+  it a fallback; the gateway refuses the request instead and names the target. The check reads the
+  whole request, so an `anthropic` then `openai` route serves tools when the key is set, and still
+  refuses the one request its Anthropic target could not carry.
+- **A forced `tool_choice` is never softened.** Some Claude models answer 400 to `required` or a
+  named function; that 400 is what the app gets, not a retry with `auto`.
 - **Streaming is delivery, not generation.** `stream: true` returns `text/event-stream` with
   `chat.completion.chunk` events — a role chunk, the content split on whitespace, a
   `finish_reason` chunk, then a trailing usage chunk carrying the `lighttrack` block, then

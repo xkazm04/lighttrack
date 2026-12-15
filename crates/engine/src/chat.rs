@@ -88,6 +88,12 @@ impl ChatRequest {
             .is_some_and(|t| !t.is_empty())
     }
 
+    /// The request needs a provider that takes tools: it defines some, or it replays tool traffic (a
+    /// continuation turn often sends the history without the definitions).
+    pub fn needs_tools(&self) -> bool {
+        self.has_tools() || self.has_tool_turns()
+    }
+
     fn has_tool_turns(&self) -> bool {
         self.turns
             .iter()
@@ -97,10 +103,10 @@ impl ChatRequest {
     /// The whole conversation as one prompt, for a CLI that takes exactly one. A single user turn
     /// is returned verbatim, so the judge path is byte-identical to what it always sent.
     pub fn render(&self) -> Result<String> {
-        if self.has_tools() || self.has_tool_turns() {
+        if self.needs_tools() {
             return Err(EngineError::Other(
                 "this provider takes a single prompt and cannot run tools; send tool-using \
-                 conversations to an OpenAI-shaped provider"
+                 conversations to anthropic (with a key), openai or openrouter"
                     .into(),
             ));
         }
@@ -153,7 +159,13 @@ impl ChatRequest {
 
     /// Gemini `contents`: `user` / `model` parts. No tool vocabulary here (yet) — refused.
     pub fn gemini_contents(&self) -> Result<Vec<Value>> {
-        self.refuse_tools("gemini")?;
+        if self.needs_tools() {
+            return Err(EngineError::Other(
+                "the gemini adapter does not pass tools through; send tool-using conversations to \
+                 anthropic (with a key), openai or openrouter"
+                    .into(),
+            ));
+        }
         Ok(self
             .turns
             .iter()
@@ -168,41 +180,10 @@ impl ChatRequest {
             .collect())
     }
 
-    /// Anthropic Messages `messages`: `user` / `assistant`. Caller tools are refused — the schema
-    /// path already uses forced tool use, and the two cannot share one request honestly.
+    /// Anthropic Messages `messages`: `user` / `assistant`, with tool traffic as content blocks.
     pub fn anthropic_messages(&self) -> Result<Vec<Value>> {
-        self.refuse_tools("anthropic")?;
-        Ok(self
-            .turns
-            .iter()
-            .map(|t| {
-                let role = if t.role == ChatRole::User {
-                    "user"
-                } else {
-                    "assistant"
-                };
-                json!({ "role": role, "content": t.content })
-            })
-            .collect())
+        crate::anthropic_tools::messages(&self.turns)
     }
-
-    fn refuse_tools(&self, who: &str) -> Result<()> {
-        if self.has_tools() || self.has_tool_turns() {
-            return Err(EngineError::Other(format!(
-                "the {who} adapter does not pass tools through; send tool-using conversations to \
-                 an OpenAI-shaped provider (openai, openrouter)"
-            )));
-        }
-        Ok(())
-    }
-}
-
-/// Whether a provider id can take caller-defined tools. Only the OpenAI wire shape is passed
-/// through as-is; everything else refuses before the request.
-pub fn supports_tools(provider: &str) -> bool {
-    provider == "openrouter"
-        || lighttrack_core::family_of(provider) == lighttrack_core::ProviderFamily::OpenAi
-            && provider != "codex"
 }
 
 /// One chat answer: the text outcome plus what only a chat surface carries.
@@ -246,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn openai_messages_carry_tool_traffic_and_the_other_shapes_refuse_it() {
+    fn tool_traffic_travels_to_openai_and_anthropic_and_the_other_shapes_refuse_it() {
         let r = ChatRequest {
             system: Some("s".into()),
             turns: vec![
@@ -274,7 +255,10 @@ mod tests {
         assert_eq!(m[3]["tool_call_id"], "c1");
         assert!(r.render().is_err());
         assert!(r.gemini_contents().is_err());
-        assert!(r.anthropic_messages().is_err());
+        let a = r.anthropic_messages().unwrap();
+        assert_eq!(a.len(), 3, "the system prompt is its own field there");
+        assert_eq!(a[1]["content"][0]["type"], "tool_use");
+        assert_eq!(a[2]["content"][0]["tool_use_id"], "c1");
     }
 
     #[test]
@@ -291,15 +275,5 @@ mod tests {
         assert_eq!(g[1]["role"], "model");
         let a = r.anthropic_messages().unwrap();
         assert_eq!(a[1]["role"], "assistant");
-    }
-
-    #[test]
-    fn only_openai_shaped_providers_take_tools() {
-        assert!(supports_tools("openai"));
-        assert!(supports_tools("openrouter"));
-        assert!(supports_tools("azure-openai"));
-        assert!(!supports_tools("codex"));
-        assert!(!supports_tools("anthropic"));
-        assert!(!supports_tools("google"));
     }
 }

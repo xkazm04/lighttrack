@@ -2,8 +2,8 @@
 //!
 //! Text turns, tool definitions, assistant `tool_calls` and `tool` results all travel; the engine
 //! decides per provider what it can honour (the OpenAI-shaped providers take everything natively,
-//! Gemini and the Anthropic API take plain turns, the CLIs take one rendered prompt and refuse
-//! tools). The response says when a conversation was rendered (`lighttrack.transcript`), so an
+//! the Anthropic API takes it translated, Gemini takes plain turns, and the CLIs take one rendered
+//! prompt and refuse tools). The response says when a conversation was rendered (`lighttrack.transcript`), so an
 //! app that sent ten turns to a CLI knows they went as text.
 
 use serde::Deserialize;

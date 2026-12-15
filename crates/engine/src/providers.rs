@@ -391,6 +391,8 @@ fn generate_once(
     // OpenAI had the same hole for any suffixed spec. Below this line `model` is a real model id and
     // the level travels as a typed [`Effort`] the adapter must either honour or refuse.
     let (model, effort) = split_effort(model);
+    // Tools a path cannot carry are refused here, before any request, whichever caller sent them.
+    crate::tool_support::check_tool_contract(provider, req)?;
 
     // **The gateway is matched on its id, before any family routing.** OpenRouter serves every
     // lab's models behind one API, so `family_of("openrouter")` is `Other` and the lab that matters

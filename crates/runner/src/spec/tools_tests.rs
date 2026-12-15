@@ -101,13 +101,12 @@ fn tools_on_an_http_target_or_a_toolless_provider_are_refused_by_name() {
     );
     let e = format!(
         "{:#}",
-        from_str(
-            &spec("provider: anthropic\n    model: claude-haiku-4-5"),
-            &dir
-        )
-        .unwrap_err()
+        from_str(&spec("provider: codex\n    model: gpt-5.5"), &dir).unwrap_err()
     );
-    assert!(e.contains("'anthropic'") && e.contains("openrouter"), "{e}");
+    assert!(e.contains("'codex'") && e.contains("anthropic"), "{e}");
+    // Reading a Claude target's spec asks for no key: that is the run's business.
+    let claude = spec("provider: anthropic\n    model: claude-haiku-4-5");
+    assert!(from_str(&claude, &dir).is_ok());
 }
 
 #[test]

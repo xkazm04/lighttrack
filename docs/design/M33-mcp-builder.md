@@ -331,3 +331,44 @@ suite that would not notice a wrong argument.
 `spec/tools.rs` (`declared`), `mutate/mod.rs`. **Acceptance.** `decide`'s existing tests unchanged; the
 new rule pinned for every status and trust; end to end, the same passing run exits 4 when the spec
 declares `mutants:` and its rubric does not check arguments, and 0 when it does not declare it.
+
+### M10.5 — Anthropic tool translation in the engine
+
+The tool lane ran on the OpenAI wire shape only, so a Claude model's tool choice was measured through
+OpenRouter: another bill, another router, and not the API the team ships on.
+
+- **One vocabulary, two wires.** The engine's request keeps the OpenAI shape it already carries
+  (`tools`, `tool_choice`, assistant `tool_calls`, `tool` turns). `anthropic_tools` translates it to
+  the Messages API and the answer back, so the candidate renderer, the scorer, `try`, `spec admit` and
+  the gateway change nothing.
+
+  | Engine (OpenAI shape) | Messages API |
+  |---|---|
+  | `{type: function, function: {name, description, parameters, strict}}` | `{name, description, input_schema, strict}` |
+  | `tool_choice` `auto` / `none` / `required` / one function | `{type: auto}` / `none` / `any` / `{type: tool, name}` |
+  | assistant `tool_calls`, arguments as JSON text | `tool_use` blocks, `input` an object, after any text |
+  | consecutive `tool` turns | one `user` message of `tool_result` blocks, first, then the next user text |
+  | `finish_reason` | from `stop_reason`: `tool_use` is `tool_calls`, `refusal` is `content_filter` |
+
+- **What cannot be carried is an error before the request**, as everywhere in `chat.rs`: a tool that is
+  not a function, arguments that are not a JSON object, an unknown `tool_choice`, a schema and tools in
+  one request (the schema answer *is* a forced tool call), and tool history sent without `tools` (the
+  API wants the same list on every turn of the loop).
+- **Only with a key.** `claude -p` takes one prompt and no tools. Reading a spec needs no key
+  (`refuse_tools_on`, so `spec check` runs in a key-less CI step); running one does (`tools_ready`,
+  before the first call, naming `ANTHROPIC_API_KEY`).
+- **The gateway's refusal stays whole.** It asks `check_tool_contract(provider, request)` of every
+  target in the chain before any seat is spent, so a chain that ends on `claude -p`, `codex` or Gemini
+  is still refused, and so is a request one Anthropic target could not carry.
+- A model that refuses a forced `tool_choice` answers 400 and that is the caller's answer: retrying
+  with `auto` would turn "must call" into "may call".
+
+**Checked against** `platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools` and
+`.../handle-tool-calls` on 2026-12-15. No live call is made: the tests answer on a loopback port.
+
+**Write set.** engine `anthropic_tools.rs` and `tool_support.rs` (new), `anthropic_api.rs`, `chat.rs`,
+`candidate.rs`, `providers.rs`, `lib.rs`, `tests/anthropic_tools.rs`; gateway `chat.rs`,
+`tests_tools.rs`; runner `targets.rs`, `tests/anthropic_lane.rs`. **Acceptance.** The request body a
+mock received is the Messages API's shape; parallel calls and a replayed loop round-trip; the petstore
+suite passes `try` on a mock Claude with its spec changed only in `provider` and `model`; without a key
+it is refused before any request; a judge call's body is unchanged.

@@ -121,7 +121,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
             a.target.unwrap_or("")
         );
     }
-    let local = LocalRun::new(cli, engine, &s)?;
+    let local = LocalRun::new(cli, engine, &s, targets.iter().copied())?;
     let path = a
         .ledger
         .map_or_else(|| ledger::default_path(&s.name), PathBuf::from);

@@ -23,6 +23,7 @@
 //!   the structured rubric, and the path `score` / `bench` simple / `calibrate` take.
 
 mod anthropic_api;
+mod anthropic_tools;
 mod candidate;
 pub mod chat;
 pub mod codex;
@@ -42,14 +43,15 @@ mod retry;
 pub mod sandbox;
 mod scorers;
 pub mod tool_render;
+mod tool_support;
+
+pub use tool_support::{check_tool_contract, refuse_tools_on, supports_tools, tools_ready};
 
 use lighttrack_core::JudgeVerdict;
 use thiserror::Error;
 
-pub use candidate::{
-    generate_candidate, generate_candidate_with_tools, refuse_tools_on, with_candidate_ceiling,
-};
-pub use chat::{supports_tools, ChatOutcome, ChatRequest, ChatRole, ChatTurn};
+pub use candidate::{generate_candidate, generate_candidate_with_tools, with_candidate_ceiling};
+pub use chat::{ChatOutcome, ChatRequest, ChatRole, ChatTurn};
 pub use endpoint_probe::{probe_openai_base, OPENAI_BASE_ENV};
 pub use failure::{
     names_spent_quota, names_spent_seat, names_unsupported_model, FailureClass, Refusal,

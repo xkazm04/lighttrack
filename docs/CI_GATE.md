@@ -22,7 +22,7 @@ jobs:
           spec: lighttrack.yml                  # the benchmark, committed in the repo
           baseline: .lighttrack/baseline.json   # the committed per-case baseline (default)
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only if the rubric has an LLM dimension
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # an LLM dimension, or an `anthropic` target with tools
 ```
 
 With no `server` input the Action installs a checksum-verified release, boots a throwaway loopback

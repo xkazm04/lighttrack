@@ -221,7 +221,7 @@ next model change (`GET /v1/benchmarks/:id/gate`).
 - **The primary clears hard but the other seat clears nothing** — ship without a fallback and say
   the app stops on a limit. Do not lower the bar to manufacture one.
 - **The use case is multi-turn or uses tools** — on the two seat CLIs the turns are rendered into
-  one prompt (the response flags `transcript`) and tools are refused; only the OpenAI-shaped
-  HTTP providers (`openai`, `openrouter`) take tools. A tool-using call site can be routed, but
+  one prompt (the response flags `transcript`) and tools are refused; only the HTTP
+  providers `anthropic` (with `ANTHROPIC_API_KEY`), `openai` and `openrouter` take tools. A tool-using call site can be routed, but
   every target in its chain must be one of those, so it is a route between API keys rather than
   seats — say so, and benchmark those targets instead.

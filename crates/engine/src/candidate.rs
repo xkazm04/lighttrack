@@ -10,8 +10,9 @@ use serde_json::{json, Value};
 
 use lighttrack_core::{split_effort, ToolCatalog};
 
-use crate::chat::{supports_tools, ChatRequest};
-use crate::{anthropic_api, providers, EngineConfig, EngineError, GenOutcome, Result};
+use crate::chat::ChatRequest;
+use crate::tool_support::tools_ready;
+use crate::{anthropic_api, providers, EngineConfig, GenOutcome, Result};
 
 /// The output ceiling a candidate request to `provider`/`model` should carry, or `None` when the
 /// path has no mandatory ceiling (every adapter but the bare Anthropic API, and both CLIs).
@@ -69,7 +70,7 @@ pub fn generate_candidate_with_tools(
     tools: &ToolCatalog,
     pin: bool,
 ) -> Result<GenOutcome> {
-    refuse_tools_on(provider)?;
+    tools_ready(provider)?;
     let mut req = with_candidate_ceiling(
         provider,
         model,
@@ -81,18 +82,6 @@ pub fn generate_candidate_with_tools(
     let mut gen = out.gen.clone();
     gen.output = crate::tool_render::render(&out);
     Ok(gen)
-}
-
-/// `Err` naming the provider when it cannot carry caller tools — the tool lane's up-front refusal.
-pub fn refuse_tools_on(provider: &str) -> Result<()> {
-    if supports_tools(provider) {
-        return Ok(());
-    }
-    Err(EngineError::Other(format!(
-        "target provider '{provider}' cannot take caller tools; a target with `tools_file` must use \
-         an OpenAI-shaped provider (openai, openrouter). Claude models are reachable through \
-         openrouter until Anthropic tool translation lands"
-    )))
 }
 
 #[cfg(test)]

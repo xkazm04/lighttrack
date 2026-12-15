@@ -8,7 +8,7 @@ use chrono::Utc;
 use serde_json::{json, Value};
 
 use lighttrack_core::new_id;
-use lighttrack_engine::{supports_tools, ChatOutcome, ChatRequest, ChatRole};
+use lighttrack_engine::{check_tool_contract, ChatOutcome};
 
 use crate::error::GatewayError;
 use crate::failover::{self, AttemptKind, ChainResult, ChainRun};
@@ -34,15 +34,14 @@ pub async fn chat(
     // Tools are refused up front, by target, rather than discovered one failed seat at a time:
     // a route whose fallback cannot run tools would otherwise serve tool-less prose during a
     // limit window and call it a fallback.
-    if needs_tool_contract(&prepared.req) {
-        if let Some(t) = plan.chain.iter().find(|t| !supports_tools(&t.provider)) {
-            return Err(GatewayError::unsupported(format!(
-                "target '{}' cannot run tools (only OpenAI-shaped providers pass them through); \
-                 route '{}' is not a tool-capable route",
+    for t in &plan.chain {
+        check_tool_contract(&t.provider, &prepared.req).map_err(|e| {
+            GatewayError::unsupported(format!(
+                "target '{}' cannot carry this request's tools, so '{}' cannot serve it: {e}",
                 t.spec(),
                 req.model
-            )));
-        }
+            ))
+        })?;
     }
 
     if let Some(tel) = &st.telemetry {
@@ -131,17 +130,6 @@ pub async fn chat(
         if result.fell_back() { "1" } else { "0" },
     );
     Ok(resp)
-}
-
-/// A request needs the tool contract when it defines tools *or* replays tool history (an
-/// assistant `tool_calls` turn, a `tool` result): a continuation turn often omits `tools`, yet a
-/// single-prompt target would refuse it only after an earlier seat had already been spent.
-fn needs_tool_contract(req: &ChatRequest) -> bool {
-    req.has_tools()
-        || req
-            .turns
-            .iter()
-            .any(|t| t.role == ChatRole::Tool || t.tool_calls.is_some())
 }
 
 fn completion_body(

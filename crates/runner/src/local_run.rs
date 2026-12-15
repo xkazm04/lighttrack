@@ -12,7 +12,7 @@ use lighttrack_engine::{parse_judge_spec, run_rubric_judge, EngineConfig, Engine
 
 use crate::cli::Cli;
 use crate::spec::ResolvedSpec;
-use crate::targets::ResolvedTarget;
+use crate::targets::{refuse_tool_targets, ResolvedTarget};
 
 /// Nothing here calls the API, so a generation the provider did not price is priced by its tokens
 /// from the book the source tree ships (the API's own compiled-in fallback).
@@ -56,7 +56,15 @@ impl Spent {
 }
 
 impl<'a> LocalRun<'a> {
-    pub(crate) fn new(cli: &Cli, engine: &'a EngineConfig, s: &ResolvedSpec) -> Result<Self> {
+    /// For the `targets` about to be asked. One that cannot take its tools here is refused now: an
+    /// attempt in which every case errored would still be written to the ledger and spend the budget.
+    pub(crate) fn new<'t>(
+        cli: &Cli,
+        engine: &'a EngineConfig,
+        s: &ResolvedSpec,
+        targets: impl Iterator<Item = &'t BenchTarget>,
+    ) -> Result<Self> {
+        refuse_tool_targets(targets)?;
         let rubric = serde_json::from_value(json!({
             "name": s.rubric.name.clone().unwrap_or_else(|| s.name.clone()),
             "threshold": s.rubric.threshold,

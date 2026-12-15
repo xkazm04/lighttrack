@@ -24,4 +24,7 @@ dotenvy = "0.15"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "query"] }
 
 [dev-dependencies]
+# Whether `anthropic` takes tools turns on a key in the environment; the tests set it under the one
+# process-wide lock.
+lighttrack-core = { workspace = true, features = ["test-env"] }
 tower = { version = "0.5", features = ["util"] }

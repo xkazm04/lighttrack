@@ -293,7 +293,8 @@ Build an MCP server and prove models pick its tools, with no human labels.
   - [x] `spec check --from-run`: break the answers a real run passed (D68)
   - [x] the case-admission lock: `spec admit` and `fixes` (D69)
   - [x] `spec_blind`: a pass on a suite that declares `mutants:` and is blind is unverified (D70)
-  - [ ] Anthropic tool translation, a plugin marketplace entry
+  - [x] Anthropic tool translation: the tool lane and the gateway on the Messages API (D71)
+  - [ ] a plugin marketplace entry
 
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);

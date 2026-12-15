@@ -16,18 +16,21 @@ use crate::failover::tests::Script;
 use crate::router;
 use crate::state::AppState;
 
-fn app(script: Script, dev: bool) -> axum::Router {
-    let cfg: GatewayConfig = toml::from_str(
-        r#"
+pub(crate) fn app(script: Script, dev: bool) -> axum::Router {
+    let cfg = r#"
         cooldown_secs = 120
         [defaults]
         fallback = ["codex/gpt-5.5"]
         [routes.summarize]
         primary = "anthropic/claude-sonnet-5@medium"
         fallback = ["codex/gpt-5.5@medium"]
-        "#,
-    )
-    .unwrap();
+        "#;
+    app_on(cfg, script, dev)
+}
+
+/// [`app`] on a configuration of the test's own.
+pub(crate) fn app_on(cfg: &str, script: Script, dev: bool) -> axum::Router {
+    let cfg: GatewayConfig = toml::from_str(cfg).unwrap();
     let guard = crate::guard::Guard {
         port: 8790,
         any_host: false,
@@ -45,7 +48,7 @@ fn app(script: Script, dev: bool) -> axum::Router {
     )
 }
 
-async fn post(
+pub(crate) async fn post(
     app: &axum::Router,
     body: Value,
     extra: &[(&str, &str)],
@@ -68,7 +71,7 @@ async fn post(
     (status, serde_json::from_slice(&bytes).unwrap(), headers)
 }
 
-fn ask(model: &str) -> Value {
+pub(crate) fn ask(model: &str) -> Value {
     json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] })
 }
 
@@ -138,58 +141,11 @@ async fn the_simulate_header_only_works_in_dev_mode() {
 }
 
 #[tokio::test]
-async fn unknown_models_and_tools_on_a_cli_route_are_refused_before_any_seat_is_spent() {
+async fn an_unknown_model_is_refused_before_any_seat_is_spent() {
     let app = app(Script::new(vec![]), false);
     let (status, body, _) = post(&app, ask("gpt-4o"), &[]).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     assert_eq!(body["error"]["code"], "model_not_found");
-
-    // The route's primary is a CLI: tools cannot pass through, and the refusal names it.
-    let mut tools = ask("summarize");
-    tools["tools"] = json!([{ "type": "function", "function": { "name": "now" } }]);
-    let (status, body, _) = post(&app, tools, &[]).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert_eq!(body["error"]["code"], "unsupported");
-    assert!(body["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("anthropic/claude-sonnet-5@medium"));
-}
-
-/// A continuation turn replays tool history but carries no `tools` field. It is still a tool
-/// request: refused 400 up front, not after the primary (which would answer 200 here) is spent.
-#[tokio::test]
-async fn tool_history_without_a_tools_field_is_refused_before_dispatch() {
-    let calls = json!([{ "id": "c1", "type": "function",
-        "function": { "name": "now", "arguments": "{}" } }]);
-    let history = |model: &str, extra: Value| {
-        let mut msgs = vec![json!({ "role": "user", "content": "time?" })];
-        msgs.push(extra);
-        json!({ "model": model, "messages": msgs })
-    };
-    let assistant = json!({ "role": "assistant", "content": null, "tool_calls": calls });
-    let result = json!({ "role": "tool", "tool_call_id": "c1", "content": "12:00" });
-    for extra in [assistant, result] {
-        let app = app(Script::new(vec![("anthropic", Ok("prose"))]), false);
-        let (status, body, _) = post(&app, history("summarize", extra), &[]).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body["error"]["code"], "unsupported");
-    }
-}
-
-#[tokio::test]
-async fn tools_pass_through_an_openai_shaped_target_and_come_back_as_tool_calls() {
-    let app = app(Script::new(vec![("openai", Ok("TOOL:now"))]), false);
-    let mut req = ask("openai/gpt-5.5");
-    req["tools"] = json!([{ "type": "function", "function": { "name": "now" } }]);
-    let (status, body, _) = post(&app, req, &[]).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["choices"][0]["finish_reason"], "tool_calls");
-    assert_eq!(body["choices"][0]["message"]["content"], Value::Null);
-    assert_eq!(
-        body["choices"][0]["message"]["tool_calls"][0]["function"]["name"],
-        "now"
-    );
 }
 
 #[tokio::test]
