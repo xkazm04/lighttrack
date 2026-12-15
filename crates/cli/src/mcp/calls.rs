@@ -8,7 +8,7 @@
 use std::io::IsTerminal;
 
 use anyhow::{bail, Context, Result};
-use chrono::{Duration, SecondsFormat, Utc};
+use lighttrack_core::time::{Duration, SecondsFormat, Timestamp};
 use lighttrack_core::{latest_tool_run, tool_report, BenchmarkRun, ToolCallStats};
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -40,7 +40,7 @@ pub(crate) fn since_arg(raw: &str) -> String {
     };
     match secs {
         Some(s) if s >= 0 => {
-            (Utc::now() - Duration::seconds(s)).to_rfc3339_opts(SecondsFormat::Nanos, true)
+            (Timestamp::now() - Duration::seconds(s)).to_rfc3339_opts(SecondsFormat::Nanos, true)
         }
         _ => raw.to_string(),
     }

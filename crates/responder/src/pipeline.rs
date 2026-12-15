@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use crate::breaker::Breaker;
 use crate::classify::{decide, Class, Source};
@@ -145,7 +145,7 @@ async fn run_error(
     .await;
     let prompt = investigate::error_prompt(entry, spike, &context);
     let diag = investigate::investigate(cfg, entry, &prompt).await;
-    let ts = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+    let ts = Timestamp::now().format("%Y%m%dT%H%M%SZ").to_string();
 
     let act_outcome = if entry.auto_fix && diag.ok {
         println!("[responder] '{project}': diagnosis ok — attempting gated auto-fix");
@@ -208,7 +208,7 @@ async fn run_quality(
     .await;
     let prompt = investigate::quality_prompt(entry, drop, &context);
     let diag = investigate::investigate(cfg, entry, &prompt).await;
-    let ts = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+    let ts = Timestamp::now().format("%Y%m%dT%H%M%SZ").to_string();
 
     let detail = format!(
         "rubric '{rubric}' down {:.0}% — recent mean {:.2} vs baseline {:.2}",

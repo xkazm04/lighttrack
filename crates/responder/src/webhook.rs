@@ -94,7 +94,7 @@ pub(crate) async fn receive(
             header,
             secret,
             &body,
-            chrono::Utc::now().timestamp(),
+            lighttrack_core::time::Timestamp::now().timestamp(),
             SIGNATURE_TOLERANCE_SECS,
         ) {
             eprintln!(
@@ -193,7 +193,7 @@ mod tests {
     #[tokio::test]
     async fn a_configured_secret_refuses_unsigned_missigned_and_stale_deliveries() {
         let st = state(Some(SECRET));
-        let now = chrono::Utc::now().timestamp();
+        let now = lighttrack_core::time::Timestamp::now().timestamp();
         assert_eq!(
             receive(State(st.clone()), HeaderMap::new(), BODY.into()).await,
             StatusCode::UNAUTHORIZED,

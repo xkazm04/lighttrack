@@ -30,4 +30,3 @@ anyhow = "1"
 regex = "1"
 # `lt mcp calls|report --since 1h`: a relative window becomes an RFC3339 instant (already in the
 # graph via core).
-chrono.workspace = true

@@ -4,7 +4,7 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::new_id;
@@ -162,7 +162,7 @@ fn completion_body(
     json!({
         "id": format!("chatcmpl-{request_id}"),
         "object": "chat.completion",
-        "created": Utc::now().timestamp(),
+        "created": Timestamp::now().timestamp(),
         "model": served_by,
         "choices": [{ "index": 0, "message": message, "finish_reason": finish_reason }],
         "usage": {

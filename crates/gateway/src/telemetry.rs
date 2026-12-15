@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, split_effort, FAILURE_CLASS_KEY};
@@ -104,7 +104,7 @@ pub fn events_for(
     chain: &ChainResult,
 ) -> Vec<Value> {
     let prompt = &prepared.req;
-    let ts = Utc::now();
+    let ts = Timestamp::now();
     let skipped: Vec<String> = chain
         .attempts
         .iter()

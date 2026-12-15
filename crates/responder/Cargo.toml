@@ -19,7 +19,6 @@ lighttrack-engine = { path = "../engine" }
 lighttrack-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-chrono.workspace = true
 tokio = { version = "1", features = ["full"] }
 axum = "0.8"
 anyhow = "1"

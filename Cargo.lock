@@ -1334,7 +1334,6 @@ name = "lighttrack-cli"
 version = "0.0.13"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
  "lighttrack-contract",
  "lighttrack-core",
@@ -1390,7 +1389,6 @@ version = "0.0.13"
 dependencies = [
  "anyhow",
  "axum",
- "chrono",
  "dotenvy",
  "lighttrack-core",
  "lighttrack-engine",
@@ -1440,7 +1438,6 @@ version = "0.0.13"
 dependencies = [
  "anyhow",
  "axum",
- "chrono",
  "lighttrack-core",
  "lighttrack-engine",
  "pulldown-cmark",
