@@ -9,7 +9,7 @@
 //! Backends that already hand-wrote a method keep their version (SQLite does); these are what the
 //! trait defaults call, and the conformance suite asserts the two agree row for row.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 mod margin;
 
@@ -25,8 +25,8 @@ use crate::{
 
 /// The lower bound for the legacy methods whose `since` is optional. No event predates it, and it
 /// keeps the fixed-width RFC3339 string comparison well-formed (a `MIN_UTC` sentinel would not).
-fn beginning() -> DateTime<Utc> {
-    DateTime::UNIX_EPOCH
+fn beginning() -> Timestamp {
+    Timestamp::UNIX_EPOCH
 }
 
 /// The billing-dimension map the legacy `dim: &str` arguments carry. Unknown values fall back to
@@ -56,8 +56,8 @@ fn sort_by_cost_desc(rows: &mut [RollupRow]) {
 pub(crate) fn cost_summary_windowed<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
-    until: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
 ) -> Result<Vec<CostRow>> {
     let q = RollupQuery::new(
         &[Dimension::Project, Dimension::Provider, Dimension::Model],
@@ -85,7 +85,7 @@ pub(crate) fn cost_summary_windowed<S: Store + ?Sized>(
 pub(crate) fn usecase_costs<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
 ) -> Result<Vec<UseCaseCostRow>> {
     let q = RollupQuery::new(
         &[Dimension::Name, Dimension::Provider, Dimension::Model],
@@ -115,7 +115,7 @@ pub(crate) fn usecase_costs<S: Store + ?Sized>(
 pub(crate) fn usage_by_scope<S: Store + ?Sized>(
     store: &S,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     kind: &str,
 ) -> Result<Vec<ScopeUsage>> {
     if !LimitScope::KINDS.contains(&kind) {
@@ -152,8 +152,8 @@ fn usage_of(r: &RollupRow) -> Usage {
 pub(crate) fn daily_usage<S: Store + ?Sized>(
     store: &S,
     project: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<DailyUsage>> {
     let q = RollupQuery::new(&[Dimension::Day], since)
         .project(Some(project))
@@ -176,8 +176,8 @@ pub(crate) fn daily_cost_by_dimension<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<DailyDimCost>> {
     let q = RollupQuery::new(&[Dimension::Day, legacy_dim(dim)], since)
         .project(project)

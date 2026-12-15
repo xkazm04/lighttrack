@@ -20,7 +20,7 @@ mod dimension;
 
 use serde::Serialize;
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 
 pub use dimension::{Dimension, Storage, TimeKey};
 
@@ -37,9 +37,9 @@ pub struct RollupQuery<'a> {
     /// 1..=[`MAX_GROUP_BY`] distinct dimensions; the row's `keys` align with this order.
     pub group_by: Vec<Dimension>,
     /// Window start, inclusive.
-    pub since: DateTime<Utc>,
+    pub since: Timestamp,
     /// Window end, exclusive. `None` means "up to now" (no upper bound).
-    pub until: Option<DateTime<Utc>>,
+    pub until: Option<Timestamp>,
     pub time_key: TimeKey,
     /// Equality predicates, AND-combined. A row whose dimension value is absent never matches
     /// (an untagged call cannot satisfy a customer filter), mirroring [`crate::LimitScope::matches`].
@@ -56,7 +56,7 @@ pub struct RollupQuery<'a> {
 
 impl<'a> RollupQuery<'a> {
     /// A query grouped by `group_by` over `[since, ..)`, keyed on the client `ts`.
-    pub fn new(group_by: &[Dimension], since: DateTime<Utc>) -> Self {
+    pub fn new(group_by: &[Dimension], since: Timestamp) -> Self {
         RollupQuery {
             project: None,
             group_by: group_by.to_vec(),
@@ -79,7 +79,7 @@ impl<'a> RollupQuery<'a> {
         self
     }
 
-    pub fn until(mut self, until: Option<DateTime<Utc>>) -> Self {
+    pub fn until(mut self, until: Option<Timestamp>) -> Self {
         self.until = until;
         self
     }
@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn malformed_queries_are_refused_before_any_sql_is_built() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let q = RollupQuery::new(&[], now);
         assert!(q.invalid().is_some(), "empty group_by");
 
@@ -195,8 +195,8 @@ mod tests {
         let q = RollupQuery::new(&[Dimension::Model], now).filter(Dimension::Day, "2026-01-01");
         assert!(q.invalid().is_some(), "day is a window, not a filter");
 
-        let q =
-            RollupQuery::new(&[Dimension::Model], now).until(Some(now - chrono::Duration::days(1)));
+        let q = RollupQuery::new(&[Dimension::Model], now)
+            .until(Some(now - crate::time::Duration::days(1)));
         assert!(q.invalid().is_some(), "inverted window");
 
         let ok = RollupQuery::new(&[Dimension::Provider, Dimension::Model], now)

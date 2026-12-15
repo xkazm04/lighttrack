@@ -134,7 +134,7 @@ fn sort_newest_first(v: &mut [ContributionRecord]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
+    use lighttrack_core::time::{Duration, Timestamp};
     use serde_json::json;
 
     fn rec(id: &str, secs_ago: i64) -> ContributionRecord {
@@ -143,14 +143,14 @@ mod tests {
             hub_url_hash: "h-abc".into(),
             contributor_id_as_acked: None,
             schema_version: 3,
-            generated_at: Utc::now(),
+            generated_at: Timestamp::now(),
             entries_count: 1,
             projects_included: 1,
             projects_excluded: 0,
             digest_sha256: "deadbeef".into(),
             ack: json!({ "accepted": 1 }),
             status: ContributionStatus::Sent,
-            created_at: Utc::now() - Duration::seconds(secs_ago),
+            created_at: Timestamp::now() - Duration::seconds(secs_ago),
         }
     }
 
@@ -165,7 +165,7 @@ mod tests {
             ["c", "b", "a"]
         );
 
-        let at = Utc::now();
+        let at = Timestamp::now();
         let mut tied = vec![rec("a", 0), rec("b", 0)];
         for c in tied.iter_mut() {
             c.created_at = at;

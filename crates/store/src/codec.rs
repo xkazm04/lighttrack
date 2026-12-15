@@ -6,7 +6,7 @@
 //! existing one can't silently diverge. The fixed-width timestamp format in particular is a
 //! documented invariant — see [`fmt_ts`].
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -19,15 +19,17 @@ use crate::{Result, StoreError};
 ///
 /// **This format is a cross-backend invariant.** Every store backend must encode timestamps through
 /// this one function; tweaking it in a single backend would desync that backend's query ordering.
-pub fn fmt_ts(t: DateTime<Utc>) -> String {
-    t.to_rfc3339_opts(SecondsFormat::Nanos, true)
+///
+/// The bytes are `Timestamp::to_storage`'s, which the golden record holds to what chrono wrote
+/// before the time type replaced it (`tests/ts_golden.rs`).
+pub fn fmt_ts(t: Timestamp) -> String {
+    t.to_storage()
 }
 
-/// Parse a [`fmt_ts`]-encoded (or any RFC3339) timestamp back to UTC.
-pub fn parse_ts(s: &str) -> Result<DateTime<Utc>> {
-    Ok(DateTime::parse_from_rfc3339(s)
-        .map_err(|e| StoreError::Other(format!("bad ts {s:?}: {e}")))?
-        .with_timezone(&Utc))
+/// Parse a [`fmt_ts`]-encoded (or any RFC3339) timestamp back to UTC. Accepts and refuses exactly
+/// what chrono's `parse_from_rfc3339` did, with its message.
+pub fn parse_ts(s: &str) -> Result<Timestamp> {
+    Timestamp::parse_from_rfc3339(s).map_err(|e| StoreError::Other(format!("bad ts {s:?}: {e}")))
 }
 
 /// Serialize a string-valued enum to its on-disk string (e.g. `LimitMetric::CostUsd` -> "cost_usd").
@@ -136,14 +138,13 @@ pub fn val_or_null(s: Option<String>) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use serde::Deserialize;
     use serde_json::json;
 
     #[test]
     fn fmt_ts_is_fixed_width_nanos_utc() {
-        let t = Utc.with_ymd_and_hms(2026, 5, 31, 0, 7, 14).unwrap()
-            + chrono::Duration::nanoseconds(110_948_400);
+        let t = Timestamp::with_ymd_and_hms(2026, 5, 31, 0, 7, 14).unwrap()
+            + lighttrack_core::time::Duration::nanoseconds(110_948_400);
         let s = fmt_ts(t);
         assert_eq!(s, "2026-05-31T00:07:14.110948400Z");
         // Exactly 9 fractional digits + trailing Z => fixed width across all instants.
@@ -154,19 +155,20 @@ mod tests {
     #[test]
     fn lexicographic_order_matches_chronological_order() {
         // The whole point of the fixed-width format: string `ORDER BY` == time order.
-        let earlier = fmt_ts(Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap());
+        let earlier = fmt_ts(Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap());
         let later = fmt_ts(
-            Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap() + chrono::Duration::nanoseconds(1),
+            Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()
+                + lighttrack_core::time::Duration::nanoseconds(1),
         );
-        let much_later = fmt_ts(Utc.with_ymd_and_hms(2026, 12, 31, 23, 59, 59).unwrap());
+        let much_later = fmt_ts(Timestamp::with_ymd_and_hms(2026, 12, 31, 23, 59, 59).unwrap());
         assert!(earlier < later);
         assert!(later < much_later);
     }
 
     #[test]
     fn ts_round_trips() {
-        let t = Utc.with_ymd_and_hms(2026, 6, 21, 12, 32, 32).unwrap()
-            + chrono::Duration::nanoseconds(123_456_789);
+        let t = Timestamp::with_ymd_and_hms(2026, 6, 21, 12, 32, 32).unwrap()
+            + lighttrack_core::time::Duration::nanoseconds(123_456_789);
         assert_eq!(parse_ts(&fmt_ts(t)).unwrap(), t);
     }
 

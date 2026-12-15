@@ -73,7 +73,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::Connection;
 use serde_json::Value;
 
@@ -452,8 +452,8 @@ impl Store for SqliteStore {
     fn cost_summary_windowed(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
+        until: Option<Timestamp>,
     ) -> Result<Vec<CostRow>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -463,20 +463,20 @@ impl Store for SqliteStore {
     fn usecase_costs(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
     ) -> Result<Vec<UseCaseCostRow>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
             events::usecase_costs(c, project, since)
         })
     }
-    fn usage_since(&self, project: &str, since: DateTime<Utc>) -> Result<Usage> {
+    fn usage_since(&self, project: &str, since: Timestamp) -> Result<Usage> {
         self.read_op(DbOp::UsageRead, |c| events::usage_since(c, project, since))
     }
     fn usage_since_scoped(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         scope: &LimitScope,
     ) -> Result<Usage> {
         // A `Model` scope's membership is wider than `WHERE model = ?` (canonical family), so the
@@ -498,7 +498,7 @@ impl Store for SqliteStore {
     fn usage_by_scope(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         kind: &str,
     ) -> Result<Vec<ScopeUsage>> {
         self.read_op(DbOp::UsageRead, |c| {
@@ -508,7 +508,7 @@ impl Store for SqliteStore {
     fn redaction_posture(
         &self,
         project: Scope<'_>,
-        since: DateTime<Utc>,
+        since: Timestamp,
     ) -> Result<Vec<RedactionPostureRow>> {
         let project = project.project();
         self.read_op(DbOp::EventsRead, |c| redaction::posture(c, project, since))
@@ -516,8 +516,8 @@ impl Store for SqliteStore {
     fn daily_usage(
         &self,
         project: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<DailyUsage>> {
         self.read_op(DbOp::UsageRead, |c| {
             forecast::daily_usage(c, project, since, until)
@@ -527,8 +527,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<DailyDimCost>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -630,8 +630,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         dim: Dimension,
-        since: DateTime<Utc>,
-        until: Option<DateTime<Utc>>,
+        since: Timestamp,
+        until: Option<Timestamp>,
         rubric_id: Option<&str>,
     ) -> Result<Vec<ScoreSummaryRow>> {
         let project = project.project();
@@ -659,7 +659,7 @@ impl Store for SqliteStore {
     fn find_api_key_by_prefix(&self, prefix: &str) -> Result<Option<ApiKey>> {
         self.read(|c| projects::find_key_by_prefix(c, prefix))
     }
-    fn touch_api_key(&self, id: &str, when: DateTime<Utc>) -> Result<()> {
+    fn touch_api_key(&self, id: &str, when: Timestamp) -> Result<()> {
         self.with(|c| projects::touch_key(c, id, when))
     }
     fn list_api_keys(&self, project: &str) -> Result<Vec<ApiKey>> {
@@ -668,7 +668,7 @@ impl Store for SqliteStore {
     fn set_api_key_revoked(&self, id: &str, revoked: bool) -> Result<bool> {
         self.with(|c| projects::set_key_revoked(c, id, revoked))
     }
-    fn set_api_key_expiry(&self, id: &str, when: Option<DateTime<Utc>>) -> Result<bool> {
+    fn set_api_key_expiry(&self, id: &str, when: Option<Timestamp>) -> Result<bool> {
         self.with(|c| projects::set_key_expiry(c, id, when))
     }
     fn create_limit_rule(&self, r: &LimitRule) -> Result<()> {
@@ -808,7 +808,7 @@ impl Store for SqliteStore {
     fn create_job(&self, j: &Job) -> Result<()> {
         self.with_op(DbOp::JobsWrite, |c| jobs::create(c, j))
     }
-    fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> Result<Option<Job>> {
+    fn claim_job(&self, stale_before: Timestamp, kinds: &[&str]) -> Result<Option<Job>> {
         self.with_op(DbOp::JobsWrite, |c| jobs::claim(c, stale_before, kinds))
     }
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
@@ -837,13 +837,13 @@ impl Store for SqliteStore {
         &self,
         id: &str,
         progress: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobProgress> {
         self.with_op(DbOp::JobsWrite, |c| {
             jobs::update_progress(c, id, progress, fence)
         })
     }
-    fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+    fn renew_job_lease(&self, id: &str, fence: Timestamp) -> Result<Option<Timestamp>> {
         self.with_op(DbOp::JobsWrite, |c| jobs::renew_lease(c, id, fence))
     }
     fn finish_job(
@@ -852,7 +852,7 @@ impl Store for SqliteStore {
         status: &str,
         result: &Value,
         error: Option<&str>,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobFinish> {
         self.with_op(DbOp::JobsWrite, |c| {
             jobs::finish(c, id, status, result, error, fence)
@@ -883,7 +883,7 @@ impl Store for SqliteStore {
     fn delete_schedule(&self, scope: Scope<'_>, id: &str) -> Result<bool> {
         self.with(|c| schedules::delete(c, scope.project(), id))
     }
-    fn due_schedules(&self, now: DateTime<Utc>) -> Result<Vec<Schedule>> {
+    fn due_schedules(&self, now: Timestamp) -> Result<Vec<Schedule>> {
         self.read(|c| schedules::due(c, now))
     }
 
@@ -932,8 +932,8 @@ impl Store for SqliteStore {
     fn list_revenue_events(
         &self,
         project: Scope<'_>,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<RevenueEvent>> {
         let project = project.project();
         self.read(|c| revenue::list(c, project, since, until))
@@ -956,8 +956,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CostByDimension>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -968,8 +968,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<TokensByDimension>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -980,8 +980,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         customer: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CustomerCostRow>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -992,8 +992,8 @@ impl Store for SqliteStore {
         &self,
         project: Scope<'_>,
         customer: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CustomerCostRow>> {
         let project = project.project();
         self.read_op(DbOp::UsageRead, |c| {
@@ -1045,23 +1045,18 @@ impl Store for SqliteStore {
     fn settle_relay_task(
         &self,
         id: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
         outcome: &RelayOutcome,
     ) -> Result<RelaySettle> {
         self.with(|c| relay_lease::settle(c, id, fence, outcome))
     }
-    fn renew_relay_lease(
-        &self,
-        id: &str,
-        fence: DateTime<Utc>,
-        lease_secs: i64,
-    ) -> Result<LeaseHeld> {
+    fn renew_relay_lease(&self, id: &str, fence: Timestamp, lease_secs: i64) -> Result<LeaseHeld> {
         self.with(|c| relay_lease::renew(c, id, fence, lease_secs))
     }
     fn update_relay_progress(
         &self,
         id: &str,
-        fence: DateTime<Utc>,
+        fence: Timestamp,
         progress: &str,
     ) -> Result<LeaseHeld> {
         self.with(|c| relay_lease::update_progress(c, id, fence, progress))
@@ -1080,18 +1075,18 @@ impl Store for SqliteStore {
     fn list_collective_entries(&self) -> Result<Vec<CollectiveEntry>> {
         self.read(collective::list)
     }
-    fn purge_collective_entries_before(&self, cutoff: DateTime<Utc>) -> Result<u64> {
+    fn purge_collective_entries_before(&self, cutoff: Timestamp) -> Result<u64> {
         self.with(|c| collective::purge_before(c, cutoff))
     }
     fn replace_collective_contribution(
         &self,
         contributor_id: &str,
         entries: &[CollectiveEntry],
-        purge_before: Option<DateTime<Utc>>,
+        purge_before: Option<Timestamp>,
     ) -> Result<ReplaceAck> {
         self.with(|c| collective::replace(c, contributor_id, entries, purge_before))
     }
-    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<DateTime<Utc>>> {
+    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<Timestamp>> {
         self.read(|c| collective::latest_receipt(c, contributor_id))
     }
     fn list_collective_entries_filtered(
@@ -1184,7 +1179,7 @@ impl Store for SqliteStore {
     fn get_alert(&self, scope: Scope<'_>, id: &str) -> Result<Option<Alert>> {
         self.read(|c| alerts::get(c, scope.project(), id))
     }
-    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: DateTime<Utc>) -> Result<bool> {
+    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: Timestamp) -> Result<bool> {
         self.with(|c| alerts::ack(c, scope.project(), id, by, at))
     }
     fn attach_alert_resolution(
@@ -1214,7 +1209,7 @@ impl Store for SqliteStore {
         scope: Scope<'_>,
         id: &str,
         new_secret_hash: &str,
-        prev_valid_until: chrono::DateTime<chrono::Utc>,
+        prev_valid_until: Timestamp,
     ) -> Result<Option<AlertChannel>> {
         self.with(|c| {
             alert_channels::rotate_secret(c, scope.project(), id, new_secret_hash, prev_valid_until)

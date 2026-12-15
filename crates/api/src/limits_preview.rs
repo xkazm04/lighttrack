@@ -28,7 +28,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::limits::backtest::{replay, Backtest};
@@ -61,8 +61,8 @@ pub(crate) struct PreviewParams {
 /// The replayed span and its sampling grid, so a caller can tell a coarse answer from a fine one.
 #[derive(Serialize)]
 pub(crate) struct PreviewSpan {
-    from: DateTime<Utc>,
-    to: DateTime<Utc>,
+    from: Timestamp,
+    to: Timestamp,
     steps: usize,
     step_secs: i64,
     /// The rolling look-back each step measures over — the candidate window's own duration.
@@ -150,7 +150,7 @@ pub(crate) async fn preview_limit(
     );
     rule.validate().map_err(ApiError::bad_request)?;
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let span = match q.over.as_deref() {
         Some(s) => replay_io::parse_span(s)?,
         None => replay_io::default_span(window),

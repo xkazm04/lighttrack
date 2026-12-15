@@ -198,7 +198,7 @@ fn endpoint_provider(report: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use serde_json::json;
 
     fn bench(name: &str, target: Value) -> Benchmark {
@@ -214,7 +214,7 @@ mod tests {
             dataset: vec![],
             baseline_score: None,
             use_case: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 
@@ -222,7 +222,7 @@ mod tests {
         BenchmarkRun {
             id: "r1".into(),
             benchmark_id: "b1".into(),
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             finished_at: None,
             n_cases: cases,
             mean_score: mean,
@@ -484,7 +484,7 @@ mod tests {
         let digest = lighttrack_core::CollectiveDigest {
             schema_version: 3,
             contributor_id: "x".into(),
-            generated_at: Utc::now(),
+            generated_at: Timestamp::now(),
             min_cases: 1,
             projects_included: 1,
             projects_excluded: 0,

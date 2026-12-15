@@ -37,13 +37,13 @@ fn entry(contrib: &str, model: &str, fp: Option<&str>, age_days: i64) -> Collect
         determinism: None,
         frozen_dataset: Coverage::Unknown,
         significance_tested: Coverage::Unknown,
-        received_at: Utc::now() - Duration::days(age_days),
+        received_at: Timestamp::now() - Duration::days(age_days),
     }
 }
 
 fn narrowed(entries: &[CollectiveEntry], q: &LeaderboardParams, k: u32) -> Narrowed {
     let rows = merge_leaderboard(entries, DEFAULT_LOW_CONFIDENCE_CASES);
-    narrow(rows, entries, q, k, Utc::now())
+    narrow(rows, entries, q, k, Timestamp::now())
 }
 
 #[test]
@@ -118,5 +118,8 @@ fn as_of_is_the_newest_visible_evidence() {
     ];
     let n = narrowed(&entries, &params(), 2);
     assert_eq!(n.rows.len(), 2);
-    assert_eq!(n.as_of, Some(day_stamp(Utc::now() - Duration::days(5))));
+    assert_eq!(
+        n.as_of,
+        Some(day_stamp(Timestamp::now() - Duration::days(5)))
+    );
 }

@@ -10,7 +10,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -114,7 +114,7 @@ pub(crate) async fn item_from_label(
         labeler: label.labeler.clone(),
         note: label.note.clone(),
         session_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let store = st.store.clone();
     spawn_db(move || store.insert_label(&copied)).await?;

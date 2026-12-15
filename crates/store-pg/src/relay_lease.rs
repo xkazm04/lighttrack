@@ -5,7 +5,7 @@
 //! `SELECT … FOR UPDATE`, so two devices reporting on the same task cannot both observe themselves
 //! as the holder. The fence check is what makes the loser's report a refusal instead of a clobber.
 
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use sqlx::postgres::PgPool;
 
 use lighttrack_core::{LeaseHeld, RelayCancel, RelayOutcome, RelaySettle, RelayStatus};
@@ -19,10 +19,10 @@ use crate::util::{fmt_ts, json_or_null, pgerr};
 pub(crate) async fn renew(
     pool: &PgPool,
     id: &str,
-    fence: DateTime<Utc>,
+    fence: Timestamp,
     lease_secs: i64,
 ) -> Result<LeaseHeld> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let deadline = now + Duration::seconds(lease_secs.max(0));
     // `RETURNING status`, exactly as the SQLite reference does and for the same reason: which of
     // the two live states the row is in is the stop request, and the renewal is the only channel
@@ -50,7 +50,7 @@ pub(crate) async fn renew(
 pub(crate) async fn update_progress(
     pool: &PgPool,
     id: &str,
-    fence: DateTime<Utc>,
+    fence: Timestamp,
     progress: &str,
 ) -> Result<LeaseHeld> {
     let status: Option<String> = sqlx::query_scalar(
@@ -61,7 +61,7 @@ pub(crate) async fn update_progress(
     .bind(id.to_string())
     .bind(fmt_ts(fence))
     .bind(progress.to_string())
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .fetch_optional(pool)
     .await
     .map_err(pgerr)?;
@@ -89,7 +89,7 @@ pub(crate) async fn cancel(
          RETURNING status",
     )
     .bind(id.to_string())
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .bind(project.map(str::to_string))
     .fetch_optional(pool)
     .await
@@ -115,7 +115,7 @@ pub(crate) async fn cancel(
 pub(crate) async fn settle(
     pool: &PgPool,
     id: &str,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
     outcome: &RelayOutcome,
 ) -> Result<RelaySettle> {
     let mut tx = pool.begin().await.map_err(pgerr)?;
@@ -136,7 +136,7 @@ pub(crate) async fn settle(
             fence: task.lease_fence,
         });
     }
-    let now = Utc::now();
+    let now = Timestamp::now();
     let now_s = fmt_ts(now);
     // A cancelled run terminates as `cancelled` whatever it reports: an operator stopped it, so its
     // outcome is not a verdict on the action and must not consume the retry budget.
@@ -225,7 +225,7 @@ pub(crate) async fn settle(
 
 /// The landed-write answer, told apart by the live state the row is in. Same rule as the SQLite
 /// reference — a holder must get the same verdict whichever backend a deployment runs.
-fn held(deadline: Option<DateTime<Utc>>, status: &str) -> LeaseHeld {
+fn held(deadline: Option<Timestamp>, status: &str) -> LeaseHeld {
     if status == RelayStatus::Cancelling.as_str() {
         LeaseHeld::held_cancelling(deadline)
     } else {

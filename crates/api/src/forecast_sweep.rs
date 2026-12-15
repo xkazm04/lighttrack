@@ -235,7 +235,11 @@ pub(crate) async fn guardrail_pass(
     if let Ok(rules) = spawn_db(move || store.list_limit_rules(&pid, false)).await {
         // A fresh instant on purpose: `apply_policies` may have raised a rule moments ago, and the
         // stamp is meant to reflect the rule set as it stands after this pass.
-        crate::forecast_alerts::attach_guardrails(&mut f.alerts, &rules, chrono::Utc::now());
+        crate::forecast_alerts::attach_guardrails(
+            &mut f.alerts,
+            &rules,
+            lighttrack_core::time::Timestamp::now(),
+        );
     }
     Ok((f.alerts, acted))
 }
@@ -275,7 +279,7 @@ fn env_u64(key: &str) -> Option<u64> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use chrono::{Duration as ChronoDuration, Utc};
+    use lighttrack_core::time::{Duration as TimeDuration, Timestamp};
     use lighttrack_core::{
         new_id, LimitAction, LimitMetric, LimitRule, LimitWindow, LlmEvent, Operation, Status,
         Threshold, TokenUsage,
@@ -286,7 +290,7 @@ pub(crate) mod tests {
     use crate::tests_ingest::setup;
 
     pub(crate) fn event(project: &str, days_ago: i64, cost: f64) -> LlmEvent {
-        let ts = Utc::now() - ChronoDuration::days(days_ago);
+        let ts = Timestamp::now() - TimeDuration::days(days_ago);
         LlmEvent {
             id: new_id(),
             project_id: project.into(),

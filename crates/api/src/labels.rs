@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -94,7 +94,7 @@ pub(crate) async fn create_label(
         labeler: req.labeler,
         note: req.note,
         session_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
     .capped();
     if let Some(sid) = req.session_id.as_deref().filter(|s| !s.trim().is_empty()) {

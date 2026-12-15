@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// How a revenue record is recognized. `amount_usd` is always a non-negative magnitude; `Refund`
@@ -88,11 +88,11 @@ pub struct RevenueEvent {
     pub kind: RevenueKind,
     /// Recognition window for subscriptions; if unset the full amount is recognized at `ts`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub period_start: Option<DateTime<Utc>>,
+    pub period_start: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub period_end: Option<DateTime<Utc>>,
-    #[serde(default = "Utc::now")]
-    pub ts: DateTime<Utc>,
+    pub period_end: Option<Timestamp>,
+    #[serde(default = "Timestamp::now")]
+    pub ts: Timestamp,
 }
 
 /// The reporting base every stored `amount_usd` is denominated in. Only used to read a row that

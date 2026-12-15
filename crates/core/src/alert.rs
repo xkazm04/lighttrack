@@ -13,7 +13,7 @@
 //! *global* rows at startup rather than persisted, so an existing deployment keeps behaving exactly
 //! as it did.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -176,7 +176,7 @@ pub struct Delivery {
     /// HTTP status, or a short transport error when the request never got one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
 }
 
 /// One fired alert, with everything that happened to it.
@@ -195,11 +195,11 @@ pub struct Alert {
     /// The structured body the channel delivered (the same JSON a webhook receiver sees).
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub payload: Value,
-    pub fired_at: DateTime<Utc>,
+    pub fired_at: Timestamp,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub delivered: Vec<Delivery>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub acked_at: Option<DateTime<Utc>>,
+    pub acked_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acked_by: Option<String>,
     /// What came of it — the responder's diagnosis, or an operator's note.
@@ -222,7 +222,7 @@ impl Alert {
             dedup_key,
             severity: kind.default_severity(),
             payload,
-            fired_at: Utc::now(),
+            fired_at: Timestamp::now(),
             delivered: Vec::new(),
             acked_at: None,
             acked_by: None,
@@ -276,7 +276,7 @@ mod tests {
             channel_id: "env:webhook".into(),
             ok: false,
             status: Some("500".into()),
-            at: Utc::now(),
+            at: Timestamp::now(),
         });
         assert!(!a.fully_delivered());
         a.delivered[0].ok = true;

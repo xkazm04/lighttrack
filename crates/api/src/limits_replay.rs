@@ -7,7 +7,7 @@
 //! reads as "nothing would have breached", which is the one answer a backtest must never give when
 //! it could not look.
 
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::limits::backtest::BacktestSample;
 use lighttrack_core::{
@@ -55,7 +55,7 @@ pub(crate) fn default_span(window: LimitWindow) -> Duration {
 }
 
 /// The sampled instants, oldest first, with the newest exactly at `to`.
-pub(crate) fn instants(from: DateTime<Utc>, to: DateTime<Utc>, steps: usize) -> Vec<DateTime<Utc>> {
+pub(crate) fn instants(from: Timestamp, to: Timestamp, steps: usize) -> Vec<Timestamp> {
     let span = (to - from).num_milliseconds().max(1);
     (1..=steps)
         .map(|i| from + Duration::milliseconds(span * i as i64 / steps as i64))
@@ -87,8 +87,8 @@ fn sum(rows: &[RollupRow]) -> Usage {
 fn window_usage(
     store: &(dyn Store + Send + Sync),
     project: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     scope: Option<&LimitScope>,
 ) -> Result<Usage, StoreError> {
     match scope {
@@ -113,8 +113,8 @@ fn window_usage(
 /// One sample per instant, each measured over the candidate window's own look-back.
 pub(crate) fn collect(
     rule: &LimitRule,
-    at: &[DateTime<Utc>],
-    usage_at: impl Fn(DateTime<Utc>, DateTime<Utc>) -> Result<Usage, StoreError>,
+    at: &[Timestamp],
+    usage_at: impl Fn(Timestamp, Timestamp) -> Result<Usage, StoreError>,
 ) -> Result<Vec<BacktestSample>, StoreError> {
     let lookback = rule.window.lookback();
     let mut out = Vec::with_capacity(at.len());
@@ -136,7 +136,7 @@ pub(crate) fn sampler<'a>(
     store: &'a (dyn Store + Send + Sync),
     project: &'a str,
     scope: Option<&'a LimitScope>,
-) -> impl Fn(DateTime<Utc>, DateTime<Utc>) -> Result<Usage, StoreError> + 'a {
+) -> impl Fn(Timestamp, Timestamp) -> Result<Usage, StoreError> + 'a {
     move |since, until| window_usage(store, project, since, until, scope)
 }
 
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn the_grid_ends_at_the_upper_bound_and_is_monotone() {
-        let to = Utc::now();
+        let to = Timestamp::now();
         let at = instants(to - Duration::days(7), to, 48);
         assert_eq!(at.len(), 48);
         assert_eq!(*at.last().unwrap(), to, "the newest step is 'now'");
@@ -223,7 +223,7 @@ mod tests {
             None,
             None,
         );
-        let now = Utc::now();
+        let now = Timestamp::now();
         let at = instants(now - Duration::days(7), now, 8);
         let err = collect(&rule, &at, |_, _| {
             Err(StoreError::Unsupported("the grouped rollup"))
@@ -263,7 +263,7 @@ mod tests {
     /// nothing to qualify and must not invent evidence.
     #[test]
     fn cost_evidence_rides_along_only_for_a_cost_cap() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let at = instants(now - Duration::hours(2), now, 2);
         let u = Usage {
             cost_usd: 4.0,

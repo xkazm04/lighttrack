@@ -14,7 +14,7 @@
 //!
 //! `sealed` is this module's word only. It is not a held-out dataset tier and not an exam.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -82,7 +82,7 @@ pub struct LabelSplit {
     /// The stock judge on the train half, at the rubric's own pass line.
     pub train_stock: HalfKappa,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unsealed_at: Option<DateTime<Utc>>,
+    pub unsealed_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unsealed_trial_id: Option<String>,
     /// Stock and the chosen candidate on the sealed half. Absent until the one unseal.
@@ -91,8 +91,8 @@ pub struct LabelSplit {
     /// The rubric version minted from a `better` result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_rubric_id: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// The one write that opens a split's sealed half.
@@ -100,7 +100,7 @@ pub struct LabelSplit {
 pub struct SplitUnseal {
     pub trial_id: String,
     pub result: JudgeForgeResult,
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{new_id, Project, Redaction};
@@ -118,7 +118,7 @@ pub(crate) async fn create_project(
         collective_opt_in: req.collective_opt_in,
         require_trusted_judge: req.require_trusted_judge,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     insert_project(&st, &proj).await?;
     Ok(Json(proj))
@@ -233,7 +233,7 @@ pub(crate) async fn archive_project(
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     let mut proj = load_project(&st, &pid).await?;
     if proj.archived_at.is_none() {
-        proj.archived_at = Some(Utc::now());
+        proj.archived_at = Some(Timestamp::now());
     }
     proj.enabled = false;
 
@@ -313,8 +313,8 @@ mod tests {
             redaction: Redaction::None,
             collective_opt_in: false,
             require_trusted_judge: false,
-            archived_at: Some(Utc::now()),
-            created_at: Utc::now(),
+            archived_at: Some(Timestamp::now()),
+            created_at: Timestamp::now(),
         };
         let untouched = UpdateProjectReq {
             name: Some("renamed".into()),

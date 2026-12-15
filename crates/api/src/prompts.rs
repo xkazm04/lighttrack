@@ -13,7 +13,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
@@ -108,7 +108,7 @@ pub(crate) async fn create_prompt(
         load_benchmark_authorized(&st, &p, bid).await?;
     }
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let prompt = Prompt {
         id: new_id(),
         project_id: pid,
@@ -197,7 +197,7 @@ pub(crate) async fn add_version(
         content: req.content,
         config: req.config,
         note: req.note,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let store = st.store.clone();
     let v2 = version.clone();
@@ -344,7 +344,7 @@ pub(crate) async fn link_benchmark(
         load_benchmark_authorized(&st, &p, bid).await?;
     }
     prompt.benchmark_id = benchmark_id;
-    prompt.updated_at = Utc::now();
+    prompt.updated_at = Timestamp::now();
     let store = st.store.clone();
     let p2 = prompt.clone();
     spawn_db(move || store.update_prompt(&p2)).await?;
@@ -455,7 +455,7 @@ pub(crate) async fn promote(
     // records how it got there — which is what an auto-revert later reads to find what to fall back
     // to, and what separates "someone decided this" from "the canary decided this".
     prompt.set_label(&req.label, req.version, REASON_PROMOTE);
-    prompt.updated_at = Utc::now();
+    prompt.updated_at = Timestamp::now();
     let store = st.store.clone();
     let p2 = prompt.clone();
     spawn_db(move || store.update_prompt(&p2)).await?;
@@ -535,7 +535,7 @@ mod tests {
             content: "c".into(),
             config: Value::Null,
             note: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 

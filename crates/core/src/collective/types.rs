@@ -2,7 +2,7 @@
 //! run reduces to ([`RunStat`]), what goes on the wire ([`ModelDigestEntry`] / [`CollectiveDigest`]),
 //! what a hub persists ([`CollectiveEntry`]), and what the merged leaderboard exposes ([`LeaderboardRow`]).
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::rigor::{Coverage, RowRigor};
@@ -98,8 +98,8 @@ pub struct CollectiveDigest {
     pub schema_version: u32,
     #[serde(default = "anon_contributor")]
     pub contributor_id: String,
-    #[serde(default = "Utc::now")]
-    pub generated_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub generated_at: Timestamp,
     /// The k-anonymity floor used to build this digest (for auditability).
     #[serde(default)]
     pub min_cases: u32,
@@ -149,7 +149,7 @@ pub struct CollectiveEntry {
     /// v3: significance-tested-verdict coverage (`Unknown` for v1/v2 contributors).
     #[serde(default)]
     pub significance_tested: Coverage,
-    pub received_at: DateTime<Utc>,
+    pub received_at: Timestamp,
 }
 
 /// One row of the merged public leaderboard: a `(provider, model, task_type)` aggregated across all

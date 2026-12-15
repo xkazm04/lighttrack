@@ -40,7 +40,8 @@ pub(super) fn relay_fencing(store: &dyn Store, pid: &str) -> Result<()> {
         "renewal moves the deadline, never the fence"
     );
     assert!(
-        after.lease_deadline.expect("deadline") >= deadline - chrono::Duration::seconds(1),
+        after.lease_deadline.expect("deadline")
+            >= deadline - lighttrack_core::time::Duration::seconds(1),
         "renewal must actually extend the deadline"
     );
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::replay_traffic::candidate_arm::Generated;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 fn policy(signals: Value) -> OutcomePolicy {
@@ -18,7 +18,7 @@ fn ev(id: &str, served: &str) -> Replayable {
     Replayable {
         event_id: id.into(),
         trace_id: None,
-        ts: Utc::now(),
+        ts: Timestamp::now(),
         system: None,
         user: "q".into(),
         served_output: served.into(),
@@ -40,13 +40,18 @@ fn outcome(signal: &str, value: Option<Value>, age_secs: i64) -> Outcome {
     serde_json::from_value(json!({
         "id": format!("o-{signal}"), "project_id": "p", "subject": "event:e1",
         "signal": signal, "value": value,
-        "observed_at": Utc::now() - Duration::seconds(age_secs),
+        "observed_at": Timestamp::now() - Duration::seconds(age_secs),
     }))
     .expect("an outcome")
 }
 
 fn anchor(p: &OutcomePolicy, served: &str, o: &[Outcome]) -> Derivation {
-    derive(&p.rule, Some(&Value::String(served.into())), o, Utc::now())
+    derive(
+        &p.rule,
+        Some(&Value::String(served.into())),
+        o,
+        Timestamp::now(),
+    )
 }
 
 /// Both arms are held against the same reference by the same comparator: the served answer by

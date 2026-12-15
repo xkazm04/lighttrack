@@ -4,7 +4,7 @@
 //! live in [`super::relay_lease`], because they share one rule this module does not: every one of
 //! them is refused unless the caller still holds the fence stamped at lease time.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::{RelayStatus, RelayTask, RELAY_ERROR_DEVICE_LOST, RELAY_MAX_STALE_RECLAIMS};
@@ -125,7 +125,7 @@ fn list_where(
 /// A task this misses stays `leased` and harmless until the next sweep. `cancelling` is untouched:
 /// a cancelled task ends as `cancelled`, never as `dead`.
 pub(super) fn sweep_dead(conn: &Connection) -> Result<Vec<RelayTask>> {
-    let now_s = fmt_ts(Utc::now());
+    let now_s = fmt_ts(Timestamp::now());
     let sql = format!(
         "UPDATE relay_tasks SET status='dead', \
              error=COALESCE(error, ?2), lease_deadline=NULL, lease_fence=NULL, updated_at=?1 \
@@ -163,7 +163,7 @@ pub(super) fn lease(
     lease_secs: i64,
     max: usize,
 ) -> Result<Vec<RelayTask>> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let now_s = fmt_ts(now);
     let deadline = fmt_ts(now + Duration::seconds(lease_secs.max(0)));
     // The capability narrowing goes INSIDE the sub-select, beside the due/expired predicates: it is

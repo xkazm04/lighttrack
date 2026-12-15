@@ -7,7 +7,7 @@
 //! 2. **`scored_by` and `dimension` actually narrow `list_scores_filtered`.** A backend that ignored
 //!    them would pair another judge's verdicts (or legacy rows with no breakdown) into a κ.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{
     new_id, CalibrationEvidence, CalibrationProvenance, Repeatability, Score, ScoreDetail,
@@ -44,7 +44,7 @@ pub(super) fn dimension_is_part_of_the_key(
         }),
         ..CalibrationEvidence::from_counts(40, 25, 24)
     });
-    dim.created_at = Utc::now() + Duration::seconds(5);
+    dim.created_at = Timestamp::now() + Duration::seconds(5);
     store.insert_calibration(&dim)?;
 
     let still = store
@@ -103,7 +103,7 @@ pub(super) fn judge_and_dimension_filters(store: &dyn Store) -> Result<()> {
         case_index: None,
         scored_by: judge.into(),
         cost_usd: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.insert_score(&mk("opus", Some(&["containment", "persona"])))?;
     store.insert_score(&mk("opus", Some(&["persona"])))?;

@@ -24,8 +24,8 @@
 use std::sync::Arc;
 
 use base64::Engine;
-use chrono::{DateTime, Utc};
 use hmac::{Hmac, KeyInit, Mac};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use sha2::Sha256;
 
@@ -200,7 +200,7 @@ pub fn normalize_order(obj: &Value, customer_meta_key: &str, fx: &FxTable) -> Op
         },
         period_start,
         period_end,
-        ts: rfc_dt(obj.get("created_at")).unwrap_or_else(Utc::now),
+        ts: rfc_dt(obj.get("created_at")).unwrap_or_else(Timestamp::now),
     })
 }
 
@@ -211,7 +211,7 @@ pub fn normalize_order(obj: &Value, customer_meta_key: &str, fx: &FxTable) -> Op
 /// `created_at` is the sale.
 pub fn normalize_order_refund(
     obj: &Value,
-    refunded_at: Option<DateTime<Utc>>,
+    refunded_at: Option<Timestamp>,
     customer_meta_key: &str,
     fx: &FxTable,
 ) -> Option<RevenueEvent> {
@@ -280,7 +280,7 @@ fn refund_event(
         kind: RevenueKind::Refund,
         period_start: None,
         period_end: None,
-        ts: rfc_dt(obj.get("created_at")).unwrap_or_else(Utc::now),
+        ts: rfc_dt(obj.get("created_at")).unwrap_or_else(Timestamp::now),
     }
 }
 
@@ -315,10 +315,9 @@ fn currency(obj: &Value) -> String {
         .to_uppercase()
 }
 
-fn rfc_dt(v: Option<&Value>) -> Option<DateTime<Utc>> {
+fn rfc_dt(v: Option<&Value>) -> Option<Timestamp> {
     v.and_then(Value::as_str)
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|d| d.with_timezone(&Utc))
+        .and_then(|s| Timestamp::parse_from_rfc3339(s).ok())
 }
 
 #[cfg(test)]

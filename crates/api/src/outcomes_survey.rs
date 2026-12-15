@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     derive, Derivation, LlmEvent, Outcome, OutcomeDecision, OutcomeFilter, OutcomeSubject,
@@ -58,7 +58,7 @@ pub(crate) fn survey(
     store: &dyn Store,
     project: &str,
     rule: &PolicyRule,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Survey, StoreError> {
     let mut out = Survey::default();
     let outcomes = all_outcomes(store, project, &mut out)?;

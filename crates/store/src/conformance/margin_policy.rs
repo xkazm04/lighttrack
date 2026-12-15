@@ -12,7 +12,7 @@
 //!    its own work and guardrails accumulate forever. A backend that drops `threshold_json` turns
 //!    "80% of revenue" into "$0.00", which hard-stops the customer.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{
     new_id, Escalation, LimitAction, LimitMetric, LimitRule, LimitScope, LimitWindow, MarginPolicy,
@@ -106,8 +106,8 @@ fn policies(store: &dyn Store, pid: &str) -> Result<()> {
 
 /// The rule-side half: everything the guardrail engine and the escalation pass write.
 fn guardrail_rule_fields(store: &dyn Store, pid: &str) -> Result<()> {
-    let until = Utc::now() + Duration::hours(6);
-    let expires = Utc::now() + Duration::hours(12);
+    let until = Timestamp::now() + Duration::hours(6);
+    let expires = Timestamp::now() + Duration::hours(12);
     let derived = LimitRule {
         id: new_id(),
         project_id: pid.into(),

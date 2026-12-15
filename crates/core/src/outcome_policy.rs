@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub use crate::label_source::{valid_policy_name, MAX_POLICY_NAME};
@@ -31,8 +31,8 @@ pub struct OutcomePolicy {
     pub name: String,
     pub version: u32,
     pub rule: PolicyRule,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// What a signal means to a policy.

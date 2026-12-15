@@ -1,6 +1,6 @@
 //! Background job queue.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
@@ -52,10 +52,10 @@ pub(crate) async fn create(pool: &PgPool, j: &Job) -> Result<()> {
 /// off the queue and stamped a lease on it.
 pub(crate) async fn claim(
     pool: &PgPool,
-    stale_before: DateTime<Utc>,
+    stale_before: Timestamp,
     kinds: &[&str],
 ) -> Result<Option<Job>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let stale = fmt_ts(stale_before);
     // A stale `cancelling` job lost its worker mid-cancel; it is not claimable, so settle it as
     // `cancelled` here rather than leaving it live forever (same contract as the SQLite backend).
@@ -114,7 +114,7 @@ pub(crate) async fn cancel(
          RETURNING status",
     )
     .bind(id.to_string())
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .bind(project.map(str::to_string))
     .fetch_optional(pool)
     .await
@@ -141,14 +141,14 @@ pub(crate) async fn update_progress(
     pool: &PgPool,
     id: &str,
     progress: &str,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobProgress> {
     let landed: Option<String> = sqlx::query_scalar(
         "UPDATE jobs SET progress = $2, updated_at = $3          WHERE id = $1 AND status IN ('running','cancelling')            AND ($4::text IS NULL OR claimed_at = $4)          RETURNING id",
     )
     .bind(id.to_string())
     .bind(progress.to_string())
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .bind(fence.map(fmt_ts))
     .fetch_optional(pool)
     .await
@@ -169,9 +169,9 @@ pub(crate) async fn update_progress(
 pub(crate) async fn renew_lease(
     pool: &PgPool,
     id: &str,
-    fence: DateTime<Utc>,
-) -> Result<Option<DateTime<Utc>>> {
-    let now = Utc::now();
+    fence: Timestamp,
+) -> Result<Option<Timestamp>> {
+    let now = Timestamp::now();
     let updated: Option<String> = sqlx::query_scalar(
         "UPDATE jobs SET claimed_at = $3, updated_at = $3 \
          WHERE id = $1 AND claimed_at = $2 AND status IN ('running','cancelling') \
@@ -198,7 +198,7 @@ pub(crate) async fn finish(
     status: &str,
     result: &Value,
     error: Option<&str>,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobFinish> {
     let to = lighttrack_store::finish_target(status)?;
     let result_s = json_or_null(result)?;
@@ -214,7 +214,7 @@ pub(crate) async fn finish(
         .bind(status.to_string())
         .bind(result_s)
         .bind(error.map(str::to_string))
-        .bind(fmt_ts(Utc::now()))
+        .bind(fmt_ts(Timestamp::now()))
         .bind(fence.map(fmt_ts))
         .fetch_optional(pool)
         .await

@@ -23,7 +23,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -64,8 +64,8 @@ pub(crate) struct ActionFingerprint {
     /// How many of those runs carry content — i.e. how many a judge can actually read. `0` on an
     /// action that has not set `report_io`.
     judgeable: u64,
-    first_seen: DateTime<Utc>,
-    last_seen: DateTime<Utc>,
+    first_seen: Timestamp,
+    last_seen: Timestamp,
 }
 
 /// The derived fingerprint ledger.
@@ -138,13 +138,13 @@ struct Agg {
     runs: u64,
     errors: u64,
     judgeable: u64,
-    first_seen: Option<DateTime<Utc>>,
-    last_seen: Option<DateTime<Utc>>,
+    first_seen: Option<Timestamp>,
+    last_seen: Option<Timestamp>,
 }
 
 impl Agg {
     fn finish(self, (action_type, prompt_sha256): Key) -> ActionFingerprint {
-        let fallback = Utc::now();
+        let fallback = Timestamp::now();
         ActionFingerprint {
             action_type,
             prompt_sha256,
@@ -256,7 +256,7 @@ pub(crate) async fn snapshot_dataset(
         // Sampled from this deployment's own traffic, which is the provenance `Dataset` says ages
         // best — these cases cannot have leaked into a model's training set.
         source: Some(format!("relay:{action_type}")),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     let store = st.store.clone();
@@ -322,7 +322,7 @@ mod tests {
 
     use super::*;
 
-    fn ev(action_type: &str, sha: Option<&str>, ts: DateTime<Utc>, judgeable: bool) -> LlmEvent {
+    fn ev(action_type: &str, sha: Option<&str>, ts: Timestamp, judgeable: bool) -> LlmEvent {
         let mut e: LlmEvent = serde_json::from_value(json!({
             "project_id": "p", "provider": "anthropic", "model": "claude-code",
             "name": "relay-run", "tags": ["relay"],
@@ -341,8 +341,8 @@ mod tests {
     /// window each one ran in. One row would hide exactly the change you went looking for.
     #[test]
     fn a_changed_prompt_is_a_separate_row_with_its_own_window() {
-        let t0 = Utc::now() - chrono::Duration::days(3);
-        let t1 = Utc::now() - chrono::Duration::days(1);
+        let t0 = Timestamp::now() - lighttrack_core::time::Duration::days(3);
+        let t1 = Timestamp::now() - lighttrack_core::time::Duration::days(1);
         let mut acc = Vec::new();
         for e in [
             ev("ns/act", Some("aa"), t0, false),
@@ -371,8 +371,8 @@ mod tests {
     #[test]
     fn an_unfingerprinted_run_is_its_own_row() {
         let mut acc = Vec::new();
-        fold(&mut acc, &ev("ns/act", None, Utc::now(), false));
-        fold(&mut acc, &ev("ns/act", Some("aa"), Utc::now(), false));
+        fold(&mut acc, &ev("ns/act", None, Timestamp::now(), false));
+        fold(&mut acc, &ev("ns/act", Some("aa"), Timestamp::now(), false));
         assert_eq!(acc.len(), 2);
         assert!(acc.iter().any(|(k, _)| k.1.is_none()));
     }

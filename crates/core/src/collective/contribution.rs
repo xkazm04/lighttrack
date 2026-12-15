@@ -19,7 +19,7 @@
 //! is a keyed read and `withdraw --all` can still group by hub — the CLI passes the plain URL and
 //! the API hashes it, exactly as the contributor id works.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -84,7 +84,7 @@ pub struct ContributionRecord {
     pub contributor_id_as_acked: Option<String>,
     pub schema_version: u32,
     /// When the digest this row describes was *built* (not when it was sent).
-    pub generated_at: DateTime<Utc>,
+    pub generated_at: Timestamp,
     pub entries_count: u32,
     /// The consent envelope, at rest. `GET /digest` recomputes these per call, so before this row
     /// existed the record of *which* projects consented to a push lived only on the wire.
@@ -96,8 +96,8 @@ pub struct ContributionRecord {
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub ack: Value,
     pub status: ContributionStatus,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// Hub URLs are operator-typed: a trailing slash is not a different hub.
@@ -204,7 +204,7 @@ mod tests {
         CollectiveDigest {
             schema_version: 3,
             contributor_id: "c-abc".into(),
-            generated_at: Utc::now(),
+            generated_at: Timestamp::now(),
             min_cases: 5,
             projects_included: 2,
             projects_excluded: 1,
@@ -220,7 +220,7 @@ mod tests {
     fn the_hash_ignores_when_the_digest_was_built() {
         let a = digest(vec![entry("gpt-4o", 0.8)]);
         let mut b = digest(vec![entry("gpt-4o", 0.8)]);
-        b.generated_at = Utc::now() + chrono::Duration::days(3);
+        b.generated_at = Timestamp::now() + crate::time::Duration::days(3);
         b.contributor_id = "c-somebody-else".into();
         assert_eq!(digest_sha256(&a), digest_sha256(&b));
     }

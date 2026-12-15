@@ -9,7 +9,7 @@
 //! delivery, never a failed ingest. And every path returns a [`Delivery`], so "was anyone actually
 //! told" is a stored fact instead of a line in a log nobody kept.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{Alert, AlertChannel, ChannelKind, Delivery};
 use serde_json::json;
 
@@ -81,7 +81,7 @@ pub(crate) async fn deliver_classified(
         channel_id: c.id.clone(),
         ok,
         status,
-        at: Utc::now(),
+        at: Timestamp::now(),
     };
     (d, transient)
 }
@@ -107,7 +107,7 @@ async fn post_webhook(alerter: &Alerter, c: &AlertChannel, a: &Alert) -> Result<
         .post(&c.target)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .body(body.clone());
-    let now = Utc::now();
+    let now = Timestamp::now();
     if let Some(h) = sign::signature_header(
         c.secret_hash.as_deref(),
         // Only while the declared rotation overlap is live: a retired secret stops verifying.

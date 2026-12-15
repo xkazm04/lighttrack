@@ -1,6 +1,6 @@
 //! `Surface::Relay`: the cloud→device task queue (docs/RELAY.md), including the fenced lease.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, RelayOutcome, RelaySettle, RelayTask};
@@ -13,7 +13,7 @@ use crate::Scope;
 /// A queued task with an immediate retry interval, so a failed attempt becomes due again at once.
 /// Shared with the refusal probe so both describe the same shape.
 pub(super) fn sample_task(pid: &str, max_attempts: u32) -> RelayTask {
-    let now = Utc::now();
+    let now = Timestamp::now();
     RelayTask {
         id: new_id(),
         project_id: pid.into(),

@@ -1,7 +1,7 @@
 //! `Surface::Traces`: the listing rollup, the bounded detail read, and the verdicts attached to a
 //! trace — held to the SQLite reference's semantics on every backend that declares the surface.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, Score, ScoreKind, Status};
 
@@ -29,11 +29,11 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
 
     // One trace of three spans, 100ms apart, each with 42ms of latency; the last one errored.
     // Inserted out of chronological order so nothing can pass by accident of insertion order.
-    let t0 = Utc::now();
+    let t0 = Timestamp::now();
     let span = |model: &str, offset_ms: i64, cost: f64, status: Status| {
         let mut e = sample_event(&pid, model, 10, 5, cost);
         e.trace_id = Some(tid.clone());
-        e.ts = t0 + chrono::Duration::milliseconds(offset_ms);
+        e.ts = t0 + lighttrack_core::time::Duration::milliseconds(offset_ms);
         e.status = status;
         e
     };
@@ -44,14 +44,14 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
     let tid2 = format!("t-{}", new_id());
     let mut lone = sample_event(&pid, "m-first", 1, 1, 0.05);
     lone.trace_id = Some(tid2.clone());
-    lone.ts = t0 - chrono::Duration::seconds(30);
+    lone.ts = t0 - lighttrack_core::time::Duration::seconds(30);
     // Listings order on first arrival (`MIN(received_at)`), so the fixture arrives earlier too.
     lone.received_at = lone.ts;
     store.insert_event(&lone)?;
     // The collision: another project reusing the *same* trace id, with its own cost and model.
     let mut intruder = sample_event(&other, "m-intruder", 999, 999, 100.0);
     intruder.trace_id = Some(tid.clone());
-    intruder.ts = t0 + chrono::Duration::milliseconds(50);
+    intruder.ts = t0 + lighttrack_core::time::Duration::milliseconds(50);
     store.insert_event(&intruder)?;
 
     // --- listing ---
@@ -135,7 +135,7 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
     let windowed = store.list_traces_filtered(
         Scope::Project(&pid),
         &TraceFilter {
-            since: Some(t0 - chrono::Duration::seconds(5)),
+            since: Some(t0 - lighttrack_core::time::Duration::seconds(5)),
             ..Default::default()
         },
         50,
@@ -262,7 +262,7 @@ pub(super) fn traces(store: &dyn Store) -> Result<()> {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: Some(0.01),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.insert_score(&verdict(&pid, &root, "whole-trace"))?;
     store.insert_score(&verdict(&other, &intruder.id, "not-yours"))?;

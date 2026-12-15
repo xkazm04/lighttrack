@@ -35,7 +35,7 @@ pub(crate) async fn post_webhook(
         .project
         .ok_or_else(|| ApiError::bad_request("webhook URL must include ?project=<id>"))?;
 
-    let now = chrono::Utc::now().timestamp();
+    let now = lighttrack_core::time::Timestamp::now().timestamp();
     let lookup = |name: &str| {
         headers
             .get(name)

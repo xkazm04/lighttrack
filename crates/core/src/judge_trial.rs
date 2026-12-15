@@ -6,7 +6,7 @@
 //! answers. Either way a trial is a row of evidence, never a calibration: nothing here can make a
 //! gate trust a judge.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -139,8 +139,8 @@ pub struct JudgeTrial {
     /// What trying this candidate cost. Zero for a threshold: no judge was called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

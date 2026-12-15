@@ -12,7 +12,7 @@
 //! and a policy that wants to block on that (`Project::require_trusted_judge`) must be able to say
 //! so explicitly rather than have the absence of evidence silently read as either verdict.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::calibration::Agreement;
@@ -84,8 +84,8 @@ pub struct CalibrationRecord {
     /// outcome-sourced measurement can never stand in for a human-sourced one by being newer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_source: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 pub use crate::calibration_trust::{
@@ -187,7 +187,7 @@ impl CalibrationRecord {
             kappa_hi: None,
             session_id: None,
             label_source: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         })
     }
 

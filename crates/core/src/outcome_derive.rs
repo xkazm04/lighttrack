@@ -6,7 +6,7 @@
 //! signal**, and one whose deciding outcome cannot decide is **unusable**. Each is counted by the
 //! caller, never guessed into a pass or a fail.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -26,7 +26,7 @@ pub struct OutcomeDecision {
     /// The deciding outcome: its signal, id and time.
     pub signal: String,
     pub outcome_id: String,
-    pub observed_at: DateTime<Utc>,
+    pub observed_at: Timestamp,
 }
 
 /// The four things an answer's outcomes can amount to under a rule.
@@ -47,7 +47,7 @@ pub fn derive(
     rule: &PolicyRule,
     output: Option<&Value>,
     outcomes: &[Outcome],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Derivation {
     let read = outcomes
         .iter()
@@ -124,7 +124,7 @@ pub fn derived_label(
     policy: &OutcomePolicy,
     event_id: &str,
     d: &OutcomeDecision,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Label {
     let value = if d.pass { 1.0 } else { 0.0 };
     let dimensions = match &policy.rule.dimension {

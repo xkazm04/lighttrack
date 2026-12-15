@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::alias_table::AliasTable;
@@ -89,7 +89,7 @@ pub struct PriceBook {
     /// ingest path, per event, per candidate — so a 200-row book cost ~800 string compares a call.
     tiers: HashMap<String, Vec<(u64, String)>>,
     aliases: AliasTable,
-    verified_at: Option<DateTime<Utc>>,
+    verified_at: Option<Timestamp>,
 }
 
 /// Index the `@in>N` variant rows by their base key, highest threshold first.
@@ -148,12 +148,12 @@ impl PriceBook {
     }
 
     /// When the rates in this book were last checked (the seed's `_meta.last_verified`).
-    pub fn verified_at(&self) -> Option<DateTime<Utc>> {
+    pub fn verified_at(&self) -> Option<Timestamp> {
         self.verified_at
     }
 
     /// Stamp a verification date onto this book.
-    pub fn with_verified_at(mut self, at: Option<DateTime<Utc>>) -> Self {
+    pub fn with_verified_at(mut self, at: Option<Timestamp>) -> Self {
         self.verified_at = at;
         self
     }
@@ -196,7 +196,7 @@ impl PriceBook {
 
     /// Build a price book from persisted rows (keyed `"<provider>/<model>"`), as of **now**.
     pub fn from_rows(rows: &[ModelPriceRow]) -> Self {
-        Self::from_rows_at(rows, Utc::now())
+        Self::from_rows_at(rows, Timestamp::now())
     }
 
     /// Build a price book from persisted rows as of `at`.
@@ -206,7 +206,7 @@ impl PriceBook {
     /// switch-over) is therefore stored without being charged yet, and a key whose only rows are
     /// future-dated is simply unpriced until one of them lands — which the unpriced ledger shows,
     /// rather than the book quietly billing at next month's rate.
-    pub fn from_rows_at(rows: &[ModelPriceRow], at: DateTime<Utc>) -> Self {
+    pub fn from_rows_at(rows: &[ModelPriceRow], at: Timestamp) -> Self {
         let mut current: HashMap<String, &ModelPriceRow> = HashMap::new();
         for r in rows.iter().filter(|r| r.effective_from <= at) {
             current
@@ -247,7 +247,7 @@ impl PriceBook {
     /// Every seeded row carries the seed's `_meta.last_verified` as its `verified_at`, which is what
     /// makes the boot-time staleness warning measure something real instead of `None`.
     pub fn rows(&self) -> Vec<ModelPriceRow> {
-        let now = Utc::now();
+        let now = Timestamp::now();
         self.entries
             .iter()
             .filter_map(|(k, v)| {
@@ -504,7 +504,7 @@ mod tests {
             input_per_mtok: 1.0,
             output_per_mtok: 1.0,
             cached_input_per_mtok: None,
-            effective_from: Utc::now(),
+            effective_from: Timestamp::now(),
             source_url: None,
             verified_at: None,
             note: None,

@@ -2,7 +2,7 @@
 //! `events_query`, post-admission side effects in `events_admission`.
 
 use axum::{extract::State, http::HeaderMap};
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -41,7 +41,7 @@ pub(crate) fn prepare_event(
     key_id: Option<&str>,
     persistence: lighttrack_core::Redaction,
 ) -> Result<(), Rejection> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     ev.project_id = pid.to_string();
     ev.received_at = now;
     // An absent `id` is minted by the deserializer; an explicit `""` sailed past it and became the
@@ -216,7 +216,7 @@ pub(crate) struct IngestResponse {
     id: String,
     project_id: String,
     cost_usd: Option<f64>,
-    ts: DateTime<Utc>,
+    ts: Timestamp,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     breached: Vec<LimitStatus>,
     /// `true` when this request was a replay of an already-recorded event (same id, same logical

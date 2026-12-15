@@ -50,7 +50,7 @@ use axum::{
     response::Response,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_store::{
@@ -179,7 +179,7 @@ pub(crate) enum Rung {
 /// One record in the flight recorder. Deferral is a first-class outcome here.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct PassRecord {
-    pub(crate) at: DateTime<Utc>,
+    pub(crate) at: Timestamp,
     /// Why this evaluation did what it did, in words an operator can weigh.
     pub(crate) trigger: String,
     pub(crate) rung: Rung,
@@ -258,7 +258,7 @@ pub(crate) struct Maintenance {
     pages_reclaimed: AtomicU64,
     pages_checkpointed: AtomicU64,
     /// `None` until the first pass actually runs — "never run" is its own state, not a zero.
-    last_run: Mutex<Option<DateTime<Utc>>>,
+    last_run: Mutex<Option<Timestamp>>,
 }
 
 impl Maintenance {
@@ -334,7 +334,7 @@ async fn evaluate(
         Err(e) if is_unsupported(&e) => return None,
         Err(e) => {
             return Some(PassRecord {
-                at: Utc::now(),
+                at: Timestamp::now(),
                 trigger: "could not read the storage report".into(),
                 rung: Rung::Deferred,
                 gauge: state.activity.read(),
@@ -473,7 +473,7 @@ pub(crate) fn decide(
 
 fn deferred(gauge: u64, trigger: String) -> PassRecord {
     PassRecord {
-        at: Utc::now(),
+        at: Timestamp::now(),
         trigger,
         rung: Rung::Deferred,
         gauge,
@@ -557,7 +557,7 @@ async fn run_chunked(
     let store = state.store.clone();
     let after = spawn_db(move || store.storage_report()).await.ok();
     PassRecord {
-        at: Utc::now(),
+        at: Timestamp::now(),
         trigger,
         rung,
         gauge,
@@ -643,7 +643,7 @@ pub(crate) async fn get_storage_status(
 pub(crate) struct MaintenanceStatus {
     sweep: String,
     /// `null` until a pass has actually run — never-run is its own state, not a zero timestamp.
-    last_run: Option<DateTime<Utc>>,
+    last_run: Option<Timestamp>,
     passes_ran: u64,
     passes_nothing_to_do: u64,
     passes_deferred: u64,

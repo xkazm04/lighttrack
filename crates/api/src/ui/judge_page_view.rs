@@ -2,7 +2,7 @@
 //! against the newest record, then every case where this judge and a person disagree, each a link
 //! into the overview's drill-in at that case.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{effective_bar, CalibrationRecord, JudgeTrust, MIN_CLASS_N, MIN_TRUST_N};
 use maud::{html, Html};
 
@@ -149,7 +149,7 @@ fn rule(rec: Option<&CalibrationRecord>, trust: JudgeTrust) -> Html {
 }
 
 fn disagreements(j: &JudgePage) -> Html {
-    let now = Utc::now();
+    let now = Timestamp::now();
     html! {
         section .card .jdis aria-labelledby="jdis-title" {
             header .card-head {

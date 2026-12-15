@@ -1,7 +1,7 @@
 //! Admission control: the per-event and per-batch cap checks, and the concurrent-burst probe that
 //! separates a genuinely atomic backend from one that caps on average.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     new_id, LimitAction, LimitMetric, LimitRule, LimitWindow, LlmEvent, Threshold,
@@ -70,7 +70,10 @@ pub(super) fn admission(store: &dyn Store) -> Result<()> {
     );
 
     // The rejected event was never recorded: usage stays at the two admitted events.
-    let u = store.usage_since(&pid, Utc::now() - chrono::Duration::hours(1))?;
+    let u = store.usage_since(
+        &pid,
+        Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+    )?;
     assert_eq!(u.calls, 2, "only the two admitted events are recorded");
     assert!(
         (u.cost_usd - 2.0).abs() < 1e-9,
@@ -118,7 +121,10 @@ pub(super) fn admission_batch(store: &dyn Store) -> Result<()> {
     );
     assert_eq!(
         store
-            .usage_since(&pid, Utc::now() - chrono::Duration::hours(1))?
+            .usage_since(
+                &pid,
+                Timestamp::now() - lighttrack_core::time::Duration::hours(1)
+            )?
             .calls,
         2,
         "only the admitted items were persisted"
@@ -146,7 +152,10 @@ pub(super) fn admission_batch(store: &dyn Store) -> Result<()> {
     );
     assert_eq!(
         store
-            .usage_since(&pid2, Utc::now() - chrono::Duration::hours(1))?
+            .usage_since(
+                &pid2,
+                Timestamp::now() - lighttrack_core::time::Duration::hours(1)
+            )?
             .calls,
         2,
         "the two distinct events are stored; the duplicate added nothing"
@@ -226,7 +235,10 @@ pub fn admission_race_probe(
         }
     }
     let stored = store
-        .usage_since(&pid, Utc::now() - chrono::Duration::hours(1))?
+        .usage_since(
+            &pid,
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+        )?
         .calls;
     Ok(RaceOutcome {
         cap: CAP,

@@ -6,7 +6,7 @@
 //! exactly like a healthy device until the task dead-letters five hours later, having burned every
 //! attempt on "no such action".
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, Device};
 
@@ -27,7 +27,7 @@ pub(super) fn sample_device(name: &str, capabilities: &[&str]) -> Device {
         capabilities: capabilities.iter().map(|s| (*s).to_string()).collect(),
         last_seen_at: None,
         agent_version: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         revoked: false,
     }
 }

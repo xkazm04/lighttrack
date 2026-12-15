@@ -1,7 +1,7 @@
 //! The margin-erosion ETA rests on the days actually observed: a young project's revenue rate is not
 //! diluted across a lookback it did not exist for, and too few observed days is a refusal.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{new_id, MarginDimension, RevenueEvent, RevenueKind};
 use lighttrack_store::Store;
 
@@ -22,7 +22,7 @@ fn revenue(customer: &str, amount: f64, days_ago: i64) -> RevenueEvent {
         kind: RevenueKind::OneTime,
         period_start: None,
         period_end: None,
-        ts: Utc::now() - Duration::days(days_ago),
+        ts: Timestamp::now() - Duration::days(days_ago),
         amount_minor: None,
         fx_rate: None,
         fx_book_version: None,

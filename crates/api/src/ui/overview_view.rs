@@ -1,7 +1,7 @@
 //! The overview body: the benchmark's hero line with three summary figures, then the matrix and
 //! the Judge Card side by side, then the drill-in slot.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use maud::{html, Html};
 
 use super::cells::target_name;
@@ -42,7 +42,7 @@ pub(crate) fn render(o: &Overview, params: &Params, sort: &Sort, drill: Option<&
 }
 
 fn hero(o: &Overview) -> Html {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let leader = o.rows.iter().filter(|r| r.mean.is_some()).max_by(|a, b| {
         SortKey::Mean
             .value(a)

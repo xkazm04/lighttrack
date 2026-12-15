@@ -26,7 +26,7 @@ use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use axum::Router;
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use tower::ServiceExt; // oneshot
@@ -93,13 +93,13 @@ impl Store for SeverableStore {
         fn insert_event(&self, ev: &LlmEvent) -> StoreResult<()>;
         fn list_events(&self, project: Scope<'_>, limit: usize) -> StoreResult<Vec<LlmEvent>>;
         fn cost_summary(&self, project: Scope<'_>) -> StoreResult<Vec<CostRow>>;
-        fn usage_since(&self, project: &str, since: DateTime<Utc>) -> StoreResult<Usage>;
+        fn usage_since(&self, project: &str, since: Timestamp) -> StoreResult<Usage>;
         fn create_project(&self, p: &Project) -> StoreResult<()>;
         fn get_project(&self, id: &str) -> StoreResult<Option<Project>>;
         fn list_projects(&self) -> StoreResult<Vec<Project>>;
         fn create_api_key(&self, k: &ApiKey) -> StoreResult<()>;
         fn find_api_key_by_prefix(&self, prefix: &str) -> StoreResult<Option<ApiKey>>;
-        fn touch_api_key(&self, id: &str, when: DateTime<Utc>) -> StoreResult<()>;
+        fn touch_api_key(&self, id: &str, when: Timestamp) -> StoreResult<()>;
         fn create_limit_rule(&self, r: &LimitRule) -> StoreResult<()>;
         fn list_limit_rules(&self, project: &str, only_enabled: bool) -> StoreResult<Vec<LimitRule>>;
         fn get_event(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<LlmEvent>>;
@@ -124,9 +124,9 @@ impl Store for SeverableStore {
         fn get_rubric(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<Rubric>>;
         fn list_rubrics(&self, project: &str) -> StoreResult<Vec<Rubric>>;
         fn create_job(&self, j: &Job) -> StoreResult<()>;
-        fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> StoreResult<Option<Job>>;
-        fn update_job_progress(&self, id: &str, progress: &str, fence: Option<DateTime<Utc>>) -> StoreResult<JobProgress>;
-        fn finish_job(&self, id: &str, status: &str, result: &Value, error: Option<&str>, fence: Option<DateTime<Utc>>) -> StoreResult<JobFinish>;
+        fn claim_job(&self, stale_before: Timestamp, kinds: &[&str]) -> StoreResult<Option<Job>>;
+        fn update_job_progress(&self, id: &str, progress: &str, fence: Option<Timestamp>) -> StoreResult<JobProgress>;
+        fn finish_job(&self, id: &str, status: &str, result: &Value, error: Option<&str>, fence: Option<Timestamp>) -> StoreResult<JobFinish>;
         fn get_job(&self, scope: Scope<'_>, id: &str) -> StoreResult<Option<Job>>;
         fn list_jobs(&self, scope: Scope<'_>, status: Option<&str>, limit: usize) -> StoreResult<Vec<Job>>;
         fn list_tool_calls(&self, project: Scope<'_>, filter: &lighttrack_store::ToolCallFilter, limit: usize) -> StoreResult<lighttrack_store::ToolCallPage>;

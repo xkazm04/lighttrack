@@ -113,7 +113,7 @@ fn map_row(r: &Row, n: usize) -> rusqlite::Result<RollupRow> {
 mod tests {
     use super::*;
     use crate::codec::parse_ts;
-    use chrono::{DateTime, Utc};
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::LlmEvent;
     use serde_json::json;
 
@@ -169,7 +169,7 @@ mod tests {
         }
     }
 
-    fn win() -> (DateTime<Utc>, DateTime<Utc>) {
+    fn win() -> (Timestamp, Timestamp) {
         (
             parse_ts("2026-06-01T00:00:00Z").expect("since"),
             parse_ts("2026-07-01T00:00:00Z").expect("until"),

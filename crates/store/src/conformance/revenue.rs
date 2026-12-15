@@ -1,6 +1,6 @@
 //! Revenue records and the cost-by-dimension rollup underneath the margin surfaces.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{compute_margin, new_id, MarginDimension, RevenueEvent, RevenueKind};
 
@@ -25,7 +25,7 @@ pub(super) fn revenue(store: &dyn Store) -> Result<()> {
     store.insert_event(&tagged_event(&pid, "acme", 0.37))?;
     store.insert_event(&tagged_event(&pid, "heavy", 142.5))?;
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Mirror `billing::normalize_invoice`: a synced record carries a *deterministic* id derived from
     // its external (provider) id — `stripe:<external_id>` — which is the key a redelivered webhook
     // collapses onto. Building ids this way lets the replay below exercise the real idempotency path
@@ -57,8 +57,8 @@ pub(super) fn revenue(store: &dyn Store) -> Result<()> {
     // The batch path (atomic on backends that override it, a per-record loop otherwise).
     store.insert_revenue_events(&[mk_rev("acme", 20.0), mk_rev("heavy", 99.0)])?;
 
-    let since = now - chrono::Duration::hours(1);
-    let until = now + chrono::Duration::hours(1);
+    let since = now - lighttrack_core::time::Duration::hours(1);
+    let until = now + lighttrack_core::time::Duration::hours(1);
 
     let listed = store.list_revenue_events(Scope::Project(&pid), since, until)?;
     assert_eq!(
@@ -193,7 +193,7 @@ pub(super) fn revenue(store: &dyn Store) -> Result<()> {
 /// use it to decide.
 pub(super) fn reprice(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mk = |id: &str, currency: &str, minor: Option<i64>, usd: f64, converted: Option<bool>| {
         RevenueEvent {
             id: format!("{pid}:{id}"),
@@ -231,8 +231,8 @@ pub(super) fn reprice(store: &dyn Store) -> Result<()> {
         "…but the row with no minor-unit figure cannot be repriced, and says so"
     );
 
-    let since = now - chrono::Duration::hours(1);
-    let until = now + chrono::Duration::hours(1);
+    let since = now - lighttrack_core::time::Duration::hours(1);
+    let until = now + lighttrack_core::time::Duration::hours(1);
     let before = store.list_revenue_events(Scope::Project(&pid), since, until)?;
     assert!(
         before

@@ -6,7 +6,7 @@
 //! enqueue verdict and every backend, and a `LIKE` pattern rebuilt per backend is how those quietly
 //! drift apart. A fleet is tens of rows, not a workload.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -110,7 +110,7 @@ pub(crate) async fn touch(
          WHERE id = $1",
     )
     .bind(id.to_string())
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .bind(caps)
     .bind(agent_version.map(str::to_string))
     .execute(pool)

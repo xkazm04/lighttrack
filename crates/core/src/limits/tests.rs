@@ -351,7 +351,7 @@ fn rejects_ingest_requires_breach_and_enforcing_action() {
 /// without deleting it — the two clocks the sweep relies on to be reversible.
 #[test]
 fn escalation_and_expiry_are_read_off_the_clock_not_written_into_the_rule() {
-    let now = chrono::Utc::now();
+    let now = crate::time::Timestamp::now();
     let mut r = rule();
     assert_eq!(r.effective_action_at(now), LimitAction::Alert);
     r.escalation = Some(Escalation {
@@ -364,10 +364,10 @@ fn escalation_and_expiry_are_read_off_the_clock_not_written_into_the_rule() {
         LimitAction::Alert,
         "an escalation the sweep has not stamped does nothing"
     );
-    r.escalated_until = Some(now + chrono::Duration::hours(1));
+    r.escalated_until = Some(now + crate::time::Duration::hours(1));
     assert_eq!(r.effective_action_at(now), LimitAction::Block);
     assert_eq!(
-        r.effective_action_at(now + chrono::Duration::hours(2)),
+        r.effective_action_at(now + crate::time::Duration::hours(2)),
         LimitAction::Alert,
         "a lapsed escalation reverts by itself"
     );
@@ -378,10 +378,10 @@ fn escalation_and_expiry_are_read_off_the_clock_not_written_into_the_rule() {
     );
 
     assert!(r.is_active_at(now));
-    r.expires_at = Some(now + chrono::Duration::minutes(5));
+    r.expires_at = Some(now + crate::time::Duration::minutes(5));
     assert!(r.is_active_at(now));
     assert!(
-        !r.is_active_at(now + chrono::Duration::minutes(6)),
+        !r.is_active_at(now + crate::time::Duration::minutes(6)),
         "past expiry the rule is inert"
     );
     r.enabled = false;
@@ -390,14 +390,14 @@ fn escalation_and_expiry_are_read_off_the_clock_not_written_into_the_rule() {
 
 #[test]
 fn evaluation_uses_the_supplied_clock_for_escalation() {
-    let now = chrono::Utc::now();
+    let now = crate::time::Timestamp::now();
     let mut r = rule();
     r.escalation = Some(Escalation {
         on_eta_days: 3.0,
         to: LimitAction::Block,
         for_hours: 24,
     });
-    r.escalated_until = Some(now + chrono::Duration::seconds(1));
+    r.escalated_until = Some(now + crate::time::Duration::seconds(1));
 
     let live = r.evaluate_resolved_at(10.0, 10.0, ThresholdBasis::fixed(), None, now);
     assert_eq!(live.action, LimitAction::Block);
@@ -408,7 +408,7 @@ fn evaluation_uses_the_supplied_clock_for_escalation() {
         10.0,
         ThresholdBasis::fixed(),
         None,
-        now + chrono::Duration::seconds(2),
+        now + crate::time::Duration::seconds(2),
     );
     assert_eq!(lapsed.action, LimitAction::Alert);
     assert!(

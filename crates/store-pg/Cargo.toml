@@ -10,7 +10,6 @@ lighttrack-core.workspace = true
 lighttrack-store = { path = "../store" }
 serde.workspace = true
 serde_json.workspace = true
-chrono.workspace = true
 # rustls on aws-lc-rs — the same provider reqwest uses, so the binary ships one TLS stack rather
 # than two (cloud Postgres like Neon needs TLS).
 #

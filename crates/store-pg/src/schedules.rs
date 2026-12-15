@@ -3,7 +3,7 @@
 //! Mirrors `lighttrack-store/src/sqlite/schedules.rs`. `enabled` is a real `BOOLEAN` here rather
 //! than SQLite's integer, which is the only difference the row mapper has to know about.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -99,7 +99,7 @@ pub(crate) async fn delete(pool: &PgPool, project: Option<&str>, id: &str) -> Re
 
 /// Enabled schedules whose `next_due` has passed — the sweep's one read per tick. Disabled rows are
 /// excluded in SQL, not filtered afterwards, so `idx_schedules_due` carries the whole predicate.
-pub(crate) async fn due(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<Schedule>> {
+pub(crate) async fn due(pool: &PgPool, now: Timestamp) -> Result<Vec<Schedule>> {
     let rows = sqlx::query(&format!(
         "SELECT {COLS} FROM schedules WHERE enabled AND next_due <= $1 ORDER BY next_due"
     ))

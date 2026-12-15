@@ -187,7 +187,7 @@ mod tests {
             threshold: 0.7,
             version: 1,
             supersedes: None,
-            created_at: chrono::Utc::now(),
+            created_at: lighttrack_core::time::Timestamp::now(),
             context: None,
             hide_expected: false,
         }

@@ -1,5 +1,5 @@
 use super::*;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 fn bench() -> Benchmark {
@@ -13,7 +13,7 @@ fn run(id: &str, age_mins: i64, report: Value) -> BenchmarkRun {
     let mut r: BenchmarkRun =
         serde_json::from_value(json!({ "id": id, "benchmark_id": "b1", "report": report }))
             .expect("run");
-    r.finished_at = Some(Utc::now() - Duration::minutes(age_mins));
+    r.finished_at = Some(Timestamp::now() - Duration::minutes(age_mins));
     r
 }
 

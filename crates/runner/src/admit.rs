@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{BenchTarget, BenchmarkCase, CandidateCalls, ToolCatalog};
@@ -50,7 +50,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &AdmitArgs) -> Result<i32
     let recorded = admission::read(&path).map_err(|e| anyhow!(e))?;
     let digest = spec::case_digest(&s, at);
     let fixes = s.fixes.iter().find(|f| f.case == at);
-    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    let now = Timestamp::now().to_rfc3339_opts(lighttrack_core::time::SecondsFormat::Nanos, true);
 
     let local = LocalRun::new(cli, engine, &s, targets.iter().map(|(t, _)| *t))?;
     let mut spent = Spent::default();

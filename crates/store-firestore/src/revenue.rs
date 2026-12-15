@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{CostByDimension, RevenueEvent, RevenueKind};
@@ -72,8 +72,8 @@ fn upsert_fields(rest: &Rest, ev: &RevenueEvent) -> Result<crate::codec::Fields>
 pub(crate) fn list(
     rest: &Rest,
     project: Option<&str>,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<RevenueEvent>> {
     let docs = rest.query(COLL, &project_filter(project), None, None)?;
     let mut out: Vec<RevenueEvent> = docs
@@ -93,8 +93,8 @@ pub(crate) fn cost_by_dimension(
     rest: &Rest,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CostByDimension>> {
     let field = match dim {
         "product" => "product_id",
@@ -156,7 +156,7 @@ fn project_filter(project: Option<&str>) -> Vec<(&str, &str, Value)> {
     }
 }
 
-fn recognizable(r: &RevenueEvent, since: DateTime<Utc>, until: DateTime<Utc>) -> bool {
+fn recognizable(r: &RevenueEvent, since: Timestamp, until: Timestamp) -> bool {
     match (r.period_start, r.period_end) {
         (Some(ps), Some(pe)) => ps < until && pe > since,
         _ => r.ts >= since && r.ts < until,
@@ -223,8 +223,8 @@ mod tests {
     use super::*;
     use crate::codec::{decode_doc, encode_fields};
 
-    fn t(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn t(s: &str) -> Timestamp {
+        Timestamp::parse_from_rfc3339(s).unwrap()
     }
 
     /// Push a record through the same typed-value codec the REST client uses (`to_fields` ->

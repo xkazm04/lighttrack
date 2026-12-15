@@ -5,7 +5,7 @@
 //! rule. Nothing here refuses anything: an unbenchmarked or disagreeing use case is a finding the
 //! coverage report states, never an error.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -42,12 +42,12 @@ impl ModelAgreement {
 }
 
 /// Whether a run measured at `at` is older than `max_age_days` as of `now`.
-pub fn is_stale(at: DateTime<Utc>, now: DateTime<Utc>, max_age_days: i64) -> bool {
+pub fn is_stale(at: Timestamp, now: Timestamp, max_age_days: i64) -> bool {
     now - at > Duration::days(max_age_days)
 }
 
 /// Whole days between `at` and `now`, never negative (clock skew must not print "-1 days").
-pub fn age_days(at: DateTime<Utc>, now: DateTime<Utc>) -> i64 {
+pub fn age_days(at: Timestamp, now: Timestamp) -> i64 {
     (now - at).num_days().max(0)
 }
 
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn staleness_is_strictly_older_than_the_threshold() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(!is_stale(now - Duration::days(30), now, 30));
         assert!(is_stale(now - Duration::days(31), now, 30));
         assert_eq!(age_days(now + Duration::days(2), now), 0);

@@ -9,7 +9,7 @@
 //! This section pins the fold on every backend. A backend that cannot serve it must answer
 //! [`StoreError::Unsupported`] (→ HTTP 501) — **a short count is the bug, a 501 is honest.**
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, LimitScope};
 
@@ -18,7 +18,7 @@ use crate::{Result, Store, StoreError, Surface};
 
 pub(super) fn model_family_usage(store: &dyn Store) -> Result<()> {
     let pid = &new_id();
-    let since = Utc::now() - chrono::Duration::hours(1);
+    let since = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
 
     // Four OpenAI rows: the exact cap value, the provider-prefixed spelling, a dated snapshot of
     // the same family, and a genuinely different family that must stay outside the scope.

@@ -14,7 +14,7 @@
 //!   answered, or when the judge provably cannot clear the bar (an `untrusted` record). Stopping
 //!   early while κ looks good writes nothing.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::calibration_record::{CalibrationRecord, JudgeTrustVerdict};
@@ -135,10 +135,10 @@ pub struct LabelSession {
     /// The calibration this session wrote, when it wrote one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calibration_id: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<DateTime<Utc>>,
+    pub finished_at: Option<Timestamp>,
 }
 
 /// How a session ends: the only fields that change after creation.
@@ -147,7 +147,7 @@ pub struct SessionEnd {
     pub status: SessionStatus,
     pub stop_reason: Option<String>,
     pub calibration_id: Option<String>,
-    pub finished_at: DateTime<Utc>,
+    pub finished_at: Timestamp,
 }
 
 /// What the labeler should do next.

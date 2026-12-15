@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -345,8 +345,8 @@ pub struct Score {
     /// Cost of the judge call. Recorded for visibility (Agent SDK credit burn); never throttled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 impl Score {
@@ -520,8 +520,8 @@ pub struct Benchmark {
     /// finding in the coverage report, never a refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub use_case: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 impl Benchmark {
@@ -547,10 +547,10 @@ pub struct BenchmarkRun {
     #[serde(default = "crate::new_id")]
     pub id: String,
     pub benchmark_id: String,
-    #[serde(default = "Utc::now")]
-    pub started_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub started_at: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<DateTime<Utc>>,
+    pub finished_at: Option<Timestamp>,
     #[serde(default)]
     pub n_cases: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -604,7 +604,7 @@ mod tests {
             case_index: None,
             scored_by: "judge".into(),
             cost_usd: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 
@@ -858,7 +858,7 @@ mod tests {
             dataset: vec![],
             baseline_score: None,
             use_case: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         assert_eq!(caller_authored.regression_dataset(), Some("my-own-note"));
 

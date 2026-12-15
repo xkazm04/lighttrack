@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use super::compose;
 use crate::state::AppState;
@@ -57,7 +57,7 @@ pub(crate) fn spawn(state: AppState, every: Option<Duration>) {
 
 /// One pass: take the deltas since the last flush and fire one alert per project that had any.
 pub(crate) async fn flush_once(state: &AppState) {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let deltas = state.rejections.take_deltas(now);
     if deltas.is_empty() {
         return;
@@ -85,12 +85,14 @@ pub(crate) async fn flush_once(state: &AppState) {
 mod tests {
     use std::collections::HashMap;
 
+    use lighttrack_core::time::Timestamp;
+
     /// `AlertKind::IngestRejected` declares Info, and the operator doc says the same. A channel
     /// whose floor is Warning is the on-call page; a periodic rejection tally must not cross it.
     #[test]
     fn a_rejection_flush_stays_informational() {
         let buckets = HashMap::from([("rule".to_string(), (4u64, 1.25f64))]);
-        let alert = super::compose::ingest_rejected("p1", &buckets, chrono::Utc::now());
+        let alert = super::compose::ingest_rejected("p1", &buckets, Timestamp::now());
         assert_eq!(
             alert.severity,
             lighttrack_core::Severity::Info,
@@ -170,7 +172,7 @@ mod tests {
             min_severity: lighttrack_core::Severity::Info,
             kinds: Vec::new(),
             enabled: true,
-            created_at: chrono::Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 }

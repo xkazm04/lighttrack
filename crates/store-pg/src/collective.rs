@@ -8,7 +8,7 @@
 //! upserts loop did not — is [`replace`]: the whole contributor set turns over inside a single
 //! transaction, so an interrupted hub ingest can never publish a half-replaced contributor.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::{Executor, Postgres, Row};
 
@@ -75,7 +75,7 @@ pub(crate) async fn delete(pool: &PgPool, contributor_id: &str) -> Result<u64> {
     Ok(done.rows_affected())
 }
 
-pub(crate) async fn purge_before(pool: &PgPool, cutoff: DateTime<Utc>) -> Result<u64> {
+pub(crate) async fn purge_before(pool: &PgPool, cutoff: Timestamp) -> Result<u64> {
     let done = sqlx::query("DELETE FROM collective_entries WHERE received_at < $1")
         .bind(fmt_ts(cutoff))
         .execute(pool)
@@ -113,7 +113,7 @@ pub(crate) async fn list_filtered(
 pub(crate) async fn latest_receipt(
     pool: &PgPool,
     contributor_id: &str,
-) -> Result<Option<DateTime<Utc>>> {
+) -> Result<Option<Timestamp>> {
     let raw: Option<String> = sqlx::query_scalar(
         "SELECT MAX(received_at) FROM collective_entries WHERE contributor_id = $1",
     )
@@ -131,7 +131,7 @@ pub(crate) async fn replace(
     pool: &PgPool,
     contributor_id: &str,
     entries: &[CollectiveEntry],
-    purge_before: Option<DateTime<Utc>>,
+    purge_before: Option<Timestamp>,
 ) -> Result<ReplaceAck> {
     let mut tx = pool.begin().await.map_err(pgerr)?;
     let deleted = sqlx::query("DELETE FROM collective_entries WHERE contributor_id = $1")

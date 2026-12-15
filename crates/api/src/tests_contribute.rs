@@ -16,7 +16,7 @@ use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::routing::{delete, post};
 use axum::{Json, Router};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -92,7 +92,7 @@ fn setup_contributor() -> (AppState, Arc<SqliteStore>) {
         collective_opt_in: true,
         archived_at: None,
         require_trusted_judge: false,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_project(&project).unwrap();
     add_run(store.as_ref(), "proj-open", "public-model", 0.9);
@@ -120,15 +120,15 @@ fn add_run(store: &SqliteStore, project: &str, model: &str, score: f64) {
         }],
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_benchmark(&b).unwrap();
     store
         .create_benchmark_run(&BenchmarkRun {
             id: new_id(),
             benchmark_id: b.id.clone(),
-            started_at: Utc::now(),
-            finished_at: Some(Utc::now()),
+            started_at: Timestamp::now(),
+            finished_at: Some(Timestamp::now()),
             n_cases: 10,
             mean_score: Some(score),
             pass_rate: Some(score),

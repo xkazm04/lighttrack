@@ -5,7 +5,7 @@
 //! still in flight, must come back as *no row* so the coverage report can say "no evidence" - never
 //! as a stale or foreign row dressed up as coverage.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, Benchmark, BenchmarkRun};
@@ -25,7 +25,7 @@ fn bench(pid: &str, name: &str, use_case: Option<&str>) -> Benchmark {
         dataset: vec![],
         baseline_score: None,
         use_case: use_case.map(str::to_string),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -33,7 +33,7 @@ fn run(bench_id: &str, age_days: i64, status: &str) -> BenchmarkRun {
     BenchmarkRun {
         id: new_id(),
         benchmark_id: bench_id.to_string(),
-        started_at: Utc::now() - Duration::days(age_days),
+        started_at: Timestamp::now() - Duration::days(age_days),
         finished_at: None,
         n_cases: 3,
         mean_score: Some(0.9),

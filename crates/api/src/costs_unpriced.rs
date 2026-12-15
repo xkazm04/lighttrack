@@ -15,7 +15,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{PriceBookPosture, UnpricedLedger};
@@ -56,7 +56,7 @@ pub(crate) async fn get_unpriced(
     let p = authenticate(&st, &headers).await?;
     let project = resolve_read_project(&p, q.project.as_deref())?;
     let since = parse_opt_ts("since", q.since.as_deref())?
-        .unwrap_or_else(|| Utc::now() - Duration::days(DEFAULT_WINDOW_DAYS));
+        .unwrap_or_else(|| Timestamp::now() - Duration::days(DEFAULT_WINDOW_DAYS));
 
     let store = st.store.clone();
     let (rows, prices) = spawn_db(move || {

@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::PgPool;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 
@@ -60,7 +60,7 @@ async fn rules_in_tx(conn: &mut PgConnection, project: &str) -> Result<Vec<Limit
 async fn usage_in_tx(
     conn: &mut PgConnection,
     project: &str,
-    since: chrono::DateTime<Utc>,
+    since: Timestamp,
     scope: Option<&LimitScope>,
 ) -> Result<Usage> {
     let row = match scope {
@@ -109,7 +109,7 @@ async fn admit_one(
     ev: &LlmEvent,
     rules: &[LimitRule],
 ) -> Result<Admission> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut usages: HashMap<(LimitWindow, Option<LimitScope>), Usage> = HashMap::new();
     for r in rules {
         if !scope_matches(r.scope.as_ref(), &ev.scope_dims()) {
@@ -164,7 +164,7 @@ async fn resolve_revenue_thresholds(
     conn: &mut PgConnection,
     ev: &LlmEvent,
     rules: &[LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<HashMap<String, (f64, lighttrack_core::ThresholdBasis)>> {
     if !rules.iter().any(lighttrack_store::needs_revenue) {
         return Ok(HashMap::new());

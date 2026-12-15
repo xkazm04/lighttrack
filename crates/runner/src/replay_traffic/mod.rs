@@ -45,7 +45,7 @@ mod tests_world;
 mod window;
 
 use anyhow::{bail, Context, Result};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{ReplayRegistration, ReplayWindow};
 use lighttrack_engine::EngineConfig;
@@ -148,7 +148,7 @@ pub(crate) fn run(
         None => None,
     };
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let win = window::Window {
         project: args.project.to_string(),
         since: window::resolve_instant(args.since, now)?,

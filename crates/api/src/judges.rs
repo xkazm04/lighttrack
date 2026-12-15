@@ -200,7 +200,7 @@ pub(crate) fn policy_block(project: Option<&Project>, v: &JudgeTrustVerdict) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::Redaction;
 
     fn project(require: bool) -> Project {
@@ -211,7 +211,7 @@ mod tests {
             redaction: Redaction::default(),
             collective_opt_in: false,
             require_trusted_judge: require,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             archived_at: None,
         }
     }
@@ -238,7 +238,7 @@ mod tests {
             kappa_hi: None,
             session_id: None,
             label_source: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }))
     }
 

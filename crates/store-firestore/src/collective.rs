@@ -11,7 +11,7 @@
 //! claiming a guarantee it cannot keep — a hub on Firestore that wants the guarantee should keep a
 //! contributor's set under the batch limit (the hub's own `MAX_ENTRIES` cap is the knob).
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{CollectiveEntry, Coverage};
@@ -150,7 +150,7 @@ fn of_contributor(rest: &Rest, contributor_id: &str) -> Result<Vec<CollectiveEnt
 /// rows rather than with `orderBy` + `limit 1`: an equality filter combined with an order on a
 /// *different* field needs a composite index, and a hub should not fail its rate-limit check
 /// because nobody declared one.
-pub(crate) fn latest_receipt(rest: &Rest, contributor_id: &str) -> Result<Option<DateTime<Utc>>> {
+pub(crate) fn latest_receipt(rest: &Rest, contributor_id: &str) -> Result<Option<Timestamp>> {
     Ok(of_contributor(rest, contributor_id)?
         .into_iter()
         .map(|e| e.received_at)
@@ -166,7 +166,7 @@ pub(crate) fn delete(rest: &Rest, contributor_id: &str) -> Result<u64> {
     Ok(ids.len() as u64)
 }
 
-pub(crate) fn purge_before(rest: &Rest, cutoff: DateTime<Utc>) -> Result<u64> {
+pub(crate) fn purge_before(rest: &Rest, cutoff: Timestamp) -> Result<u64> {
     let filters: Vec<(&str, &str, Value)> =
         vec![("received_at", "LESS_THAN", json!(fmt_ts(cutoff)))];
     let ids: Vec<String> = rest
@@ -202,7 +202,7 @@ pub(crate) fn replace(
     rest: &Rest,
     contributor_id: &str,
     entries: &[CollectiveEntry],
-    purge_before_cutoff: Option<DateTime<Utc>>,
+    purge_before_cutoff: Option<Timestamp>,
 ) -> Result<ReplaceAck> {
     let previous: Vec<String> = of_contributor(rest, contributor_id)?
         .iter()

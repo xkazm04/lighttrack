@@ -1,6 +1,6 @@
 //! Projects and API keys. (Limit rules live in the sibling [`super::limits`] submodule.)
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::{decode_scopes, encode_scopes, ApiKey, Project, Redaction};
@@ -138,7 +138,7 @@ pub(super) fn find_key_by_prefix(conn: &Connection, prefix: &str) -> Result<Opti
     raw.map(key_from_raw).transpose()
 }
 
-pub(super) fn touch_key(conn: &Connection, id: &str, when: DateTime<Utc>) -> Result<()> {
+pub(super) fn touch_key(conn: &Connection, id: &str, when: Timestamp) -> Result<()> {
     conn.execute(
         "UPDATE api_keys SET last_used_at = ?2 WHERE id = ?1",
         params![id, fmt_ts(when)],
@@ -168,11 +168,7 @@ pub(super) fn set_key_revoked(conn: &Connection, id: &str, revoked: bool) -> Res
 /// Stamp (or clear) a key's expiry. This is how a rotation's grace window is armed: the successor
 /// key is minted and the predecessor is given a deadline, so the window closes itself with no
 /// background task to lose across a restart.
-pub(super) fn set_key_expiry(
-    conn: &Connection,
-    id: &str,
-    when: Option<DateTime<Utc>>,
-) -> Result<bool> {
+pub(super) fn set_key_expiry(conn: &Connection, id: &str, when: Option<Timestamp>) -> Result<bool> {
     let n = conn.execute(
         "UPDATE api_keys SET expires_at = ?2 WHERE id = ?1",
         params![id, when.map(fmt_ts)],

@@ -1,7 +1,7 @@
 //! The case drill-in shows the rubric's judge context when the verdict's rubric carries one, says
 //! when that rubric hides the expected answer, and shows nothing at all otherwise.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use super::tests::{post, region};
@@ -38,7 +38,7 @@ async fn opened_case(extra: Value) -> String {
         &api,
         "/v1/benchmark-runs",
         json!({
-            "id": "run-a", "benchmark_id": bid, "started_at": Utc::now(), "finished_at": Utc::now(),
+            "id": "run-a", "benchmark_id": bid, "started_at": Timestamp::now(), "finished_at": Timestamp::now(),
             "n_cases": 1, "mean_score": 0.8, "pass_rate": 1.0, "cost_usd": 0.0, "status": "ok",
             "report": { "target": "codex/gpt@low" }
         }),

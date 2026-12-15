@@ -144,13 +144,13 @@ pub fn tool_report(stats: &[ToolCallStats], run: Option<&BenchmarkRun>) -> ToolR
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
+    use crate::time::{Duration, Timestamp};
     use serde_json::json;
 
     fn run(id: &str, age_min: i64, report: Value) -> BenchmarkRun {
         serde_json::from_value(json!({
             "id": id, "benchmark_id": "b", "report": report,
-            "started_at": Utc::now() - Duration::minutes(age_min),
+            "started_at": Timestamp::now() - Duration::minutes(age_min),
         }))
         .unwrap()
     }
@@ -158,7 +158,7 @@ mod tests {
     fn stat(tool: &str, calls: u64, errors: u64) -> ToolCallStats {
         serde_json::from_value(json!({
             "server": "pets", "tool": tool, "calls": calls, "errors": errors,
-            "error_rate": errors as f64 / calls as f64, "last_seen": Utc::now(),
+            "error_rate": errors as f64 / calls as f64, "last_seen": Timestamp::now(),
         }))
         .unwrap()
     }

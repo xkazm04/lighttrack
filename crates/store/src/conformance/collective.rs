@@ -12,7 +12,7 @@
 //! asserted where the backend's own tests can induce a failure (`sqlite/collective.rs`); a store
 //! reached over HTTP cannot be made to fail mid-write from here.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::new_id;
 
@@ -61,7 +61,7 @@ pub(super) fn collective(store: &dyn Store) -> Result<()> {
     assert_eq!(mine(store)?.len(), 2, "task_type is part of the key");
 
     // Retention purge is bounded by the cutoff: a fresh entry must survive an old-cutoff purge.
-    store.purge_collective_entries_before(Utc::now() - Duration::days(365))?;
+    store.purge_collective_entries_before(Timestamp::now() - Duration::days(365))?;
     assert_eq!(
         mine(store)?.len(),
         2,
@@ -93,14 +93,14 @@ pub(super) fn collective(store: &dyn Store) -> Result<()> {
         "an empty filter is the unfiltered list"
     );
     let future = store.list_collective_entries_filtered(&CollectiveFilter {
-        received_after: Some(Utc::now() + Duration::days(1)),
+        received_after: Some(Timestamp::now() + Duration::days(1)),
     })?;
     assert!(
         !future.iter().any(|x| x.contributor_id == contributor),
         "received_after excludes entries received before it"
     );
     let past = store.list_collective_entries_filtered(&CollectiveFilter {
-        received_after: Some(Utc::now() - Duration::days(365)),
+        received_after: Some(Timestamp::now() - Duration::days(365)),
     })?;
     assert_eq!(
         past.iter()
@@ -136,7 +136,7 @@ pub(super) fn collective(store: &dyn Store) -> Result<()> {
     let ack = store.replace_collective_contribution(
         &contributor,
         std::slice::from_ref(&fresh),
-        Some(Utc::now() - Duration::days(365)),
+        Some(Timestamp::now() - Duration::days(365)),
     )?;
     assert_eq!(ack.purged, 0, "an old cutoff sweeps nothing: {ack:?}");
     assert_eq!(

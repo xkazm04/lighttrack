@@ -25,7 +25,7 @@ pub mod trace_cursor;
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 use serde_json::Value;
 use thiserror::Error;
@@ -109,8 +109,8 @@ pub struct CostRow {
 /// ([`EventPage::next_cursor`]) — the backend decodes it into a `(ts, id)` keyset position.
 #[derive(Debug, Clone, Default)]
 pub struct EventFilter {
-    pub since: Option<DateTime<Utc>>,
-    pub until: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
+    pub until: Option<Timestamp>,
     pub provider: Option<String>,
     pub model: Option<String>,
     pub trace_id: Option<String>,
@@ -259,8 +259,8 @@ pub struct EventPage {
 /// position (see [`trace_cursor`]; pre-`v2` cursors are still honoured). `status` is `"success"` or `"error"` (a trace is `error` iff any span errored).
 #[derive(Debug, Clone, Default)]
 pub struct TraceFilter {
-    pub since: Option<DateTime<Utc>>,
-    pub until: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
+    pub until: Option<Timestamp>,
     pub status: Option<String>,
     pub min_cost: Option<f64>,
     pub cursor: Option<String>,
@@ -494,7 +494,7 @@ pub fn evaluate_rule_resolved(
     threshold: f64,
     basis: ThresholdBasis,
 ) -> LimitStatus {
-    evaluate_rule_resolved_at(rule, usage, threshold, basis, Utc::now())
+    evaluate_rule_resolved_at(rule, usage, threshold, basis, Timestamp::now())
 }
 
 /// [`evaluate_rule_resolved`] at a caller-supplied instant. This keeps rule expiry, escalation,
@@ -505,7 +505,7 @@ pub fn evaluate_rule_resolved_at(
     usage: &Usage,
     threshold: f64,
     basis: ThresholdBasis,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> LimitStatus {
     let evidence = matches!(rule.metric, LimitMetric::CostUsd).then(|| usage.cost_evidence());
     rule.evaluate_resolved_at(
@@ -612,7 +612,7 @@ where
     F: FnMut(LimitWindow, Option<&LimitScope>) -> Result<Usage>,
     R: Fn(&LimitRule) -> (f64, ThresholdBasis),
 {
-    let now = Utc::now();
+    let now = Timestamp::now();
     evaluate_admission_at(
         rules,
         ev,
@@ -630,7 +630,7 @@ pub fn evaluate_admission_at<F, R>(
     rules: &[LimitRule],
     ev: &LlmEvent,
     contribution: Usage,
-    now: DateTime<Utc>,
+    now: Timestamp,
     mut current_usage: F,
     resolve_threshold: R,
 ) -> Result<Admission>
@@ -685,7 +685,7 @@ pub fn insert_event_checked_nonatomic<S: Store + ?Sized>(
     ev: &LlmEvent,
 ) -> Result<Admission> {
     let rules = store.list_limit_rules(&ev.project_id, true)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Revenue-share rules are resolved before the usage walk and only when at least one exists, so a
     // deployment that uses none pays nothing here. A backend that cannot serve revenue at all
     // (`Unsupported`) leaves them unresolved, which is the inert `+inf` case — an unmeasurable
@@ -1035,8 +1035,8 @@ pub trait Store: Send + Sync {
     fn cost_summary_windowed(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
+        until: Option<Timestamp>,
     ) -> Result<Vec<CostRow>> {
         match rollup_compat::cost_summary_windowed(self, project.project(), since, until) {
             // No rollup *and* no windowed query: the pre-existing lenient fallback, which returns
@@ -1051,13 +1051,13 @@ pub trait Store: Send + Sync {
     fn usecase_costs(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
     ) -> Result<Vec<UseCaseCostRow>> {
         rollup_compat::usecase_costs(self, project.project(), since)
     }
 
     /// Aggregate usage for one project since `since` (inclusive). Used by limit evaluation.
-    fn usage_since(&self, project: &str, since: DateTime<Utc>) -> Result<Usage>;
+    fn usage_since(&self, project: &str, since: Timestamp) -> Result<Usage>;
 
     /// Aggregate usage for one project since `since`, restricted to a single dimension
     /// ([`LimitScope`]: provider / model / use-case). Used to evaluate scoped limit rules.
@@ -1069,7 +1069,7 @@ pub trait Store: Send + Sync {
     fn usage_since_scoped(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         _scope: &LimitScope,
     ) -> Result<Usage> {
         self.usage_since(project, since)
@@ -1089,7 +1089,7 @@ pub trait Store: Send + Sync {
     fn usage_by_scope(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         kind: &str,
     ) -> Result<Vec<ScopeUsage>> {
         rollup_compat::usage_by_scope(self, project, since, kind)
@@ -1110,7 +1110,7 @@ pub trait Store: Send + Sync {
     fn redaction_posture(
         &self,
         _project: Scope<'_>,
-        _since: DateTime<Utc>,
+        _since: Timestamp,
     ) -> Result<Vec<RedactionPostureRow>> {
         Err(StoreError::Unsupported("the redaction posture report"))
     }
@@ -1123,8 +1123,8 @@ pub trait Store: Send + Sync {
     fn daily_usage(
         &self,
         project: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<DailyUsage>> {
         rollup_compat::daily_usage(self, project, since, until)
     }
@@ -1134,8 +1134,8 @@ pub trait Store: Send + Sync {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<DailyDimCost>> {
         rollup_compat::daily_cost_by_dimension(self, project.project(), dim, since, until)
     }
@@ -1161,7 +1161,7 @@ pub trait Store: Send + Sync {
     /// Look up a key by its (non-secret) prefix, for auth. Returns even revoked keys; caller checks.
     fn find_api_key_by_prefix(&self, prefix: &str) -> Result<Option<ApiKey>>;
     /// Best-effort update of `last_used_at`.
-    fn touch_api_key(&self, id: &str, when: DateTime<Utc>) -> Result<()>;
+    fn touch_api_key(&self, id: &str, when: Timestamp) -> Result<()>;
     /// Every key minted for a project (revoked ones included — the caller decides what to show), so an
     /// operator can list, audit last-use, and pick one to revoke. Refuses by default
     /// ([`StoreError::Unsupported`]), like every other read on an unported surface: an empty key
@@ -1184,7 +1184,7 @@ pub trait Store: Send + Sync {
     /// on the next restart — exactly when nobody is watching — and would then leave the old key
     /// live forever. Same stance as `set_api_key_revoked`: an unported backend must say so, never
     /// report a rotation it did not persist.
-    fn set_api_key_expiry(&self, _id: &str, _when: Option<DateTime<Utc>>) -> Result<bool> {
+    fn set_api_key_expiry(&self, _id: &str, _when: Option<Timestamp>) -> Result<bool> {
         Err(StoreError::Unsupported("API-key expiry"))
     }
 
@@ -1513,7 +1513,7 @@ pub trait Store: Send + Sync {
     /// only one and what an older runner still sends. The filter belongs INSIDE the claim: a worker
     /// that claims a kind it cannot run has already taken the job off the queue and stamped a lease
     /// on it, so the job burns its retry budget failing while a capable worker idles beside it.
-    fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> Result<Option<Job>>;
+    fn claim_job(&self, stale_before: Timestamp, kinds: &[&str]) -> Result<Option<Job>>;
     /// Ask a queued/running job to stop. `queued` → `cancelled` outright; `running` → `cancelling`,
     /// which the worker notices at its next case boundary. `Ok(None)` = no such job.
     ///
@@ -1531,7 +1531,7 @@ pub trait Store: Send + Sync {
         &self,
         id: &str,
         progress: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobProgress>;
     /// Extend the holder's lease: move `claimed_at` forward, **conditioned on it still being
     /// `fence`** and the job still live. Returns the new `claimed_at` on success, `None` when the
@@ -1546,7 +1546,7 @@ pub trait Store: Send + Sync {
     /// during which the lease matters. And it never waits on progress: the moment liveness is
     /// conditioned on having something to report, a live-but-stuck worker reads as a dead one, and
     /// those are the two states the whole mechanism exists to tell apart.
-    fn renew_job_lease(&self, _id: &str, _fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+    fn renew_job_lease(&self, _id: &str, _fence: Timestamp) -> Result<Option<Timestamp>> {
         Err(StoreError::Unsupported("renewing a job lease"))
     }
     /// Write a job's verdict — **conditioned on the job still being non-terminal, and (when `fence`
@@ -1570,7 +1570,7 @@ pub trait Store: Send + Sync {
         status: &str,
         result: &Value,
         error: Option<&str>,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobFinish>;
     fn get_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<Job>>;
     fn list_jobs(&self, scope: Scope<'_>, status: Option<&str>, limit: usize) -> Result<Vec<Job>>;
@@ -1598,7 +1598,7 @@ pub trait Store: Send + Sync {
         Err(StoreError::Unsupported("stored schedules"))
     }
     /// Enabled schedules whose `next_due` has passed — the sweep's one read per tick.
-    fn due_schedules(&self, _now: DateTime<Utc>) -> Result<Vec<Schedule>> {
+    fn due_schedules(&self, _now: Timestamp) -> Result<Vec<Schedule>> {
         Err(StoreError::Unsupported("stored schedules"))
     }
 
@@ -1670,8 +1670,8 @@ pub trait Store: Send + Sync {
     fn list_revenue_events(
         &self,
         _project: Scope<'_>,
-        _since: DateTime<Utc>,
-        _until: DateTime<Utc>,
+        _since: Timestamp,
+        _until: Timestamp,
     ) -> Result<Vec<RevenueEvent>> {
         Err(StoreError::Unsupported("revenue tracking"))
     }
@@ -1700,8 +1700,8 @@ pub trait Store: Send + Sync {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CostByDimension>> {
         rollup_compat::cost_by_dimension(self, project.project(), dim, since, until)
     }
@@ -1712,8 +1712,8 @@ pub trait Store: Send + Sync {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<TokensByDimension>> {
         rollup_compat::tokens_by_dimension(self, project.project(), dim, since, until)
     }
@@ -1724,8 +1724,8 @@ pub trait Store: Send + Sync {
         &self,
         project: Scope<'_>,
         customer: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CustomerCostRow>> {
         rollup_compat::customer_cost_by_model(self, project.project(), customer, since, until)
     }
@@ -1735,8 +1735,8 @@ pub trait Store: Send + Sync {
         &self,
         project: Scope<'_>,
         customer: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CustomerCostRow>> {
         rollup_compat::customer_cost_by_name(self, project.project(), customer, since, until)
     }
@@ -1820,7 +1820,7 @@ pub trait Store: Send + Sync {
     fn settle_relay_task(
         &self,
         _id: &str,
-        _fence: Option<DateTime<Utc>>,
+        _fence: Option<Timestamp>,
         _outcome: &RelayOutcome,
     ) -> Result<RelaySettle> {
         Err(StoreError::Unsupported("the relay queue"))
@@ -1834,7 +1834,7 @@ pub trait Store: Send + Sync {
     fn renew_relay_lease(
         &self,
         _id: &str,
-        _fence: DateTime<Utc>,
+        _fence: Timestamp,
         _lease_secs: i64,
     ) -> Result<LeaseHeld> {
         Err(StoreError::Unsupported("the relay queue"))
@@ -1844,7 +1844,7 @@ pub trait Store: Send + Sync {
     fn update_relay_progress(
         &self,
         _id: &str,
-        _fence: DateTime<Utc>,
+        _fence: Timestamp,
         _progress: &str,
     ) -> Result<LeaseHeld> {
         Err(StoreError::Unsupported("the relay queue"))
@@ -1878,7 +1878,7 @@ pub trait Store: Send + Sync {
     /// A backend that leaves this unimplemented still honors the retention policy — the API filters
     /// expired entries out of the leaderboard before merging, on every backend — it just keeps the
     /// dead rows on disk. The API therefore treats `Unsupported` here as non-fatal.
-    fn purge_collective_entries_before(&self, _cutoff: DateTime<Utc>) -> Result<u64> {
+    fn purge_collective_entries_before(&self, _cutoff: Timestamp) -> Result<u64> {
         Err(StoreError::Unsupported("the collective leaderboard"))
     }
 
@@ -1894,7 +1894,7 @@ pub trait Store: Send + Sync {
         &self,
         contributor_id: &str,
         entries: &[CollectiveEntry],
-        purge_before: Option<DateTime<Utc>>,
+        purge_before: Option<Timestamp>,
     ) -> Result<ReplaceAck> {
         replace_collective_contribution_nonatomic(self, contributor_id, entries, purge_before)
     }
@@ -1902,7 +1902,7 @@ pub trait Store: Send + Sync {
     ///
     /// Exists so the per-contributor minimum-interval check is a keyed read rather than a decode of
     /// the entire table on every ingest. The default scans; backends index it.
-    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<DateTime<Utc>>> {
+    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<Timestamp>> {
         collective::latest_receipt_scanned(self, contributor_id)
     }
     /// Stored entries narrowed by [`CollectiveFilter`] — today, the retention cutoff.
@@ -1954,7 +1954,7 @@ pub trait Store: Send + Sync {
     ///
     /// The default folds [`Store::rollup`]; a backend without the rollup refuses through it, which
     /// is the honest answer — an empty ledger reads as "everything is priced".
-    fn list_unpriced(&self, project: Scope<'_>, since: DateTime<Utc>) -> Result<Vec<UnpricedRow>> {
+    fn list_unpriced(&self, project: Scope<'_>, since: Timestamp) -> Result<Vec<UnpricedRow>> {
         rollup_compat::refusal(
             pricing::list_unpriced_via_rollup(self, project.project(), since),
             "the unpriced-traffic ledger",
@@ -2068,13 +2068,7 @@ pub trait Store: Send + Sync {
         Err(StoreError::Unsupported("the alert ledger"))
     }
     /// Acknowledge an alert. Idempotent in effect but honest in its answer: `Ok(false)` = no such id.
-    fn ack_alert(
-        &self,
-        _scope: Scope<'_>,
-        _id: &str,
-        _by: &str,
-        _at: DateTime<Utc>,
-    ) -> Result<bool> {
+    fn ack_alert(&self, _scope: Scope<'_>, _id: &str, _by: &str, _at: Timestamp) -> Result<bool> {
         Err(StoreError::Unsupported("the alert ledger"))
     }
     /// Attach what came of an alert — the responder's diagnosis, or an operator's note.
@@ -2110,7 +2104,7 @@ pub trait Store: Send + Sync {
         _scope: Scope<'_>,
         _id: &str,
         _new_secret_hash: &str,
-        _prev_valid_until: chrono::DateTime<chrono::Utc>,
+        _prev_valid_until: Timestamp,
     ) -> Result<Option<AlertChannel>> {
         Err(StoreError::Unsupported("alert routing"))
     }
@@ -2188,8 +2182,8 @@ pub trait Store: Send + Sync {
         &self,
         _project: Scope<'_>,
         _dim: lighttrack_core::Dimension,
-        _since: DateTime<Utc>,
-        _until: Option<DateTime<Utc>>,
+        _since: Timestamp,
+        _until: Option<Timestamp>,
         _rubric_id: Option<&str>,
     ) -> Result<Vec<ScoreSummaryRow>> {
         Err(StoreError::Unsupported(
@@ -2520,7 +2514,7 @@ pub enum AlertAdmission {
     /// The row was written; the caller owns delivering it.
     Admitted,
     /// A row with the same `dedup_key` fired at this time, inside the cooldown.
-    Suppressed { fired_at: DateTime<Utc> },
+    Suppressed { fired_at: Timestamp },
 }
 
 impl AlertAdmission {
@@ -2535,7 +2529,7 @@ pub struct AlertFilter {
     pub project: Option<String>,
     pub kind: Option<AlertKind>,
     /// Only alerts fired at or after this instant.
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     /// `Some(true)` = acknowledged only, `Some(false)` = open only, `None` = both.
     pub acked: Option<bool>,
     /// `0` means [`AlertFilter::DEFAULT_LIMIT`].

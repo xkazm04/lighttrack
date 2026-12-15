@@ -4,7 +4,7 @@
 //! `(NULLIF(metadata,'')::jsonb)->>'customer_id'`. Summing `events.cost_usd` is COGS-correct by
 //! construction: judge/benchmark spend lives in `scores`, not `events`.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgExecutor, PgPool, PgRow};
 use sqlx::Row;
 
@@ -93,8 +93,8 @@ const LIST_SQL: &str =
 pub(crate) async fn list(
     pool: &PgPool,
     project: Option<&str>,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<RevenueEvent>> {
     let rows = sqlx::query(LIST_SQL)
         .bind(project.map(|s| s.to_string()))
@@ -112,8 +112,8 @@ pub(crate) async fn list(
 pub(crate) async fn list_in_tx(
     conn: &mut sqlx::PgConnection,
     project: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<RevenueEvent>> {
     let rows = sqlx::query(LIST_SQL)
         .bind(Some(project.to_string()))
@@ -157,8 +157,8 @@ pub(crate) async fn cost_by_dimension(
     pool: &PgPool,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CostByDimension>> {
     let sql = cost_sql(dim_key(dim));
     let rows = sqlx::query(&sql)

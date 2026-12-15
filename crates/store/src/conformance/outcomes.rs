@@ -10,7 +10,7 @@
 //!    a backfilled outcome that arrived late must sort where it belongs.
 //! 4. **The count and the listing agree**, and the count is confined by its scope.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, Outcome, OutcomeFilter, OutcomeSubject};
@@ -18,7 +18,7 @@ use lighttrack_core::{new_id, Outcome, OutcomeFilter, OutcomeSubject};
 use crate::{Result, Scope, Store, StoreError};
 
 pub(super) fn sample_outcome(project: &str, subject: OutcomeSubject, signal: &str) -> Outcome {
-    let now = Utc::now();
+    let now = Timestamp::now();
     Outcome {
         id: new_id(),
         project_id: project.to_string(),
@@ -44,7 +44,7 @@ pub(super) fn outcomes(store: &dyn Store, _run_pid: &str) -> Result<()> {
     // outcomes other sections wrote.
     let pid = new_id();
     let shared = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     let mut on_event = sample_outcome(
         &pid,
@@ -188,12 +188,7 @@ fn ordered_and_paged_by_observed_at(
     Ok(())
 }
 
-fn window_and_signal(
-    store: &dyn Store,
-    pid: &str,
-    now: chrono::DateTime<Utc>,
-    oldest: &Outcome,
-) -> Result<()> {
+fn window_and_signal(store: &dyn Store, pid: &str, now: Timestamp, oldest: &Outcome) -> Result<()> {
     let recent = store.list_outcomes(&OutcomeFilter {
         since: Some(now - Duration::minutes(150)),
         ..in_project(pid)

@@ -9,7 +9,7 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use rusqlite::Connection;
 
 use lighttrack_core::{new_id, LlmEvent, Operation, Status, TokenUsage};
@@ -25,8 +25,8 @@ pub(super) fn ev(project: &str) -> LlmEvent {
         trace_id: None,
         span_id: None,
         parent_span_id: None,
-        ts: Utc::now(),
-        received_at: Utc::now(),
+        ts: Timestamp::now(),
+        received_at: Timestamp::now(),
         provider: "anthropic".into(),
         model: "claude-haiku-4-5".into(),
         name: None,

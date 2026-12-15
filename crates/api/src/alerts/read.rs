@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -110,7 +110,7 @@ pub(crate) async fn ack_alert(
         .unwrap_or_else(|| principal_label(&principal));
     let store = st.store.clone();
     let id2 = id.clone();
-    let at = Utc::now();
+    let at = Timestamp::now();
     let sc = principal.scope_owned();
     if !spawn_db(move || store.ack_alert(sc.as_deref().into(), &id2, &by, at)).await? {
         return Err(ApiError::not_found(format!("alert '{id}' not found")));
@@ -148,9 +148,9 @@ fn principal_label(p: &Principal) -> String {
 
 /// `since` accepts an RFC3339 instant or a relative `7d` / `24h` / `30m`, matching the other
 /// windowed reads.
-fn parse_since(s: &str) -> Result<DateTime<Utc>, ApiError> {
-    if let Ok(t) = DateTime::parse_from_rfc3339(s) {
-        return Ok(t.with_timezone(&Utc));
+fn parse_since(s: &str) -> Result<Timestamp, ApiError> {
+    if let Ok(t) = Timestamp::parse_from_rfc3339(s) {
+        return Ok(t);
     }
     let (num, unit) = s.split_at(s.len().saturating_sub(1));
     let n: i64 = num.parse().map_err(|_| {
@@ -159,16 +159,16 @@ fn parse_since(s: &str) -> Result<DateTime<Utc>, ApiError> {
         ))
     })?;
     let d = match unit {
-        "d" => chrono::Duration::days(n),
-        "h" => chrono::Duration::hours(n),
-        "m" => chrono::Duration::minutes(n),
+        "d" => lighttrack_core::time::Duration::days(n),
+        "h" => lighttrack_core::time::Duration::hours(n),
+        "m" => lighttrack_core::time::Duration::minutes(n),
         _ => {
             return Err(ApiError::bad_request(format!(
                 "since '{s}' has an unknown unit '{unit}' (use d, h or m)"
             )))
         }
     };
-    Ok(Utc::now() - d)
+    Ok(Timestamp::now() - d)
 }
 
 #[cfg(test)]

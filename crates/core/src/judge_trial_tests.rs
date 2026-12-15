@@ -83,7 +83,7 @@ fn trial() -> JudgeTrial {
         n: 70,
         evidence: None,
         cost_usd: Some(0.0),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 

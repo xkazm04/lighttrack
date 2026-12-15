@@ -1,6 +1,6 @@
 //! Event builders shared by every section, so each one asserts against the same shape.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -16,8 +16,8 @@ pub(super) fn sample_event(pid: &str, model: &str, inp: u64, out: u64, cost: f64
         trace_id: Some("trace".into()),
         span_id: None,
         parent_span_id: None,
-        ts: Utc::now(),
-        received_at: Utc::now(),
+        ts: Timestamp::now(),
+        received_at: Timestamp::now(),
         provider: "anthropic".into(),
         model: model.into(),
         name: None,
@@ -57,7 +57,7 @@ pub(super) fn sample_project() -> Project {
         collective_opt_in: false,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -111,7 +111,7 @@ pub(super) fn sample_entry() -> CollectiveEntry {
         determinism: None,
         frozen_dataset: Coverage::Unknown,
         significance_tested: Coverage::Unknown,
-        received_at: Utc::now(),
+        received_at: Timestamp::now(),
     }
 }
 
@@ -142,6 +142,6 @@ pub(super) fn sample_alert_channel(project: Option<&str>) -> AlertChannel {
         min_severity: Severity::Warning,
         kinds: vec![AlertKind::LimitBreach],
         enabled: true,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }

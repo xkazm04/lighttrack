@@ -10,7 +10,7 @@
 //! checks them against [`Surface::methods`], so adding a method to a surface without giving it a
 //! refusal check fails here.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -226,7 +226,7 @@ fn label_sessions(store: &dyn Store) -> Vec<&'static str> {
                 status: lighttrack_core::SessionStatus::Finished,
                 stop_reason: None,
                 calibration_id: None,
-                finished_at: Utc::now(),
+                finished_at: Timestamp::now(),
             },
         ),
     );
@@ -300,7 +300,7 @@ fn redaction_posture(store: &dyn Store) -> Vec<&'static str> {
         "redaction_posture",
         store.redaction_posture(
             Scope::Project(&new_id()),
-            Utc::now() - chrono::Duration::hours(1),
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
         ),
     );
     vec!["redaction_posture"]
@@ -325,7 +325,7 @@ fn score_summaries(store: &dyn Store) -> Vec<&'static str> {
         store.score_summary_by_dimension(
             Scope::Project(&new_id()),
             lighttrack_core::Dimension::Prompt,
-            Utc::now() - chrono::Duration::hours(1),
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
             None,
             None,
         ),
@@ -384,15 +384,16 @@ fn traces(store: &dyn Store) -> Vec<&'static str> {
 /// others: the legacy grouped methods default over it, so a silent empty rollup would make every
 /// cost, margin and forecast surface answer "nobody spent anything" at once.
 fn rollup(store: &dyn Store) -> Vec<&'static str> {
-    let q = lighttrack_core::RollupQuery::new(&[lighttrack_core::Dimension::Model], Utc::now())
-        .project(Some("probe"));
+    let q =
+        lighttrack_core::RollupQuery::new(&[lighttrack_core::Dimension::Model], Timestamp::now())
+            .project(Some("probe"));
     refused("rollup", store.rollup(&q));
     vec!["rollup"]
 }
 
 fn forecast(store: &dyn Store) -> Vec<&'static str> {
-    let (p, now) = (new_id(), Utc::now());
-    let since = now - chrono::Duration::days(7);
+    let (p, now) = (new_id(), Timestamp::now());
+    let since = now - lighttrack_core::time::Duration::days(7);
     refused("daily_usage", store.daily_usage(&p, since, now));
     refused(
         "daily_cost_by_dimension",
@@ -402,8 +403,8 @@ fn forecast(store: &dyn Store) -> Vec<&'static str> {
 }
 
 fn margin(store: &dyn Store) -> Vec<&'static str> {
-    let (p, now) = (new_id(), Utc::now());
-    let since = now - chrono::Duration::days(7);
+    let (p, now) = (new_id(), Timestamp::now());
+    let since = now - lighttrack_core::time::Duration::days(7);
     refused(
         "tokens_by_dimension",
         store.tokens_by_dimension(Scope::Project(&p), "customer", since, now),
@@ -512,11 +513,11 @@ fn relay(store: &dyn Store) -> Vec<&'static str> {
     );
     refused(
         "renew_relay_lease",
-        store.renew_relay_lease(&t.id, Utc::now(), 60),
+        store.renew_relay_lease(&t.id, Timestamp::now(), 60),
     );
     refused(
         "update_relay_progress",
-        store.update_relay_progress(&t.id, Utc::now(), "x"),
+        store.update_relay_progress(&t.id, Timestamp::now(), "x"),
     );
     refused(
         "cancel_relay_task",
@@ -550,7 +551,7 @@ fn schedules(store: &dyn Store) -> Vec<&'static str> {
         "delete_schedule",
         store.delete_schedule(Scope::Operator, &s.id),
     );
-    refused("due_schedules", store.due_schedules(Utc::now()));
+    refused("due_schedules", store.due_schedules(Timestamp::now()));
     vec![
         "create_schedule",
         "get_schedule",
@@ -571,7 +572,7 @@ fn collective(store: &dyn Store) -> Vec<&'static str> {
     refused("list_collective_entries", store.list_collective_entries());
     refused(
         "purge_collective_entries_before",
-        store.purge_collective_entries_before(Utc::now()),
+        store.purge_collective_entries_before(Timestamp::now()),
     );
     // The composed methods refuse *through* the fine-grained ones — asserted rather than reasoned
     // about, because a backend that overrides only the composed half would otherwise silently
@@ -655,7 +656,10 @@ fn margin_policies(store: &dyn Store) -> Vec<&'static str> {
 fn job_leases(store: &dyn Store) -> Vec<&'static str> {
     let id = new_id();
     refused("cancel_job", store.cancel_job(Scope::Operator, &id));
-    refused("renew_job_lease", store.renew_job_lease(&id, Utc::now()));
+    refused(
+        "renew_job_lease",
+        store.renew_job_lease(&id, Timestamp::now()),
+    );
     vec!["cancel_job", "renew_job_lease"]
 }
 
@@ -682,7 +686,7 @@ fn pricing(store: &dyn Store) -> Vec<&'static str> {
     // the alternative is an empty ledger that reads as "nothing is unpriced".
     refused(
         "list_unpriced",
-        store.list_unpriced(Scope::Operator, Utc::now()),
+        store.list_unpriced(Scope::Operator, Timestamp::now()),
     );
     let book = lighttrack_core::PriceBook::default();
     refused(
@@ -772,7 +776,7 @@ fn alerts(store: &dyn Store) -> Vec<&'static str> {
                 channel_id: "env:webhook".into(),
                 ok: true,
                 status: Some("200".into()),
-                at: Utc::now(),
+                at: Timestamp::now(),
             },
         ),
     );
@@ -780,7 +784,7 @@ fn alerts(store: &dyn Store) -> Vec<&'static str> {
     refused("get_alert", store.get_alert(Scope::Operator, &a.id));
     refused(
         "ack_alert",
-        store.ack_alert(Scope::Operator, &a.id, "ops", Utc::now()),
+        store.ack_alert(Scope::Operator, &a.id, "ops", Timestamp::now()),
     );
     refused(
         "attach_alert_resolution",
@@ -815,7 +819,7 @@ fn alert_routing(store: &dyn Store) -> Vec<&'static str> {
     );
     refused(
         "rotate_alert_channel_secret",
-        store.rotate_alert_channel_secret(Scope::Operator, &c.id, "k", chrono::Utc::now()),
+        store.rotate_alert_channel_secret(Scope::Operator, &c.id, "k", Timestamp::now()),
     );
     refused(
         "channels_for",

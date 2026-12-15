@@ -17,7 +17,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -61,7 +61,7 @@ pub(crate) async fn derive_labels(
     let policy = outcome_policies::resolve(&st, &project, &name, req.version).await?;
     let store = st.store.clone();
     let dry_run = req.dry_run;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let (s, w, policy) = spawn_db(move || {
         let s = survey(store.as_ref(), &policy.project_id, &policy.rule, now)?;
         let w = write(store.as_ref(), &policy, &s, now, dry_run)?;
@@ -103,7 +103,7 @@ fn write(
     store: &dyn Store,
     policy: &OutcomePolicy,
     s: &Survey,
-    now: DateTime<Utc>,
+    now: Timestamp,
     dry_run: bool,
 ) -> Result<Written, StoreError> {
     let mut w = Written::default();

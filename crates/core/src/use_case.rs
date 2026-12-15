@@ -23,7 +23,7 @@
 //! signal (see 2 above). `key` joins `events.name` by convention, and the gap between declared and
 //! observed is a *report*, not a constraint.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// What kind of work the model is doing at this call site.
@@ -140,10 +140,10 @@ pub struct UseCase {
     /// Who to ask about it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
-    #[serde(default = "Utc::now")]
-    pub updated_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
+    #[serde(default = "Timestamp::now")]
+    pub updated_at: Timestamp,
 }
 
 /// Longest accepted `key`. It is a URL path segment and an `events.name` value, so it is bounded
@@ -231,8 +231,8 @@ mod tests {
             component: None,
             expected_models: vec![],
             owner: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: Timestamp::now(),
+            updated_at: Timestamp::now(),
         }
     }
 

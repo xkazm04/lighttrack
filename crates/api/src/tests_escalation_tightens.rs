@@ -4,7 +4,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{
     new_id, Escalation, LimitAction, LimitMetric, LimitRule, LimitWindow, Threshold,
 };
@@ -73,7 +73,7 @@ async fn the_rule_api_refuses_an_escalation_that_loosens() {
 async fn status_discloses_a_live_escalation_with_configured_action_and_lapse() {
     let (state, store) = setup(Redactor::off());
     make_key(&store, "proj-a");
-    let until = Utc::now() + Duration::hours(3);
+    let until = Timestamp::now() + Duration::hours(3);
     let rule = LimitRule {
         id: new_id(),
         project_id: "proj-a".into(),

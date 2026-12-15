@@ -17,8 +17,8 @@ pub(crate) async fn cost_summary(pool: &PgPool, project: Option<&str>) -> Result
 pub(crate) async fn cost_summary_windowed(
     pool: &PgPool,
     project: Option<&str>,
-    since: Option<chrono::DateTime<chrono::Utc>>,
-    until: Option<chrono::DateTime<chrono::Utc>>,
+    since: Option<lighttrack_core::time::Timestamp>,
+    until: Option<lighttrack_core::time::Timestamp>,
 ) -> Result<Vec<CostRow>> {
     let cols = "project_id, provider, model, COUNT(*) AS calls, \
         COALESCE(SUM(input_tokens),0)::bigint AS it, COALESCE(SUM(output_tokens),0)::bigint AS ot, \
@@ -56,7 +56,7 @@ pub(crate) async fn cost_summary_windowed(
 pub(crate) async fn usecase_costs(
     pool: &PgPool,
     project: Option<&str>,
-    since: Option<chrono::DateTime<chrono::Utc>>,
+    since: Option<lighttrack_core::time::Timestamp>,
 ) -> Result<Vec<UseCaseCostRow>> {
     let cols = "name, provider, model, COUNT(*) AS calls, \
         COALESCE(SUM(input_tokens),0)::bigint AS it, COALESCE(SUM(output_tokens),0)::bigint AS ot, \

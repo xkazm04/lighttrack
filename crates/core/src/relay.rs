@@ -5,7 +5,7 @@
 //! library with the Claude Code CLI, and settles each task with an outcome. Prompts, allowed
 //! tools, and connector credentials never transit the cloud — the payload carries parameters only.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -137,7 +137,7 @@ pub struct RelayTask {
     /// device's run. Renewal moves `lease_deadline`, never this: one device's lease keeps one
     /// identity for its whole run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lease_fence: Option<DateTime<Utc>>,
+    pub lease_fence: Option<Timestamp>,
     /// Free-text liveness detail the device publishes while running, visible in `get_relay_task`.
     /// Carried on `/progress`, never on the renewal — liveness must never wait on the work having
     /// something to say, or a live-but-stuck device reads as a dead one.
@@ -155,18 +155,18 @@ pub struct RelayTask {
     pub device: Option<String>,
     /// A lease past this deadline is reclaimable (re-leased, or dead if attempts are exhausted).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lease_deadline: Option<DateTime<Utc>>,
+    pub lease_deadline: Option<Timestamp>,
     /// The task is not leasable before this instant (retry backoff).
-    #[serde(default = "Utc::now")]
-    pub next_attempt_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub next_attempt_at: Timestamp,
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub result: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
-    #[serde(default = "Utc::now")]
-    pub updated_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
+    #[serde(default = "Timestamp::now")]
+    pub updated_at: Timestamp,
 }
 
 fn default_status() -> String {

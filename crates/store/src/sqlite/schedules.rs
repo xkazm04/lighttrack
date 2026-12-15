@@ -1,6 +1,6 @@
 //! Stored schedules: the recurring-workload table the API's schedule sweep walks.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::Schedule;
@@ -82,7 +82,7 @@ pub(super) fn delete(conn: &Connection, project: Option<&str>, id: &str) -> Resu
 /// Enabled schedules whose `next_due` has passed. Disabled rows are excluded in SQL rather than
 /// filtered afterwards: `idx_schedules_due` is keyed on `(enabled, next_due)`, so a deployment that
 /// parks a hundred schedules still costs one index range scan per sweep.
-pub(super) fn due(conn: &Connection, now: DateTime<Utc>) -> Result<Vec<Schedule>> {
+pub(super) fn due(conn: &Connection, now: Timestamp) -> Result<Vec<Schedule>> {
     let sql = format!(
         "SELECT {COLS} FROM schedules WHERE enabled = 1 AND next_due <= ?1 ORDER BY next_due"
     );

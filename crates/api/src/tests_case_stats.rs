@@ -6,7 +6,7 @@
 //! `judge_check` is where the outcome labels say that view is wrong.
 
 use axum::http::StatusCode;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, Benchmark};
@@ -30,7 +30,7 @@ async fn record_lab_runs(lab: &Lab) -> String {
         dataset: Vec::new(),
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     lab.store.create_benchmark(&bench).expect("benchmark");
 

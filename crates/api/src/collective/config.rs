@@ -3,7 +3,7 @@
 //! Built once at boot (mirrors `Alerter`/`Redactor`) and parked on [`crate::state::AppState`], so the
 //! handlers never touch process env on the request path.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{ModelAliases, DEFAULT_LOW_CONFIDENCE_CASES, DEFAULT_MIN_CASES};
 
@@ -137,11 +137,9 @@ impl Collective {
     }
 
     /// Cutoff before which stored entries are neither published nor kept. `None` when expiry is off.
-    pub(crate) fn retention_cutoff(
-        &self,
-        now: chrono::DateTime<Utc>,
-    ) -> Option<chrono::DateTime<Utc>> {
-        (self.max_age_days > 0).then(|| now - chrono::Duration::days(self.max_age_days as i64))
+    pub(crate) fn retention_cutoff(&self, now: Timestamp) -> Option<Timestamp> {
+        (self.max_age_days > 0)
+            .then(|| now - lighttrack_core::time::Duration::days(self.max_age_days as i64))
     }
 
     /// Say out loud, at boot, when this hub's `min_contributors` floor cannot mean what it says.

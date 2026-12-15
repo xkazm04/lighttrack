@@ -6,7 +6,7 @@
 //! read-branch-update in one transaction with `SELECT … FOR UPDATE` so a duplicate result report
 //! observes the settled row instead of double-applying (the API's run-event logging relies on that).
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -135,7 +135,7 @@ async fn list_where(
 /// reliably kills its device never reports a failure, so one counter would re-lease it forever.
 /// `cancelling` is untouched: a cancelled task ends as `cancelled`, never as `dead`.
 pub(crate) async fn sweep_dead(pool: &PgPool) -> Result<Vec<RelayTask>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let rows = sqlx::query(&format!(
         "UPDATE relay_tasks SET status='dead', \
              error=COALESCE(error, $2), lease_deadline=NULL, lease_fence=NULL, updated_at=$1 \
@@ -159,7 +159,7 @@ pub(crate) async fn lease(
     lease_secs: i64,
     max: usize,
 ) -> Result<Vec<RelayTask>> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let now_s = fmt_ts(now);
     let deadline = fmt_ts(now + Duration::seconds(lease_secs.max(0)));
     // The capability narrowing goes INSIDE the sub-select, beside the due/expired predicates and

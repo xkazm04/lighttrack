@@ -325,7 +325,10 @@ async fn an_unscoped_rule_still_counts_every_family() {
 
     // Byte-identical to the store's own project-wide read for the same window.
     let direct = store
-        .usage_since("proj-a", LimitWindow::Day.since(chrono::Utc::now()))
+        .usage_since(
+            "proj-a",
+            LimitWindow::Day.since(lighttrack_core::time::Timestamp::now()),
+        )
         .unwrap();
     assert!((direct.cost_usd - 7.0).abs() < 1e-9);
     assert_eq!(direct.calls, 3);

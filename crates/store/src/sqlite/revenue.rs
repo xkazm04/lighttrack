@@ -4,7 +4,7 @@
 //! rides in the event `metadata` blob, so no events-schema change is needed. Summing `events.cost_usd`
 //! is COGS-correct by construction: judge/benchmark spend lives in `scores`, not `events`.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use lighttrack_core::{CostByDimension, RevenueEvent, RevenueKind, TokensByDimension};
@@ -166,8 +166,8 @@ pub(super) fn insert_batch(conn: &Connection, evs: &[RevenueEvent]) -> Result<()
 pub(super) fn list(
     conn: &Connection,
     project: Option<&str>,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<RevenueEvent>> {
     let sql = format!(
         "SELECT id, project_id, source, external_id, customer_id, product_id, amount_usd, \
@@ -194,8 +194,8 @@ pub(super) fn cost_by_dimension(
     conn: &Connection,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CostByDimension>> {
     let path = match dim {
         "product" => "$.product_id",
@@ -235,8 +235,8 @@ pub(super) fn tokens_by_dimension(
     conn: &Connection,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<TokensByDimension>> {
     let path = match dim {
         "product" => "$.product_id",
@@ -272,8 +272,8 @@ pub(super) fn customer_cost_by_model(
     conn: &Connection,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CustomerCostRow>> {
     let sql = format!(
         "SELECT provider || '/' || model AS k, COUNT(*) AS calls, \
@@ -293,8 +293,8 @@ pub(super) fn customer_cost_by_name(
     conn: &Connection,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CustomerCostRow>> {
     let sql = format!(
         "SELECT COALESCE(name, '(unnamed)') AS k, COUNT(*) AS calls, \
@@ -314,8 +314,8 @@ fn customer_cost(
     sql: &str,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CustomerCostRow>> {
     let mut stmt = conn.prepare(sql)?;
     let rows = stmt

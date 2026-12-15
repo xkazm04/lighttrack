@@ -1,7 +1,7 @@
 //! Projects, API keys and limit rules: the `EventsCore` floor plus the three lifecycle surfaces
 //! layered on it (`ProjectAdmin`, `KeyAdmin`, `LimitLifecycle`), each independently declarable.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     new_id, ApiKey, LimitAction, LimitMetric, LimitRule, LimitScope, LimitWindow, Project,
@@ -22,7 +22,7 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
         collective_opt_in: true,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_project(&proj)?;
     let got = store.get_project(pid)?.expect("get_project Some");
@@ -36,7 +36,7 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
     // Archiving is the documented `DELETE /v1/projects/:id`, so `archived_at` has to survive a write
     // on every backend — a backend that drops it turns "archived" back into "live" on the next read.
     let archived_id = new_id();
-    let archived_at = Utc::now();
+    let archived_at = Timestamp::now();
     store.create_project(&Project {
         id: archived_id.clone(),
         name: "conf-archived".into(),
@@ -45,7 +45,7 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
         collective_opt_in: false,
         require_trusted_judge: false,
         archived_at: Some(archived_at),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     })?;
     let back = store
         .get_project(&archived_id)?
@@ -62,14 +62,14 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
     // column reads the permissive back-compat default back, which is exactly the silent widening
     // this assertion exists to catch.
     let scopes = vec![lighttrack_core::Scope::Ingest];
-    let expires_at = Utc::now() + chrono::Duration::hours(1);
+    let expires_at = Timestamp::now() + lighttrack_core::time::Duration::hours(1);
     let key = ApiKey {
         id: new_id(),
         project_id: pid.into(),
         name: "default".into(),
         prefix: prefix.clone(),
         key_hash: "salt:hash".into(),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         last_used_at: None,
         revoked: false,
         scopes: scopes.clone(),
@@ -86,7 +86,7 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
         store.find_api_key_by_prefix("zzzzzzzz")?.is_none(),
         "unknown prefix None"
     );
-    store.touch_api_key(&key.id, Utc::now())?;
+    store.touch_api_key(&key.id, Timestamp::now())?;
 
     let rule = LimitRule {
         id: new_id(),
@@ -107,7 +107,10 @@ pub(super) fn projects_keys_limits(store: &dyn Store, pid: &str) -> Result<()> {
     let enabled = store.list_limit_rules(pid, true)?;
     assert_eq!(enabled.len(), 1);
     assert_eq!(enabled[0].metric, LimitMetric::CostUsd);
-    let u = store.usage_since(pid, Utc::now() - chrono::Duration::hours(1))?;
+    let u = store.usage_since(
+        pid,
+        Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+    )?;
     assert!(
         rule.evaluate(u.cost_usd).breached,
         "0.003 cost should breach 0.0015 threshold"
@@ -129,7 +132,7 @@ pub(super) fn project_admin(store: &dyn Store) -> Result<()> {
         collective_opt_in: false,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_project(&proj)?;
 
@@ -172,18 +175,18 @@ pub(super) fn key_admin(store: &dyn Store, pid: &str) -> Result<()> {
         name: "key-admin".into(),
         prefix: prefix.clone(),
         key_hash: "salt:hash".into(),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         last_used_at: None,
         revoked: false,
         scopes: lighttrack_core::default_scopes(),
         expires_at: None,
     };
     store.create_api_key(&key)?;
-    store.touch_api_key(&key.id, Utc::now())?;
+    store.touch_api_key(&key.id, Timestamp::now())?;
 
     // Rotation's grace window is a stamped expiry on the predecessor, not a background task, so the
     // stamp itself has to be a real, readable write on every backend.
-    let grace_end = Utc::now() + chrono::Duration::seconds(30);
+    let grace_end = Timestamp::now() + lighttrack_core::time::Duration::seconds(30);
     assert!(
         store.set_api_key_expiry(&key.id, Some(grace_end))?,
         "stamping an expiry reports a row changed"

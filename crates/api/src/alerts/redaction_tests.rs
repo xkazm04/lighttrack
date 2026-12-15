@@ -79,7 +79,7 @@ fn a_warning_broadcast_never_names_the_identity_or_its_spend() {
 #[test]
 fn the_rejection_flush_labels_an_identity_rule_by_kind() {
     let led = crate::rejections::RejectionLedger::new();
-    let now = chrono::Utc::now();
+    let now = lighttrack_core::time::Timestamp::now();
     for scope in identity_scopes() {
         led.record(
             "p1",

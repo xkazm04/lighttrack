@@ -6,7 +6,7 @@
 //! exactly what `DateTime::parse_from_rfc3339` accepted, map it to the same instant, and reject the
 //! rest with the same message.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use lighttrack_store::codec::{fmt_ts, parse_ts};
 use serde_json::Value;
 
@@ -18,13 +18,13 @@ fn load(name: &str) -> Value {
     serde_json::from_str(&text).expect("golden JSON")
 }
 
-fn at(v: &Value) -> DateTime<Utc> {
+fn at(v: &Value) -> Timestamp {
     let secs = v["secs"].as_i64().expect("secs");
     let nanos = u32::try_from(v["nanos"].as_i64().expect("nanos")).expect("u32");
-    DateTime::from_timestamp(secs, nanos).expect("golden instant in range")
+    Timestamp::from_timestamp(secs, nanos).expect("golden instant in range")
 }
 
-fn parts(t: DateTime<Utc>) -> (i64, u32) {
+fn parts(t: Timestamp) -> (i64, u32) {
     (t.timestamp(), t.timestamp_subsec_nanos())
 }
 

@@ -12,7 +12,7 @@
 //! the columns that matter for lookup and honesty — which benchmark, which runs, how it ended — are
 //! first-class.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -44,8 +44,8 @@ pub struct BenchmarkMatrix {
     /// the effort curve, spend and partial/cancelled flags — whatever the runner computed.
     #[serde(default)]
     pub summary: Value,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 impl BenchmarkMatrix {

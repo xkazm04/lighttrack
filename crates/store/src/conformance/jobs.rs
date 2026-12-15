@@ -1,6 +1,6 @@
 //! The job queue's core lifecycle: create, claim, progress, finish, and failure accounting.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, Job};
@@ -11,7 +11,7 @@ use crate::Scope;
 use crate::{Result, Store};
 
 pub(super) fn new_job() -> Job {
-    let now = Utc::now();
+    let now = Timestamp::now();
     Job {
         id: new_id(),
         job_type: "conf".into(),
@@ -32,7 +32,7 @@ pub(super) fn new_job() -> Job {
 }
 
 pub(super) fn jobs(store: &dyn Store) -> Result<()> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let j = new_job();
     store.create_job(&j)?;
     assert_eq!(
@@ -85,7 +85,7 @@ fn job_kind_filter(store: &dyn Store) -> Result<()> {
     drain_jobs(store)?;
     // A staleness cutoff in the PAST, so the drained (now running) jobs stay out of the claimable
     // set and every claim below is answered by one of the two jobs this check enqueues.
-    let fresh = Utc::now() - chrono::Duration::hours(1);
+    let fresh = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
     let mut wanted = new_job();
     wanted.job_type = "score_traces".into();
     let mut other = new_job();
@@ -123,7 +123,7 @@ fn job_kind_filter(store: &dyn Store) -> Result<()> {
 pub(super) fn drain_jobs(store: &dyn Store) -> Result<Vec<String>> {
     let mut ids = Vec::new();
     for _ in 0..50 {
-        match store.claim_job(Utc::now(), &[])? {
+        match store.claim_job(Timestamp::now(), &[])? {
             Some(j) => ids.push(j.id),
             None => break,
         }
@@ -138,7 +138,7 @@ fn job_failure_accounting(store: &dyn Store) -> Result<()> {
     drain_jobs(store)?;
     let j = new_job();
     store.create_job(&j)?;
-    let first = store.claim_job(Utc::now(), &[])?.expect("claim");
+    let first = store.claim_job(Timestamp::now(), &[])?.expect("claim");
     assert_eq!(first.id, j.id);
     assert_eq!(
         (first.attempts, first.failures, first.stale_reclaims),
@@ -147,7 +147,7 @@ fn job_failure_accounting(store: &dyn Store) -> Result<()> {
 
     // Simulate the worker being killed: never finish, let the claim go stale, reclaim it.
     let second = store
-        .claim_job(Utc::now(), &[])?
+        .claim_job(Timestamp::now(), &[])?
         .expect("reclaim the stale job");
     assert_eq!(second.id, j.id);
     assert_eq!(second.attempts, 2, "a claim is a claim, crash or not");

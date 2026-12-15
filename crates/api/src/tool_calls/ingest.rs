@@ -7,7 +7,7 @@
 //! and D4's caps are about LLM traffic.
 
 use axum::http::HeaderMap;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{Scope, ToolCall};
 use lighttrack_store::StoreError;
@@ -34,7 +34,7 @@ pub(crate) async fn write(
 ) -> Result<Vec<Written>, ApiError> {
     let principal = authenticate(st, headers).await?;
     crate::auth_scopes::ensure_scope(&principal, Scope::Ingest)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut out = Vec::with_capacity(calls.len());
     let mut ready: Vec<(usize, ToolCall)> = Vec::with_capacity(calls.len());
     for (index, mut c) in calls {

@@ -15,7 +15,7 @@
 //! question that used to take hours to discover, [`RelayAdmission`]: is there anyone out there who
 //! could run this at all?
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// One enrolled device that may lease relay tasks.
@@ -48,13 +48,13 @@ pub struct Device {
     /// `GET /v1/relay/devices` shows: there is no inbound path to a device, so "is it alive" can
     /// only ever be "when did it last talk to us".
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_seen_at: Option<DateTime<Utc>>,
+    pub last_seen_at: Option<Timestamp>,
     /// The `lt-agent` version this device last reported, so an operator can tell a fleet that has
     /// not been upgraded from one that has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_version: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
     /// A revoked device authenticates nothing and is eligible for nothing. Revocation is a flag,
     /// not a delete, so the tasks it already ran keep naming a device that still exists.
     #[serde(default)]
@@ -219,7 +219,7 @@ mod tests {
             capabilities: vec!["*".into()],
             last_seen_at: None,
             agent_version: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             revoked: false,
         };
         assert!(d.serves("xprice/x"));
@@ -239,7 +239,7 @@ mod tests {
             capabilities: caps.iter().map(|s| (*s).to_string()).collect(),
             last_seen_at: None,
             agent_version: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             revoked: false,
         }
     }

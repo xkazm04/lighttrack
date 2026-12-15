@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{bail, Context, Result};
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use lighttrack_core::time::{Duration, SecondsFormat, Timestamp};
 
 use lighttrack_core::replay_fold::sha256_hex;
 use lighttrack_core::LlmEvent;
@@ -105,11 +105,11 @@ pub(crate) fn sample(
 
 /// `--since` / `--until` as the fixed-width timestamp the events filter compares: `7d`, `36h`,
 /// `90m` back from `now`, or an RFC3339 instant as given.
-pub(crate) fn resolve_instant(s: &str, now: DateTime<Utc>) -> Result<String> {
-    let fixed = |t: DateTime<Utc>| t.to_rfc3339_opts(SecondsFormat::Nanos, true);
+pub(crate) fn resolve_instant(s: &str, now: Timestamp) -> Result<String> {
+    let fixed = |t: Timestamp| t.to_rfc3339_opts(SecondsFormat::Nanos, true);
     let s = s.trim();
-    if let Ok(t) = DateTime::parse_from_rfc3339(s) {
-        return Ok(fixed(t.with_timezone(&Utc)));
+    if let Ok(t) = Timestamp::parse_from_rfc3339(s) {
+        return Ok(fixed(t));
     }
     let relative = s.char_indices().last().and_then(|(at, unit)| {
         let n: i64 = s[..at].parse().ok().filter(|n| *n > 0)?;

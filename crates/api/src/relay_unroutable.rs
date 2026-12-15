@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use crate::alerts_relay::UnroutableActions;
 use crate::state::{spawn_db, AppState};
@@ -60,7 +60,7 @@ pub(crate) async fn sweep_once(st: &AppState) {
             return;
         }
     };
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Group first, ask the fleet once per action type. A backlog is usually one action type
     // repeated, and a per-task eligibility read would turn a stuck queue into a table scan storm.
     let mut by_action: BTreeMap<String, (u32, i64)> = BTreeMap::new();

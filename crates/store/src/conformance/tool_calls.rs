@@ -2,7 +2,7 @@
 //! per-tool stats golden and a trace's calls — and, on a backend that does not declare the
 //! surface, a refusal from every method.
 
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, ToolCall, ToolCallStatus};
@@ -14,7 +14,7 @@ fn call(
     server: &str,
     tool: &str,
     trace: &str,
-    at: DateTime<Utc>,
+    at: Timestamp,
     latency: Option<u64>,
     ok: bool,
 ) -> ToolCall {
@@ -50,7 +50,7 @@ pub(super) fn tool_calls(store: &dyn Store, pid: &str) -> Result<()> {
     // A server name of its own, so a shared database's earlier rows cannot leak into the numbers.
     let server = format!("srv-{}", new_id());
     let (other, trace) = (new_id(), new_id());
-    let t0 = Utc::now() - Duration::minutes(10);
+    let t0 = Timestamp::now() - Duration::minutes(10);
     let at = |s: i64| t0 + Duration::seconds(s);
     let calls = vec![
         call(pid, &server, "find", &trace, at(1), Some(10), true),
@@ -167,7 +167,7 @@ pub(super) fn tool_calls(store: &dyn Store, pid: &str) -> Result<()> {
 /// A backend without a `tool_calls` table must refuse every method: an empty listing would say no
 /// tool was ever called, and a write that "succeeded" would drop production telemetry.
 pub(super) fn refusals(store: &dyn Store) -> Vec<&'static str> {
-    let c = call("p", "s", "t", "tr", Utc::now(), None, true);
+    let c = call("p", "s", "t", "tr", Timestamp::now(), None, true);
     for r in store.insert_tool_calls(std::slice::from_ref(&c)) {
         refused("insert_tool_calls", r);
     }

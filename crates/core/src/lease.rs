@@ -16,7 +16,7 @@
 //! its existing `claimed_at` fence through [`LeaseFence`] ([`crate::Job::fence`]) so the two queues
 //! describe one mechanism in one vocabulary — no behaviour change on the job side.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// The identity of one lease: the instant it was granted, compared for **exact equality**.
@@ -27,21 +27,21 @@ use serde::{Deserialize, Serialize};
 /// accepts any holder. Naming the fence makes that mistake a compile error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct LeaseFence(DateTime<Utc>);
+pub struct LeaseFence(Timestamp);
 
 impl LeaseFence {
-    pub fn new(at: DateTime<Utc>) -> Self {
+    pub fn new(at: Timestamp) -> Self {
         LeaseFence(at)
     }
 
     /// The instant this lease was granted — the value persisted on the row and compared on write.
-    pub fn at(self) -> DateTime<Utc> {
+    pub fn at(self) -> Timestamp {
         self.0
     }
 }
 
-impl From<DateTime<Utc>> for LeaseFence {
-    fn from(at: DateTime<Utc>) -> Self {
+impl From<Timestamp> for LeaseFence {
+    fn from(at: Timestamp) -> Self {
         LeaseFence(at)
     }
 }
@@ -58,7 +58,7 @@ pub enum LeaseHeld {
     /// The write landed. `deadline` is the lease's new expiry when the call extended it.
     Held {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        deadline: Option<DateTime<Utc>>,
+        deadline: Option<Timestamp>,
         /// The holder has been asked to **stop**: an operator cancelled this work while it was
         /// running, so the record is `cancelling` and this write still landed.
         ///
@@ -90,7 +90,7 @@ fn is_false(b: &bool) -> bool {
 
 impl LeaseHeld {
     /// The ordinary landed write: still the holder's, nobody has asked it to stop.
-    pub fn held(deadline: Option<DateTime<Utc>>) -> Self {
+    pub fn held(deadline: Option<Timestamp>) -> Self {
         LeaseHeld::Held {
             deadline,
             cancel_requested: false,
@@ -98,7 +98,7 @@ impl LeaseHeld {
     }
 
     /// A landed write on a record somebody has asked to stop.
-    pub fn held_cancelling(deadline: Option<DateTime<Utc>>) -> Self {
+    pub fn held_cancelling(deadline: Option<Timestamp>) -> Self {
         LeaseHeld::Held {
             deadline,
             cancel_requested: true,
@@ -128,12 +128,15 @@ mod tests {
 
     #[test]
     fn a_fence_is_an_identity_not_a_moment() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let f = LeaseFence::new(now);
         assert_eq!(f.at(), now);
         // Equality is exact: a lease granted a nanosecond later is a DIFFERENT lease, which is the
         // whole point — "close enough" would let a reclaimed holder's late write through.
-        assert_ne!(f, LeaseFence::new(now + chrono::Duration::nanoseconds(1)));
+        assert_ne!(
+            f,
+            LeaseFence::new(now + crate::time::Duration::nanoseconds(1))
+        );
         // Transparent on the wire, so a fence round-trips as the timestamp it is.
         let j = serde_json::to_value(f).expect("serialize fence");
         assert_eq!(j, serde_json::to_value(now).expect("serialize ts"));
@@ -143,7 +146,7 @@ mod tests {
     fn not_held_carries_what_beat_it() {
         let v = LeaseHeld::NotHeld {
             status: "queued".into(),
-            fence: Some(LeaseFence::new(Utc::now())),
+            fence: Some(LeaseFence::new(Timestamp::now())),
         };
         assert!(!v.is_held());
         assert!(LeaseHeld::held(None).is_held());
@@ -166,7 +169,7 @@ mod tests {
         );
         assert!(!plain.cancel_requested());
 
-        let at = Utc::now();
+        let at = Timestamp::now();
         let stopping = LeaseHeld::held_cancelling(Some(at));
         let j = serde_json::to_value(&stopping).expect("serialize cancelling");
         assert_eq!(j["outcome"], "held");

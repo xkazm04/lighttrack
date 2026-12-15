@@ -2,7 +2,7 @@
 //! links, and one table row per tool with both sides and the reading. Plain links throughout, so the
 //! page works without JavaScript; htmx only swaps `#app` in place.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{Reading, ToolReportRow, NO_CALL};
 use maud::{html, Html};
 
@@ -14,7 +14,7 @@ use super::tools::{Tools, Window};
 
 pub(crate) fn render(v: &Tools) -> Html {
     let c = &v.ctx;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let base = Params::for_bench(&c.project, &c.bench.id);
     let rows = v.report.rows.iter();
     let n = rows.filter(|r| r.tool != NO_CALL).count();
@@ -122,7 +122,7 @@ fn table(v: &Tools) -> Html {
 }
 
 fn row(r: &ToolReportRow) -> Html {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let p = r.production.as_ref();
     let absent = html! { span .absent { (ABSENT) } };
     html! {

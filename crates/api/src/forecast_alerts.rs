@@ -5,7 +5,7 @@
 //! scheduled sweep ([`crate::forecast_sweep`]) and the `GET /v1/forecast` handler provably build
 //! their alerts from one function rather than two that could drift.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_core::forecast::{BudgetForecast, MarginForecast, Trend};
@@ -154,12 +154,12 @@ pub(crate) fn build_alerts(
 /// Only an **active** rule stands, at the caller's `now`: the sweep reads every rule so the stamp
 /// sees ones it just raised, but a guardrail an operator switched off — or one whose policy-set
 /// `expires_at` has passed — is not "what is already being done". `now` is a parameter rather than
-/// a fresh `Utc::now()` so the whole forecast (series window, budget filter, guardrail stamp) is
+/// a fresh `Timestamp::now()` so the whole forecast (series window, budget filter, guardrail stamp) is
 /// decided at one instant and a rule cannot be inert for the budgets and standing for the alerts.
 pub(crate) fn attach_guardrails(
     alerts: &mut [ForecastAlert],
     rules: &[lighttrack_core::LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) {
     let standing: Vec<lighttrack_core::LimitRule> = rules
         .iter()
@@ -214,8 +214,8 @@ fn round2(x: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
     use lighttrack_core::forecast::forecast_budget;
+    use lighttrack_core::time::Duration;
     use lighttrack_core::{LimitAction, LimitRule, Threshold};
 
     fn rule() -> LimitRule {
@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn an_inactive_guardrail_is_not_reported_as_the_policy_in_force() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut alerts = vec![ForecastAlert {
             kind: "margin_erosion",
             severity: "warning",

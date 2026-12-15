@@ -6,7 +6,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{Job, JobCancel, JobFinish, JobProgress, JobStatus};
@@ -105,7 +105,8 @@ pub(crate) async fn claim_job(
             "worker asked for a stale window below the floor; clamped"
         );
     }
-    let stale_before = Utc::now() - chrono::Duration::seconds(req.stale_secs.max(MIN_STALE_SECS));
+    let stale_before = Timestamp::now()
+        - lighttrack_core::time::Duration::seconds(req.stale_secs.max(MIN_STALE_SECS));
     // Refuse an unknown kind rather than silently dropping it from the filter: a typo'd declaration
     // would otherwise narrow the worker to the kinds it spelled correctly, and it would look like
     // an empty queue.
@@ -155,7 +156,7 @@ pub(crate) struct ProgressReq {
     /// The lease the caller holds. A worker sends it; omitting it is the operator-shaped write,
     /// which waives ownership but never liveness (a queued or finished job takes no progress).
     #[serde(default)]
-    claimed_at: Option<chrono::DateTime<Utc>>,
+    claimed_at: Option<Timestamp>,
 }
 
 pub(crate) async fn job_progress(
@@ -181,7 +182,7 @@ pub(crate) async fn job_progress(
 #[derive(Deserialize)]
 pub(crate) struct RenewReq {
     /// The `claimed_at` the worker was handed at claim — its proof that the job is still its own.
-    claimed_at: chrono::DateTime<Utc>,
+    claimed_at: Timestamp,
 }
 
 /// Heartbeat: "I am still alive, extend my lease." A conditioned write, and its result is the
@@ -220,7 +221,7 @@ pub(crate) struct FinishReq {
     /// The lease the caller holds. A worker always sends it; omitting it is the operator-shaped
     /// finish, which waives the ownership condition but never the finality one.
     #[serde(default)]
-    claimed_at: Option<chrono::DateTime<Utc>>,
+    claimed_at: Option<Timestamp>,
 }
 
 /// Record a job's verdict. A **conditioned** write: the job must still be non-terminal, and — when

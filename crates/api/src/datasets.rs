@@ -7,7 +7,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{new_id, Dataset, DatasetItem};
@@ -40,7 +40,7 @@ pub(crate) async fn create_dataset(
         version: 1,
         frozen: false,
         source: req.source,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         // A dataset created directly is the root of its own lineage; only a fork has a parent.
         parent_id: None,
     };

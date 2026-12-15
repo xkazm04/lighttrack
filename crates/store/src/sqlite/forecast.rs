@@ -9,7 +9,7 @@
 //! straight off `events`, so it's COGS-correct by construction (judge/benchmark spend lives in
 //! `scores`, never `events`) — the same property the margin rollups rely on.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use crate::codec::fmt_ts;
@@ -19,8 +19,8 @@ use crate::{DailyDimCost, DailyUsage, Result};
 pub(super) fn daily_usage(
     conn: &Connection,
     project: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<DailyUsage>> {
     let sql = "SELECT substr(COALESCE(received_at, ts),1,10) AS day, \
                COALESCE(SUM(cost_usd),0.0) AS cost, COUNT(*) AS calls, \
@@ -48,8 +48,8 @@ pub(super) fn daily_cost_by_dimension(
     conn: &Connection,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<DailyDimCost>> {
     let path = match dim {
         "product" => "$.product_id",

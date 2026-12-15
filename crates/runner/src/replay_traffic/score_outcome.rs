@@ -13,7 +13,7 @@
 //! on that request only when its answer is byte-identical to the served one.
 
 use anyhow::Result;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -105,7 +105,12 @@ fn anchor_one(
     }
     // The served text is held against the reference exactly as the candidate's will be.
     let served = Value::String(ev.served_output.clone());
-    Ok(derive(&policy.rule, Some(&served), &outcomes, Utc::now()))
+    Ok(derive(
+        &policy.rule,
+        Some(&served),
+        &outcomes,
+        Timestamp::now(),
+    ))
 }
 
 /// What the policy makes of each sampled request's outcomes, in `sampled` order. A request whose

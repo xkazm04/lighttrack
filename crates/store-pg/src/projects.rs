@@ -1,6 +1,6 @@
 //! Projects, API keys, and limit rules.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -121,7 +121,7 @@ pub(crate) async fn find_key_by_prefix(pool: &PgPool, prefix: &str) -> Result<Op
     row.as_ref().map(api_key_from_row).transpose()
 }
 
-pub(crate) async fn touch_key(pool: &PgPool, id: &str, when: DateTime<Utc>) -> Result<()> {
+pub(crate) async fn touch_key(pool: &PgPool, id: &str, when: Timestamp) -> Result<()> {
     sqlx::query("UPDATE api_keys SET last_used_at = $2 WHERE id = $1")
         .bind(id.to_string())
         .bind(fmt_ts(when))
@@ -157,7 +157,7 @@ pub(crate) async fn set_key_revoked(pool: &PgPool, id: &str, revoked: bool) -> R
 pub(crate) async fn set_key_expiry(
     pool: &PgPool,
     id: &str,
-    when: Option<DateTime<Utc>>,
+    when: Option<Timestamp>,
 ) -> Result<bool> {
     let res = sqlx::query("UPDATE api_keys SET expires_at = $2 WHERE id = $1")
         .bind(id.to_string())

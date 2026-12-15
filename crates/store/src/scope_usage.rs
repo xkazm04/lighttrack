@@ -19,7 +19,7 @@
 //! [`StoreError::Unsupported`](crate::StoreError::Unsupported) → HTTP 501. **A short count is the
 //! bug; a 501 is honest.**
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{Dimension, LimitScope, RollupQuery, RollupRow, TimeKey};
 
@@ -27,11 +27,7 @@ use crate::{Result, Usage};
 
 /// The grouped query a scope fold reads. Exposed so each backend builds the identical window —
 /// `received_at`, project-scoped, `[since, until)` — rather than three near-identical queries.
-fn fold_query<'a>(
-    project: &'a str,
-    since: DateTime<Utc>,
-    until: Option<DateTime<Utc>>,
-) -> RollupQuery<'a> {
+fn fold_query<'a>(project: &'a str, since: Timestamp, until: Option<Timestamp>) -> RollupQuery<'a> {
     RollupQuery::new(&[Dimension::Provider, Dimension::Model], since)
         .project(Some(project))
         .until(until)
@@ -47,8 +43,8 @@ fn fold_query<'a>(
 pub fn usage_for_scope<F>(
     rollup: F,
     project: &str,
-    since: DateTime<Utc>,
-    until: Option<DateTime<Utc>>,
+    since: Timestamp,
+    until: Option<Timestamp>,
     scope: &LimitScope,
 ) -> Result<Usage>
 where
@@ -148,8 +144,8 @@ mod tests {
 
     #[test]
     fn the_fold_window_is_the_accounting_clock_on_both_ends() {
-        let since = Utc::now() - chrono::Duration::hours(1);
-        let until = Utc::now();
+        let since = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
+        let until = Timestamp::now();
         let q = fold_query("p1", since, Some(until));
         assert_eq!(q.time_key, TimeKey::ReceivedAt, "backdating must not help");
         assert_eq!(q.project, Some("p1"));

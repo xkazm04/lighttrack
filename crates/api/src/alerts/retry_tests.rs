@@ -68,7 +68,7 @@ fn channel(target: &str) -> AlertChannel {
         min_severity: Severity::Info,
         kinds: Vec::new(),
         enabled: true,
-        created_at: chrono::Utc::now(),
+        created_at: lighttrack_core::time::Timestamp::now(),
     }
 }
 

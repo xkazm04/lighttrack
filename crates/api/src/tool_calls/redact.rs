@@ -43,7 +43,7 @@ pub(crate) fn redact_tool_call(r: &Redactor, c: &mut ToolCall, policy: Redaction
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::ToolCallStatus;
 
     fn call(args: Value) -> ToolCall {
@@ -53,8 +53,8 @@ mod tests {
             trace_id: None,
             span_id: None,
             parent_span_id: None,
-            ts: Utc::now(),
-            received_at: Utc::now(),
+            ts: Timestamp::now(),
+            received_at: Timestamp::now(),
             latency_ms: None,
             server: "pets".into(),
             tool: "petstore_find_pets".into(),

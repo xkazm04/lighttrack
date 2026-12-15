@@ -7,7 +7,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
@@ -37,7 +37,7 @@ pub(super) fn recorded(export: &str) -> Value {
         .map(|s| nanos(&s["startTimeUnixNano"]))
         .min()
         .unwrap_or(0);
-    let now = (Utc::now() - Duration::seconds(60))
+    let now = (Timestamp::now() - Duration::seconds(60))
         .timestamp_nanos_opt()
         .expect("representable");
     for s in spans.iter_mut() {
@@ -260,7 +260,7 @@ async fn stats_answer_a_golden_over_seeded_rows() {
     let (state, store) = setup(Redactor::off());
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
-    let t0 = Utc::now() - Duration::minutes(5);
+    let t0 = Timestamp::now() - Duration::minutes(5);
     let row = |i: i64, tool: &str, latency: Option<u64>, ok: bool| ToolCall {
         id: format!("t-{i}"),
         project_id: "proj-a".into(),

@@ -7,7 +7,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -46,7 +46,7 @@ fn bench(project: &str) -> Benchmark {
         dataset: Vec::new(),
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 

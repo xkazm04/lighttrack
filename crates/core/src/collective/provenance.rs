@@ -24,12 +24,12 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{DateTime, NaiveTime, SecondsFormat, Utc};
+use crate::time::{SecondsFormat, Timestamp};
 
 /// Fixed-width `RFC3339(Nanos, Z)` stamp for the UTC **day** `t` falls in (see the module note on why
 /// the time-of-day is dropped). Fixed width => lexicographic order is chronological order.
-pub fn day_stamp(t: DateTime<Utc>) -> String {
-    let day = t.date_naive().and_time(NaiveTime::MIN).and_utc();
+pub fn day_stamp(t: Timestamp) -> String {
+    let day = t.date_naive().start_of_day();
     day.to_rfc3339_opts(SecondsFormat::Nanos, true)
 }
 
@@ -37,10 +37,10 @@ pub fn day_stamp(t: DateTime<Utc>) -> String {
 /// disclosed as absence, never as "today".
 pub fn evidence_window<I>(received: I) -> Option<(String, String)>
 where
-    I: IntoIterator<Item = DateTime<Utc>>,
+    I: IntoIterator<Item = Timestamp>,
 {
-    let mut oldest: Option<DateTime<Utc>> = None;
-    let mut newest: Option<DateTime<Utc>> = None;
+    let mut oldest: Option<Timestamp> = None;
+    let mut newest: Option<Timestamp> = None;
     for t in received {
         oldest = Some(oldest.map_or(t, |o| o.min(t)));
         newest = Some(newest.map_or(t, |n| n.max(t)));
@@ -69,7 +69,7 @@ pub fn rubric_agreement(fps: &BTreeSet<String>) -> (Option<u32>, Option<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, TimeZone};
+    use crate::time::Duration;
 
     fn set(items: &[&str]) -> BTreeSet<String> {
         items.iter().map(|s| s.to_string()).collect()
@@ -102,17 +102,17 @@ mod tests {
 
     #[test]
     fn day_stamp_is_fixed_width_and_drops_the_time_of_day() {
-        let t = Utc.with_ymd_and_hms(2026, 10, 5, 13, 47, 9).unwrap()
+        let t = Timestamp::with_ymd_and_hms(2026, 10, 5, 13, 47, 9).unwrap()
             + Duration::nanoseconds(123_456_789);
         assert_eq!(day_stamp(t), "2026-10-05T00:00:00.000000000Z");
-        assert_eq!(day_stamp(t).len(), day_stamp(Utc::now()).len());
+        assert_eq!(day_stamp(t).len(), day_stamp(Timestamp::now()).len());
         // Two pushes on the same day are indistinguishable — that is the point.
         assert_eq!(day_stamp(t), day_stamp(t + Duration::minutes(5)));
     }
 
     #[test]
     fn window_spans_oldest_to_newest_and_orders_lexicographically() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let w = evidence_window([now - Duration::days(200), now - Duration::days(3), now]).unwrap();
         assert_eq!(w.0, day_stamp(now - Duration::days(200)));
         assert_eq!(w.1, day_stamp(now));

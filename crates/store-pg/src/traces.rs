@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{TimeZone, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -226,10 +226,7 @@ fn summary_from_row(row: &PgRow) -> Result<TraceSummary> {
     let errors: i64 = row.try_get(9).map_err(pgerr)?;
     let started_at = parse_ts(&started)?;
     let ended_at = parse_ts(&ended)?;
-    let last_finish = Utc
-        .timestamp_millis_opt(finish_ms)
-        .single()
-        .unwrap_or(ended_at);
+    let last_finish = Timestamp::from_timestamp_millis(finish_ms).unwrap_or(ended_at);
     let shape = TraceShape {
         started_at,
         last_finish,

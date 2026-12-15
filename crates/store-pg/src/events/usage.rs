@@ -31,7 +31,7 @@ pub(crate) fn scope_expr(kind: &str) -> Option<&'static str> {
 pub(crate) async fn usage_since(
     pool: &PgPool,
     project: &str,
-    since: chrono::DateTime<chrono::Utc>,
+    since: lighttrack_core::time::Timestamp,
 ) -> Result<Usage> {
     let row = sqlx::query(&format!(
         "SELECT {USAGE_COLS} FROM events WHERE project_id = $1 AND {RECEIVED} >= $2"
@@ -49,7 +49,7 @@ pub(crate) async fn usage_since(
 pub(crate) async fn usage_since_scoped(
     pool: &PgPool,
     project: &str,
-    since: chrono::DateTime<chrono::Utc>,
+    since: lighttrack_core::time::Timestamp,
     scope: &LimitScope,
 ) -> Result<Usage> {
     let expr = scope_expr(scope.kind_str()).unwrap_or("NULL");
@@ -76,7 +76,7 @@ pub(crate) async fn usage_since_scoped(
 pub(crate) async fn usage_by_scope(
     pool: &PgPool,
     project: &str,
-    since: chrono::DateTime<chrono::Utc>,
+    since: lighttrack_core::time::Timestamp,
     kind: &str,
 ) -> Result<Vec<ScopeUsage>> {
     let expr = scope_expr(kind)

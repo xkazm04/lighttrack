@@ -1,7 +1,7 @@
 //! `Surface::JobLeases`: cancellation and lease renewal — the liveness half of the queue, and the
 //! property that matters most about it (a cancelled run is never restarted by the reclaim path).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, JobCancel, JobFinish};
@@ -48,7 +48,7 @@ pub(super) fn job_cancellation(store: &dyn Store) -> Result<()> {
     let running = new_job();
     store.create_job(&running)?;
     let claimed = store
-        .claim_job(Utc::now(), &[])?
+        .claim_job(Timestamp::now(), &[])?
         .expect("claim the job just enqueued");
     assert_eq!(
         claimed.id, running.id,
@@ -67,7 +67,10 @@ pub(super) fn job_cancellation(store: &dyn Store) -> Result<()> {
     );
     // A cancel whose worker is still alive (fresh lease) is left alone: it is winding down.
     assert!(store
-        .claim_job(Utc::now() - chrono::Duration::hours(1), &[])?
+        .claim_job(
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+            &[]
+        )?
         .is_none());
     assert_eq!(
         store
@@ -77,7 +80,7 @@ pub(super) fn job_cancellation(store: &dyn Store) -> Result<()> {
         "cancelling",
         "a fresh-lease cancelling job must not be settled"
     );
-    // `Utc::now()` as the staleness cutoff makes every claim in existence stale. The cancelled job
+    // `Timestamp::now()` as the staleness cutoff makes every claim in existence stale. The cancelled job
     // must STILL not come back — this is the race the reclaim path used to lose.
     for id in drain_jobs(store)? {
         assert_ne!(
@@ -118,7 +121,7 @@ pub(super) fn job_leases(store: &dyn Store) -> Result<()> {
     drain_jobs(store)?;
     let j = new_job();
     store.create_job(&j)?;
-    let held = store.claim_job(Utc::now(), &[])?.expect("claim");
+    let held = store.claim_job(Timestamp::now(), &[])?.expect("claim");
     assert_eq!(held.id, j.id, "the drained queue's only job is ours");
     let fence = held
         .claimed_at

@@ -236,7 +236,7 @@ pub(crate) fn bench_run(r: &BenchRunAlert) -> Alert {
 pub(crate) fn ingest_rejected(
     project: &str,
     buckets: &HashMap<String, (u64, f64)>,
-    flushed_at: chrono::DateTime<chrono::Utc>,
+    flushed_at: lighttrack_core::time::Timestamp,
 ) -> Alert {
     let total: u64 = buckets.values().map(|(n, _)| n).sum();
     let cost: f64 = buckets.values().map(|(_, c)| c).sum();

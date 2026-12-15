@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::Serialize;
 
 use crate::margin::{compute_margin, CostByDimension, MarginDimension, UNATTRIBUTED};
@@ -46,8 +46,8 @@ impl SimAssumptions {
     pub fn new(
         price_per_mtok: Option<f64>,
         flat_monthly: Option<f64>,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Self, &'static str> {
         if price_per_mtok.is_none() && flat_monthly.is_none() {
             return Err("at least one of `price_per_mtok` or `flat_monthly` is required");
@@ -89,8 +89,8 @@ pub fn compute_margin_simulation(
     tokens: &[TokensByDimension],
     assumptions: SimAssumptions,
     dim: MarginDimension,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Vec<SimRow> {
     // Actual margin per key from real revenue + real cost — identical machinery to `/v1/margin`. Its
     // key set is the union of revenue and cost keys, and token keys are a subset of cost keys (same
@@ -150,8 +150,8 @@ mod tests {
     use super::*;
     use crate::revenue::RevenueKind;
 
-    fn t(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn t(s: &str) -> Timestamp {
+        Timestamp::parse_from_rfc3339(s).unwrap()
     }
 
     fn rev(customer: &str, amount: f64, kind: RevenueKind, ts: &str) -> RevenueEvent {
@@ -191,7 +191,7 @@ mod tests {
         }
     }
 
-    fn window() -> (DateTime<Utc>, DateTime<Utc>) {
+    fn window() -> (Timestamp, Timestamp) {
         (t("2026-06-01T00:00:00Z"), t("2026-07-01T00:00:00Z"))
     }
 

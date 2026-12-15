@@ -4,7 +4,7 @@
 //! (M26 renamed its date column and added two fields), while [`crate::pricing::PriceBook`] is the
 //! in-memory index built over many rows.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::pricing::PriceBook;
@@ -27,13 +27,13 @@ pub struct ModelPriceRow {
     pub cached_input_per_mtok: Option<f64>,
     /// When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a
     /// client written against the old wire shape still parses.
-    #[serde(default = "Utc::now", alias = "effective_date")]
-    pub effective_from: DateTime<Utc>,
+    #[serde(default = "Timestamp::now", alias = "effective_date")]
+    pub effective_from: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
     /// When this rate was last checked against the vendor's published pricing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verified_at: Option<DateTime<Utc>>,
+    pub verified_at: Option<Timestamp>,
     /// Free-text operator note — why the rate changed, a ticket id, a caveat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
@@ -58,7 +58,7 @@ pub struct PriceBookPosture {
     /// The **oldest** `verified_at` across the book's current rows — the book is only as fresh as
     /// its weakest row — or `None` when no row carries one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub verified_at: Option<DateTime<Utc>>,
+    pub verified_at: Option<Timestamp>,
     pub stale: bool,
     /// The staleness budget, in days, this verdict was measured against.
     pub stale_after_days: i64,
@@ -68,7 +68,7 @@ pub struct PriceBookPosture {
 
 impl PriceBookPosture {
     /// Judge a set of current rows at `now` against a `stale_after_days` budget.
-    pub fn measure(rows: &[ModelPriceRow], now: DateTime<Utc>, stale_after_days: i64) -> Self {
+    pub fn measure(rows: &[ModelPriceRow], now: Timestamp, stale_after_days: i64) -> Self {
         let verified_at = rows.iter().filter_map(|r| r.verified_at).min();
         // A book where nothing carries a `verified_at` is not fresh — it is a book nobody has ever
         // vouched for, which is exactly the state this was built to stop hiding.
@@ -96,15 +96,12 @@ impl PriceBookPosture {
 
 /// Parse a date that may be a bare `YYYY-MM-DD` (what `pricing.json`'s `_meta` writes) or a full
 /// RFC3339 timestamp.
-pub fn parse_price_date(s: &str) -> Option<DateTime<Utc>> {
-    if let Ok(d) = DateTime::parse_from_rfc3339(s.trim()) {
-        return Some(d.with_timezone(&Utc));
+pub fn parse_price_date(s: &str) -> Option<Timestamp> {
+    if let Ok(d) = Timestamp::parse_from_rfc3339(s.trim()) {
+        return Some(d);
     }
-    let d = chrono::NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok()?;
-    Some(DateTime::from_naive_utc_and_offset(
-        d.and_hms_opt(0, 0, 0)?,
-        Utc,
-    ))
+    let d = crate::time::Date::parse_ymd(s.trim()).ok()?;
+    Some(d.start_of_day())
 }
 
 #[cfg(test)]

@@ -111,14 +111,14 @@ pub(crate) fn floor(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use serde_json::json;
 
     fn ev(target: &str) -> Replayable {
         Replayable {
             event_id: "e".into(),
             trace_id: None,
-            ts: Utc::now(),
+            ts: Timestamp::now(),
             system: None,
             user: "q".into(),
             served_output: "a".into(),

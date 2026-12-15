@@ -196,7 +196,7 @@ impl Alerter {
         };
         let breaches = breaches.to_vec();
         tokio::task::spawn_blocking(move || {
-            let now = chrono::Utc::now();
+            let now = lighttrack_core::time::Timestamp::now();
             let mut map = HashMap::new();
             for b in &breaches {
                 let attr = attribution::fetch(

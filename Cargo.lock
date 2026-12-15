@@ -1269,7 +1269,6 @@ name = "lighttrack-agent"
 version = "0.0.13"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
  "dotenvy",
  "lighttrack-core",
@@ -1297,7 +1296,6 @@ version = "0.0.13"
 dependencies = [
  "anyhow",
  "axum",
- "chrono",
  "lighttrack-anon",
  "lighttrack-billing",
  "lighttrack-contract",
@@ -1323,7 +1321,6 @@ name = "lighttrack-billing"
 version = "0.0.13"
 dependencies = [
  "base64 0.23.1",
- "chrono",
  "hmac 0.13.0",
  "lighttrack-core",
  "serde",
@@ -1458,7 +1455,6 @@ name = "lighttrack-runner"
 version = "0.0.13"
 dependencies = [
  "anyhow",
- "chrono",
  "clap",
  "dotenvy",
  "lighttrack-anon",
@@ -1478,7 +1474,6 @@ dependencies = [
 name = "lighttrack-store"
 version = "0.0.13"
 dependencies = [
- "chrono",
  "lighttrack-anon",
  "lighttrack-core",
  "lighttrack-store-firestore",
@@ -1496,7 +1491,6 @@ dependencies = [
 name = "lighttrack-store-firestore"
 version = "0.0.13"
 dependencies = [
- "chrono",
  "lighttrack-core",
  "lighttrack-store",
  "reqwest",
@@ -1508,7 +1502,6 @@ dependencies = [
 name = "lighttrack-store-pg"
 version = "0.0.13"
 dependencies = [
- "chrono",
  "lighttrack-core",
  "lighttrack-store",
  "serde",

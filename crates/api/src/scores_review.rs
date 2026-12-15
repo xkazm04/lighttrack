@@ -85,7 +85,7 @@ fn normalized(s: &Score) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::{LabelSubject, ScoreDetail, ScoreDim, ScoreKind};
 
     fn score(value: f64, detail: Option<ScoreDetail>) -> Score {
@@ -105,7 +105,7 @@ mod tests {
             case_index: None,
             scored_by: "haiku".into(),
             cost_usd: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 
@@ -121,7 +121,7 @@ mod tests {
             labeler: "me".into(),
             note: None,
             session_id: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 

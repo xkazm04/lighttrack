@@ -2,7 +2,7 @@
 //! rejection ledger, alert fan-out, error-spike feed — and the human-facing reason an admission was
 //! refused.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{LimitStatus, LlmEvent, Status};
 use lighttrack_store::Admission;
@@ -90,7 +90,7 @@ fn record_rejection(
     statuses: &[LimitStatus],
 ) -> std::collections::HashMap<String, u64> {
     let cost = ev.cost_usd.unwrap_or(0.0);
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut counts = std::collections::HashMap::new();
     // Every status that turned this event away, hard stop or graduated shed alike — otherwise the
     // ledger would go blind exactly while throttling is doing its job.

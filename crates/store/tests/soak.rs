@@ -48,7 +48,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{new_id, LlmEvent, Operation, Status, TokenUsage};
@@ -101,8 +101,8 @@ fn ev(project: &str, payload_bytes: usize) -> LlmEvent {
         trace_id: None,
         span_id: None,
         parent_span_id: None,
-        ts: Utc::now(),
-        received_at: Utc::now(),
+        ts: Timestamp::now(),
+        received_at: Timestamp::now(),
         provider: "anthropic".into(),
         model: "claude-haiku-4-5".into(),
         name: Some("soak".into()),
@@ -322,7 +322,7 @@ fn artifact(
 ) -> Value {
     json!({
         "lane": criteria["lane"],
-        "run_at": Utc::now().to_rfc3339(),
+        "run_at": Timestamp::now().to_rfc3339(),
         "mode": if enforced { "certification" } else { "harness-liveness (timing bounds reported, not enforced)" },
         "duration_secs": good.seconds,
         "workload": criteria["workload"],

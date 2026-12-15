@@ -13,7 +13,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_core::use_case::validate_key;
@@ -47,7 +47,7 @@ pub(crate) struct EvidenceView {
     status: Option<String>,
     mean_score: Option<f64>,
     pass_rate: Option<f64>,
-    run_at: Option<DateTime<Utc>>,
+    run_at: Option<Timestamp>,
     age_days: Option<i64>,
     max_age_days: i64,
     model_agreement: ModelAgreement,
@@ -59,7 +59,7 @@ pub(crate) fn view_for(
     uc: &UseCase,
     row: Option<&UseCaseEvidenceRow>,
     covering: &[String],
-    now: DateTime<Utc>,
+    now: Timestamp,
     max_age_days: i64,
 ) -> EvidenceView {
     let Some(row) = row else {
@@ -141,7 +141,7 @@ pub(crate) async fn load(
     let store = st.store.clone();
     let p = pid.to_string();
     let rows = spawn_db(move || store.use_case_evidence(&p)).await?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut out = HashMap::with_capacity(declared.len());
     for uc in declared {
         let row = rows.iter().find(|r| r.use_case == uc.key);
@@ -213,7 +213,7 @@ pub(crate) async fn list_covering_benchmarks(
 
 #[cfg(test)]
 mod tests {
-    use chrono::Duration;
+    use lighttrack_core::time::Duration;
     use serde_json::json;
 
     use lighttrack_core::{BenchmarkRun, UseCaseKind, UseCaseStatus};
@@ -232,8 +232,8 @@ mod tests {
             component: None,
             expected_models: models.iter().map(|m| m.to_string()).collect(),
             owner: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: Timestamp::now(),
+            updated_at: Timestamp::now(),
         }
     }
 
@@ -245,7 +245,7 @@ mod tests {
             run: BenchmarkRun {
                 id: "r1".into(),
                 benchmark_id: "b1".into(),
-                started_at: Utc::now() - Duration::days(age),
+                started_at: Timestamp::now() - Duration::days(age),
                 finished_at: None,
                 n_cases: 5,
                 mean_score: Some(0.91),
@@ -262,7 +262,7 @@ mod tests {
 
     #[test]
     fn no_evidence_is_a_state_with_every_key_present() {
-        let v = view_for(&uc(&["opus@xhigh"]), None, &[], Utc::now(), 30);
+        let v = view_for(&uc(&["opus@xhigh"]), None, &[], Timestamp::now(), 30);
         assert_eq!((v.state, v.reason), ("none", Some("no_benchmark")));
         let j = serde_json::to_value(&v).unwrap();
         for k in [
@@ -279,7 +279,7 @@ mod tests {
             );
         }
         assert_eq!(j["model_agreement"]["state"], "not_comparable");
-        let v = view_for(&uc(&[]), None, &["b".into()], Utc::now(), 30);
+        let v = view_for(&uc(&[]), None, &["b".into()], Timestamp::now(), 30);
         assert_eq!(v.reason, Some("no_finished_run"));
     }
 
@@ -287,10 +287,10 @@ mod tests {
     fn a_run_past_the_threshold_reads_stale_not_fresh() {
         let report = json!({ "provider": "anthropic", "model": "opus", "effort": "xhigh" });
         let r = row(45, report.clone());
-        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Utc::now(), 30);
+        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Timestamp::now(), 30);
         assert_eq!(v.state, "stale");
         assert_eq!(v.age_days, Some(45));
-        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Utc::now(), 60);
+        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Timestamp::now(), 60);
         assert_eq!(v.state, "fresh", "the threshold is the caller's to move");
         assert!(matches!(v.model_agreement, ModelAgreement::Agrees { .. }));
     }
@@ -301,7 +301,7 @@ mod tests {
             1,
             json!({ "provider": "anthropic", "model": "opus", "effort": "low" }),
         );
-        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Utc::now(), 30);
+        let v = view_for(&uc(&["opus@xhigh"]), Some(&r), &[], Timestamp::now(), 30);
         match v.model_agreement {
             ModelAgreement::Disagrees { expected, run, .. } => {
                 assert_eq!(expected, vec!["opus@xhigh"]);

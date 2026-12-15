@@ -1,7 +1,7 @@
 //! The rule vocabulary — what a limit measures, over which rolling window, at what threshold, with
 //! which reaction — and the pure evaluation of one rule against a current value.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use super::{CostEvidence, Escalation, LimitScope, LimitStatus, Threshold, ThresholdBasis};
@@ -72,7 +72,7 @@ impl LimitWindow {
     }
 
     /// The start of the rolling window relative to `now`.
-    pub fn since(&self, now: DateTime<Utc>) -> DateTime<Utc> {
+    pub fn since(&self, now: Timestamp) -> Timestamp {
         now - self.lookback()
     }
 }
@@ -174,7 +174,7 @@ pub struct LimitRule {
     /// When a live escalation lapses. Set by the sweep, cleared by the sweep's reverse pass, and
     /// self-expiring so a sweep that stops running cannot leave a project throttled forever.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub escalated_until: Option<DateTime<Utc>>,
+    pub escalated_until: Option<Timestamp>,
     /// What created this rule, when it was not a human: `margin_policy:<policy id>:<subject>`. The
     /// policy engine only ever touches rules carrying its own origin, which is what keeps an
     /// operator's hand-made cap safe from automation.
@@ -184,7 +184,7 @@ pub struct LimitRule {
     /// it), so a guardrail raised by automation cannot outlive the condition that raised it even if
     /// the sweep is turned off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<Timestamp>,
 }
 
 /// A live escalation, disclosed beside the status it changes (`LimitStatus.action` alone shows only
@@ -194,7 +194,7 @@ pub struct EscalationDisclosure {
     pub rule_id: String,
     pub configured_action: LimitAction,
     pub escalated_action: LimitAction,
-    pub until: DateTime<Utc>,
+    pub until: Timestamp,
 }
 
 impl EscalationDisclosure {
@@ -205,7 +205,7 @@ impl EscalationDisclosure {
             self.configured_action,
             self.escalated_action,
             self.until
-                .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true)
+                .to_rfc3339_opts(crate::time::SecondsFormat::Nanos, true)
         )
     }
 }
@@ -272,10 +272,10 @@ impl LimitRule {
     /// The action in force right now: the configured one, or [`Escalation::to`] while an escalation
     /// is live. Reading it (rather than mutating `action`) is what makes escalation reversible.
     pub fn effective_action(&self) -> LimitAction {
-        self.effective_action_at(Utc::now())
+        self.effective_action_at(Timestamp::now())
     }
 
-    pub fn effective_action_at(&self, now: DateTime<Utc>) -> LimitAction {
+    pub fn effective_action_at(&self, now: Timestamp) -> LimitAction {
         match (self.escalation, self.escalated_until) {
             // Re-checked at apply time, not only in `validate`: a rule stored before the tightening
             // rule existed must not have its enforcement loosened by a live escalation.
@@ -286,7 +286,7 @@ impl LimitRule {
 
     /// What an operator needs to read an escalated rule honestly: the configured action, the action
     /// in force, and when it lapses. `None` when no escalation is live at `now`.
-    pub fn escalation_disclosure(&self, now: DateTime<Utc>) -> Option<EscalationDisclosure> {
+    pub fn escalation_disclosure(&self, now: Timestamp) -> Option<EscalationDisclosure> {
         let until = self.escalated_until.filter(|u| *u > now)?;
         let escalated = self.escalation?;
         let in_force = self.effective_action_at(now);
@@ -301,7 +301,7 @@ impl LimitRule {
     /// Whether this rule counts at all right now: enabled, and not past a policy-set expiry. An
     /// expired rule is inert rather than deleted-on-read — the sweep removes it, so a store with no
     /// sweep running still stops enforcing on time.
-    pub fn is_active_at(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_active_at(&self, now: Timestamp) -> bool {
         self.enabled && self.expires_at.is_none_or(|e| e > now)
     }
 
@@ -336,7 +336,7 @@ impl LimitRule {
         basis: ThresholdBasis,
         cost_evidence: Option<CostEvidence>,
     ) -> LimitStatus {
-        self.evaluate_resolved_at(current, threshold, basis, cost_evidence, Utc::now())
+        self.evaluate_resolved_at(current, threshold, basis, cost_evidence, Timestamp::now())
     }
 
     /// [`LimitRule::evaluate_resolved`] at a caller-supplied clock instant. Admission/status callers
@@ -348,7 +348,7 @@ impl LimitRule {
         threshold: f64,
         basis: ThresholdBasis,
         cost_evidence: Option<CostEvidence>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> LimitStatus {
         let action = self.effective_action_at(now);
         let ratio = if threshold > 0.0 {

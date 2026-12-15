@@ -1,7 +1,7 @@
 //! The document shell and the chrome around every view: the top bar with the project/benchmark
 //! switcher and who the page is reading as, the footer, and the key dialog.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use maud::{html, Html, DOCTYPE};
 
 use super::assets;
@@ -81,7 +81,7 @@ pub(crate) fn app(chrome: &Chrome, main: Html) -> Html {
                 span .dot-sep aria-hidden="true" { "·" }
                 span { "Read through the same " code { "/v1" } " handlers and key scope as the API" }
                 span .dot-sep aria-hidden="true" { "·" }
-                span { "Rendered " time datetime=(fmt::iso(Utc::now())) { (fmt::when(Utc::now())) } }
+                span { "Rendered " time datetime=(fmt::iso(Timestamp::now())) { (fmt::when(Timestamp::now())) } }
             }
         }
     }
@@ -105,7 +105,7 @@ fn topbar(c: &Chrome) -> Html {
 
 fn switcher(c: &Chrome) -> Html {
     let total: usize = c.index.iter().map(|p| p.benches.len()).sum();
-    let now = Utc::now();
+    let now = Timestamp::now();
     html! {
         details .sw data-switcher {
             summary .sw-sum aria-label="Switch project or benchmark" {

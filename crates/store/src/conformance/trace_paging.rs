@@ -5,7 +5,7 @@
 //! never served. It now pages on `(MIN(received_at), trace_id)`. Also pinned here: the summary
 //! discloses how many of its spans were unpriced, and a cursor minted by the old build still decodes.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::new_id;
 
@@ -14,7 +14,7 @@ use crate::{Result, Scope, Store, TraceFilter};
 
 pub(super) fn late_span_does_not_cause_a_skip(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut ids = Vec::new();
     // Three single-span traces, first seen 10s apart (a, then b, then c: c is newest).
     for (i, name) in ["a", "b", "c"].iter().enumerate() {

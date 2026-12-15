@@ -10,7 +10,6 @@ lighttrack-core.workspace = true
 lighttrack-store = { path = "../store" }
 serde.workspace = true
 serde_json.workspace = true
-chrono.workspace = true
 # REST over the proven blocking reqwest. No gRPC.
 # `rustls` is named explicitly rather than inherited from `default-tls`, which reqwest 0.13
 # redefined from native-tls to rustls: spelling it out means a future default flip cannot change

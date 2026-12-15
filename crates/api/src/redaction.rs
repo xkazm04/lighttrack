@@ -10,7 +10,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_store::RedactionPostureRow;
@@ -56,10 +56,9 @@ pub(crate) async fn get_redaction_posture(
     resolve_read_project(&principal, Some(&pid))?;
 
     let since = match q.since.as_deref() {
-        Some(s) => DateTime::parse_from_rfc3339(s)
-            .map(|d| d.with_timezone(&Utc))
+        Some(s) => Timestamp::parse_from_rfc3339(s)
             .map_err(|_| ApiError::bad_request(format!("invalid RFC3339 timestamp: {s}")))?,
-        None => Utc::now() - Duration::days(30),
+        None => Timestamp::now() - Duration::days(30),
     };
 
     let store = st.store.clone();

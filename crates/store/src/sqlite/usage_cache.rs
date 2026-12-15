@@ -22,7 +22,7 @@
 //! `SqliteStore::insert_event_checked`), so the check-count-insert critical section is preserved: a
 //! concurrent burst cannot read one stale total and race past a cap.
 //!
-//! **Monotonic `now`.** Reads assume a non-decreasing admission clock (wall-clock `Utc::now()` at
+//! **Monotonic `now`.** Reads assume a non-decreasing admission clock (wall-clock `Timestamp::now()` at
 //! ingest, which only moves forward). Eviction is one-way — an event dropped at `now₁` stays dropped
 //! at any `now₂ ≥ now₁`, matching the reference, which also excludes it. A clock that ran backwards
 //! could under-count; ingest never does that.
@@ -35,7 +35,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use lighttrack_core::{LimitScope, LimitWindow, ScopeDims};
@@ -71,7 +71,7 @@ impl UsageCache {
         project: &str,
         window: LimitWindow,
         scope: Option<&LimitScope>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<Usage> {
         let key = (project.to_string(), window, scope.cloned());
         let bucket = self.buckets.entry(key).or_default();

@@ -5,7 +5,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -88,7 +88,7 @@ pub(crate) fn seed(store: &SqliteStore, judge_model: &str) -> Lab {
     .expect("benchmark");
     store.create_benchmark(&bench).expect("benchmark row");
 
-    let now = Utc::now() - Duration::minutes(10);
+    let now = Timestamp::now() - Duration::minutes(10);
     let mut run_ids = Vec::new();
     for target in &fixture.targets {
         let cells = fixture.target_cells(target);
@@ -160,7 +160,7 @@ pub(crate) fn label(store: &SqliteStore, lab: &Lab, score_ids: &[&str]) {
                 labeler: "maintainers".into(),
                 note: None,
                 session_id: None,
-                created_at: Utc::now(),
+                created_at: Timestamp::now(),
             })
             .expect("label row");
     }

@@ -9,7 +9,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{
@@ -59,7 +59,7 @@ pub(crate) async fn build_instance_digest(
     Ok(CollectiveDigest {
         schema_version: DIGEST_SCHEMA_VERSION,
         contributor_id: st.collective.contributor_id.clone(),
-        generated_at: Utc::now(),
+        generated_at: Timestamp::now(),
         min_cases,
         projects_included,
         projects_excluded,

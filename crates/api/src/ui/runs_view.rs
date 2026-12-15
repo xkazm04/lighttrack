@@ -1,7 +1,7 @@
 //! The runs list: one row per run, newest first, with two radio columns — A (the baseline) and B —
 //! inside a plain GET form, so "compare these two" works as a form submit with or without htmx.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use maud::{html, Html};
 
 use super::cells::{self, target_name};
@@ -16,7 +16,7 @@ use super::status;
 
 pub(crate) fn render(v: &Runs) -> Html {
     let c = &v.ctx;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let judge_href = Params::for_bench(&c.project, &c.bench.id).href_at("/ui/judge");
     html! {
         section .hero .hero-slim aria-labelledby="page-title" {
@@ -112,7 +112,7 @@ pub(crate) fn table(v: &Runs) -> Html {
 }
 
 fn row(v: &Runs, r: &RunRow, base: &Params) -> Html {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let id = &r.run.id;
     let (a_on, b_on) = match &v.pair {
         Some((a, b)) => (a == id, b == id),

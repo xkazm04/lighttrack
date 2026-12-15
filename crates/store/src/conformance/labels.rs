@@ -12,7 +12,7 @@
 //!    for another (or the freeform one for a rubric) is the uncalibrated gate wearing a trusted
 //!    badge, and it is exactly what a sloppy `rubric_id = ?` on a NULL would produce.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{
     new_id, CalibrationRecord, Dataset, DatasetItem, JudgeTrust, Label, LabelFilter, LabelSubject,
@@ -34,7 +34,7 @@ pub(super) fn sample_label(project: &str, subject: LabelSubject, value: f64) -> 
         labeler: "conformance".to_string(),
         note: None,
         session_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -60,7 +60,7 @@ pub(super) fn sample_calibration(project: &str, judge: &str) -> CalibrationRecor
         kappa_hi: None,
         session_id: None,
         label_source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -153,7 +153,7 @@ fn dataset_join(store: &dyn Store, pid: &str) -> Result<()> {
         version: 1,
         frozen: false,
         source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     store.create_dataset(&ds)?;
@@ -228,7 +228,7 @@ pub(super) fn calibrations(store: &dyn Store, pid: &str) -> Result<()> {
     );
 
     let mut freeform = sample_calibration(pid, &judge);
-    freeform.created_at = Utc::now() - Duration::minutes(5);
+    freeform.created_at = Timestamp::now() - Duration::minutes(5);
     store.insert_calibration(&freeform)?;
 
     // The rule the whole surface turns on: a rubric NEVER inherits the freeform measurement.
@@ -307,7 +307,7 @@ fn newest_wins(store: &dyn Store, pid: &str, judge: &str, rubric: &str) -> Resul
     let mut fresh = sample_calibration(pid, judge);
     fresh.rubric_id = Some(rubric.to_string());
     fresh.kappa = 0.77;
-    fresh.created_at = Utc::now() + Duration::seconds(1);
+    fresh.created_at = Timestamp::now() + Duration::seconds(1);
     store.insert_calibration(&fresh)?;
 
     let got = store

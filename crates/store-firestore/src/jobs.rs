@@ -1,7 +1,7 @@
 //! `jobs` collection + the concurrency-safe claim (optimistic `updateTime` precondition instead of
 //! SQL `FOR UPDATE SKIP LOCKED`).
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{
@@ -50,7 +50,7 @@ pub(crate) fn update_job_progress(
     rest: &Rest,
     id: &str,
     progress: &str,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobProgress> {
     let want = fence.map(fmt_ts);
     for _ in 0..5 {
@@ -71,7 +71,7 @@ pub(crate) fn update_job_progress(
         }
         let mut m = Fields::new();
         m.insert("progress".into(), json!(progress));
-        m.insert("updated_at".into(), json!(fmt_ts(Utc::now())));
+        m.insert("updated_at".into(), json!(fmt_ts(Timestamp::now())));
         if rest.commit_update(&name, &m, &["progress", "updated_at"], Some(&update_time))? {
             return Ok(JobProgress::Recorded);
         }
@@ -94,8 +94,8 @@ pub(crate) fn update_job_progress(
 pub(crate) fn renew_job_lease(
     rest: &Rest,
     id: &str,
-    fence: DateTime<Utc>,
-) -> Result<Option<DateTime<Utc>>> {
+    fence: Timestamp,
+) -> Result<Option<Timestamp>> {
     let want = fmt_ts(fence);
     for _ in 0..5 {
         let Some(doc) = doc_by_id(rest, id)? else {
@@ -112,7 +112,7 @@ pub(crate) fn renew_job_lease(
         ) {
             return Ok(None); // not live: nothing to keep alive
         }
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut m = Fields::new();
         m.insert("claimed_at".into(), json!(fmt_ts(now)));
         m.insert("updated_at".into(), json!(fmt_ts(now)));
@@ -145,7 +145,7 @@ pub(crate) fn finish_job(
     status: &str,
     result: &Value,
     error: Option<&str>,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobFinish> {
     let to = lighttrack_store::finish_target(status)?;
     for _ in 0..5 {
@@ -166,7 +166,7 @@ pub(crate) fn finish_job(
         m.insert("status".into(), json!(status));
         m.insert("result".into(), json!(json_or_null_str(result)?));
         m.insert("error".into(), json!(error));
-        m.insert("updated_at".into(), json!(fmt_ts(Utc::now())));
+        m.insert("updated_at".into(), json!(fmt_ts(Timestamp::now())));
         let mut mask: Vec<&str> = vec!["status", "result", "error", "updated_at"];
         if error.is_some() {
             m.insert(
@@ -236,7 +236,7 @@ pub(crate) fn cancel_job(
         };
         let mut m = Fields::new();
         m.insert("status".into(), json!(next));
-        m.insert("updated_at".into(), json!(fmt_ts(Utc::now())));
+        m.insert("updated_at".into(), json!(fmt_ts(Timestamp::now())));
         if rest.commit_update(&name, &m, &["status", "updated_at"], Some(&update_time))? {
             return Ok(Some(outcome));
         }
@@ -262,10 +262,10 @@ fn doc_by_id(rest: &Rest, id: &str) -> Result<Option<Value>> {
 /// workers always win first try.
 pub(crate) fn claim_job(
     rest: &Rest,
-    stale_before: DateTime<Utc>,
+    stale_before: Timestamp,
     kinds: &[&str],
 ) -> Result<Option<Job>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let stale = fmt_ts(stale_before);
     settle_orphaned_cancels(rest, &stale, &now)?;
 

@@ -116,14 +116,14 @@ fn index(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{TimeZone, Utc};
+    use lighttrack_core::time::Timestamp;
     use serde_json::json;
 
     fn ev(id: &str, target: &str) -> Replayable {
         Replayable {
             event_id: id.into(),
             trace_id: None,
-            ts: Utc::now(),
+            ts: Timestamp::now(),
             system: None,
             user: "q".into(),
             served_output: "a".into(),
@@ -143,7 +143,7 @@ mod tests {
         serde_json::from_value(json!({
             "id": id, "project_id": "p", "event_id": event, "rubric": "r", "rubric_id": "rub",
             "kind": "rubric", "value": value, "max": 1.0, "pass": pass, "scored_by": by,
-            "created_at": Utc.with_ymd_and_hms(2026, 12, day, 0, 0, 0).unwrap(),
+            "created_at": Timestamp::with_ymd_and_hms(2026, 12, day, 0, 0, 0).unwrap(),
         }))
         .expect("score")
     }

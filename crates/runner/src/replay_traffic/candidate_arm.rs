@@ -157,13 +157,13 @@ pub(crate) fn generate_all(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
 
     fn ev(system: Option<&str>) -> Replayable {
         Replayable {
             event_id: "e1".into(),
             trace_id: None,
-            ts: Utc::now(),
+            ts: Timestamp::now(),
             system: system.map(str::to_string),
             user: "hello".into(),
             served_output: "hi".into(),

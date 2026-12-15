@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::anyhow;
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 
 use lighttrack_core::{LlmEvent, Redaction, Status};
@@ -70,7 +70,7 @@ pub(crate) struct Replayable {
     pub(crate) event_id: String,
     /// The trace the request belongs to: an outcome may have been reported against it.
     pub(crate) trace_id: Option<String>,
-    pub(crate) ts: DateTime<Utc>,
+    pub(crate) ts: Timestamp,
     /// The request's own system prompt, when it had one.
     pub(crate) system: Option<String>,
     pub(crate) user: String,

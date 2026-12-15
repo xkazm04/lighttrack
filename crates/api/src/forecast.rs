@@ -13,7 +13,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::forecast::{forecast_budget, forecast_margin, BudgetForecast, MarginForecast};
@@ -75,7 +75,7 @@ pub(crate) struct Refused {
 #[derive(Serialize)]
 pub(crate) struct ForecastResponse {
     project_id: String,
-    generated_at: DateTime<Utc>,
+    generated_at: Timestamp,
     dimension: String,
     horizon_days: u32,
     pub(crate) lookback_days: u32,
@@ -153,10 +153,10 @@ pub(crate) async fn compute_forecast(
     // Both callers are clamped here rather than only at the handler, so the scheduled sweep cannot
     // be configured into a lookback the evidence floor would refuse anyway.
     let lookback = lookback.clamp(MIN_LOOKBACK_DAYS, 90);
-    let until = Utc::now();
+    let until = Timestamp::now();
     // The series is `lookback` daily buckets ending today; `start_day` is the oldest bucket's date.
     let start_day = (until - Duration::days((lookback - 1) as i64)).date_naive();
-    let since = start_day.and_hms_opt(0, 0, 0).unwrap().and_utc();
+    let since = start_day.start_of_day();
 
     let raw = gather(st, &project, dim, since, until).await?;
     let first = first_observed(raw.project.as_ref(), &raw.daily, start_day);
@@ -260,7 +260,7 @@ pub(crate) async fn compute_forecast(
     // dividing by the whole lookback understates it.
     let observed_since = first
         .and_then(|f| f.and_hms_opt(0, 0, 0))
-        .map_or(since, |t| t.and_utc().max(since));
+        .map_or(since, |t| t.max(since));
     let observed_rows = if observed_since == since {
         rows.clone()
     } else {
@@ -358,8 +358,8 @@ async fn gather(
     st: &AppState,
     project: &str,
     dim: MarginDimension,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<RawForecast, ApiError> {
     let store = st.store.clone();
     let proj = project.to_string();
@@ -417,15 +417,15 @@ fn by_day(rows: &[DailyUsage], pick: impl Fn(&DailyUsage) -> f64) -> HashMap<Str
 fn first_observed(
     project: Option<&Project>,
     daily: &[DailyUsage],
-    start: chrono::NaiveDate,
-) -> Option<chrono::NaiveDate> {
+    start: lighttrack_core::time::Date,
+) -> Option<lighttrack_core::time::Date> {
     let created = project?.created_at.date_naive();
     if created <= start {
         return None;
     }
     let first_traffic = daily
         .iter()
-        .filter_map(|d| chrono::NaiveDate::parse_from_str(&d.day, "%Y-%m-%d").ok())
+        .filter_map(|d| lighttrack_core::time::Date::parse_ymd(&d.day).ok())
         .min();
     // The *earliest* of the two, not the later: traffic is itself proof the project existed, so a
     // row whose `created_at` was backfilled after the fact must not erase history that plainly
@@ -438,15 +438,16 @@ fn first_observed(
 /// rather than zero-filled: see [`first_observed`] for why the difference is the whole point.
 fn densify(
     by_day: &HashMap<String, f64>,
-    start: chrono::NaiveDate,
+    start: lighttrack_core::time::Date,
     days: u32,
-    first_observed: Option<chrono::NaiveDate>,
+    first_observed: Option<lighttrack_core::time::Date>,
 ) -> Vec<f64> {
     (0..days)
         .map(|i| start + Duration::days(i as i64))
         .filter(|d| first_observed.is_none_or(|f| *d >= f))
         .map(|d| {
-            let day = d.format("%Y-%m-%d").to_string();
+            // `Date`'s `Display` is chrono's `%Y-%m-%d`.
+            let day = d.to_string();
             *by_day.get(&day).unwrap_or(&0.0)
         })
         .collect()

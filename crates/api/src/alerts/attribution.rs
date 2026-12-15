@@ -71,7 +71,7 @@ pub(crate) fn fetch(
     store: &dyn Store,
     project: &str,
     window: LimitWindow,
-    now: chrono::DateTime<chrono::Utc>,
+    now: lighttrack_core::time::Timestamp,
     scope: Option<&LimitScope>,
 ) -> Attribution {
     let since = window.since(now);

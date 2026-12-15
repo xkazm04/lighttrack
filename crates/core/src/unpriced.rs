@@ -7,7 +7,7 @@
 //! only way to find out was to notice a cost dashboard that felt low. This is that list, and it is
 //! ranked by call count because the top row is the price worth adding first.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// One unpriced `(provider, model)` pair over a window.
@@ -25,9 +25,9 @@ pub struct UnpricedRow {
     pub input_tokens: u64,
     pub output_tokens: u64,
     /// First UTC day in the window with unpriced traffic on this key.
-    pub first_seen: DateTime<Utc>,
+    pub first_seen: Timestamp,
     /// Last UTC day in the window with unpriced traffic on this key.
-    pub last_seen: DateTime<Utc>,
+    pub last_seen: Timestamp,
 }
 
 impl UnpricedRow {
@@ -40,7 +40,7 @@ impl UnpricedRow {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UnpricedLedger {
     /// Window start the ledger was measured over.
-    pub since: DateTime<Utc>,
+    pub since: Timestamp,
     /// Unpriced pairs, ranked by `calls` descending — the first row is the price worth adding first.
     pub models: Vec<UnpricedRow>,
     /// Total unpriced calls in the window, across every row.
@@ -59,7 +59,7 @@ pub const UNPRICED_NOTES: &str = "Each row is traffic stored with cost_usd = NUL
 
 impl UnpricedLedger {
     /// Rank `models` by calls (descending, then by key for a stable order) and total them up.
-    pub fn new(since: DateTime<Utc>, mut models: Vec<UnpricedRow>) -> Self {
+    pub fn new(since: Timestamp, mut models: Vec<UnpricedRow>) -> Self {
         models.sort_by(|a, b| {
             b.calls
                 .cmp(&a.calls)
@@ -86,14 +86,17 @@ mod tests {
             calls,
             input_tokens: 10,
             output_tokens: 5,
-            first_seen: Utc::now(),
-            last_seen: Utc::now(),
+            first_seen: Timestamp::now(),
+            last_seen: Timestamp::now(),
         }
     }
 
     #[test]
     fn the_ledger_ranks_by_calls_and_totals_them() {
-        let l = UnpricedLedger::new(Utc::now(), vec![row("b", 2), row("a", 9), row("c", 2)]);
+        let l = UnpricedLedger::new(
+            Timestamp::now(),
+            vec![row("b", 2), row("a", 9), row("c", 2)],
+        );
         assert_eq!(
             l.models
                 .iter()
@@ -108,7 +111,7 @@ mod tests {
 
     #[test]
     fn an_empty_ledger_is_a_zero_not_a_silence() {
-        let l = UnpricedLedger::new(Utc::now(), Vec::new());
+        let l = UnpricedLedger::new(Timestamp::now(), Vec::new());
         assert_eq!(l.unpriced_calls, 0);
         assert!(l.notes.contains("FLOOR"));
     }

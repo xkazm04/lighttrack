@@ -22,7 +22,7 @@ fn status(store: &dyn Store, id: &str) -> Result<String> {
 /// rows, oldest first, and never reaches a newer job.)
 fn clear_queue(store: &dyn Store) -> Result<()> {
     for _ in 0..200 {
-        let Some(j) = store.claim_job(chrono::Utc::now(), &[])? else {
+        let Some(j) = store.claim_job(lighttrack_core::time::Timestamp::now(), &[])? else {
             return Ok(());
         };
         store.finish_job(&j.id, "cancelled", &Value::Null, None, j.claimed_at)?;
@@ -34,7 +34,9 @@ fn claim_own(store: &dyn Store) -> Result<lighttrack_core::Job> {
     clear_queue(store)?;
     let j = new_job();
     store.create_job(&j)?;
-    let claimed = store.claim_job(chrono::Utc::now(), &[])?.expect("claim");
+    let claimed = store
+        .claim_job(lighttrack_core::time::Timestamp::now(), &[])?
+        .expect("claim");
     assert_eq!(claimed.id, j.id, "the drained queue's only job is ours");
     Ok(claimed)
 }
@@ -66,7 +68,7 @@ pub(super) fn job_lifecycle(store: &dyn Store) -> Result<()> {
     );
 
     // Progress: fenced, and only on a live job.
-    let stale_fence = fence.map(|f| f - chrono::Duration::seconds(5));
+    let stale_fence = fence.map(|f| f - lighttrack_core::time::Duration::seconds(5));
     assert!(matches!(
         store.update_job_progress(&held.id, "x", stale_fence)?,
         JobProgress::NotHeld { .. }

@@ -14,7 +14,7 @@ use std::sync::{Arc, RwLock};
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -92,7 +92,7 @@ pub(crate) fn make_key_with_redaction(
     project_id: &str,
     redaction: Redaction,
 ) -> String {
-    let now = Utc::now();
+    let now = Timestamp::now();
     store
         .create_project(&Project {
             id: project_id.into(),
@@ -135,7 +135,7 @@ pub(crate) fn add_key(store: &SqliteStore, project_id: &str, name: &str) -> (Str
             name: name.into(),
             prefix: g.prefix.clone(),
             key_hash: g.key_hash,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             last_used_at: None,
             revoked: false,
             scopes: lighttrack_core::default_scopes(),
@@ -612,7 +612,7 @@ async fn client_ts_skew_is_rejected_with_distinct_codes_and_cannot_move_a_window
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
 
-    let ev = |id: &str, ts: chrono::DateTime<Utc>| {
+    let ev = |id: &str, ts: Timestamp| {
         json!({
             "id": id, "ts": ts.to_rfc3339(), "provider": "anthropic",
             "model": "claude-haiku-4-5", "usage": { "input": 10, "output": 5 }, "cost_usd": 1.0
@@ -623,7 +623,10 @@ async fn client_ts_skew_is_rejected_with_distinct_codes_and_cannot_move_a_window
     let (s_old, b_old) = ingest(
         &app,
         &key,
-        ev("old", Utc::now() - chrono::Duration::days(400)),
+        ev(
+            "old",
+            Timestamp::now() - lighttrack_core::time::Duration::days(400),
+        ),
     )
     .await;
     assert_eq!(s_old, StatusCode::BAD_REQUEST, "{b_old}");
@@ -631,7 +634,10 @@ async fn client_ts_skew_is_rejected_with_distinct_codes_and_cannot_move_a_window
     let (s_new, b_new) = ingest(
         &app,
         &key,
-        ev("new", Utc::now() + chrono::Duration::hours(3)),
+        ev(
+            "new",
+            Timestamp::now() + lighttrack_core::time::Duration::hours(3),
+        ),
     )
     .await;
     assert_eq!(s_new, StatusCode::BAD_REQUEST, "{b_new}");
@@ -649,12 +655,18 @@ async fn client_ts_skew_is_rejected_with_distinct_codes_and_cannot_move_a_window
     let (s_ok, b_ok) = ingest(
         &app,
         &key,
-        ev("backdated", Utc::now() - chrono::Duration::days(1)),
+        ev(
+            "backdated",
+            Timestamp::now() - lighttrack_core::time::Duration::days(1),
+        ),
     )
     .await;
     assert_eq!(s_ok, StatusCode::OK, "{b_ok}");
     let usage = store
-        .usage_since("proj-a", Utc::now() - chrono::Duration::hours(1))
+        .usage_since(
+            "proj-a",
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+        )
         .unwrap();
     assert_eq!(
         usage.calls, 1,
@@ -686,7 +698,7 @@ async fn project_key_cannot_ingest_into_another_project() {
             collective_opt_in: false,
             require_trusted_judge: false,
             archived_at: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         })
         .unwrap();
     let app = crate::build_router(state);
@@ -1021,7 +1033,10 @@ async fn rejected_events_are_ledgered_but_never_touch_usage_math() {
         "rejected event leaked into the cost summary"
     );
     let usage = store
-        .usage_since("proj-a", Utc::now() - chrono::Duration::hours(1))
+        .usage_since(
+            "proj-a",
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+        )
         .unwrap();
     assert_eq!(usage.calls, 0, "rejected event counted toward usage");
     assert_eq!(
@@ -1765,7 +1780,7 @@ async fn replayed_ingest_is_acknowledged_not_conflicted() {
 
     // A full SDK-shaped event: client-generated id AND ts (what the shipped SDKs send). The ts is
     // relative to now so the fixture stays inside the default client-clock skew window as time passes.
-    let ts = (Utc::now() - chrono::Duration::minutes(5)).to_rfc3339();
+    let ts = (Timestamp::now() - lighttrack_core::time::Duration::minutes(5)).to_rfc3339();
     let body = json!({
         "id": "retry-1",
         "ts": ts,
@@ -1815,8 +1830,8 @@ async fn replayed_batch_is_acknowledged_per_item() {
     let key = make_key(&store, "proj-a");
     let app = crate::build_router(state);
 
-    let t1 = (Utc::now() - chrono::Duration::minutes(5)).to_rfc3339();
-    let t2 = (Utc::now() - chrono::Duration::minutes(4)).to_rfc3339();
+    let t1 = (Timestamp::now() - lighttrack_core::time::Duration::minutes(5)).to_rfc3339();
+    let t2 = (Timestamp::now() - lighttrack_core::time::Duration::minutes(4)).to_rfc3339();
     let batch = json!([
         { "id": "b-1", "ts": t1, "provider": "anthropic",
           "model": "claude-haiku-4-5", "usage": { "input": 10, "output": 5 }, "cost_usd": 0.0 },

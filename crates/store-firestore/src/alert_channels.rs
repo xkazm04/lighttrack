@@ -85,7 +85,7 @@ pub(crate) fn rotate_alert_channel_secret(
     project: Option<&str>,
     id: &str,
     new_hash: &str,
-    prev_until: chrono::DateTime<chrono::Utc>,
+    prev_until: lighttrack_core::time::Timestamp,
 ) -> Result<Option<AlertChannel>> {
     let Some(current) = get_alert_channel(rest, project, id)? else {
         return Ok(None);

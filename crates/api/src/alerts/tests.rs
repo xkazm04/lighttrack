@@ -241,9 +241,13 @@ fn consecutive_rejection_flushes_are_distinct_rows_not_a_suppressed_duplicate() 
     store.init_schema().expect("schema");
     let buckets: HashMap<String, (u64, f64)> =
         HashMap::from([("p1:CostUsd:Hour:".to_string(), (3u64, 0.5f64))]);
-    let t0 = chrono::Utc::now();
+    let t0 = lighttrack_core::time::Timestamp::now();
     let first = compose::ingest_rejected("p1", &buckets, t0);
-    let second = compose::ingest_rejected("p1", &buckets, t0 + chrono::Duration::seconds(900));
+    let second = compose::ingest_rejected(
+        "p1",
+        &buckets,
+        t0 + lighttrack_core::time::Duration::seconds(900),
+    );
     assert_ne!(first.dedup_key, second.dedup_key);
     for a in [&first, &second] {
         assert_eq!(

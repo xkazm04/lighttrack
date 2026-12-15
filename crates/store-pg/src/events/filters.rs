@@ -8,7 +8,7 @@
 //! Values are **always bound**, never interpolated — the accumulator only ever pushes a `$n`
 //! reference into the SQL text.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_store::codec::decode_event_cursor;
 use lighttrack_store::{EventFilter, Result, StoreError};
@@ -65,8 +65,8 @@ impl Conds {
 /// `ts` string, which is chronological as a string sort.
 pub(crate) fn window_conds(
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
-    until: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
 ) -> Conds {
     let mut c = Conds::default();
     if let Some(p) = project {
@@ -110,8 +110,8 @@ mod tests {
     use super::*;
     use lighttrack_store::codec::encode_event_cursor;
 
-    fn ts(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn ts(s: &str) -> Timestamp {
+        Timestamp::parse_from_rfc3339(s).unwrap()
     }
 
     #[test]

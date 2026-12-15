@@ -4,7 +4,7 @@
 //! overwriting the one that priced last quarter's traffic. Tier and batch/flex variant rows are
 //! still just ordinary rows here (the modifier lives in `model`).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -60,7 +60,7 @@ pub(crate) async fn list(pool: &PgPool) -> Result<Vec<ModelPriceRow>> {
           WHERE effective_from <= $1 \
           ORDER BY provider, model, effective_from DESC"
     ))
-    .bind(fmt_ts(Utc::now()))
+    .bind(fmt_ts(Timestamp::now()))
     .fetch_all(pool)
     .await
     .map_err(pgerr)?;

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, TimeZone, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::types::ToSql;
 use rusqlite::{params, params_from_iter, Connection, ErrorCode, OptionalExtension, Row};
 use serde_json::Value;
@@ -123,7 +123,7 @@ pub(super) fn insert_checked_with_rules(
     ev: &LlmEvent,
     rules: &[lighttrack_core::LimitRule],
 ) -> Result<Admission> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Revenue-share thresholds are resolved on the SAME locked connection that is about to do the
     // check-and-insert, so the number a cap enforces on and the revenue it was derived from are one
     // consistent snapshot. `resolve_all` short-circuits entirely when no rule needs revenue, which
@@ -625,10 +625,7 @@ fn map_trace_summary(row: &Row) -> rusqlite::Result<TraceSummaryRaw> {
 fn trace_summary_from_raw(r: TraceSummaryRaw) -> Result<TraceSummary> {
     let started_at = parse_ts(&r.started)?;
     let ended_at = parse_ts(&r.ended)?;
-    let last_finish = Utc
-        .timestamp_millis_opt(r.finish_ms)
-        .single()
-        .unwrap_or(ended_at);
+    let last_finish = Timestamp::from_timestamp_millis(r.finish_ms).unwrap_or(ended_at);
     let shape = TraceShape {
         started_at,
         last_finish,
@@ -697,8 +694,8 @@ pub(super) fn cost_summary(conn: &Connection, project: Option<&str>) -> Result<V
 pub(super) fn cost_summary_windowed(
     conn: &Connection,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
-    until: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
 ) -> Result<Vec<CostRow>> {
     let cols = "project_id, provider, model, COUNT(*) AS calls, \
         COALESCE(SUM(input_tokens),0) AS it, COALESCE(SUM(output_tokens),0) AS ot, \
@@ -771,7 +768,7 @@ fn map_usage(row: &Row) -> rusqlite::Result<Usage> {
     })
 }
 
-pub(super) fn usage_since(conn: &Connection, project: &str, since: DateTime<Utc>) -> Result<Usage> {
+pub(super) fn usage_since(conn: &Connection, project: &str, since: Timestamp) -> Result<Usage> {
     let sql = format!(
         "SELECT {USAGE_COLS} FROM events \
          WHERE project_id = ?1 AND COALESCE(received_at, ts) >= ?2"
@@ -806,7 +803,7 @@ pub(super) fn scope_expr(kind: &str) -> Option<&'static str> {
 pub(super) fn usage_since_scoped(
     conn: &Connection,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     scope: &LimitScope,
 ) -> Result<Usage> {
     let expr = scope_expr(scope.kind_str()).unwrap_or("NULL");
@@ -825,7 +822,7 @@ pub(super) fn usage_since_scoped(
 pub(super) fn usage_by_scope(
     conn: &Connection,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     kind: &str,
 ) -> Result<Vec<ScopeUsage>> {
     let expr = scope_expr(kind)
@@ -967,7 +964,7 @@ pub(super) fn from_raw(r: RawEvent) -> Result<LlmEvent> {
 pub(super) fn usecase_costs(
     conn: &Connection,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
 ) -> Result<Vec<UseCaseCostRow>> {
     let cols = "name, provider, model, COUNT(*) AS calls, \
         COALESCE(SUM(input_tokens),0) AS it, COALESCE(SUM(output_tokens),0) AS ot, \

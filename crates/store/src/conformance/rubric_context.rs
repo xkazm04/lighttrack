@@ -3,7 +3,7 @@
 //! `Some`. `hide_expected` reads back as it was written: a backend that lost it would show the judge
 //! the answer under a rubric that says not to.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, DimensionCheck, DimensionKind, Rubric, RubricDimension};
 
@@ -58,7 +58,7 @@ fn rubric(pid: &str, context: Option<&str>, hide_expected: bool) -> Rubric {
         version: 1,
         supersedes: None,
         context: context.map(str::to_string),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         hide_expected,
     }
 }

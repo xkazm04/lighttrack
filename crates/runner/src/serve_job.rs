@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::Result;
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 
 use lighttrack_core::{Job, JOB_ERROR_PREFIX_FAILURE};
@@ -147,16 +147,16 @@ fn report(outcome: Result<()>, what: &str) {
 /// The lease a worker holds, shared between the heartbeat thread and the finish.
 ///
 /// A fence is an identity, not a moment: what matters is that the stamp still matches exactly.
-struct Lease(std::sync::Mutex<Option<DateTime<Utc>>>);
+struct Lease(std::sync::Mutex<Option<Timestamp>>);
 
 impl Lease {
-    fn new(initial: Option<DateTime<Utc>>) -> Self {
+    fn new(initial: Option<Timestamp>) -> Self {
         Lease(std::sync::Mutex::new(initial))
     }
-    fn get(&self) -> Option<DateTime<Utc>> {
+    fn get(&self) -> Option<Timestamp> {
         self.0.lock().ok().and_then(|g| *g)
     }
-    fn set(&self, v: DateTime<Utc>) {
+    fn set(&self, v: Timestamp) {
         if let Ok(mut g) = self.0.lock() {
             *g = Some(v);
         }

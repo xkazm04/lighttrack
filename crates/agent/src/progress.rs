@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use crate::cloud::Client;
 use crate::connect::ConnectorSpec;
@@ -92,7 +92,7 @@ pub(crate) trait Sink {
 pub(crate) struct CloudSink<'a> {
     pub client: &'a Client,
     pub task_id: &'a str,
-    pub fence: DateTime<Utc>,
+    pub fence: Timestamp,
 }
 
 impl Sink for CloudSink<'_> {

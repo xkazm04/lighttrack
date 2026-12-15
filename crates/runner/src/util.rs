@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use chrono::{SecondsFormat, Utc};
+use lighttrack_core::time::{SecondsFormat, Timestamp};
 use serde_json::{json, Value};
 
 use lighttrack_core::{ModelPriceRow, PriceBook, TokenUsage};
@@ -29,7 +29,7 @@ pub(crate) fn add_price_warnings(report: &mut Value, warnings: &BTreeSet<String>
 /// `now` as the fixed-width RFC3339(Nanos, Z) the store persists (see store `codec::fmt_ts`). Runs
 /// stamp `finished_at` with this so a recorded run's duration is knowable and string-orderable.
 pub(crate) fn now_ts() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Nanos, true)
+    Timestamp::now().to_rfc3339_opts(SecondsFormat::Nanos, true)
 }
 
 /// Apply `f` to each `0..n` with at most `jobs` scoped worker threads, returning results in index
@@ -416,7 +416,7 @@ mod tests {
                     input_per_mtok: *i,
                     output_per_mtok: *o,
                     cached_input_per_mtok: None,
-                    effective_from: Utc::now(),
+                    effective_from: Timestamp::now(),
                     source_url: None,
                     verified_at: None,
                     note: None,

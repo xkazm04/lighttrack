@@ -1,7 +1,7 @@
 //! Tests for the SQLite collective-entries backend, in their own file so `collective.rs` stays
 //! inside the module-size budget (the `tests_maintenance` / `tests_metrics` pattern).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use rusqlite::Connection;
 
 use lighttrack_core::{merge_leaderboard, CollectiveEntry, Coverage, DEFAULT_LOW_CONFIDENCE_CASES};
@@ -35,7 +35,7 @@ fn entry(contrib: &str, model: &str, q: f64, cases: u32) -> CollectiveEntry {
         determinism: None,
         frozen_dataset: Coverage::Unknown,
         significance_tested: Coverage::Unknown,
-        received_at: Utc::now(),
+        received_at: Timestamp::now(),
     }
 }
 
@@ -68,10 +68,14 @@ fn delete_replaces_a_contributors_set() {
 fn purge_before_drops_only_expired_rows() {
     let c = conn();
     let mut old = entry("a", "haiku", 0.7, 10);
-    old.received_at = Utc::now() - chrono::Duration::days(120);
+    old.received_at = Timestamp::now() - lighttrack_core::time::Duration::days(120);
     upsert(&c, &old).unwrap();
     upsert(&c, &entry("b", "haiku", 0.8, 10)).unwrap();
-    let removed = purge_before(&c, Utc::now() - chrono::Duration::days(90)).unwrap();
+    let removed = purge_before(
+        &c,
+        Timestamp::now() - lighttrack_core::time::Duration::days(90),
+    )
+    .unwrap();
     assert_eq!(removed, 1);
     let all = list(&c).unwrap();
     assert_eq!(all.len(), 1);
@@ -185,9 +189,9 @@ fn a_rolled_back_replace_leaves_the_previous_set_intact() {
 fn replace_sweeps_retention_on_the_same_pass() {
     let c = conn();
     let mut old = entry("stale", "haiku", 0.7, 10);
-    old.received_at = Utc::now() - chrono::Duration::days(120);
+    old.received_at = Timestamp::now() - lighttrack_core::time::Duration::days(120);
     upsert(&c, &old).unwrap();
-    let cutoff = Utc::now() - chrono::Duration::days(90);
+    let cutoff = Timestamp::now() - lighttrack_core::time::Duration::days(90);
     let ack = replace(&c, "a", &[entry("a", "opus", 0.9, 30)], Some(cutoff)).unwrap();
     assert_eq!(ack.purged, 1, "the expired row went with the same pass");
     let all = list(&c).unwrap();
@@ -203,13 +207,13 @@ fn replace_sweeps_retention_on_the_same_pass() {
 fn latest_receipt_is_per_contributor() {
     let c = conn();
     let mut old = entry("a", "haiku", 0.7, 10);
-    old.received_at = Utc::now() - chrono::Duration::days(3);
+    old.received_at = Timestamp::now() - lighttrack_core::time::Duration::days(3);
     upsert(&c, &old).unwrap();
     let newer = entry("a", "sonnet", 0.8, 10);
     upsert(&c, &newer).unwrap();
     // A *later* entry from someone else must not become `a`'s receipt.
     let mut theirs = entry("b", "haiku", 0.6, 10);
-    theirs.received_at = Utc::now() + chrono::Duration::days(1);
+    theirs.received_at = Timestamp::now() + lighttrack_core::time::Duration::days(1);
     upsert(&c, &theirs).unwrap();
     let got = latest_receipt(&c, "a").unwrap().unwrap();
     assert_eq!(fmt_ts(got), fmt_ts(newer.received_at));
@@ -220,10 +224,10 @@ fn latest_receipt_is_per_contributor() {
 fn list_filtered_applies_the_retention_cutoff() {
     let c = conn();
     let mut old = entry("a", "haiku", 0.7, 10);
-    old.received_at = Utc::now() - chrono::Duration::days(120);
+    old.received_at = Timestamp::now() - lighttrack_core::time::Duration::days(120);
     upsert(&c, &old).unwrap();
     upsert(&c, &entry("b", "sonnet", 0.8, 10)).unwrap();
-    let cutoff = Utc::now() - chrono::Duration::days(90);
+    let cutoff = Timestamp::now() - lighttrack_core::time::Duration::days(90);
     let kept = list_filtered(
         &c,
         &CollectiveFilter {

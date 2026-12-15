@@ -15,7 +15,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -56,7 +56,7 @@ pub(crate) fn env_channels(cfg: &AlertConfig) -> Vec<AlertChannel> {
             min_severity: Severity::Info,
             kinds,
             enabled: true,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         });
     };
     if let Some(u) = &cfg.webhook {
@@ -205,7 +205,7 @@ pub(crate) async fn put_channel(
         min_severity: req.min_severity,
         kinds: req.kinds,
         enabled: req.enabled,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     channel.validate().map_err(ApiError::bad_request)?;
     // Vetted at configure time so a bad destination is a 400 that says why, rather than a delivery

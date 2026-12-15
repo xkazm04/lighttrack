@@ -109,7 +109,7 @@ mod tests {
         use crate::margin_policy::{
             evaluate_policies_over, MarginPolicy, PolicyAction, PolicyTrigger, RuleChange,
         };
-        use chrono::Utc;
+        use crate::time::Timestamp;
 
         fn pol(min_cost_usd: f64) -> MarginPolicy {
             MarginPolicy {
@@ -134,7 +134,7 @@ mod tests {
         /// A steady burn over the 14-day lookback must not breach the 30-day rule at birth.
         #[test]
         fn a_guardrail_sized_from_the_lookback_is_not_breached_at_creation_for_a_steady_burn() {
-            let now = Utc::now();
+            let now = Timestamp::now();
             // $2/day for 14 days.
             let rows = [row("cus-a", 0.0, 28.0, 140)];
             let rule = created(&evaluate_policies_over(
@@ -163,7 +163,7 @@ mod tests {
 
         #[test]
         fn the_unattributed_bucket_never_becomes_a_customer_rule_and_a_stale_one_is_reaped() {
-            let now = Utc::now();
+            let now = Timestamp::now();
             let rows = [
                 row("unattributed", 0.0, 50.0, 10),
                 row("cus-a", 0.0, 50.0, 10),
@@ -186,7 +186,7 @@ mod tests {
         /// basis ($5.00) is over it, so the policy fires only on the shared basis.
         #[test]
         fn a_customer_with_unpriced_traffic_is_covered_on_the_enforcement_basis() {
-            let now = Utc::now();
+            let now = Timestamp::now();
             let floor = [row("cus-a", 0.0, 0.5, 10)];
             assert!(evaluate_policies_over(&[pol(1.0)], &floor, &[], &[], now, 30.0).is_empty());
             let basis = guardrail_basis(&floor, &[cost("cus-a", 10, 9, 0.5)]);

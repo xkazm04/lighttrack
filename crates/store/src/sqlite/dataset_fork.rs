@@ -1,6 +1,6 @@
 //! Forking a dataset into its next version, and reading a name's version history (M24).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use lighttrack_core::{new_id, Dataset, DatasetItem};
@@ -50,7 +50,7 @@ pub(super) fn fork(conn: &Connection, project: Option<&str>, id: &str) -> Result
         // the run that was scored against it stays reproducible.
         frozen: false,
         source: src.source.clone(),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: Some(src.id.clone()),
     };
 

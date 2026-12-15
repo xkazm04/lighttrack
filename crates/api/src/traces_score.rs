@@ -9,7 +9,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{new_id, LlmEvent, Score, ScoreDetail, TraceCoverage, TraceRef, TraceSpan};
@@ -134,7 +134,7 @@ pub(crate) async fn score_trace(
         case_index: None,
         scored_by: body.scored_by,
         cost_usd: body.cost_usd,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
 
     // The same numeric contract POST /v1/scores enforces: a NaN or an over-max value must not

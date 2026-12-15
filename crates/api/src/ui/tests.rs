@@ -3,7 +3,7 @@
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
@@ -101,7 +101,7 @@ async fn a_seeded_benchmark_renders_matrix_judge_card_and_drill_in() {
         &api,
         "/v1/benchmark-runs",
         json!({
-            "id": "run-a", "benchmark_id": bid, "started_at": Utc::now(), "finished_at": Utc::now(),
+            "id": "run-a", "benchmark_id": bid, "started_at": Timestamp::now(), "finished_at": Timestamp::now(),
             "n_cases": 1, "mean_score": 0.8, "pass_rate": 1.0, "cost_usd": 0.0, "status": "ok",
             "report": { "target": "codex/gpt@low", "cost_unpriced": true }
         }),
@@ -182,8 +182,8 @@ fn run(
     let mut r = report;
     r["target"] = json!(target);
     serde_json::from_value(json!({
-        "id": id, "benchmark_id": "b", "started_at": Utc::now() - Duration::minutes(age_min),
-        "finished_at": if finished { Some(Utc::now()) } else { None }, "n_cases": 3,
+        "id": id, "benchmark_id": "b", "started_at": Timestamp::now() - Duration::minutes(age_min),
+        "finished_at": if finished { Some(Timestamp::now()) } else { None }, "n_cases": 3,
         "mean_score": 0.5, "pass_rate": 0.5, "cost_usd": cost, "status": "ok", "report": r,
     }))
     .unwrap()

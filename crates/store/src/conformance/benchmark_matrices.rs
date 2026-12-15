@@ -1,6 +1,6 @@
 //! The stored comparison-matrix verdict: round-trip, newest-first, tenant scoping, append-only.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, BenchmarkMatrix};
@@ -21,7 +21,7 @@ fn matrix(pid: &str, bench: &str, status: &str, age_secs: i64) -> BenchmarkMatri
             "recommendation": { "label": "a", "caveats": ["two of six cases"] },
             "tier_discrimination": { "tiers": [{ "tier": "easy" }, { "tier": "hard" }] },
         }),
-        created_at: Utc::now() - Duration::seconds(age_secs),
+        created_at: Timestamp::now() - Duration::seconds(age_secs),
     }
 }
 

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 
 use lighttrack_core::{
@@ -180,7 +180,7 @@ pub(super) fn compare_matrix(p: &CompareParams) -> Result<Outcome> {
     let endpoint_identity = bench_targets
         .iter()
         .any(|t| t.kind.is_model() && family_of(&t.provider) == ProviderFamily::OpenAi)
-        .then(|| probe_openai_base(&Utc::now().date_naive().to_string()))
+        .then(|| probe_openai_base(&Timestamp::now().date_naive().to_string()))
         .flatten();
 
     // The corpus's difficulty ladder, indexed by `case id − 1` — the same 1-based identity every

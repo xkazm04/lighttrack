@@ -2,7 +2,7 @@
 //! keyset paging and scoped/grouped usage — the queries whose trait defaults answer
 //! plausible-but-wrong (an unfiltered list, all-time cost, project-wide usage).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{new_id, LimitScope};
@@ -58,7 +58,7 @@ pub(super) fn events(store: &dyn Store, pid: &str) -> Result<()> {
     assert_eq!(costs[0].output_tokens, 130);
     assert!((costs[0].cost_usd - 0.003).abs() < 1e-9, "cost sum");
 
-    let since = Utc::now() - chrono::Duration::hours(1);
+    let since = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
     let u = store.usage_since(pid, since)?;
     assert_eq!(u.calls, 2);
     assert_eq!(u.tokens, 430);
@@ -73,7 +73,7 @@ pub(super) fn events(store: &dyn Store, pid: &str) -> Result<()> {
 /// it cannot share a project with sections that write events for other reasons.
 pub(super) fn scoped_usage(store: &dyn Store) -> Result<()> {
     let pid = &new_id();
-    let since = Utc::now() - chrono::Duration::hours(1);
+    let since = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
     store.insert_event(&sample_event(pid, "claude-haiku-4-5", 100, 50, 0.001))?;
     store.insert_event(&sample_event(pid, "claude-haiku-4-5", 200, 80, 0.002))?;
     // Per-key attribution. `metadata.api_key_id` is server-stamped at ingest and is the dimension a
@@ -123,12 +123,12 @@ pub(super) fn scoped_usage(store: &dyn Store) -> Result<()> {
 /// which is how a backend filtering on `ts` here passed CI.
 fn breakdown_windows_on_receipt_time(store: &dyn Store) -> Result<()> {
     let pid = &new_id();
-    let now = Utc::now();
-    let since = now - chrono::Duration::hours(1);
+    let now = Timestamp::now();
+    let since = now - lighttrack_core::time::Duration::hours(1);
     let mk = |model: &str, ts_ago_h: i64, recv_ago_h: i64| -> Result<()> {
         let mut e = sample_event(pid, model, 10, 5, 0.01);
-        e.ts = now - chrono::Duration::hours(ts_ago_h);
-        e.received_at = now - chrono::Duration::hours(recv_ago_h);
+        e.ts = now - lighttrack_core::time::Duration::hours(ts_ago_h);
+        e.received_at = now - lighttrack_core::time::Duration::hours(recv_ago_h);
         store.insert_event(&e)
     };
     mk("recv-in-ts-out", 5, 0)?; // backdated client clock: received now, claims 5h ago
@@ -182,7 +182,7 @@ pub(super) fn open_provider_identity(store: &dyn Store) -> Result<()> {
         input_per_mtok: 2.0,
         output_per_mtok: 6.0,
         cached_input_per_mtok: None,
-        effective_from: Utc::now(),
+        effective_from: Timestamp::now(),
         verified_at: None,
         note: None,
         source_url: None,
@@ -229,7 +229,7 @@ pub(super) fn redaction_posture(store: &dyn Store) -> Result<()> {
     assert_eq!(any.spans, 4, "span count round-trip");
     assert_eq!(any.rules, "feedfacecafe", "rule fingerprint round-trip");
 
-    let since = Utc::now() - chrono::Duration::hours(1);
+    let since = Timestamp::now() - lighttrack_core::time::Duration::hours(1);
     let rows = store.redaction_posture(Scope::Project(&pid), since)?;
     let total: u64 = rows.iter().map(|r| r.events).sum();
     assert_eq!(total, 4, "every event lands in exactly one posture group");
@@ -259,8 +259,8 @@ pub(super) fn redaction_posture(store: &dyn Store) -> Result<()> {
 
 pub(super) fn parity_gap_methods(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
-    let mk = |model: &str, name: &str, cost: f64, ts: chrono::DateTime<Utc>| {
+    let now = Timestamp::now();
+    let mk = |model: &str, name: &str, cost: f64, ts: Timestamp| {
         let mut e = sample_event(&pid, model, 10, 5, cost);
         e.name = Some(name.into());
         e.ts = ts;
@@ -268,7 +268,12 @@ pub(super) fn parity_gap_methods(store: &dyn Store) -> Result<()> {
     };
     store.insert_event(&mk("m-a", "gen", 1.0, now))?;
     store.insert_event(&mk("m-b", "summarize", 2.0, now))?;
-    store.insert_event(&mk("m-a", "gen", 4.0, now - chrono::Duration::hours(48)))?;
+    store.insert_event(&mk(
+        "m-a",
+        "gen",
+        4.0,
+        now - lighttrack_core::time::Duration::hours(48),
+    ))?;
 
     // list_events_filtered: a model filter must actually filter (the default returns ALL events).
     let filter = EventFilter {
@@ -284,7 +289,7 @@ pub(super) fn parity_gap_methods(store: &dyn Store) -> Result<()> {
     assert_eq!(page.events[0].model, "m-b");
 
     // cost_summary_windowed: a 1h window excludes the 48h-old event (the default returns all-time).
-    let since = now - chrono::Duration::hours(1);
+    let since = now - lighttrack_core::time::Duration::hours(1);
     let windowed = store.cost_summary_windowed(Scope::Project(&pid), Some(since), None)?;
     let total: f64 = windowed.iter().map(|c| c.cost_usd).sum();
     assert!(

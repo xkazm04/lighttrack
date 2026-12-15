@@ -9,14 +9,14 @@
 
 mod common;
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{new_id, LlmEvent, Operation, Status, TokenUsage};
 use lighttrack_store::Scope;
 use lighttrack_store::Store;
 use lighttrack_store_pg::PgStore;
 
 fn event(pid: &str, metadata: serde_json::Value) -> LlmEvent {
-    let now = Utc::now();
+    let now = Timestamp::now();
     LlmEvent {
         id: new_id(),
         project_id: pid.into(),
@@ -71,7 +71,7 @@ fn an_empty_metadata_string_does_not_break_the_margin_read() {
     };
     let store = PgStore::connect(&url).expect("connect postgres");
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     let billed = event(&pid, serde_json::json!({ "customer_id": "acme" }));
     store.insert_event(&billed).expect("insert billed");

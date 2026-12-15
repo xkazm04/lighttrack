@@ -14,7 +14,7 @@
 //! every stored rule whose `threshold` is a bare number deserializes byte-identically to what it did
 //! before this module existed.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::LimitAction;
@@ -243,8 +243,8 @@ impl Escalation {
     }
 
     /// When an escalation raised at `now` lapses.
-    pub fn until(&self, now: DateTime<Utc>) -> DateTime<Utc> {
-        now + chrono::Duration::hours(self.for_hours as i64)
+    pub fn until(&self, now: Timestamp) -> Timestamp {
+        now + crate::time::Duration::hours(self.for_hours as i64)
     }
 }
 

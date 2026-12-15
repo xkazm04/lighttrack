@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::Serialize;
 
 use lighttrack_core::{LimitMetric, LimitScope, LimitWindow};
@@ -27,8 +27,8 @@ const TTL_HOURS: i64 = 24;
 struct Entry {
     count: u64,
     est_cost_usd: f64,
-    first_ts: DateTime<Utc>,
-    last_ts: DateTime<Utc>,
+    first_ts: Timestamp,
+    last_ts: Timestamp,
     /// What the last flush ([`RejectionLedger::take_deltas`]) already reported. The bucket keeps
     /// accumulating for `/v1/limits/status` — this is only the high-water mark of what has been
     /// turned into an alert row, so a flush reports a *delta* rather than a running total.
@@ -99,7 +99,7 @@ impl RejectionLedger {
         window: LimitWindow,
         scope: Option<LimitScope>,
         cost: f64,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> u64 {
         let mut map = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         // Amortized prune (see `last_prune`): the map lock is already held, so the relaxed atomic is
@@ -131,7 +131,7 @@ impl RejectionLedger {
     /// `/v1/limits/status` response. Ordered worst-first by count, then by label, so two reads of a
     /// quiet ledger produce the same document — the map's own order changed between identical
     /// requests, which made the status body diff-noisy for an operator watching it.
-    pub(crate) fn snapshot(&self, project: &str, now: DateTime<Utc>) -> Vec<RejectionStat> {
+    pub(crate) fn snapshot(&self, project: &str, now: Timestamp) -> Vec<RejectionStat> {
         let mut map = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         Self::prune(&mut map, now, self.ttl);
         let mut out: Vec<RejectionStat> = map
@@ -157,7 +157,7 @@ impl RejectionLedger {
     }
 
     /// Evict buckets whose last hit is older than the TTL (rolling reset).
-    fn prune(map: &mut HashMap<RejectionKey, Entry>, now: DateTime<Utc>, ttl: Duration) {
+    fn prune(map: &mut HashMap<RejectionKey, Entry>, now: Timestamp, ttl: Duration) {
         map.retain(|_, e| now.signed_duration_since(e.last_ts) < ttl);
     }
 
@@ -168,7 +168,7 @@ impl RejectionLedger {
     /// ([`crate::alerts::flush`]) writes these as `ingest_rejected` alert rows. Deltas rather than
     /// totals, because a sustained storm would otherwise re-report the same running count forever
     /// and each flush would read as fresh damage.
-    pub(crate) fn take_deltas(&self, now: DateTime<Utc>) -> Vec<(String, String, u64, f64)> {
+    pub(crate) fn take_deltas(&self, now: Timestamp) -> Vec<(String, String, u64, f64)> {
         let mut map = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         Self::prune(&mut map, now, self.ttl);
         let mut out = Vec::new();
@@ -196,14 +196,14 @@ impl RejectionLedger {
 mod tests {
     use super::*;
 
-    fn t(base: DateTime<Utc>, secs: i64) -> DateTime<Utc> {
+    fn t(base: Timestamp, secs: i64) -> Timestamp {
         base + Duration::seconds(secs)
     }
 
     #[test]
     fn record_increments_count_and_folds_cost() {
         let led = RejectionLedger::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert_eq!(
             led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 0.10, now),
             1
@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn keys_are_isolated_by_project_metric_window_and_scope() {
         let led = RejectionLedger::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 1.0, now);
         led.record("p", LimitMetric::Calls, LimitWindow::Day, None, 0.0, now); // other metric
         led.record("p", LimitMetric::CostUsd, LimitWindow::Hour, None, 2.0, now); // other window
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn stale_entries_are_pruned() {
         let led = RejectionLedger::new();
-        let base = Utc::now();
+        let base = Timestamp::now();
         led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 1.0, base);
         // A hit 25h later prunes the (now-stale) original before recording the new one, so the count
         // resets rather than accumulating across the TTL boundary.
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn deltas_report_only_what_has_happened_since_the_last_flush() {
         let led = RejectionLedger::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 0.10, now);
         led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 0.10, now);
         let first = led.take_deltas(now);
@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn a_scoped_rule_flushes_under_its_own_label() {
         let led = RejectionLedger::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         led.record("p", LimitMetric::CostUsd, LimitWindow::Day, None, 1.0, now);
         led.record(
             "p",
