@@ -31,6 +31,9 @@ pub use admission::{
 pub use diagnostics::{diagnostic_kind, no_project_message, send_failure_message, FailureContext};
 pub use extract::{extract_anthropic, extract_gemini, extract_openai, Extracted};
 pub use lighttrack_core::shed_ticket;
+/// The SDK's time type: what `LlmEvent::ts` and `OutcomeReport::observed_at` carry.
+/// `From<jiff::Timestamp>` is implemented, and `to_jiff()` goes the other way.
+pub use lighttrack_core::time::Timestamp;
 pub use limits::{parse_limit_view, BindingScope, LimitView};
 pub use outcome::{OutcomeError, OutcomeReport};
 pub use pii::{pii_kinds, PiiRule};
@@ -129,7 +132,7 @@ impl Client {
                 // drains. `path` is /v1/events for calls and /v1/scores for guard verdicts.
                 while let Ok((path, body)) = rx.recv() {
                     let deadline = worker_deadline.load(Ordering::Acquire);
-                    if deadline != 0 && chrono::Utc::now().timestamp_millis() > deadline {
+                    if deadline != 0 && Timestamp::now().timestamp_millis() > deadline {
                         // Shutdown outlasted its grace: the rest is abandoned, and counted.
                         let left = 1 + rx.try_iter().count();
                         worker_diag.warn(
@@ -210,7 +213,7 @@ impl Client {
     /// Would a call be admitted right now? Pure and instant — decided from the last ingest response
     /// this client saw, with no round trip.
     pub fn admit(&self, name: Option<&str>, event_id: Option<&str>) -> Admit {
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = Timestamp::now().timestamp_millis();
         match self.limits.lock() {
             Ok(c) => c.admit(name, event_id, now),
             // A poisoned lock means a panic mid-update, not a breached budget. Fail open.
@@ -304,7 +307,7 @@ impl Client {
         };
         if let Some(view) = admission::view_from_statuses(&body["statuses"]) {
             if let Ok(mut c) = self.limits.lock() {
-                c.observe(&view, chrono::Utc::now().timestamp_millis());
+                c.observe(&view, Timestamp::now().timestamp_millis());
             }
         }
     }
@@ -411,7 +414,7 @@ impl Client {
                 .map(|s| format!("guard:{s}"))
                 .unwrap_or_else(|| "lighttrack-guard".into()),
             cost_usd: None,
-            created_at: chrono::Utc::now(),
+            created_at: Timestamp::now(),
         };
         self.send_raw(
             "/v1/scores",
@@ -520,7 +523,7 @@ impl SendOutcome {
         };
         let parsed: Option<Value> = serde_json::from_str(body).ok();
         let view = limits::parse_limit_view(*status, headers, parsed.as_ref());
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = Timestamp::now().timestamp_millis();
         match limits.lock() {
             Ok(mut c) => c.observe(&view, now),
             Err(p) => p.into_inner().observe(&view, now),
@@ -570,7 +573,8 @@ fn report(
 
 impl Drop for Client {
     fn drop(&mut self) {
-        let by = chrono::Utc::now() + chrono::Duration::seconds(DRAIN_GRACE.as_secs() as i64);
+        let by = Timestamp::now()
+            + lighttrack_core::time::Duration::seconds(DRAIN_GRACE.as_secs() as i64);
         self.drain_deadline
             .store(by.timestamp_millis(), Ordering::Release);
         self.tx.take(); // close the channel → worker drains queued events (within the grace), then exits
@@ -594,10 +598,10 @@ impl<'a> EventBuilder<'a> {
             trace_id: None,
             span_id: None,
             parent_span_id: None,
-            ts: chrono::Utc::now(),
+            ts: Timestamp::now(),
             // Server-owned (`skip_deserializing` on the wire type): whatever we put here is ignored
             // and re-stamped on arrival. Filled only to satisfy the struct literal.
-            received_at: chrono::Utc::now(),
+            received_at: Timestamp::now(),
             provider,
             model,
             name: None,

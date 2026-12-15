@@ -51,6 +51,12 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   digits on the wire), every route accepts and rejects the timestamps it did with the same error
   text, and `/openapi.json` still describes them as `{"type": "string", "format": "date-time"}`. A
   build from source no longer compiles `chrono` or its time-zone crates.
+- **Breaking, Rust SDK (`lighttrack-client`): its time fields are `lighttrack_client::Timestamp`,
+  not `chrono::DateTime<Utc>`.** That is `OutcomeReport::observed_at`, and `LlmEvent::ts` /
+  `received_at` on the event `EventBuilder::build` returns and `Client::track` takes. The
+  `OutcomeReport::observed_at(..)` builder takes `impl Into<Timestamp>`, so a `jiff::Timestamp` passes
+  as it is; from chrono, `Timestamp::from_timestamp(dt.timestamp(), dt.timestamp_subsec_nanos())`.
+  What the SDK sends is unchanged, byte for byte.
 
 ## [0.0.13] — 2026-12-15
 

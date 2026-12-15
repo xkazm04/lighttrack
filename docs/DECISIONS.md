@@ -1431,4 +1431,9 @@ is a wire change, so the type keeps chrono's value space and its calendar code i
 chrono's (MIT OR Apache-2.0). *jiff 1.1.1* (`Unlicense OR MIT`, read from
 `https://crates.io/api/v1/crates/jiff` on 2026-12-15) supplies the clock and the conversions
 (`From<jiff::Timestamp>`, `Timestamp::to_jiff`), so a later need for time zones starts from a
-maintained library.
+maintained library. *The Rust SDK* (`clients/rust`, outside the workspace) already depends on
+`lighttrack-core` by path and sends its `LlmEvent`, so it takes the same type, re-exported as
+`lighttrack_client::Timestamp`, rather than its own copy: a second formatter in the SDK would be a
+second definition of the wire format beside the one its events already go through. Its public time
+fields change type (breaking for SDK users, in the CHANGELOG); what it sends does not, and
+`clients/rust/tests/time_golden.rs` holds that to the same record.
