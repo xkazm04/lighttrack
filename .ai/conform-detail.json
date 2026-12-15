@@ -10519,27 +10519,24 @@
       "context": "gateway-proxy",
       "subject": "cross-provider-benchmark-operations",
       "bundle": "llm-observability",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-06",
-      "evaluatedTs": "2026-11-06T22:09:25.024Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:16:17.506Z",
+      "worker": "c110d7c5-b500-4b1e-a25a-75a4190a3cd9",
       "techniques": [
         {
           "technique": "entitlement-exhaustion-is-not-ill-health",
           "verdict": "not-applicable",
-          "evidence": "crates/gateway/src/failover.rs:56 The gateway does classify seat exhaustion separately from transient failure, but only for live failover. There is no matrix whose halted column needs diagnosing. Note: every RateLimited response becomes Exhausted regardless of how long the stated wait is."
+          "evidence": "crates/gateway/src/failover.rs:56 The gateway does classify seat exhaustion separately from transient failure, but only for live failover. There is no matrix whose halted column needs diagnosing. Note: every RateLimited response becomes Exhausted regardless of how long the stated wait is.",
+          "carriedFrom": "2026-11-06"
         },
         {
           "technique": "sampling-knobs-are-axes-not-strings",
           "verdict": "not-applicable",
-          "evidence": "crates/gateway/src/main.rs:4 Effort rides as a string suffix on the route spec, but this is a routing config, not a benchmark target declaration."
+          "evidence": "crates/gateway/src/main.rs:4 Effort rides as a string suffix on the route spec, but this is a routing config, not a benchmark target declaration.",
+          "carriedFrom": "2026-11-06"
         }
-      ],
-      "withdrawn": {
-        "worker": "26b14b5e-59df-4c0f-aff4-0773d9bc9856",
-        "state": "not-applicable",
-        "at": "2026-11-06T22:09:47.576853+00:00",
-        "reason": "reviewer (sonnet): The not-applicable anchor (failover.rs:3) is a doc-comment line about failover questions that does not show a benchmark matrix, dataset or scorecard is absent, and I could not confirm the golden-path claim that routing belongs to builder-side model routing."
-      }
+      ]
     },
     "06329049-432d-4a4b-91c0-f1967d7c9e99/mcp-tools": {
       "context": "api-platform",

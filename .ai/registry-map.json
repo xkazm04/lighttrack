@@ -4307,7 +4307,11 @@
           "revision": 13,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "crates/gateway/src/main.rs:6 lt-gateway is the runtime routing/fallback-chain layer the golden path explicitly assigns to builder-side model routing, not benchmark evidence production; a search of crates/gateway for matrix, scorecard, dataset, rubric and preflight found no hits (only a comment mentioning the benchmark runner sharing the engine classifier, and per-response determinism echoes).",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:484041d6a5c0fce4",
+          "evaluatedRevision": 15
         }
       ],
       "governance": "governed"
