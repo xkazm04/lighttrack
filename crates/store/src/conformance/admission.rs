@@ -284,8 +284,12 @@ mod tests {
             );
         }
         // The default's usage read and insert are separate critical sections, so simultaneous racers
-        // all count pre-burst usage. Sampled over a few rounds: the leak is a race, not a certainty.
-        let leaked = (0..5).any(|_| {
+        // all count pre-burst usage. The leak is a race, not a certainty: on a busy two-core CI
+        // runner five rounds sometimes saw no interleaving at all (CI run 49558671718, 2026-12-15),
+        // so the probe gets up to LEAK_ROUNDS rounds and stops at the first leak. The assertion is
+        // as strict as before; only a probe that never sees the race in all of them fails.
+        const LEAK_ROUNDS: usize = 200;
+        let leaked = (0..LEAK_ROUNDS).any(|_| {
             admission_race_probe(&store, &|s, e| insert_event_checked_nonatomic(s, e))
                 .expect("non-atomic probe")
                 .admitted
