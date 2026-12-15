@@ -1,4 +1,4 @@
-//! The fold on Lab #1 (`cases/issue-triage/`): 36 issues, four targets, one recorded run.
+//! The fold on Lab #1 (`cases/issue-triage/lab1/`): 36 issues, four targets, one recorded run.
 //!
 //! The triples are (issue, target, correct), where *correct* is the maintainers' triage read
 //! through the same comparator an outcome policy uses — predicted `kind` equals the expected kind
@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 use super::*;
 use crate::{score_against_reference, PolicyRule};
 
-const CASE: &str = include_str!("../../../../cases/issue-triage/case.json");
-const RECORDING: &str = include_str!("../../../../cases/issue-triage/recording.json");
+const CASE: &str = include_str!("../../../../cases/issue-triage/lab1/case.json");
+const RECORDING: &str = include_str!("../../../../cases/issue-triage/lab1/recording.json");
 const SOURCE: &str = "outcome:github-labels@v1";
 
 fn rule() -> PolicyRule {

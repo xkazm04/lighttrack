@@ -2152,7 +2152,7 @@ writes a proposal file and changes nothing else: not the benchmark, not a spec. 
   an empty proposal would read as "nothing to retire", which no run supports. With other sources
   asked for it prints that nothing was folded and still mines them.
 
-On the Lab #1 recording (36 issues, four targets, one comparison, `cases/issue-triage/`) the judge
+On the Lab #1 recording (36 issues, four targets, one comparison, `cases/issue-triage/lab1/`) the judge
 calls 22 cases saturated; outcome labels contradict it on 8 of them, so the proposal retires 14 and
 keeps 8. Scored against the maintainers' triage instead of the judge, the same recording is 17
 separating, 4 hard and 15 saturated, of which one carries a judge check. Both readings are pinned

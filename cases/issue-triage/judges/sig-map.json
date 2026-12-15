@@ -1,5 +1,6 @@
 {
   "name": "k8s-triage-judge-sig-map",
+  "judge": "anthropic/claude-opus-5-5",
   "threshold": 0.5,
   "context_file": "../sig-map.md",
   "dimensions": [

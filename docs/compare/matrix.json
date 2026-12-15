@@ -180,7 +180,7 @@
      "short": "MIT OR Apache-2.0, no paid tier"
     },
     "owner": {
-     "note": "Independent open-source project, mostly one maintainer (see the commit history); v0.0.11 released 2026-12-14.",
+     "note": "Independent open-source project, mostly one maintainer (see the commit history); v0.0.12 released 2026-12-15.",
      "evidence": [
       "CHANGELOG.md"
      ],

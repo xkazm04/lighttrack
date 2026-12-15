@@ -41,7 +41,7 @@ method, and a number measured by someone else's method does not share our units.
 
 WEAKER = """## Where LightTrack is weaker
 
-- **Young and small.** v0.0.11, mostly one maintainer, no hosted cloud and no support contract. Every
+- **Young and small.** v0.0.12, mostly one maintainer, no hosted cloud and no support contract. Every
   other tool here has a larger community and a company behind it.
 - **Few integrations.** Three SDKs (Python, TypeScript, Rust) and OTLP ingest; no LangChain,
   LlamaIndex or agent-SDK integrations of its own.

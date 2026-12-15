@@ -1,4 +1,4 @@
-//! The recorded `cases/issue-triage` run seeded into a store the way a compare run leaves it: one
+//! The recorded `cases/issue-triage/lab1` run seeded into a store the way a compare run leaves it: one
 //! rubric, one benchmark with its 36 cases, one run per target, one matrix, and 144 compare-cell
 //! verdicts that keep the answer they judged. Shared by the calibration-track tests.
 

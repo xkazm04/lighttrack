@@ -270,7 +270,7 @@ which one it is. Every server-computed record therefore carries a **95% interval
 
 - **Resampled by case.** Several targets answer each benchmark case, and their verdicts on one case
   rise and fall together: a hard case fools the judge on all of them. Treating 144 pairs of 36 cases
-  as independent gives [0.41, 0.73] on the recorded `cases/issue-triage` run; resampling whole cases
+  as independent gives [0.41, 0.73] on the recorded `cases/issue-triage/lab1` run; resampling whole cases
   gives [0.36, 0.79]. A cell's case is its benchmark and its case index; an event stands alone.
 - **Deterministic.** 2,000 resamples (fewer above 2,000 pairs), from a generator seeded with the
   sorted subject ids. The same pairs give the same interval on any machine.

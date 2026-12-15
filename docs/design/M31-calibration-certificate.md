@@ -6,7 +6,7 @@ ci-gate, store-sqlite, store-postgres, viewer · depends on M11 (label ledger an
 ## Problem
 
 The gate refuses to fail a build on an unproven judge (exit 4), and proving one is a job nobody
-finishes. Measured on the recorded `cases/issue-triage` run (144 cells, 36 issues × 4 targets, judge
+finishes. Measured on the recorded `cases/issue-triage/lab1` run (144 cells, 36 issues × 4 targets, judge
 `anthropic/claude-fable-5-2`):
 
 1. **Labels cannot reach benchmark cells.** Pairing accepts only event subjects

@@ -3,6 +3,7 @@
 //! private to that crate.
 
 use super::aggregate::{TargetAgg, TRIAGE_DIM};
+use crate::query::Query;
 
 pub(crate) fn matrix(aggs: &[TargetAgg]) -> String {
     let head = [
@@ -73,22 +74,48 @@ fn cost(a: &TargetAgg) -> String {
     }
 }
 
+/// A judge whose card was printed, so "Next" can point at it.
+pub(crate) struct ShownJudge<'a> {
+    pub(crate) label: Option<&'a str>,
+    pub(crate) judge: &'a str,
+    pub(crate) rubric_id: &'a str,
+}
+
 pub(crate) fn next_steps(
     base: &str,
     project: &str,
-    judge: &str,
-    rubric_id: &str,
+    run_judge: &str,
+    shown: &[ShownJudge],
     bench_id: &str,
 ) -> String {
-    let viewer = crate::ui::viewer_url(base);
-    format!(
-        "Next:\n  \
-         View it: {viewer}\n  \
-         see it     lt --base {base} judges trust {judge} --project {project} --rubric-id {rubric_id} --dimension {TRIAGE_DIM}\n             \
-         lt --base {base} events --project {project}   |   MCP (lt-mcp): get_judge_trust, get_benchmark_runs\n  \
+    let mut out = format!("Next:\n  View it: {}\n", crate::ui::viewer_url(base));
+    // Several judges: the overview follows the benchmark's own, so each compared one gets its page.
+    if shown.iter().any(|j| j.label.is_some()) {
+        for j in shown {
+            let mut q = Query::new("/ui/judge");
+            q.push("project", Some(project));
+            q.push("benchmark", Some(bench_id));
+            q.push("judge", Some(j.judge));
+            q.push("rubric_id", Some(j.rubric_id));
+            out.push_str(&format!(
+                "    judge that {}:\n      {}\n",
+                j.label.unwrap_or(j.judge),
+                crate::http::url(base, &q.finish())
+            ));
+        }
+    }
+    if let Some(j) = shown.first() {
+        out.push_str(&format!(
+            "  see it     lt --base {base} judges trust {} --project {project} --rubric-id {} --dimension {TRIAGE_DIM}\n",
+            j.judge, j.rubric_id
+        ));
+    }
+    out.push_str(&format!(
+        "             lt --base {base} events --project {project}   |   MCP (lt-mcp): get_judge_trust, get_benchmark_runs\n  \
          re-judge   lt-runner --base {base} bench --benchmark {bench_id}\n             \
-         (live: regenerates every target's answers and judges them with {judge} — real model calls, real cost)\n"
-    )
+         (live: regenerates every target's answers and judges them with {run_judge} — real model calls, real cost)\n"
+    ));
+    out
 }
 
 #[cfg(test)]
@@ -131,10 +158,38 @@ mod tests {
 
     #[test]
     fn next_opens_with_the_viewer_url() {
-        let n = next_steps("http://127.0.0.1:8787/", "demo-triage", "j", "r1", "b1");
+        let n = next_steps(
+            "http://127.0.0.1:8787/",
+            "demo-triage",
+            "j",
+            &[ShownJudge {
+                label: None,
+                judge: "j",
+                rubric_id: "r1",
+            }],
+            "b1",
+        );
         let mut lines = n.lines();
         assert_eq!(lines.next(), Some("Next:"));
         assert_eq!(lines.next(), Some("  View it: http://127.0.0.1:8787/ui/"));
         assert!(n.contains("re-judge   lt-runner"), "{n}");
+        assert!(
+            !n.contains("/ui/judge"),
+            "one judge is the overview's own: {n}"
+        );
+        let two = [("reads the issue only", "r1"), ("also reads the map", "r2")].map(|(l, r)| {
+            ShownJudge {
+                label: Some(l),
+                judge: "anthropic/m",
+                rubric_id: r,
+            }
+        });
+        let n = next_steps("http://127.0.0.1:8787", "demo-triage", "run", &two, "b1");
+        for r in ["r1", "r2"] {
+            assert!(
+                n.contains(&format!("rubric_id={r}")),
+                "each judge has its page: {n}"
+            );
+        }
     }
 }

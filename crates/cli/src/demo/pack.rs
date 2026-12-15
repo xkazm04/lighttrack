@@ -221,7 +221,7 @@ fn pending(v: &Value, file: &str, list: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::{fixture, pack_files};
+    use crate::demo::fixture;
 
     #[test]
     fn the_synthetic_fixture_parses_into_three_items_by_two_targets() {
@@ -250,15 +250,6 @@ mod tests {
     /// parse error or an empty demo.
     #[test]
     fn the_pending_placeholders_read_as_pending() {
-        let (case, rubric, rec) = pack_files::embedded_three();
-        match parse(case, rubric, rec).expect("parse") {
-            Loaded::Pending(why) => {
-                assert!(why.contains("case.json") || why.contains("recording.json"))
-            }
-            // Once the real pack is bundled the embedded copy is ready; the placeholder text below
-            // keeps the pending branch covered either way.
-            Loaded::Ready(_) => {}
-        }
         let case = r#"{ "schema": "lighttrack-case/1", "name": "issue-triage", "status": "pending: written by scripts/lab/select_issues.py", "items": [] }"#;
         let rec = r#"{ "schema": "lighttrack-case-recording/1", "case": "issue-triage", "status": "pending: written by scripts/lab/export_recording.py", "targets": [], "results": [] }"#;
         let Loaded::Pending(why) = parse(case, fixture::RUBRIC, rec).expect("parse") else {

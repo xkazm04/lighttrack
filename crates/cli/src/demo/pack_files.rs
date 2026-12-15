@@ -26,6 +26,8 @@ const RECORDING: &str = include_str!(concat!(
 /// Every other file a recording may name, by its path relative to the case directory, so a release
 /// binary needs nothing on disk. A judge added to the pack adds its files here.
 const EMBEDDED: &[(&str, &str)] = &[
+    // The run's own judge names the benchmark rubric.
+    ("rubric.json", RUBRIC),
     (
         "judges/issue-only.json",
         include_str!(concat!(
@@ -77,11 +79,6 @@ pub(crate) fn load_dir(dir: &Path) -> Result<Loaded> {
 }
 
 #[cfg(test)]
-pub(crate) fn embedded_three() -> (&'static str, &'static str, &'static str) {
-    (CASE, RUBRIC, RECORDING)
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -93,5 +90,32 @@ mod tests {
             assert_eq!(embedded(path).expect(path), *text);
         }
         assert!(embedded("judges/nope.json").is_err());
+    }
+}
+
+#[cfg(test)]
+mod bundled_tests {
+    use super::*;
+
+    /// The pack a release ships, not a fixture: a recording that names a file the binary does not
+    /// embed stops `lt demo` on every user's first run.
+    #[test]
+    fn the_bundled_pack_loads_with_every_file_its_judges_name() {
+        let Loaded::Ready(p) = parse_with(CASE, RUBRIC, RECORDING, &embedded).expect("loads")
+        else {
+            panic!("the bundled recording is pending");
+        };
+        assert_eq!(
+            p.recording.results.len(),
+            p.case.items.len() * p.recording.targets.len()
+        );
+        for j in p.judges.iter().skip(1) {
+            let n = p
+                .recording
+                .results
+                .iter()
+                .filter(|r| r.verdict_of(&j.key).is_some());
+            assert_eq!(n.count(), p.recording.results.len(), "judge {}", j.key);
+        }
     }
 }

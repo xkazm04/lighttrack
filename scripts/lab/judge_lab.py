@@ -14,7 +14,12 @@ as the runner stored them on their scores (`detail.candidate`), and:
 Both calibrate calls record their measurement in the Lab's API under the rubric's project, like any
 user's would. Reports (per-item rows included) land in --state for export_recording.py.
 
-    python scripts/lab/judge_lab.py --state <scratch>/lab --start-api [--case <case.json>]
+    python scripts/lab/judge_lab.py --state <scratch>/lab --start-api [--case <case.json>] [--blind]
+
+`--blind` leaves the maintainers' `kind` out of the judge's prompt. The benchmark needs it there for
+its exact `kind` check, and shows it to the judge as REFERENCE / EXPECTED; but the human label is
+"kind AND sig are right", so a judge that reads the reference is handed half of the label it is
+calibrated against. Lab #2 measured both conditions. Blind results live in their own files.
 """
 
 import argparse
@@ -34,7 +39,11 @@ DIM = "triage_correct"
 
 
 def load_judges():
-    """[(key, rubric body)] in key order with the primary first; `context_file` inlined as `context`."""
+    """[(key, rubric body)] in key order with the primary first; `context_file` inlined as `context`.
+
+    A judge rubric may name its own `judge` model (stripped before the rubric is posted); without
+    one it is the run's judge, and the PRIMARY key with the run's judge is the benchmark's own.
+    """
     out = []
     for path in sorted(glob.glob(os.path.join(CASE_DIR, "judges", "*.json"))):
         key = os.path.splitext(os.path.basename(path))[0]
@@ -72,17 +81,19 @@ def stored_answers(base, project, st, expected):
     return rows
 
 
-def write_items(path, rows):
+def write_items(path, rows, blind):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         for r in rows:
-            f.write(json.dumps({"input": r["input"], "expected": r["expected"], "output": r["output"],
-                                "human_score": r["human"], "note": f"{r['item']}|{r['target']}"},
-                               ensure_ascii=False) + "\n")
+            it = {"input": r["input"], "output": r["output"], "human_score": r["human"],
+                  "note": f"{r['item']}|{r['target']}"}
+            if not blind:
+                it["expected"] = r["expected"]
+            f.write(json.dumps(it, ensure_ascii=False) + "\n")
 
 
-def calibrate(a, st, rubric_id, items_path, report_path, repeat=None):
+def calibrate(a, st, judge, rubric_id, items_path, report_path, repeat=None):
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")}
-    env.update(LIGHTTRACK_URL=st["base"], LIGHTTRACK_JUDGE_MODEL=st["judge"])
+    env.update(LIGHTTRACK_URL=st["base"], LIGHTTRACK_JUDGE_MODEL=judge)
     cmd = [st["runner"], "--jobs", str(a.jobs), "calibrate", "--file", items_path,
            "--rubric-id", rubric_id, "--threshold", "0.5", "--report", report_path]
     if repeat:
@@ -101,6 +112,7 @@ def main():
     ap.add_argument("--tag", default="full")
     ap.add_argument("--case", default=os.path.join(CASE_DIR, "case.json"))
     ap.add_argument("--start-api", action="store_true")
+    ap.add_argument("--blind", action="store_true", help="judge without the reference `kind`")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--slice", type=int, default=36, help="answers re-judged for the flip floor")
@@ -116,8 +128,9 @@ def main():
         st = json.load(f)
     with open(a.case, encoding="utf-8") as f:
         expected = {i["id"]: i["expected"] for i in json.load(f)["items"]}
-    out_path = os.path.join(a.state, f"lab_judges-{a.tag}.json")
-    out = {}
+    sfx = f"{a.tag}-blind" if a.blind else a.tag
+    out_path = os.path.join(a.state, f"lab_judges-{sfx}.json")
+    out = {"blind": a.blind}
     if os.path.exists(out_path):
         with open(out_path, encoding="utf-8") as f:
             out = json.load(f)
@@ -132,33 +145,44 @@ def main():
     try:
         rows = stored_answers(st["base"], st["project"], st, expected)
         print(f"{len(rows)} stored answers over {len(st['items'])} items x {len(st['targets'])} targets")
-        all_items = os.path.join(a.state, f"judge-items-{a.tag}.jsonl")
-        write_items(all_items, rows)
+        all_items = os.path.join(a.state, f"judge-items-{sfx}.jsonl")
+        write_items(all_items, rows, a.blind)
         # A fixed, spread slice: every k-th answer in item x target order, so it covers every target
         # and the whole item range, and a rerun picks the same answers.
         step = max(1, len(rows) // a.slice)
-        slice_items = os.path.join(a.state, f"judge-slice-{a.tag}.jsonl")
-        write_items(slice_items, rows[::step][: a.slice])
+        slice_items = os.path.join(a.state, f"judge-slice-{sfx}.jsonl")
+        write_items(slice_items, rows[::step][: a.slice], a.blind)
 
         judges = out.setdefault("judges", {})
+
+        def save():
+            # After every phase, not every judge: a seat that gives out during the repeats must not
+            # cost the scoring calls that already finished.
+            out["updated_at"] = now()
+            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(out, f, indent=2)
+
         for key, body in load_judges():
+            judge = body.pop("judge", None) or st["judge"]
             j = judges.setdefault(key, {})
+            j["judge"] = judge
+            # The benchmark already judged every answer with the run's judge under this prompt.
+            from_bench = key == PRIMARY and judge == st["judge"] and not a.blind
             if "rubric_id" not in j:
                 j["rubric_id"] = api(st["base"], "POST", f"/v1/projects/{st['project']}/rubrics",
                                      body)["id"]
                 j["context_chars"] = len(body.get("context") or "")
-            if "score" in phases and key != PRIMARY and "report" not in j:
-                rep = os.path.join(a.state, f"judge-{key}-{a.tag}.json")
-                calibrate(a, st, j["rubric_id"], all_items, rep)
+                save()
+            if "score" in phases and not from_bench and "report" not in j:
+                rep = os.path.join(a.state, f"judge-{key}-{sfx}.json")
+                calibrate(a, st, judge, j["rubric_id"], all_items, rep)
                 j["report"] = rep
+                save()
             if "repeat" in phases and "repeat_report" not in j:
-                rep = os.path.join(a.state, f"judge-{key}-repeat-{a.tag}.json")
-                calibrate(a, st, j["rubric_id"], slice_items, rep, repeat=a.repeat)
+                rep = os.path.join(a.state, f"judge-{key}-repeat-{sfx}.json")
+                calibrate(a, st, judge, j["rubric_id"], slice_items, rep, repeat=a.repeat)
                 j["repeat_report"] = rep
-            out["updated_at"] = now()
-            # Written after every judge, so a seat that gives out mid-way keeps what already ran.
-            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(out, f, indent=2)
+                save()
     finally:
         stop_api(proc)
     print(f"judges state in {out_path}")

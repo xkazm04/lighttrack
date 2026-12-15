@@ -220,7 +220,7 @@ public Lab run on released bytes.
 - [x] Local read-only web viewer: runs, run-to-run diff, matrix, Judge Card - `/ui/` and `lt ui`,
       docs/VIEWER.md, D29 (2026-12-14)
 - [x] Comparison page (`docs/compare/`), 2026-12-14: one cited matrix against seven tools, held by a build guard
-- [ ] README first screen + viewer GIF
+- [x] README first screen + viewer GIF (2026-12-15)
 - [x] Runner: store candidate text with each score (`detail.candidate`, capped at 8192 chars;
       `--no-store-answers` opts out) (2026-12-14)
 - [x] Runner: latch a seat refusal; cost guard that knows seat calls from paid ones (both found by
@@ -235,7 +235,12 @@ public Lab run on released bytes.
       stops); corrected pass rate (`lt benchmarks corrected`); judge forge over a split of the
       labels (`lt judges forge` for pass lines, `lt-runner judge-forge` for another judge), which
       certifies nothing. docs/CALIBRATION.md, docs/CI_GATE.md.
-- [ ] Lab #2 on a released build (judge given the project's ownership map), then launch
+- [x] Lab #2 on a released build (2026-12-15): the judge passed its bar only while it could see half of
+      the label (κ 0.80 → 0.43 blind); the SIG map made no measurable difference. See docs/LAB.md
+- [ ] `calibrate`: score a no-model baseline (the case's expected value against the human label) beside
+      the judge, and warn when the judge does no better (Lab #2)
+- [ ] Price book: entries for claude-fable-5-2 and gpt-5.6-sol (Lab #2)
+- [ ] Launch
 
 ## Track residue (M32): what the traffic already knows (2026-12-14)
 Brief: `docs/design/M32-residue.md`. Decisions: `D52..60` in `docs/DECISIONS.md` (all

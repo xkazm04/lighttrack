@@ -16,7 +16,7 @@ API binary: no Node toolchain, no client build, nothing fetched from another ori
 
 ```bash
 lighttrack-api            # SQLite in ./data, unauthenticated on loopback, http://127.0.0.1:8787
-lt demo                   # seeds the recorded Lab #1 run; its "Next:" block starts with the viewer URL
+lt demo                   # seeds the recorded Lab #2 run; its "Next:" block starts with the viewer URL
 lt ui                     # checks the API, prints http://127.0.0.1:8787/ui/ and opens it
 ```
 

@@ -31,7 +31,9 @@ pub(crate) fn score(
         "rubric": format!("{}:{}#case{}", judge.rubric_name(), cell.row.target, cell.case_index),
         "rubric_id": rubric_id,
         // Not a benchmark cell: this judge scored the stored answers after the run
-        // (`lt-runner calibrate --rubric-id`), so it carries no run id.
+        // (`lt-runner calibrate --rubric-id`), so it carries no run id. It does name its case, so
+        // the server's kappa interval resamples issues rather than the four answers to each.
+        "case_index": cell.case_index,
         "kind": "rubric",
         "value": v.overall,
         "max": 1.0,

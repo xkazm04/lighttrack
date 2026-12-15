@@ -1,4 +1,4 @@
-//! `spec propose` on Lab #1 (track residue acceptance): the recorded run in `cases/issue-triage/`
+//! `spec propose` on Lab #1 (track residue acceptance): the recorded run in `cases/issue-triage/lab1/`
 //! — 144 served answers, the judge's verdict on each, and the maintainers' triage as the outcome.
 //!
 //! What runs for real: the whole `lt-runner spec propose` command over HTTP, then `spec apply` and
@@ -28,7 +28,7 @@ const HARD: [&str; 4] = ["134970", "142211", "143373", "143789"];
 
 fn fixture(name: &str) -> Value {
     let path = format!(
-        "{}/../../cases/issue-triage/{name}",
+        "{}/../../cases/issue-triage/lab1/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));

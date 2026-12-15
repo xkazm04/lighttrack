@@ -1,0 +1,430 @@
+{
+  "schema": "lighttrack-case/1",
+  "name": "issue-triage",
+  "source": {
+    "kind": "github-issues",
+    "repo": "kubernetes/kubernetes"
+  },
+  "selection": {
+    "rule": "kubernetes/kubernetes issues (not PRs) labelled triage/accepted with exactly one kind/* label and at least one sig/* label; stable first: closed issues not updated for at least 30 days, then (only if short) closed issues updated more recently, then open ones in the same order; most recently updated first within each tier; bodies empty or over 20000 chars skipped; no kind above 50% of the items.",
+    "selected_at": "2026-12-13T16:17:25Z"
+  },
+  "taxonomy": {
+    "kinds": [
+      "api-change",
+      "bug",
+      "cleanup",
+      "dependency",
+      "deprecation",
+      "design",
+      "documentation",
+      "failing-test",
+      "feature",
+      "flake",
+      "regression",
+      "support"
+    ],
+    "sigs": [
+      "api-machinery",
+      "apps",
+      "architecture",
+      "auth",
+      "autoscaling",
+      "cli",
+      "cloud-provider",
+      "cluster-lifecycle",
+      "contributor-experience",
+      "docs",
+      "etcd",
+      "instrumentation",
+      "k8s-infra",
+      "multicluster",
+      "network",
+      "node",
+      "release",
+      "scalability",
+      "scheduling",
+      "security",
+      "service-catalog",
+      "storage",
+      "testing",
+      "ui",
+      "usability",
+      "windows"
+    ]
+  },
+  "input_template": "Title: {title}\n\n{body}",
+  "strip_line_pattern": "(?m)^[ \\t]*/[a-z][a-z-]*(?:[ \\t].*)?\\r?$",
+  "max_body_chars": 4000,
+  "system_prompt": "You triage GitHub issues for the kubernetes/kubernetes repository. Read the issue and choose the single kind label and the single owning SIG that a kubernetes maintainer would apply.\nAllowed kinds: api-change, bug, cleanup, dependency, deprecation, design, documentation, failing-test, feature, flake, regression, support.\nAllowed sigs: api-machinery, apps, architecture, auth, autoscaling, cli, cloud-provider, cluster-lifecycle, contributor-experience, docs, etcd, instrumentation, k8s-infra, multicluster, network, node, release, scalability, scheduling, security, service-catalog, storage, testing, ui, usability, windows.\nAnswer ONLY with a JSON object of the form {\"kind\": \"<one allowed kind>\", \"sig\": \"<one allowed sig>\", \"reason\": \"<one sentence>\"} and nothing else: no prose, no code fences.",
+  "items": [
+    {
+      "id": "144060",
+      "updated_at": "2026-11-12T16:32:07Z",
+      "expected": {
+        "kind": "failing-test",
+        "sigs": [
+          "api-machinery"
+        ]
+      }
+    },
+    {
+      "id": "143577",
+      "updated_at": "2026-11-12T08:59:20Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "api-machinery",
+          "cli"
+        ]
+      }
+    },
+    {
+      "id": "134513",
+      "updated_at": "2026-11-12T00:22:17Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "instrumentation",
+          "node",
+          "windows"
+        ]
+      }
+    },
+    {
+      "id": "134970",
+      "updated_at": "2026-11-10T01:13:44Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "instrumentation"
+        ]
+      }
+    },
+    {
+      "id": "141434",
+      "updated_at": "2026-11-09T15:27:05Z",
+      "expected": {
+        "kind": "failing-test",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "135245",
+      "updated_at": "2026-11-08T01:19:39Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "api-machinery"
+        ]
+      }
+    },
+    {
+      "id": "143852",
+      "updated_at": "2026-11-06T16:08:25Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "network"
+        ]
+      }
+    },
+    {
+      "id": "142440",
+      "updated_at": "2026-11-06T15:44:59Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "node",
+          "testing"
+        ]
+      }
+    },
+    {
+      "id": "143636",
+      "updated_at": "2026-11-06T11:07:48Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "scheduling"
+        ]
+      }
+    },
+    {
+      "id": "139916",
+      "updated_at": "2026-11-06T10:00:32Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "143798",
+      "updated_at": "2026-11-05T13:08:24Z",
+      "expected": {
+        "kind": "failing-test",
+        "sigs": [
+          "network"
+        ]
+      }
+    },
+    {
+      "id": "143265",
+      "updated_at": "2026-11-05T05:04:59Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "auth"
+        ]
+      }
+    },
+    {
+      "id": "143025",
+      "updated_at": "2026-11-04T21:03:25Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "143789",
+      "updated_at": "2026-11-04T16:07:14Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "scheduling"
+        ]
+      }
+    },
+    {
+      "id": "142454",
+      "updated_at": "2026-11-03T10:26:09Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "cloud-provider",
+          "instrumentation"
+        ]
+      }
+    },
+    {
+      "id": "137968",
+      "updated_at": "2026-10-29T18:46:53Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "140812",
+      "updated_at": "2026-10-29T17:33:55Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "141198",
+      "updated_at": "2026-10-29T15:53:28Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "apps"
+        ]
+      }
+    },
+    {
+      "id": "141786",
+      "updated_at": "2026-10-28T18:56:10Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "142852",
+      "updated_at": "2026-10-28T18:56:02Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "131738",
+      "updated_at": "2026-10-28T17:51:04Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "131447",
+      "updated_at": "2026-10-28T00:19:21Z",
+      "expected": {
+        "kind": "cleanup",
+        "sigs": [
+          "api-machinery",
+          "architecture"
+        ]
+      }
+    },
+    {
+      "id": "143043",
+      "updated_at": "2026-10-27T19:41:50Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "apps"
+        ]
+      }
+    },
+    {
+      "id": "143373",
+      "updated_at": "2026-10-26T08:00:12Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "scheduling"
+        ]
+      }
+    },
+    {
+      "id": "143146",
+      "updated_at": "2026-10-23T17:51:10Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "140810",
+      "updated_at": "2026-10-23T07:19:36Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "141483",
+      "updated_at": "2026-10-22T20:47:50Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "143292",
+      "updated_at": "2026-10-22T15:10:01Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "cli"
+        ]
+      }
+    },
+    {
+      "id": "142183",
+      "updated_at": "2026-10-21T23:51:40Z",
+      "expected": {
+        "kind": "bug",
+        "sigs": [
+          "network"
+        ]
+      }
+    },
+    {
+      "id": "142987",
+      "updated_at": "2026-10-21T12:01:36Z",
+      "expected": {
+        "kind": "failing-test",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "141435",
+      "updated_at": "2026-10-21T02:35:09Z",
+      "expected": {
+        "kind": "failing-test",
+        "sigs": [
+          "node"
+        ]
+      }
+    },
+    {
+      "id": "142211",
+      "updated_at": "2026-10-20T19:20:01Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "api-machinery",
+          "cli"
+        ]
+      }
+    },
+    {
+      "id": "121164",
+      "updated_at": "2026-10-17T10:53:59Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "api-machinery"
+        ]
+      }
+    },
+    {
+      "id": "136255",
+      "updated_at": "2026-10-16T15:30:15Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "storage"
+        ]
+      }
+    },
+    {
+      "id": "142505",
+      "updated_at": "2026-10-16T11:13:39Z",
+      "expected": {
+        "kind": "flake",
+        "sigs": [
+          "apps"
+        ]
+      }
+    },
+    {
+      "id": "116003",
+      "updated_at": "2026-10-16T07:19:10Z",
+      "expected": {
+        "kind": "feature",
+        "sigs": [
+          "node",
+          "security"
+        ]
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-//! The recorded `cases/issue-triage` run as test data: 144 judged cells (36 issues × 4 targets)
+//! The recorded `cases/issue-triage/lab1` run as test data: 144 judged cells (36 issues × 4 targets)
 //! with a human class for each.
 //!
 //! The "human" here is a rule, not a person: a cell passes when the answer's `kind` equals the
@@ -13,9 +13,9 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-const CASE: &str = include_str!("../../../cases/issue-triage/case.json");
-const RECORDING: &str = include_str!("../../../cases/issue-triage/recording.json");
-const RUBRIC: &str = include_str!("../../../cases/issue-triage/rubric.json");
+const CASE: &str = include_str!("../../../cases/issue-triage/lab1/case.json");
+const RECORDING: &str = include_str!("../../../cases/issue-triage/lab1/recording.json");
+const RUBRIC: &str = include_str!("../../../cases/issue-triage/lab1/rubric.json");
 
 /// One judged cell of the recording.
 #[derive(Debug, Clone)]

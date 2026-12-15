@@ -46,8 +46,9 @@ pub(crate) async fn run_owners(
 }
 
 /// What a pair is resampled with. A benchmark cell is its case; a cell whose run could not be
-/// resolved is grouped with every other unresolved cell of the same case index, which can only
-/// merge clusters and so can only widen the interval; anything else (an event) stands alone.
+/// resolved, or a verdict that names its case but no run (a judge that scored a run's stored answers
+/// afterwards), is grouped with every other such pair of the same case index, which can only merge
+/// clusters and so can only widen the interval; anything else (an event) stands alone.
 fn cluster_of(
     subject: &str,
     run_id: Option<&str>,
@@ -59,6 +60,7 @@ fn cluster_of(
             Some(bench) => case_key(bench, case),
             None => case_key("?", case),
         },
+        (None, Some(case)) => case_key("?", case),
         _ => subject.to_string(),
     }
 }
@@ -122,5 +124,11 @@ mod tests {
         );
         assert_eq!(cluster_of("score:4", Some("gone"), Some(3), &owners), "?:3");
         assert_eq!(cluster_of("ev-1", None, None, &owners), "ev-1");
+        // Judged after the run: the case is known, the run is not. Four targets' answers to one case
+        // are one cluster, not four independent events.
+        assert_eq!(
+            cluster_of("ev-2", None, Some(3), &owners),
+            cluster_of("ev-3", None, Some(3), &owners)
+        );
     }
 }

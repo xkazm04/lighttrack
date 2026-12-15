@@ -134,22 +134,31 @@ def flips(repeat_report):
 
 
 def add_judges(recording, judges_path, judge_id):
-    """Upgrade the recording to schema 2: every judge, its flips, and the others' per-row verdicts."""
+    """Upgrade the recording to schema 2: every judge, its flips, and the others' per-row verdicts.
+
+    When every judge in judges/ was scored apart from the benchmark (Lab #2 moved both to another
+    model), the benchmark's own judge is listed first as `run`: its verdicts are the matrix's pass
+    rates, and `judge_card: false` says it is not one of the judges being compared.
+    """
     with open(judges_path, encoding="utf-8") as f:
         judges = json.load(f)["judges"]
     order = sorted(judges, key=lambda k: k != "issue-only")
     recording["schema"] = "lighttrack-case-recording/2"
     recording["judges"] = []
+    if all(judges[k].get("report") for k in judges):
+        recording["judges"].append({"key": "run", "judge": judge_id, "rubric": "rubric.json",
+                                    "label": "the run's judge (pass rates only)",
+                                    "judge_card": False})
     by_row = {(r["item"], r["target"]): r for r in recording["results"]}
     for key in order:
         j = judges[key]
-        entry = {"key": key, "judge": judge_id, "rubric": f"judges/{key}.json",
+        entry = {"key": key, "judge": j.get("judge", judge_id), "rubric": f"judges/{key}.json",
                  "label": LABELS.get(key, key)}
         if j.get("repeat_report") and (fl := flips(j["repeat_report"])):
             entry["repeatability"] = fl
         recording["judges"].append(entry)
-        if key == "issue-only" or not j.get("report"):
-            continue
+        if not j.get("report"):
+            continue  # the benchmark's own judge: its verdicts are each row's `verdict`
         with open(j["report"], encoding="utf-8") as f:
             items = json.load(f)["items"]
         scored = 0
@@ -164,10 +173,31 @@ def add_judges(recording, judges_path, judge_id):
         print(f"judge {key}: {scored} verdicts")
 
 
+def with_reference(judges_path, run_judge, recorded_at):
+    """The same judges' scores when their prompt DID show the reference `kind`: the evidence for how
+    much a visible answer inflates kappa. Kept out of the recording, whose judges judged blind."""
+    with open(judges_path, encoding="utf-8") as f:
+        st = json.load(f)
+    out = {"schema": "lighttrack-case-judges/1", "recorded_at": recorded_at,
+           "condition": "the judge prompt showed the maintainers' kind as REFERENCE / EXPECTED",
+           "run_judge": run_judge, "lt_runner": st.get("runner_version"), "judges": {}}
+    for key, j in sorted(st["judges"].items()):
+        with open(j["report"], encoding="utf-8") as f:
+            items = json.load(f)["items"]
+        entry = {"judge": j["judge"], "scores": {i["note"]: i["judge"] for i in items if "judge" in i}}
+        if j.get("repeat_report") and (fl := flips(j["repeat_report"])):
+            entry["repeatability"] = fl
+        out["judges"][key] = entry
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--state", required=True)
     ap.add_argument("--tag", default="full")
+    ap.add_argument("--blind", action="store_true",
+                    help="take the judges from judge_lab.py --blind, and write the with-reference "
+                         "judges beside the recording as with-reference.json")
     ap.add_argument("--start-api", action="store_true")
     ap.add_argument("--out", default=os.path.join(REPO_ROOT, "cases/issue-triage/recording.json"))
     a = ap.parse_args()
@@ -228,6 +258,13 @@ def main():
         "results": results,
     }
     judges_path = os.path.join(a.state, f"lab_judges-{a.tag}.json")
+    if a.blind:
+        ref = with_reference(judges_path, st["judge"], st["finished_at"])
+        ref_out = os.path.join(os.path.dirname(os.path.abspath(a.out)), "with-reference.json")
+        with open(ref_out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(ref, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        judges_path = os.path.join(a.state, f"lab_judges-{a.tag}-blind.json")
     if os.path.exists(judges_path):
         add_judges(recording, judges_path, st["judge"])
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:

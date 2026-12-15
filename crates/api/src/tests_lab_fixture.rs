@@ -1,4 +1,4 @@
-//! The Lab #1 fixture (track residue): the recorded run in `cases/issue-triage/` loaded into an
+//! The Lab #1 fixture (track residue): the recorded run in `cases/issue-triage/lab1/` loaded into an
 //! in-memory server the way it happens in the world — 144 served answers, their judge verdicts,
 //! and the maintainers' triage as 144 `labels_applied` **outcomes**. No label is posted.
 //!
@@ -82,7 +82,7 @@ pub(crate) async fn ok(app: &Router, method: &str, uri: &str, token: &str, body:
 
 pub(crate) fn fixture(name: &str) -> Value {
     let path = format!(
-        "{}/../../cases/issue-triage/{name}",
+        "{}/../../cases/issue-triage/lab1/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));

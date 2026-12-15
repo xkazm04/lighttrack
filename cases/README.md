@@ -10,6 +10,8 @@ claims about the judge and the gate are reproducible by anyone. Each case direct
 | `judges/*.json` | judge-only rubrics for each judge the recording compares (one `llm` dimension; `context_file`, a path relative to the judge rubric's own directory, names a file whose text becomes the rubric's `context` when it is posted) | hand-authored |
 | `sig-map.md` | the SIG ownership map a judge may read as its context | `scripts/lab/sig_map.py` |
 | `recording.json` | one recorded Lab run: per (item, target) output, usage, latency, cost and each judge's verdict | `scripts/lab/export_recording.py` |
+| `with-reference.json` | the compared judges' scores when their prompt showed the reference `kind` (Lab #2's inflated condition), keyed `item\|target` | `scripts/lab/export_recording.py --blind` |
+| `lab1/` | Lab #1's case, rubric and recording as published; tests and docs cite them. Replay with `LIGHTTRACK_DEMO_PACK_DIR=cases/issue-triage/lab1 lt demo` | archived |
 
 Item **text is never stored here.** Only ids, `updated_at` and labels are: issue text belongs to its
 authors, so `lt demo` and the Lab fetch it by id at run time and skip (and count) any item whose
@@ -95,9 +97,17 @@ maintainers. Everything in version 1 keeps its meaning; three things are added:
 }
 ```
 
+Two optional fields serve a recording whose compared judges run on a different model from the
+benchmark's own (Lab #2: the run judged with Fable, the comparison moved to Opus when that seat ran
+out): a judge rubric may carry `"judge": "<provider/model>"`, the model that judged under it (read by
+the Lab scripts, never posted as a rubric field), and a `judges[]` entry may set `"judge_card": false`
+— that judge's verdicts are still each row's `verdict` and the matrix's pass rates, but it is not one
+of the judges compared, so `lt demo` prints no Judge Card for it.
+
 Every judge scores the **same stored answer** with a prompt identical but for what its rubric
 changes: the primary judge's verdicts come from the benchmark run, the others from
-`lt-runner calibrate --rubric-id` over the same (input, expected, answer) triples, which sends the
-benchmark's prompt byte for byte. `lt demo` seeds one score set per judge and shows one Judge Card
+`lt-runner calibrate --rubric-id` over the same answers, which builds the benchmark's prompt. In Lab #2
+the compared judges ran **blind**: that prompt without the reference `kind`, which is half of the human
+label (see [docs/LAB.md](../docs/LAB.md)). `lt demo` seeds one score set per judge and shows one Judge Card
 each, κ recomputed by your server.
 

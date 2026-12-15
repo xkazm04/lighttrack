@@ -30,12 +30,105 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Added
 
+- **Lane 2, "results are right" (MCP builder M8)**: rendered servers gain an eval harness
+  (`npm run eval`, `python -m <module>.eval`), a loopback HTTP target that runs a model with the
+  server's own tools, executes read-only calls, records destructive ones as intents and never runs
+  them (non-destructive writes only with `MCP_EVAL_SANDBOX=1`), ignores the case's reference, and
+  answers with the transcript. An expected call may carry `result` constraints (JSON Pointer → one
+  operator), scored by the new `tool_call` part `result`; an expectation may carry a reference
+  `answer`, which a tool-use rubric's model-judged dimensions read instead of the raw documents.
+  `lt mcp evals init --results` writes `results.yml` with an `answer_correct` dimension;
+  `lt mcp evals check` refuses result constraints on destructive tools (`MF-EVAL-INTENT`);
+  `lt-runner spec check` gains the `result_perturb` operator. D61-D63.
+- **Streamable HTTP and an OAuth 2.1 resource server in both MCP templates (MCP builder M9)**:
+  `npm run start:http` / `python -m <module>.http` serve the same tools over stateless Streamable
+  HTTP (MCP 2026-07-28, with the SDKs' fallback for clients that still send `initialize`) on
+  `127.0.0.1:8789/mcp`. With `MCP_AUTH_ISSUER` and `MCP_AUTH_JWKS_URL` set the server verifies JWT
+  access tokens (asymmetric signature, issuer, audience = `MCP_RESOURCE_URL`, expiry, scopes),
+  serves RFC 9728 Protected Resource Metadata and answers 401 / 403 with the `resource_metadata`
+  challenge; the client's token never reaches the upstream API. Host and Origin are checked on every
+  request. stdio stays the default entry. TypeScript adds `jose` and `@modelcontextprotocol/node`;
+  Python pins PyJWT and uvicorn (both already required by `mcp`). A plan may declare
+  `server.oauth: {scopes}`. D64-D66.
+- **`/ui/tools` in the viewer (MCP builder M10)**: each MCP tool's production numbers (calls,
+  errors, error rate, p95, last seen, from `tool_calls`) beside its tool-use eval (cases passed and
+  pass rate from the benchmark's newest run that lists cases), one row per tool with a reading:
+  *clean*, *passes eval, errors in production*, *fails eval, clean in production*, *fails both*,
+  *not called in production* or *no eval case*. `window=24h|7d|30d|all` (default `7d`) narrows the
+  production side. A Tools tab joins Overview · Runs · Judge. `lt mcp report --benchmark` prints the
+  same join from `lighttrack_core::tool_report`, now with a Reading column. D67.
+- **`lt-runner spec check --from-run <run id>` (MCP builder M10)**: also breaks the answers that run
+  passed, read back from the API, at zero model calls. A second kill table is held to `must_kill` on
+  its own, arguments the model sends that no case constrains are listed as `unchecked`, and a case
+  with no synthesisable answer is cleared when a real one passes it. Reported as
+  `mutation.from_run`. D68.
+- **`lt-runner spec admit` and the case key `fixes` (MCP builder M10)**: a case added because a tool
+  failed in production must fail with the catalog that had the failure (`--before`) and pass with the
+  current one, every answer of `--samples` on both sides. Both are recorded in the attempt ledger
+  (`lighttrack-admission/1`), and `spec check` exits 4 while a `fixes` case has no admission for the
+  case as it reads now. D69.
+- **The gate reads its own mutation check (MCP builder M10)**: a `passed` run whose spec has a
+  `mutants:` block and whose checks are blind to a mistake now exits 4 (unverified) with the reason
+  `spec_blind: …`. **This can turn a green gate yellow**: `lt-runner spec check` names the cases to
+  tighten, and a spec with no `mutants:` block is unaffected. Regressions still exit 3.
+- **Caller tools on the Anthropic Messages API (MCP builder M10)**: an `anthropic` target may carry
+  `tools_file`, and `lt-gateway` serves `tools` and `tool_calls` on an `anthropic` target, when
+  `ANTHROPIC_API_KEY` is set. Requests and answers keep the OpenAI shape. Without the key the run (or
+  the gateway request) is refused before any call, naming it. D71.
+- **A Claude Code plugin marketplace file (MCP builder M10)**: `.claude-plugin/marketplace.json` lists
+  one plugin, the `lighttrack-mcp-builder` skill with `lt-mcp` as a read-only MCP server. Add a
+  checkout with `/plugin marketplace add <path>`. The binaries are not bundled. D72.
+
+### Fixed
+
+- **`lt mcp report --benchmark` read the oldest run, not the newest.** It picked "the latest run" by
+  a `created_at` field that benchmark runs do not have, so every run tied and the last of the
+  API's newest-first list (the oldest) won. It now takes the newest run by `started_at` whose report
+  lists cases, the same rule as `/ui/tools` (D67).
+- **`MF-SEC-02` no longer mistakes upstream credentials for authentication.** The rule ("no
+  mutating tool on a non-stdio transport without authentication") was silenced by the plan's
+  `server.auth`, which lists the credentials the server spends toward its API, not anything that
+  authenticates callers. It now reads `server.oauth`; a plan that was clean only because it listed
+  upstream credentials now fails the lint. The rendered HTTP entry enforces the same rule at
+  startup: it refuses to serve a tool that is not read-only without OAuth, and refuses any
+  non-loopback bind without it (D65).
+
+## [0.0.12] — 2026-12-15
+
+The launch release. Lab #2 found that our own judge passed its trust bar while its prompt showed it
+half of the answer ([docs/LAB.md](docs/LAB.md)), and `lt demo` now replays that run. Also new: outcome
+labels and traffic replay, label sessions and judge forge, an MCP server builder, and an experimental
+harness bench.
+
+**Before you upgrade:**
+
+- `POST /v1/calibrations/compute` answers 400 `threshold_not_rubric` when an overall verdict is
+  calibrated at a `threshold` other than its rubric's own (breaking; D31).
+- Run reports and summaries count **paid** dollars in `budget_spent_usd` and `spend_usd`; seat calls
+  are in `budget_seat_usd` and `seat_usd` (D35). A dashboard that summed the old fields will read lower.
+- A case stopped by a spent seat is reported as `not_run`, no longer as an errored case (D60).
+- `POST /v1/benchmarks/{id}/enqueue` accepts the new `operate` key scope as well as admin, and a
+  project key must send `max_cost_usd` (D52, D53).
+- A `labeler` starting with `outcome:` is refused, and `lt demo` needs `--reset` on a server that
+  replayed an earlier recording.
+- Harness bench (`agent` targets) is experimental: it has not been run with the real `claude` CLI.
+
+### Added
+
 - `lt demo` replays recording schema `lighttrack-case-recording/2` (see `cases/README.md`): every
   judge in `judges[]` gets its own rubric (a judge rubric's `context_file` is inlined as
   `context`), its verdicts are seeded on the same events under that rubric, and the output shows one
   Judge Card per judge plus one line comparing the server-computed kappas and the recorded flip
   rates. Schema-1 packs replay exactly as before; the judge rubrics and `sig-map.md` are embedded in
-  the binary. The bundled recording is still Lab #1's until Lab #2's lands.
+  the binary. An entry with `judge_card: false` supplies the matrix's pass rates without being
+  calibrated or carded.
+- **`lt demo` replays Lab #2** (72 issues, 4 targets, two judges; `docs/LAB.md`): the bundled recording
+  and rubric changed, so use `--reset` on a server that replayed an earlier one. When GitHub's
+  60-per-hour limit stops the fetch it keeps every recorded verdict and links the issues it could not
+  load, so the numbers match the published ones without a token. "Next" links each judge's viewer page.
+  Lab #1's files moved to `cases/issue-triage/lab1/`.
+- A verdict that names its case but no run (`case_index` without `run_id`) is grouped by that case in
+  the κ interval; it used to count as independent, which made the interval too narrow.
 - Lab tooling: `scripts/lab/judge_lab.py` scores a run's stored answers with every other judge
   through `lt-runner calibrate --rubric-id` and measures each judge's flips; `run_lab.py --api-bin`
   runs on released binaries; `export_recording.py` writes schema 2.
@@ -180,54 +273,6 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 - **The `lighttrack-mcp-builder` agent skill**, embedded in `lt` and written into a repository by
   `lt mcp skill install`.
   `lt mcp lint --catalog <raw tools/list> --write <file>` converts any server's catalog.
-- **Lane 2, "results are right" (MCP builder M8)**: rendered servers gain an eval harness
-  (`npm run eval`, `python -m <module>.eval`), a loopback HTTP target that runs a model with the
-  server's own tools, executes read-only calls, records destructive ones as intents and never runs
-  them (non-destructive writes only with `MCP_EVAL_SANDBOX=1`), ignores the case's reference, and
-  answers with the transcript. An expected call may carry `result` constraints (JSON Pointer → one
-  operator), scored by the new `tool_call` part `result`; an expectation may carry a reference
-  `answer`, which a tool-use rubric's model-judged dimensions read instead of the raw documents.
-  `lt mcp evals init --results` writes `results.yml` with an `answer_correct` dimension;
-  `lt mcp evals check` refuses result constraints on destructive tools (`MF-EVAL-INTENT`);
-  `lt-runner spec check` gains the `result_perturb` operator. D61-D63.
-- **Streamable HTTP and an OAuth 2.1 resource server in both MCP templates (MCP builder M9)**:
-  `npm run start:http` / `python -m <module>.http` serve the same tools over stateless Streamable
-  HTTP (MCP 2026-07-28, with the SDKs' fallback for clients that still send `initialize`) on
-  `127.0.0.1:8789/mcp`. With `MCP_AUTH_ISSUER` and `MCP_AUTH_JWKS_URL` set the server verifies JWT
-  access tokens (asymmetric signature, issuer, audience = `MCP_RESOURCE_URL`, expiry, scopes),
-  serves RFC 9728 Protected Resource Metadata and answers 401 / 403 with the `resource_metadata`
-  challenge; the client's token never reaches the upstream API. Host and Origin are checked on every
-  request. stdio stays the default entry. TypeScript adds `jose` and `@modelcontextprotocol/node`;
-  Python pins PyJWT and uvicorn (both already required by `mcp`). A plan may declare
-  `server.oauth: {scopes}`. D64-D66.
-- **`/ui/tools` in the viewer (MCP builder M10)**: each MCP tool's production numbers (calls,
-  errors, error rate, p95, last seen, from `tool_calls`) beside its tool-use eval (cases passed and
-  pass rate from the benchmark's newest run that lists cases), one row per tool with a reading:
-  *clean*, *passes eval, errors in production*, *fails eval, clean in production*, *fails both*,
-  *not called in production* or *no eval case*. `window=24h|7d|30d|all` (default `7d`) narrows the
-  production side. A Tools tab joins Overview · Runs · Judge. `lt mcp report --benchmark` prints the
-  same join from `lighttrack_core::tool_report`, now with a Reading column. D67.
-- **`lt-runner spec check --from-run <run id>` (MCP builder M10)**: also breaks the answers that run
-  passed, read back from the API, at zero model calls. A second kill table is held to `must_kill` on
-  its own, arguments the model sends that no case constrains are listed as `unchecked`, and a case
-  with no synthesisable answer is cleared when a real one passes it. Reported as
-  `mutation.from_run`. D68.
-- **`lt-runner spec admit` and the case key `fixes` (MCP builder M10)**: a case added because a tool
-  failed in production must fail with the catalog that had the failure (`--before`) and pass with the
-  current one, every answer of `--samples` on both sides. Both are recorded in the attempt ledger
-  (`lighttrack-admission/1`), and `spec check` exits 4 while a `fixes` case has no admission for the
-  case as it reads now. D69.
-- **The gate reads its own mutation check (MCP builder M10)**: a `passed` run whose spec has a
-  `mutants:` block and whose checks are blind to a mistake now exits 4 (unverified) with the reason
-  `spec_blind: …`. **This can turn a green gate yellow**: `lt-runner spec check` names the cases to
-  tighten, and a spec with no `mutants:` block is unaffected. Regressions still exit 3.
-- **Caller tools on the Anthropic Messages API (MCP builder M10)**: an `anthropic` target may carry
-  `tools_file`, and `lt-gateway` serves `tools` and `tool_calls` on an `anthropic` target, when
-  `ANTHROPIC_API_KEY` is set. Requests and answers keep the OpenAI shape. Without the key the run (or
-  the gateway request) is refused before any call, naming it. D71.
-- **A Claude Code plugin marketplace file (MCP builder M10)**: `.claude-plugin/marketplace.json` lists
-  one plugin, the `lighttrack-mcp-builder` skill with `lt-mcp` as a read-only MCP server. Add a
-  checkout with `/plugin marketplace add <path>`. The binaries are not bundled. D72.
 
 ### Changed
 
@@ -242,17 +287,6 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ### Fixed
 
-- **`lt mcp report --benchmark` read the oldest run, not the newest.** It picked "the latest run" by
-  a `created_at` field that benchmark runs do not have, so every run tied and the last of the
-  API's newest-first list (the oldest) won. It now takes the newest run by `started_at` whose report
-  lists cases, the same rule as `/ui/tools` (D67).
-- **`MF-SEC-02` no longer mistakes upstream credentials for authentication.** The rule ("no
-  mutating tool on a non-stdio transport without authentication") was silenced by the plan's
-  `server.auth`, which lists the credentials the server spends toward its API, not anything that
-  authenticates callers. It now reads `server.oauth`; a plan that was clean only because it listed
-  upstream credentials now fails the lint. The rendered HTTP entry enforces the same rule at
-  startup: it refuses to serve a tool that is not read-only without OAuth, and refuses any
-  non-loopback bind without it (D65).
 - **A benchmark naming a bare judge model finds its calibration.** `GET /v1/benchmarks/{id}/gate`,
   the promotion gate and `GET /v1/judges/trust` looked the judge up by the caller's exact string,
   while the runner records calibrations under `provider/model`; `judge_model: "claude-haiku-4-5"`
