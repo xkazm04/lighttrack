@@ -1510,8 +1510,8 @@
           "revision": 6,
           "changedAt": "2026-10-05",
           "confidence": "strong",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "priorNotApplicable": 3,
+          "state": "unknown"
         },
         {
           "subject": "voice-io",

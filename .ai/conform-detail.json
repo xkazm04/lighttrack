@@ -11679,6 +11679,38 @@
           "evidence": "crates/store/tests/ts_format_guard.rs:38 The `_opts` rule is local and decided in a fixed window. The non-local bare-call question (does this string reach a store comparison?) is resolved with an allowlist whose entries are declared claims."
         }
       ]
+    },
+    "1c799276-3129-490e-b740-b5c16c49e59f/untrusted-extension-host": {
+      "context": "claude-invocation-and-execution",
+      "subject": "untrusted-extension-host",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:33:06.644Z",
+      "techniques": [
+        {
+          "technique": "pluggable-isolation-runner",
+          "verdict": "not-applicable",
+          "evidence": "crates/engine/src/sandbox/contree.rs:72 There is a SandboxRunner seam with Docker and contree behind it, and it is honest about the ceilings each one does not enforce. But it runs benchmark answers, not extensions. There is no broker or grant above it."
+        },
+        {
+          "technique": "capability-subtraction-sandbox",
+          "verdict": "not-applicable",
+          "evidence": "crates/engine/src/sandbox/docker.rs:1 Code is isolated in a separate container or VM. No scripting runtime is embedded in the host process, so there is no standard library to cut down."
+        },
+        {
+          "technique": "two-tier-extension-format",
+          "verdict": "not-applicable",
+          "evidence": "crates/engine/src/codex/posture.rs:42 Here the context only meets plugins to switch them off: it disables the spawned Codex CLI's plugin feature. It hosts no extension tiers of its own."
+        }
+      ],
+      "registryProposal": "pluggable-isolation-runner's lessons apply outside extension hosting, to grading model-written code in a sandbox: keep the runner seam below the verdict rules, publish what each runner actually enforces, and treat an unavailable runner as no verdict, never a pass or a fail. The registry may want a pointer from eval-harness or a sibling subject so this ground is not judged against extension hosting.",
+      "withdrawn": {
+        "worker": "31a6de0e-01d6-4bae-b75f-66c1acc28171",
+        "state": "not-applicable",
+        "at": "2026-12-16T22:33:33.945401+00:00",
+        "reason": "reviewer (sonnet): The not-applicable rests on sandbox/docker.rs and sandbox/contree.rs, which are not among this context's files, and nothing in invocation/ or codex/ calls the sandbox module (grep for 'sandbox' there only hits Codex's `--sandbox read-only` flag). The verdict describes the benchmark sandbox, a differ"
+      }
     }
   }
 }
