@@ -11593,6 +11593,92 @@
           "evidence": "crates/render/Cargo.toml:9 serde_json is the only runtime dependency. There is no synthesis engine, playback or utterance queue."
         }
       ]
+    },
+    "386d105a-9806-445c-a1d6-c6a2e02082c7/quality-gates": {
+      "context": "store-integration-tests",
+      "subject": "quality-gates",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:17:41.533Z",
+      "worker": "58eb5380-f8e7-449f-99a3-e4938b64c23a",
+      "techniques": [
+        {
+          "technique": "gate-liveness",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:20 No walked-population floor and no could-not-run exit path in either scan. Contrast soak.rs:401/413, which assert that the harness measured something and that the planted red fired."
+        },
+        {
+          "technique": "match-the-resolved-artifact",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:121 The cfg(test) boundary is resolved by text, not by the compiler: any `#[cfg(test)]` token, including a comment or an early `#[cfg(test)] mod x;` line, drops the rest of the file from the scan. The `_opts` needle also has no positive control (nothing asserts a compliant match exists), so if chrono is replaced (a branch for that exists) the guard goes green hunting a needle that no longer exists anywhere."
+        },
+        {
+          "technique": "unparseable-form-is-a-finding",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:37 Only the literal method forms are recognised. Other ways to write the same timestamp formatting (`.format(...)`, Display/`to_string`) are neither seen nor refused, so the scanned world is not closed even though this is the repo's own tree."
+        },
+        {
+          "technique": "renameable-detector-keys",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:115 The scope uses location keys the author controls (a `tests_` file prefix, a `tests` directory, the textual cfg(test) split). Production code under such a name escapes, and the pass never says it is a floor."
+        },
+        {
+          "technique": "refusal-names-a-reachable-remedy",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:61 The refusal points readers at a private Obsidian vault note that `git ls-files` does not contain (and the remote is public). The primary remedy, `codec::fmt_ts`, is in the tree. parity_doc.rs:41 and schema_doc name in-tree regenerate commands that clear the check as worded."
+        },
+        {
+          "technique": "unmeasurable-criteria",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/soak.rs:263 An unmeasured slope (zero or empty first bucket, and p95() returns 0.0 for an empty bucket) becomes drift_ratio 1.0. That is a compliant-looking value, so an instrument hole reads as 'no drift'. db_bytes_per_event, by contrast, fails closed to INFINITY."
+        },
+        {
+          "technique": "oracle-frozen-during-repair",
+          "verdict": "deviation",
+          "evidence": "crates/store/tests/legacy/mod.rs:6 The frozen pre-M14 oracle is the right design, but only prose freezes it: no hook or write-scope stops a fixer from editing the legacy SQL or the *_ADDED_SINCE_FREEZE lists to turn schema_equivalence green."
+        },
+        {
+          "technique": "blocking-by-input-determinism",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/soak.rs:23 Timing bounds, a measured input that varies with the machine, are kept off the per-change blocking run. Only deterministic harness-liveness assertions block."
+        },
+        {
+          "technique": "gate-laddering",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/soak.rs:20 One harness serves two rungs sized to latency: seconds per change, minutes for the nightly certification."
+        },
+        {
+          "technique": "severity-by-construction",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/soak.rs:426 Exit-code path is explicit: timing failures fail the test only in certification mode and are otherwise printed. The artifact labels the mode honestly (line 326)."
+        },
+        {
+          "technique": "waiver-names-its-finding",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/schema_equivalence.rs:68 Each exemption names one table or index by identity, and a stale entry fails (line 113). ts_format_guard's BARE_ALLOWED is likewise per-file with a reason, and bare_allowlist_has_no_stale_entries reaps it."
+        },
+        {
+          "technique": "self-reported-gate-inputs",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/parity_doc.rs:54 Backends declare their own surfaces, but the gaps are pinned here and conformance::run (sqlite_conformance.rs:8 → driver.rs) runs the declared surfaces and requires undeclared ones to refuse."
+        },
+        {
+          "technique": "policy-projection",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/parity_doc.rs:26 The published parity and caps-advisory matrix is rendered from the backends' manifests (one enumeration), not hand-written, and drift fails the test."
+        },
+        {
+          "technique": "prose-rule-drift",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/ts_format_guard.rs:1 The CLAUDE.md fixed-width timestamp invariant is mechanised rather than left as prose (its reach is limited per the deviations above)."
+        },
+        {
+          "technique": "decidable-in-a-window",
+          "verdict": "conformant",
+          "evidence": "crates/store/tests/ts_format_guard.rs:38 The `_opts` rule is local and decided in a fixed window. The non-local bare-call question (does this string reach a store comparison?) is resolved with an allowlist whose entries are declared claims."
+        }
+      ]
     }
   }
 }

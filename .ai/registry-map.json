@@ -8087,7 +8087,11 @@
           "revision": 54,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "crates/store/tests/ts_format_guard.rs:20 The timestamp guard is a blocking source scan. A directory it cannot read (a moved crate, a wrong `CARGO_MANIFEST_DIR/../..` root, a missing `clients/`) gives it zero files to walk and a green test, and nothing asserts that the `_opts` needle matched anything at all, so a could-not-run reads as compliance. The soak lane in the same context does the opposite: it plants a red on every run.",
+          "evaluatedAt": "2026-12-16",
+          "evaluatedAgainst": "sha256-b2:1c4c662d19c3f2fb",
+          "evaluatedRevision": 58
         },
         {
           "subject": "migrations",
