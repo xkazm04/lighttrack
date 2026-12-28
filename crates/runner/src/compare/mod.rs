@@ -11,7 +11,7 @@ mod acc;
 mod cell;
 mod claim;
 mod finish;
-mod health;
+pub(crate) mod health;
 mod matrix;
 mod params;
 mod persist;

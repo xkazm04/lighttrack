@@ -735,4 +735,63 @@ pub(crate) enum SpecCmd {
         #[arg(long)]
         ledger: Option<String>,
     },
+    /// Ask whether each case is a fair question (M34): run it several times on the model under test
+    /// and on a stronger reference, and report `fair`, `too_easy`, `out_of_reach` (the reference
+    /// passes, the target does not), `suspect` (the reference fails too: broken, or beyond both) or
+    /// `unmeasured`. Reports only: never edits the spec, drops a case or writes a `difficulty`.
+    ///
+    /// Makes 2 x `--trials` calls per case, plus as many judge calls when the rubric has a
+    /// model-judged dimension, under the global `--max-cost`. `--from-trials` reads trials already
+    /// run instead and calls nothing.
+    ///
+    /// Exit 0: the report was written and every case has a verdict. Exit 4: the report was written
+    /// and is `partial`, because a case is `unmeasured` (the ceiling was hit, a trial crashed, or
+    /// the file holds too few). Exit 1: nothing was measured (a bad band, spec or file, or an
+    /// estimate over `--max-cost`).
+    Fairness {
+        #[arg(
+            long,
+            required_unless_present = "from_trials",
+            conflicts_with = "from_trials"
+        )]
+        spec: Option<String>,
+        /// The label of the spec target under test.
+        #[arg(
+            long,
+            required_unless_present = "from_trials",
+            conflicts_with = "from_trials"
+        )]
+        target: Option<String>,
+        /// The label of the stronger spec target that shows whether the case can be answered.
+        #[arg(
+            long,
+            required_unless_present = "from_trials",
+            conflicts_with = "from_trials"
+        )]
+        reference: Option<String>,
+        /// Times each model is asked each case. The two bands below are counts out of this number,
+        /// so changing it means restating them.
+        #[arg(long, default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..=100))]
+        trials: u32,
+        /// Target passes a fair case has, as MIN-MAX.
+        #[arg(long, default_value = "1-5", value_parser = crate::spec::fairness::parse_band)]
+        target_band: (u32, u32),
+        /// Reference passes needed to believe the case can be answered.
+        #[arg(long, default_value_t = 6)]
+        reference_min: u32,
+        /// Only this case: its `id` or 1-based position (with `--from-trials`, its name in the
+        /// file). Repeatable.
+        #[arg(long, value_name = "ID")]
+        case: Vec<String>,
+        /// Read trials from this JSONL file, one `{"case", "side": "target"|"reference", "pass"}`
+        /// per line. Leave a crashed trial out: it is not a failure.
+        #[arg(long, value_name = "FILE")]
+        from_trials: Option<String>,
+        /// Write the `lighttrack-spec-fairness/1` report here.
+        #[arg(long)]
+        report: Option<String>,
+        /// Print the calls and the estimated cost, and make none.
+        #[arg(long, conflicts_with_all = ["from_trials", "report"])]
+        plan: bool,
+    },
 }

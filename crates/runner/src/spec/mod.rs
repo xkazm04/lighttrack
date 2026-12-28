@@ -14,6 +14,8 @@ mod agent;
 mod baseline;
 mod case;
 mod digest;
+// Whole-trace judging and failure modes (M34).
+pub(crate) mod fairness;
 mod keys;
 mod parse;
 mod sources;

@@ -2345,6 +2345,63 @@ file, since a benchmark stores what a case is and not the argument for adding it
 mined it and its proof. Without `--proposal` it reads `evals/<benchmark name>.proposal.json` when
 that file exists.
 
+### Is a case a fair question? `lt-runner spec fairness` (M34)
+
+```
+lt-runner spec fairness --spec F --target LABEL --reference LABEL [--trials 8] [--target-band 1-5]
+                        [--reference-min 6] [--case ID]... [--report out.json] [--plan]
+lt-runner spec fairness --from-trials trials.jsonl [--trials N --target-band A-B --reference-min K]
+```
+
+`case-stats` says which cases separate nothing; it cannot say why. A case no target passes may be too
+hard, or its expected answer may be wrong. This command asks a second, stronger model: each case is
+run `--trials` times on the **target** (the model the benchmark is for) and on the **reference**,
+both named by their label in the spec, and graded with the spec's rubric.
+
+| verdict | rule, at the defaults | read it as |
+|---|---|---|
+| `fair` | reference at least 6 of 8, target 1-5 of 8 | answerable, and the target has room to improve |
+| `too_easy` | reference at least 6, target 6 or more | little left to learn from it |
+| `out_of_reach` | reference at least 6, target below the band (0) | answerable, not by the target |
+| `suspect` | reference below 6 | broken, or beyond both models: **the counts cannot say which** |
+| `unmeasured` | a side finished fewer than 8 trials | no verdict; a crashed trial is never a failure |
+
+The bands are counts out of `--trials`, so changing one means restating the other two. A band that
+does not fit is refused by name before anything runs: a target band that starts at 0, or whose upper
+end is not below the trial count, or a reference minimum above it.
+
+**Small counts are unstable**, and the report says so under every table. Each side carries its count
+and the exact (Clopper-Pearson) 95% interval on its pass rate: 3 of 8 is 9-76%. `flip_chance`
+(`rerun differs` in the text) is the chance that the same trials run once more would give another
+verdict, computed from the counts with a uniform prior on each pass rate. A verdict is a reason to open the
+case and read it.
+
+**What a live run does.** The draws are *not* pinned to temperature 0, as a one-sample `bench` run's
+are: eight pinned answers are one answer counted eight times. Generation, grading and
+event-sourced cases (`source.event`) otherwise work as in `bench --spec`; nothing is posted to the
+server. Held-out cases are included, so do not hand the report to an agent that is tuning on the
+rest. The run prints its estimate first and refuses to start when that is over `--max-cost`; the same
+ceiling then stops it between trials, and whole cases are finished in order rather than a little of
+each. Once a trial crashes, its case is already `unmeasured` and its other trials are not paid for. A
+refused model or a spent seat ends the run. Two things are warned about in the text and the report: a
+reference that is the same model as the target, and a judge from the same family as either side.
+`--plan` prints the calls and the estimate and makes none.
+
+**`--from-trials`** reads trials run elsewhere, one `{"case": "...", "side": "target"|"reference",
+"pass": true|false}` per line, and makes no network or model call; the same file gives the same
+report. Leave a crashed trial out of the file. An unknown key is refused, because a row saying both
+`"pass": false` and `"error"` is a crash that would be counted as a failure. More trials on a side
+than `--trials` is refused too: 5 of 20 is not 5 of 8.
+
+**Exit codes.** `0`: the report was written and every case has a verdict (of any kind; an unfair case
+is a finding, not a failure). `4`: the report was written with `status: "partial"`, because at least
+one case is `unmeasured`: the ceiling was reached, a trial crashed, an event could not be fetched, or
+the file holds too few trials. `1`: no report, because the band, spec or file was refused or the
+estimate is over `--max-cost`. `2`: the command line itself was wrong.
+
+It reports only. It never edits the spec, drops a case or writes a `difficulty` (§1b): that grade is
+used to explain pass rates, and one derived from pass rates would be circular.
+
 ### Targeted re-run: `bench --cases` (track residue, M32)
 
 ```

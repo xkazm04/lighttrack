@@ -596,6 +596,39 @@ fn run() -> Result<()> {
                 }
                 Ok(())
             }
+            cli::SpecCmd::Fairness {
+                spec,
+                target,
+                reference,
+                trials,
+                target_band,
+                reference_min,
+                case,
+                from_trials,
+                report,
+                plan,
+            } => {
+                let args = spec::fairness::FairnessArgs {
+                    spec: spec.as_deref(),
+                    target: target.as_deref(),
+                    reference: reference.as_deref(),
+                    from_trials: from_trials.as_deref(),
+                    band: lighttrack_core::FairnessBand {
+                        target_min: target_band.0,
+                        target_max: target_band.1,
+                        reference_min: *reference_min,
+                        trials: *trials,
+                    },
+                    cases: case,
+                    report: report.as_deref(),
+                    plan: *plan,
+                };
+                let code = spec::fairness::run(&cli, &http, &engine, &args)?;
+                if code != 0 {
+                    std::process::exit(code);
+                }
+                Ok(())
+            }
         },
         Cmd::Try {
             spec,
