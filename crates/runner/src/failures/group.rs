@@ -95,6 +95,28 @@ pub(crate) fn parse_grouping(v: &Value) -> Result<Grouping, String> {
     Ok(g)
 }
 
+/// [`parse_grouping`], refusing an answer that puts none of the `shown` notes under a mode that
+/// exists. Those notes say something went wrong, so accepting it would end in an empty list that
+/// reads as "nothing did", and saving it would answer every rerun the same way.
+pub(crate) fn parse_placing(
+    v: &Value,
+    modes: &[ModeDraft],
+    shown: &BTreeSet<u32>,
+) -> Result<Grouping, String> {
+    let g = parse_grouping(v)?;
+    let named = |key: &str| {
+        modes.iter().any(|m| m.mode.key == key) || g.new_modes.iter().any(|m| m.key == key)
+    };
+    if !g
+        .assignments
+        .iter()
+        .any(|a| shown.contains(&a.note) && named(&a.mode))
+    {
+        return Err("no note was assigned to a kind of failure that is listed".into());
+    }
+    Ok(g)
+}
+
 pub(crate) fn parse_merging(v: &Value) -> Result<Merging, String> {
     let mut m: Merging = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
     if m.modes.is_empty() {

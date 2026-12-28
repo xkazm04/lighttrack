@@ -138,7 +138,9 @@ fn place(
 ) -> Result<()> {
     let shown: BTreeSet<u32> = wrong.iter().map(|(n, _)| *n).collect();
     let notes: Vec<(u32, &str)> = wrong.iter().map(|(n, t)| (*n, t.as_str())).collect();
-    let asked = asker.ask(&prompts::group(modes, &notes), group::parse_grouping);
+    let asked = asker.ask(&prompts::group(modes, &notes), |v| {
+        group::parse_placing(v, modes, &shown)
+    });
     let d = group::apply_grouping(modes, &shown, finish_ask(asker, asked)?);
     dropped.invented_notes += d.invented_notes;
     dropped.unsupported_modes += d.unsupported_modes;

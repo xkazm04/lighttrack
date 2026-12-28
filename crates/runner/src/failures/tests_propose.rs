@@ -293,3 +293,20 @@ fn traces_nobody_could_read_are_not_reported_as_fine() {
     let e = propose(&r, &a).expect_err("nothing was read").to_string();
     assert!(e.contains("none of the 2 trace(s)"), "{e}");
 }
+
+/// Notes that fit nowhere mean the grouping failed, not that the traces were fine; and the useless
+/// answer is not kept, so the same command can succeed later.
+#[test]
+fn failures_nobody_could_group_are_an_error_and_are_asked_again() {
+    let mut w = world();
+    w.model = Box::new(|p| match stage(p) {
+        "group" => (200, r#"{"assignments": [], "new_modes": []}"#.into()),
+        _ => model(p),
+    });
+    let r = Rig::new("propose-ungrouped", "0", w);
+    let e = propose(&r, &args()).expect_err("ungrouped").to_string();
+    assert!(e.contains("could not be grouped"), "{e}");
+    r.with(|w| w.model = Box::new(model));
+    let draft = propose(&r, &args()).expect("second run").expect("a draft");
+    assert_eq!(draft.modes.len(), 2);
+}
