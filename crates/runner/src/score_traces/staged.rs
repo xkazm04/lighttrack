@@ -112,6 +112,13 @@ pub(super) fn cycle(
                 &mut looks,
                 ledger,
                 screen_purse.as_ref(),
+                // Written again below with its admission, and that write is the one that must not
+                // fail, so a refusal here only costs the head start.
+                &|s| {
+                    if let Err(e) = screens::store(cli, http, std::slice::from_ref(s)) {
+                        eprintln!("  ! a screen was not saved yet: {e:#}");
+                    }
+                },
             );
             for (c, l) in seen.iter_mut().zip(&looks) {
                 c.suspicion = l.screen.as_ref().map(|s| s.suspicion);

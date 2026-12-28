@@ -86,7 +86,9 @@ pub(super) fn missing(traces: &[Read], looks: &[Look]) -> Vec<usize> {
 }
 
 /// Screen what `missing` named. One failed call leaves that trace without a suspicion and the
-/// others untouched. Returns how many failed.
+/// others untouched. Each answer is handed to `save` as soon as it is paid for, not at the end: a
+/// run stopped at the last call would otherwise pay for all of them again. Returns how many failed.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn look(
     engine: &EngineConfig,
     p: &Params,
@@ -95,6 +97,7 @@ pub(super) fn look(
     looks: &mut [Look],
     ledger: &mut RetryLedger,
     purse: Option<&Purse>,
+    save: &(dyn Fn(&TraceScreen) + Sync),
 ) -> usize {
     let todo = missing(traces, looks);
     let Some(purse) = purse else {
@@ -127,22 +130,25 @@ pub(super) fn look(
                 spend: f.spend,
             });
             let cost = purse.pay(r.as_ref().map_or_else(|f| &f.spend, |o| &o.spend));
-            (r, cost)
+            r.map(|o| {
+                let signals = model_signals(&looks[i].rules.1, &o);
+                let mut s = record(p, &traces[i], screener.id(), o.suspicion, signals);
+                s.cost_usd = cost;
+                save(&s);
+                s
+            })
         })
     });
     let mut failed = 0;
     for (&i, outcome) in todo.iter().zip(outcomes) {
         match outcome {
             None => {}
-            Some((Ok(o), cost)) => {
+            Some(Ok(s)) => {
                 ledger.succeeded(&attempts(i));
-                let signals = model_signals(&looks[i].rules.1, &o);
-                let mut s = record(p, &traces[i], screener.id(), o.suspicion, signals);
-                s.cost_usd = cost;
                 looks[i].screen = Some(s);
                 looks[i].fresh = true;
             }
-            Some((Err(f), _)) => {
+            Some(Err(f)) => {
                 eprintln!(
                     "  ! trace {} not screened — {:#}",
                     short(&traces[i].trace_id),

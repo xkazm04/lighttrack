@@ -94,6 +94,9 @@ fn a_model_screen_ranks_and_one_failed_call_does_not_lose_the_cycle() {
         said.contains("11 looked at, 0 already screened, 1 failed"),
         "{said}"
     );
+    // Each was stored when it was paid for, then all of them once more with who was admitted: a run
+    // stopped at the last call must not have to buy the first ones again.
+    assert_eq!(posts(&log, "/v1/trace-screens"), 11 + 1);
     let judged =
         |w: &Shared| -> Vec<String> { w.lock().expect("world").scores.keys().cloned().collect() };
     assert_eq!(judged(&w), ["trace-08", "trace-09", "trace-10", "trace-11"]);
