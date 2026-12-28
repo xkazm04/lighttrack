@@ -18,6 +18,7 @@
 //! - `scorers`   — deterministic (non-LLM) rubric dimensions: exact/regex/numeric/json_valid/contains.
 //! - `judge`      — [`run_rubric_judge`], [`run_rubric_judge_with_evidence`] (the `grounding`
 //!   kind), [`run_text`], [`parse_judge_spec`].
+//! - `trace_screen` — the cheap look at a whole trace that decides whether the judge reads it.
 //! - `judge::freeform` — the **freeform** contract ([`FreeformContract`]): criteria text with an
 //!   identity and a locally-computed pass threshold, plus [`run_freeform_judge`]. The counterpart to
 //!   the structured rubric, and the path `score` / `bench` simple / `calibrate` take.
@@ -44,6 +45,10 @@ pub mod sandbox;
 mod scorers;
 pub mod tool_render;
 mod tool_support;
+
+// Whole-trace judging (M34).
+mod trace_screen;
+pub use trace_screen::{build_screen_prompt, run_trace_screen_accounted, ScreenOutcome};
 
 pub use tool_support::{check_tool_contract, refuse_tools_on, supports_tools, tools_ready};
 
