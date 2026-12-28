@@ -51,7 +51,8 @@ pub struct TraceScreen {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signals: Vec<String>,
     pub evidence_digest: String,
-    /// Absent when the trace was screened and not judged.
+    /// Absent when it was not admitted. Stored before the judge runs, so it stays set when the
+    /// judge call then fails.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub admitted_by: Option<AdmittedBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

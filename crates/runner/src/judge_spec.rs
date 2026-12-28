@@ -39,6 +39,9 @@ pub(crate) struct Verdict {
     /// Per-dimension provenance (D11). Posted by every scorer, `score-traces` included: the trace
     /// door keeps the dimensions and stamps its own coverage over them.
     pub detail: ScoreDetail,
+    /// What the calls behind it cost, in tokens too: `cost_usd` is absent for a provider that
+    /// reports no price.
+    pub spend: Spend,
 }
 
 /// A judge call that produced no verdict, with what the attempt cost.
@@ -111,6 +114,14 @@ impl Judge {
         }
     }
 
+    /// Whether a verdict takes a model call at all: a rubric of local checks does not.
+    pub(crate) fn calls_model(&self) -> bool {
+        match self {
+            Judge::Freeform(_) => true,
+            Judge::Structured(r) => r.dimensions.iter().any(|d| d.kind.is_llm()),
+        }
+    }
+
     /// Judge one input/output pair under this contract. A failure keeps the spend of the calls it
     /// made (a paid-for failure is still paid for), so online scoring can account for it.
     pub(crate) fn judge(
@@ -138,6 +149,11 @@ impl Judge {
                     scored_by: o.model.clone(),
                     cost_usd: o.cost_usd,
                     detail: freeform_detail(&o),
+                    spend: Spend {
+                        cost_usd: o.cost_usd,
+                        input_tokens: o.input_tokens.unwrap_or(0),
+                        output_tokens: o.output_tokens.unwrap_or(0),
+                    },
                 })
             }
             Judge::Structured(r) => {
@@ -157,6 +173,11 @@ impl Judge {
                     scored_by: o.model,
                     cost_usd: o.cost_usd,
                     detail,
+                    spend: Spend {
+                        cost_usd: o.cost_usd,
+                        input_tokens: o.input_tokens.unwrap_or(0),
+                        output_tokens: o.output_tokens.unwrap_or(0),
+                    },
                 })
             }
         }

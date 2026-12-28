@@ -104,6 +104,10 @@
     {
       "path": "docs/FAILURE_MODES.md",
       "note": "written 2026-12-28 with the module it describes (crates/runner/src/failures/, M34): how `lt-runner failures propose` chooses, reads and names, what `tag` stores for each answer, resuming, cost, and the offline form. The `lt failures` verbs it points at belong to the API package of the same milestone."
+      },
+      {
+      "path": "docs/TRACE_JUDGING.md",
+      "note": "written 2026-12-28 with the code it describes (M34: crates/runner/src/score_traces, crates/core/src/trace_transcript, crates/core/src/screening.rs, crates/engine/src/trace_screen.rs): what the judge reads with --evidence trace, the two screeners, admission, the budget, --plan and the job payload. Checked against the stub-server tests in crates/runner/tests/trace_judging; not run against a real API or a real model. The rule weights are stated as hand-set and not measured."
     },
     {
       "path": "docs/HARNESS_BENCH.md",
