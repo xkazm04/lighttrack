@@ -426,7 +426,7 @@ mod tests {
             assert!(back.get(k).is_none(), "{k}");
         }
         let ok = json!({ "project": "p", "rubric_id": "r1", "evidence": "trace",
-            "screen": "rules", "budget": 20, "random_share": 0.5 });
+            "screen": "model:m", "budget": 20, "random_share": 0.5 });
         validate_payload(JobKind::ScoreTraces, &ok).expect("valid");
         for (k, v) in [
             ("budget", json!(5)),

@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::world::{calls, event, posts, run, runner, serve, world, Shared};
 
 #[test]
-fn rules_and_a_budget_judge_whole_traces_and_never_more_than_asked() {
+fn a_screen_and_a_budget_judge_whole_traces_and_never_more_than_asked() {
     let w = world(12);
     let (base, log) = serve(&w);
     let args = [
@@ -16,7 +16,7 @@ fn rules_and_a_budget_judge_whole_traces_and_never_more_than_asked() {
         "--evidence",
         "trace",
         "--screen",
-        "rules",
+        "model:openai/screen-x",
         "--budget",
         "5",
         "--errors-always",
@@ -39,7 +39,7 @@ fn rules_and_a_budget_judge_whole_traces_and_never_more_than_asked() {
     }
     {
         let w = w.lock().expect("world");
-        assert_eq!(w.screens.len(), 12);
+        assert_eq!(w.screens.len(), 11, "the model answered trace-03 in prose");
         assert_eq!(w.scores.len(), 5, "a screen is never a score");
         for (id, s) in &w.scores {
             assert_eq!(s[0]["evidence"], "trace");
@@ -58,15 +58,14 @@ fn rules_and_a_budget_judge_whole_traces_and_never_more_than_asked() {
             .find(|s| s["trace_id"] == "trace-00")
             .expect("screen");
         assert_eq!(failed["signals"][0], "error_span");
-        assert_eq!(failed["screener"], "rules/1");
+        assert_eq!(failed["screener"], "model:openai/screen-x/1");
     }
     assert!(said.contains("admitted 5 of at most 5: 1 random"), "{said}");
-    assert!(said.contains("spent $0 (no model call)"), "{said}");
     assert!(said.contains("judge: spent $0.5000 (5 calls"), "{said}");
 
     // Next cycle: nothing is screened twice, the judged ones are skipped, the budget holds again.
     let (_, said) = run(&base, &args);
-    assert!(said.contains("0 looked at, 7 already screened"), "{said}");
+    assert!(said.contains("0 looked at, 6 already screened"), "{said}");
     assert_eq!(calls(&log, "judge-x").len(), 10);
     assert_eq!(w.lock().expect("world").scores.len(), 10);
 }
@@ -117,7 +116,13 @@ fn a_model_screen_ranks_and_one_failed_call_does_not_lose_the_cycle() {
 fn a_changed_trace_is_screened_and_judged_again() {
     let w = world(1);
     let (base, _log) = serve(&w);
-    let args = ["--once", "--evidence", "trace", "--screen", "rules"];
+    let args = [
+        "--once",
+        "--evidence",
+        "trace",
+        "--screen",
+        "model:openai/screen-x",
+    ];
     run(&base, &args);
     {
         let mut w = w.lock().expect("world");
@@ -196,4 +201,25 @@ fn traces_that_stored_no_text_are_counted_and_not_judged() {
         "{said}"
     );
     assert!(calls(&log, "judge-x").is_empty());
+}
+
+#[test]
+fn a_verdict_is_stored_before_the_next_ones_are_paid_for() {
+    let w = world(6);
+    let (base, log) = serve(&w);
+    let out = runner(&base, &["--jobs", "1"], &["--once", "--evidence", "trace"])
+        .output()
+        .expect("spawn lt-runner");
+    assert!(out.status.success(), "{out:?}");
+    // One worker, so a judge call follows the post of the verdict before it. Posting after the last
+    // call lost every paid verdict when the cycle was stopped.
+    let log = log.lock().expect("log");
+    let paid: Vec<bool> = log
+        .iter()
+        .filter_map(|r| match r.body["model"] == "judge-x" {
+            true => Some(true),
+            false => (r.method == "POST" && r.path.ends_with("/score")).then_some(false),
+        })
+        .collect();
+    assert_eq!(paid, [true, false].repeat(6));
 }

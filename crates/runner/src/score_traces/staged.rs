@@ -1,8 +1,8 @@
-//! The staged cycle: read whole traces, screen them for little or nothing, and spend a fixed
+//! The staged cycle: read whole traces, screen them with a small model, and spend a fixed
 //! number of judge calls on the ones that earned it. Runs only when a flag asks for it.
 
 use anyhow::{bail, Result};
-use lighttrack_core::{Screener, TraceEvidence};
+use lighttrack_core::TraceEvidence;
 use lighttrack_engine::EngineConfig;
 
 use super::admission::{admit, random_slice};
@@ -30,13 +30,10 @@ pub(super) fn cycle(
     if p.screen.is_some() || p.evidence == TraceEvidence::Trace {
         screens::check(cli, http, p.project)?;
     }
-    let screen_engine = match &p.screen {
-        Some(Screener::Model(spec)) => Some(EngineConfig {
-            model: spec.clone(),
-            ..engine.clone()
-        }),
-        _ => None,
-    };
+    let screen_engine = p.screen.as_ref().map(|s| EngineConfig {
+        model: s.model.clone(),
+        ..engine.clone()
+    });
     let window = read_window(
         cli,
         http,
@@ -101,17 +98,22 @@ pub(super) fn cycle(
         return Ok(stats);
     }
 
-    let chosen: Vec<usize> = match &p.screen {
+    let screening = p
+        .screen
+        .as_ref()
+        .zip(screen_engine.as_ref())
+        .zip(screen_purse.as_ref());
+    let chosen: Vec<usize> = match screening {
         None => (0..traces.len()).filter(|&i| !traces[i].judged).collect(),
-        Some(screener) => {
+        Some(((screener, screen_engine), purse)) => {
             let failed = look(
-                screen_engine.as_ref().unwrap_or(engine),
+                screen_engine,
                 p,
                 screener,
                 traces,
                 &mut looks,
                 ledger,
-                screen_purse.as_ref(),
+                purse,
                 // Written again below with its admission, and that write is the one that must not
                 // fail, so a refusal here only costs the head start.
                 &|s| {
@@ -140,7 +142,7 @@ pub(super) fn cycle(
                 failed,
                 budget: p.budget,
                 admitted: admitted.iter().map(|(_, by)| *by).collect(),
-                spend: screen_purse.as_ref().map(Purse::tally).unwrap_or_default(),
+                spend: purse.tally(),
             });
             admitted.into_iter().map(|(i, _)| i).collect()
         }

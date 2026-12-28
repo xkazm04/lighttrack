@@ -64,8 +64,8 @@ pub(crate) struct ScoreTracesArgs {
     /// What the judge reads of each trace. `trace` needs an API with /v1/trace-screens.
     #[arg(long, value_enum, default_value_t = EvidenceArg::Root)]
     evidence: EvidenceArg,
-    /// Look at every settled trace first and judge only the ones worth it: `rules` (free) or
-    /// `model:<judge spec>` (one small call per trace, never repeated over the same evidence).
+    /// Look at every settled trace first and judge only the ones worth it: `model:<judge spec>`, one
+    /// small call per trace, never repeated over the same evidence.
     /// See docs/TRACE_JUDGING.md.
     #[arg(long)]
     screen: Option<String>,
@@ -215,13 +215,19 @@ mod tests {
         let plain = json!({ "project": "p", "rubric": "be right" });
         let mut staged = plain.clone();
         staged["evidence"] = json!("trace");
-        staged["screen"] = json!("rules");
+        staged["screen"] = json!("model:openai/screen-x");
         staged["budget"] = json!(3);
         assert!(run(plain.clone()).unwrap().get("stages").is_none());
         let out = run(staged).unwrap();
         assert_eq!(out["stages"]["screen"]["budget"], 3);
-        assert_eq!(out["stages"]["screen"]["screener"], "rules/1");
-        // A row written before the enqueue door knew the rule.
+        assert_eq!(
+            out["stages"]["screen"]["screener"],
+            "model:openai/screen-x/1"
+        );
+        // Rows written before the enqueue door knew the rule, and before `rules` was removed.
+        let mut old = plain.clone();
+        old["screen"] = json!("rules");
+        assert!(run(old).unwrap_err().to_string().contains("was removed"));
         let mut bad = plain;
         bad["budget"] = json!(3);
         assert!(run(bad).unwrap_err().to_string().contains("screen"));

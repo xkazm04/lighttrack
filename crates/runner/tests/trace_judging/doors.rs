@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 
 use crate::world::{calls, run, runner, serve, world};
 
-/// With no new flag, the same requests, bodies and lines as before the flags existed.
+/// With no new flag, the same requests, bodies and lines as before the flags existed, except that a
+/// verdict is posted when it arrives.
 #[test]
 fn without_a_flag_the_plain_cycle_is_unchanged() {
     let w = world(2);
@@ -31,12 +32,12 @@ fn without_a_flag_the_plain_cycle_is_unchanged() {
             "GET /v1/traces/trace-00",
             "GET /v1/traces/trace-01",
             "POST /v1/chat/completions",
-            "POST /v1/chat/completions",
             "POST /v1/traces/trace-00/score",
+            "POST /v1/chat/completions",
             "POST /v1/traces/trace-01/score",
         ]
     );
-    let body = log[5].body.as_object().expect("body");
+    let body = log[4].body.as_object().expect("body");
     let keys: Vec<&str> = body.keys().map(String::as_str).collect();
     assert_eq!(
         keys,
@@ -61,7 +62,7 @@ fn an_api_without_the_route_is_a_clear_error_and_not_a_loop() {
     w.lock().expect("world").old_api = true;
     let (base, log) = serve(&w);
     for args in [
-        &["--interval", "1", "--screen", "rules"][..],
+        &["--interval", "1", "--screen", "model:openai/screen-x"][..],
         &["--interval", "1", "--evidence", "trace"][..],
     ] {
         let (out, said) = run(&base, args);
@@ -151,20 +152,26 @@ fn a_plan_calls_no_model_and_stores_nothing() {
 
 #[test]
 fn the_dollar_ceiling_stops_new_calls_and_says_so() {
-    let w = world(6);
+    let w = world(3);
     let (base, log) = serve(&w);
     // Each verdict costs $0.10: the second one reaches the ceiling.
     let out = runner(
         &base,
         &["--jobs", "1", "--max-cost", "0.15"],
-        &["--once", "--evidence", "trace", "--screen", "rules"],
+        &[
+            "--once",
+            "--evidence",
+            "trace",
+            "--screen",
+            "model:openai/screen-x",
+        ],
     )
     .output()
     .expect("spawn");
     let said = String::from_utf8_lossy(&out.stdout);
     assert_eq!(calls(&log, "judge-x").len(), 2, "{said}");
     assert!(
-        said.contains("PARTIAL: --max-cost was reached, 4 call(s) were not made"),
+        said.contains("PARTIAL: --max-cost was reached, 1 call(s) were not made"),
         "{said}"
     );
 }
@@ -181,7 +188,7 @@ fn the_queue_payload_carries_the_options_only_when_given() {
             "--evidence",
             "trace",
             "--screen",
-            "rules",
+            "model:openai/screen-x",
             "--budget",
             "3",
         ],
@@ -200,7 +207,7 @@ fn the_queue_payload_carries_the_options_only_when_given() {
     assert_eq!(sent[1]["evidence"], "trace");
     assert_eq!(
         (&sent[1]["screen"], &sent[1]["budget"]),
-        (&json!("rules"), &json!(3))
+        (&json!("model:openai/screen-x"), &json!(3))
     );
     assert!(sent[1].get("random_share").is_none());
 }
@@ -211,7 +218,8 @@ fn a_budget_without_a_screen_is_refused_before_any_request() {
     for args in [
         &["--budget", "3"][..],
         &["--screen", "guess"][..],
-        &["--screen", "rules", "--random-share", "2"][..],
+        &["--screen", "rules"][..],
+        &["--screen", "model:openai/screen-x", "--random-share", "2"][..],
     ] {
         assert!(!run(&base, args).0.status.success());
     }

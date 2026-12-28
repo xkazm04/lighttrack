@@ -64,7 +64,7 @@ pub(super) fn recall(
         if !t.judged || slice.contains(&i) {
             screen = find(&id, t)?;
             // A trace the model never screened was recorded under the rules.
-            if screen.is_none() && t.judged && *screener != Screener::Rules {
+            if screen.is_none() && t.judged {
                 screen = find(RULES_SCREENER, t)?;
             }
         }
@@ -96,19 +96,10 @@ pub(super) fn look(
     traces: &[Read],
     looks: &mut [Look],
     ledger: &mut RetryLedger,
-    purse: Option<&Purse>,
+    purse: &Purse,
     save: &(dyn Fn(&TraceScreen) + Sync),
 ) -> usize {
     let todo = missing(traces, looks);
-    let Some(purse) = purse else {
-        for i in todo {
-            let (suspicion, signals) = looks[i].rules.clone();
-            let signals = signals.into_iter().map(String::from).collect();
-            looks[i].screen = Some(record(p, &traces[i], screener.id(), suspicion, signals));
-            looks[i].fresh = true;
-        }
-        return 0;
-    };
     // A trace the model cannot read (too long, refused) would otherwise be paid for every cycle.
     let attempts = |i: usize| format!("screen:{}", traces[i].trace_id);
     let todo: Vec<usize> = todo

@@ -15,7 +15,7 @@ fn params() -> Params<'static> {
         once: true,
         jobs: 1,
         evidence: TraceEvidence::Trace,
-        screen: Some(Screener::Model("m".into())),
+        screen: Some(Screener { model: "m".into() }),
         budget: None,
         random_share: 0.2,
         plan: false,

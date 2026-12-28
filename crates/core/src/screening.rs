@@ -1,40 +1,36 @@
 //! How a trace-judging cycle is asked to choose what it judges, as the CLI flags and the
 //! `score_traces` job payload both spell it.
 
-use crate::RULES_SCREENER;
-
 /// Share of the budget spent on the random slice when the caller does not say.
 pub const DEFAULT_RANDOM_SHARE: f64 = 0.2;
 
-/// Who looks at every trace before the judge reads any.
+/// The model that looks at every trace before the judge reads any.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Screener {
-    /// Fixed rules, no model call.
-    Rules,
-    /// A model, by its `[provider/]model[@effort]` spec.
-    Model(String),
+pub struct Screener {
+    /// Its `[provider/]model[@effort]` spec.
+    pub model: String,
 }
 
 impl Screener {
-    /// `rules`, or `model:<judge spec>`.
+    /// `model:<judge spec>`. `rules` was accepted in v0.0.14 and may still be in a stored schedule, so
+    /// it is refused by name.
     pub fn parse(s: &str) -> Result<Screener, String> {
         match s.split_once(':') {
-            None if s == "rules" => Ok(Screener::Rules),
-            Some(("model", spec)) if !spec.trim().is_empty() => {
-                Ok(Screener::Model(spec.trim().to_string()))
-            }
-            _ => Err(format!(
-                "'screen' must be 'rules' or 'model:<judge spec>', got {s:?}"
-            )),
+            Some(("model", spec)) if !spec.trim().is_empty() => Ok(Screener {
+                model: spec.trim().to_string(),
+            }),
+            None if s == "rules" => Err(
+                "'screen': 'rules' was removed, because it found failures no better than picking at \
+                 random. Use 'model:<judge spec>', or 'sample_every' for a free random sample"
+                    .into(),
+            ),
+            _ => Err(format!("'screen' must be 'model:<judge spec>', got {s:?}")),
         }
     }
 
     /// What a [`crate::TraceScreen::screener`] says. The suffix moves when the prompt does.
     pub fn id(&self) -> String {
-        match self {
-            Screener::Rules => RULES_SCREENER.to_string(),
-            Screener::Model(spec) => format!("model:{spec}/1"),
-        }
+        format!("model:{}/1", self.model)
     }
 }
 
@@ -68,11 +64,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_screener_is_rules_or_a_named_model() {
-        assert_eq!(
-            Screener::parse("rules").map(|s| s.id()),
-            Ok("rules/1".into())
-        );
+    fn a_screener_is_a_named_model() {
+        let removed = Screener::parse("rules").unwrap_err();
+        assert!(removed.contains("was removed"), "{removed}");
         assert_eq!(
             Screener::parse("model:openai/gpt-x@low").map(|s| s.id()),
             Ok("model:openai/gpt-x@low/1".into())
@@ -87,9 +81,9 @@ mod tests {
         assert_eq!(check_screening(None, None, None), Ok(None));
         assert!(check_screening(None, Some(5), None).is_err());
         assert!(check_screening(None, None, Some(0.5)).is_err());
-        assert!(check_screening(Some("rules"), Some(0), Some(1.0)).is_ok());
+        assert!(check_screening(Some("model:m"), Some(0), Some(1.0)).is_ok());
         for share in [-0.1, 1.1, f64::NAN] {
-            assert!(check_screening(Some("rules"), None, Some(share)).is_err());
+            assert!(check_screening(Some("model:m"), None, Some(share)).is_err());
         }
     }
 }

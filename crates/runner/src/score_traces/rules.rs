@@ -1,4 +1,6 @@
-//! The `rules/1` screener: what can be noticed about a trace without a model, and for nothing.
+//! What can be noticed about a trace without a model, and for nothing: hints for the model that screens
+//! it, and the record of a judged trace the model could not screen. Not a screener of its own, because
+//! on 912 labelled runs it ranked failures no better than chance (D81).
 //!
 //! Each rule raises a named signal a reader can check against the trace. The weights order traces;
 //! they were set by hand and are not a probability of failure. Changing a rule or a weight means a
