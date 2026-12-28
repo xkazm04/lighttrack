@@ -1,15 +1,32 @@
 //! A whole trace as one text a judge can read, and the fingerprint of what it read.
 //!
+//! In an agent trace each call's input repeats the conversation so far, so printing every input in
+//! full grows with the square of the number of steps. A step therefore prints only what has not
+//! been shown yet. Tool arguments and results are read from those messages: the trace's
+//! `tool_calls` rows carry neither.
+//!
 //! The digest covers the transcript **before** shortening, so changing a length limit never reads
-//! as "the trace changed" and never buys a second judge call for the same evidence.
+//! as "the trace changed" and never buys a second judge call for the same evidence. Changing what
+//! is *printed* does: every whole-trace verdict then reads as formed over different evidence.
+
+mod entries;
+mod render;
+mod shapes;
+mod shorten;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_shapes;
 
 use crate::trace::{Trace, TraceSpan};
 use crate::LlmEvent;
+use render::Rendering;
 
 /// How much transcript a prompt may carry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TranscriptOptions {
-    /// Longest rendered text, in characters. The first request and the final answer always stay.
+    /// Longest rendered text, in characters. The first request and the final answer stay whole
+    /// while the two of them fit.
     pub max_chars: usize,
 }
 
@@ -22,6 +39,7 @@ impl Default for TranscriptOptions {
 /// A rendered trace.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TraceTranscript {
+    /// One `[step N]` heading per span, where `N` is its position in [`events_in_order`], from 1.
     pub text: String,
     /// Model calls rendered, in time order.
     pub steps: usize,
@@ -31,6 +49,21 @@ pub struct TraceTranscript {
     /// different answer from "nothing was wrong".
     pub has_text: bool,
     pub digest: String,
+}
+
+/// What a rule can check about a trace without a model, read from the same rendering a judge gets.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TraceActivity {
+    pub digest: String,
+    pub has_text: bool,
+    /// Length of the transcript before shortening, in characters.
+    pub chars: usize,
+    /// Every tool call the steps asked for, as `name(arguments)`, in order.
+    pub tool_requests: Vec<String>,
+    /// Outputs were stored for this trace, and the last step's holds no text.
+    pub no_final_answer: bool,
+    /// The last answer stopped at its length limit, by the provider's own account.
+    pub answer_cut_off: bool,
 }
 
 /// Every span's event, oldest first.
@@ -49,80 +82,42 @@ pub fn events_in_order(trace: &Trace) -> Vec<&LlmEvent> {
 
 /// Render `trace` for a judge.
 pub fn transcript(trace: &Trace, opts: &TranscriptOptions) -> TraceTranscript {
-    let events = events_in_order(trace);
-    let mut full = String::new();
-    let mut has_text = false;
-    for (i, e) in events.iter().enumerate() {
-        full.push_str(&format!("[step {}]\n", i + 1));
-        for (label, v) in [("input", &e.input), ("output", &e.output)] {
-            if let Some(v) = v.as_ref().filter(|v| !v.is_null()) {
-                has_text = true;
-                full.push_str(&format!("{label}: {v}\n"));
-            }
-        }
-    }
-    let digest = crate::trace::fingerprint(&[full.as_str()]);
-    let long = full.chars().count() > opts.max_chars;
-    let text = if long {
-        full.chars().take(opts.max_chars).collect()
+    let r = Rendering::of(trace);
+    // Said in the text and left out of the digest: the spans that were read did not change.
+    let clipped = if trace.spans_truncated {
+        format!(
+            "[the last {} steps of this trace were not loaded]\n",
+            trace.spans_total.saturating_sub(trace.spans_logged)
+        )
     } else {
-        full
+        String::new()
     };
+    let room = opts.max_chars.saturating_sub(clipped.chars().count());
+    let (mut text, shortened) = shorten::fit(&r.parts, room);
+    text.push_str(&clipped);
     TraceTranscript {
         text,
-        steps: events.len(),
-        shortened: usize::from(long),
-        has_text,
-        digest,
+        steps: r.steps,
+        shortened,
+        has_text: r.has_text,
+        digest: r.digest(),
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{TraceDrift, TraceEvidence};
-    use serde_json::json;
-
-    fn event(id: &str, ts: &str, output: Option<&str>) -> LlmEvent {
-        let mut v = json!({ "id": id, "trace_id": "t", "model": "m", "ts": ts });
-        if let Some(o) = output {
-            v["output"] = json!(o);
-        }
-        serde_json::from_value(v).expect("event")
-    }
-
-    fn trace(events: Vec<LlmEvent>) -> Trace {
-        Trace::from_events(events).expect("trace")
-    }
-
-    #[test]
-    fn a_later_step_changes_a_whole_trace_verdict_and_only_grows_a_root_one() {
-        let a = event("a", "2026-01-01T00:00:00Z", Some("first"));
-        let b = event("b", "2026-01-01T00:00:01Z", Some("second"));
-        let before = trace(vec![a.clone()]);
-        let after = trace(vec![a, b]);
-        let drift = |e| before.coverage_of(e).drift(&after.coverage_of(e));
-        assert_eq!(drift(TraceEvidence::Root), TraceDrift::Grown);
-        assert_eq!(drift(TraceEvidence::Trace), TraceDrift::Changed);
-    }
-
-    #[test]
-    fn a_length_limit_shortens_the_text_and_leaves_the_digest_alone() {
-        let t = trace(vec![event(
-            "a",
-            "2026-01-01T00:00:00Z",
-            Some(&"x".repeat(500)),
-        )]);
-        let whole = transcript(&t, &TranscriptOptions::default());
-        let cut = transcript(&t, &TranscriptOptions { max_chars: 200 });
-        assert_eq!((whole.shortened, cut.shortened), (0, 1));
-        assert!(cut.text.chars().count() <= 200);
-        assert_eq!(whole.digest, cut.digest);
-    }
-
-    #[test]
-    fn a_trace_that_stored_no_text_says_so() {
-        let t = trace(vec![event("a", "2026-01-01T00:00:00Z", None)]);
-        assert!(!transcript(&t, &TranscriptOptions::default()).has_text);
+/// The facts [`TraceActivity`] names.
+pub fn activity(trace: &Trace) -> TraceActivity {
+    let r = Rendering::of(trace);
+    // The last step that is not merely the wrapper of others, or a wrapper that did answer.
+    let last = r.finish_order.iter().rev().find(|f| f.answered || f.leaf);
+    TraceActivity {
+        digest: r.digest(),
+        has_text: r.has_text,
+        chars: shorten::whole(&r.parts).chars().count(),
+        // A clipped read holds the oldest spans, so its last one is not the trace's last.
+        no_final_answer: !trace.spans_truncated
+            && r.finish_order.iter().any(|f| f.answered)
+            && last.is_some_and(|f| !f.has_answer_text),
+        answer_cut_off: !trace.spans_truncated && last.is_some_and(|f| f.cut_off),
+        tool_requests: r.tool_requests,
     }
 }

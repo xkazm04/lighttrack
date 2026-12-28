@@ -90,6 +90,7 @@ pub mod lab_fixture;
 
 // Whole-trace judging and failure modes (M34).
 pub mod failure_modes;
+pub mod screening;
 pub mod trace_screen;
 pub mod trace_transcript;
 
@@ -262,8 +263,11 @@ pub use failure_modes::{
     FailureMode, FailureTaxonomy, ModeHit, TaxonomyStatus, TraceAnnotation, MAX_FAILURE_MODES,
     MAX_MODE_EXAMPLES,
 };
+pub use screening::{check_screening, Screener, DEFAULT_RANDOM_SHARE};
 pub use trace_screen::{AdmittedBy, TraceScreen, RULES_SCREENER};
-pub use trace_transcript::{transcript, TraceTranscript, TranscriptOptions};
+pub use trace_transcript::{
+    activity, transcript, TraceActivity, TraceTranscript, TranscriptOptions,
+};
 
 // Track residue (M32): appended as one block.
 pub use case_stats::{

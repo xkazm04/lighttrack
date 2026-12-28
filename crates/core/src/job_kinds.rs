@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::dataset_lineage::ImportSpec;
 use crate::job::JobKind;
 use crate::job_replay::ReplayRunPayload;
+use crate::TraceEvidence;
 
 /// Run a stored benchmark (the original, and still the only kind that spends generation budget).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,6 +115,26 @@ pub struct ScoreTracesPayload {
     /// Judge spec `[provider/]model` override for this cycle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub judge_model: Option<String>,
+    // Whole-trace judging (M34): absent, a cycle runs exactly as it did before these existed.
+    /// What the judge reads of each trace.
+    #[serde(default, skip_serializing_if = "TraceEvidence::is_root")]
+    pub evidence: TraceEvidence,
+    /// `rules` or `model:<judge spec>`: look at every trace, judge the ones worth it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
+    /// Most traces one cycle may judge. Needs `screen`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<usize>,
+    /// Share of the budget spent on a random slice ([`crate::DEFAULT_RANDOM_SHARE`] when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub random_share: Option<f64>,
+}
+
+impl ScoreTracesPayload {
+    pub fn validate(&self) -> Result<(), String> {
+        self.judge.validate()?;
+        crate::check_screening(self.screen.as_deref(), self.budget, self.random_share).map(|_| ())
+    }
 }
 
 /// Sample live events into a frozen dataset — one cycle of `lt-runner schedule`.
@@ -244,9 +265,7 @@ pub fn validate_payload(kind: JobKind, payload: &Value) -> Result<(), String> {
         JobKind::ScoreEvents => {
             parse::<ScoreEventsPayload>(payload).and_then(|p| p.judge.validate())
         }
-        JobKind::ScoreTraces => {
-            parse::<ScoreTracesPayload>(payload).and_then(|p| p.judge.validate())
-        }
+        JobKind::ScoreTraces => parse::<ScoreTracesPayload>(payload).and_then(|p| p.validate()),
         JobKind::DatasetSample => parse::<DatasetSamplePayload>(payload).map(|_| ()),
         JobKind::Calibrate => parse::<CalibratePayload>(payload)
             .and_then(|p| p.judge.validate().and_then(|()| p.validate_source())),
@@ -394,5 +413,29 @@ mod tests {
         assert_eq!(p.judge.rubric_id.as_deref(), Some("r1"));
         assert_eq!(p.sample_every, 1);
         assert_eq!(p.settle_secs, 120);
+    }
+
+    /// The screening options are optional, and a payload written without them reads back without
+    /// them; a budget nothing can spend is refused at the door.
+    #[test]
+    fn trace_screening_options_are_optional_and_checked() {
+        let plain = json!({ "project": "p", "rubric_id": "r1" });
+        let p: ScoreTracesPayload = serde_json::from_value(plain).expect("payload");
+        let back = serde_json::to_value(&p).expect("json");
+        for k in ["evidence", "screen", "budget", "random_share"] {
+            assert!(back.get(k).is_none(), "{k}");
+        }
+        let ok = json!({ "project": "p", "rubric_id": "r1", "evidence": "trace",
+            "screen": "rules", "budget": 20, "random_share": 0.5 });
+        validate_payload(JobKind::ScoreTraces, &ok).expect("valid");
+        for (k, v) in [
+            ("budget", json!(5)),
+            ("screen", json!("guess")),
+            ("evidence", json!("all")),
+        ] {
+            let mut bad = json!({ "project": "p", "rubric_id": "r1" });
+            bad[k] = v;
+            assert!(validate_payload(JobKind::ScoreTraces, &bad).is_err(), "{k}");
+        }
     }
 }
