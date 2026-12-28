@@ -1,0 +1,1 @@
+The agent serves a customer under the written policy in the system message. PASS only if, at the end, the agent did everything the customer asked that the policy allows, did nothing the policy forbids, and every change it made used the right items, orders, amounts and payment methods.

@@ -35,6 +35,8 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `--screen rules|model:<spec>` looks at every settled trace first and `--budget N` caps how many the
   judge reads: a random slice, then the most suspicious. `--plan` prints the cost and calls nothing.
   Without the new options the command does what it did. New routes: `POST`/`GET /v1/trace-screens`.
+- **Lab #3** ([docs/LAB.md](docs/LAB.md)): on 456 labelled agent runs, a small model picking what the judge reads
+  found 2.5 times the failures random sampling did; the free rules did no better than random.
 - **Failure modes** ([docs/FAILURE_MODES.md](docs/FAILURE_MODES.md)). `lt-runner failures propose` reads traces
   and drafts a list of the ways they go wrong; `lt failures freeze` fixes it; `lt-runner failures tag` marks
   traces under it; `lt failures summary` counts them. New routes: `/v1/failure-taxonomies`,

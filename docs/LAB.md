@@ -1,9 +1,115 @@
 # The LightTrack Lab
 
 The Lab is LightTrack measuring a public, renewable LLM task with its own tooling, and publishing
-the numbers, including the ones that are unflattering to its judge. `lt demo` replays the latest
-recorded run, so anyone can see these exact figures recomputed by their own server in about 15
-seconds.
+the numbers, including the ones that are unflattering to its judge. `lt demo` replays Lab #2, so anyone can see its exact figures recomputed by their own server in
+about 15 seconds.
+
+## Lab #3: which agent runs should the judge read? (2026-12-28)
+
+**Finding: a small model that reads every run first finds two and a half times as many failures as
+random sampling, for the same number of judge calls. The free rules we ship find no more than chance.
+And our judge failed far more runs than the dataset does, mostly for broken policy that the dataset
+does not check.**
+
+An agent's run is long, and a good judge is expensive, so most teams judge a sample. Lab #3 asks how
+the sample should be picked. The runs are 456 customer-service conversations by `gpt-4.1` from
+[tau2-bench](https://github.com/sierra-research/tau2-bench) (retail, 114 tasks, 4 runs each). Each comes
+with the benchmark's own programmatic verdict, which no screener or judge was shown. 118 failed (26%).
+
+### Share of all failures found, by how many runs the judge may read
+
+| How runs are picked | 5% of runs | 10% of runs | 20% of runs |
+| --- | --- | --- | --- |
+| *Best possible* | *19%* | *39%* | *77%* |
+| Random | 5% [2, 9] | 10% [6, 15] | 20% [14, 26] |
+| Newest first | 7% [3, 10] | 9% [5, 14] | 18% [13, 23] |
+| Runs with errors first | 5% [2, 9] | 10% [6, 15] | 20% [14, 26] |
+| Free rules (`--screen rules`) | 6% [3, 11] | 12% [7, 18] | 23% [17, 29] |
+| **Small model (`--screen model:haiku`)** | **14%** [9, 19] | **25%** [18, 33] | **46%** [36, 55] |
+| Rules, then the small model on the top half | 10% [6, 16] | 21% [15, 28] | 34% [27, 42] |
+
+Brackets are 95% intervals that resample tasks, not runs, because four runs of one task are not
+independent. Best possible is below 100% because there are more failures than places in the budget.
+
+- **Small model against random at 10%: +15 points [+7, +24].** Against the rules: +13 [+5, +21].
+- **Rules against random at 10%: +2 points [−5, +9].** No difference that we can see. Their ranking is a coin flip
+  (AUC 0.52; the small model's is 0.71). "Runs with errors first" equals random because no span in this
+  data recorded an error.
+- **Putting the rules in front of the small model makes it worse**, because they throw away runs it would
+  have picked. Let it read every run.
+- **When failures are rare the gap grows.** With failures thinned to 18 in 356 runs (5%), judging 10%
+  finds 38% of them against 10% at random (1,000 redraws; the middle 95% run from 22% to 56%).
+- **It is cheap.** At list price, 456 screens cost $1.09, and one judge call cost about $0.20.
+
+### Can the judge be trusted here? Not as an outcome check
+
+On 100 runs picked at random, the judge (Claude Fable) caught 27 of the 28 failed runs, but it failed 49
+runs in all, so 22 of its failures passed the dataset's check. κ is **0.54 [0.36, 0.69]**, under the 0.60 bar.
+
+We read all 22. In at least 18 the judge says itself that the end result was right, and fails the run for
+breaking the written policy on the way, most often "at most one tool call at a time". It is not
+inventing that: a count with no model finds 318 of the 456 runs break that rule, and 222 of those passed.
+The dataset checks the final database and what the customer was told, and nothing about the way there.
+
+**This is a flaw in our rubric.** It asked for a right outcome *and* no broken rule, and we then compared it
+with a label that is only about the outcome. So 0.54 mixes two questions, and we cannot say how well this
+judge would do on outcomes alone. We did not rewrite the rubric and try again, because the test set was
+to be read once. If your label and your rubric do not ask the same question, κ measures the gap between
+the questions.
+
+### Are the benchmark's own cases fair questions?
+
+`lt-runner spec fairness` on the same 114 tasks, with `gpt-4.1-mini` as the target and
+`claude-3-7-sonnet` as the stronger reference, 4 trials each, counts tau2 publishes:
+
+| Verdict | Cases | Meaning |
+| --- | --- | --- |
+| fair | 36 | the stronger model passes, the target sometimes |
+| too easy | 41 | the target passed all 4 |
+| out of reach | 8 | the stronger model passes, the target never |
+| suspect | 29 | the stronger model fails 2 or more of 4: broken, or beyond both |
+
+**Four trials are too few to act on.** For 88% of these cases the command puts the chance that a rerun
+changes the verdict above 30%. Read it as a list of cases to open, not as a finding about tau2.
+
+### What we could not answer
+
+We meant to compare the failure modes `failures propose` finds with modes named by people, on the 19
+human-labelled records of [MAST-Data](https://huggingface.co/datasets/mcemri/MAST-Data). In the published
+file those 19 records carry only 8 distinct label sets, identical across unrelated systems, so nothing can
+be compared run by run. What the command produced from the 18 distinct traces: 17 went wrong, 10 modes, and
+the last new one came from trace 15, so its list was still growing. Whether the modes are *right* is not shown.
+
+### How it was run
+
+| | |
+| --- | --- |
+| Data | tau2-bench v1.0.1, commit `fc0055d` (MIT). Only the 200 airline runs were used while building; the retail runs were read once, after everything was fixed |
+| Development result | Small model AUC 0.86 on airline and 0.71 on retail: expect it to vary by domain. Nothing was changed because of either |
+| Removed before import | the verdict, reason for ending, cost, seed and trial number. Trace ids are hashes |
+| Evidence | the whole run, `--evidence trace`: the policy, every message, every tool call and result |
+| Models | screen `claude-haiku-5-5`, judge `claude-fable-5-2`, both through `claude -p`; the agent under test is from another vendor |
+| Calls | 648 screens and 191 judge calls over both sets, and 21 for the failure modes, on a subscription seat; about $44 at list price |
+| Plan | written before the first model call: arms, budgets, thinning, intervals |
+
+**Deviations.** One row the script prints, "longest run", was not in the plan and is not above (11% at 10%).
+"Rules, then small model" is computed from the same screens as the small model and was told which
+rules fired, so it is not a separate run. The rules pass ran on a copy of the database, and one judge
+call was spent there.
+
+**What this does not show.** One dataset, one agent model, simulated customers. Your failures may be
+easier or harder to see. This is also not a replication of Applied Compute's monitoring work, which
+gave us the idea: theirs reads a model's activations, and this reads text.
+
+### What the Lab found in LightTrack itself
+
+- **A Claude judge had tools.** Every `claude -p` judge call loaded the user's tools and MCP servers while
+  reading an untrusted transcript, at about 48,000 tokens a call instead of 17,000. Fixed (D80).
+- **A stopped screening pass lost every answer it had paid for**, because it stored them at the end. Fixed: each
+  is stored when it arrives.
+- **`failures propose` could report "nothing went wrong"** when the model had noted failures and then failed to group
+  them, and it kept that answer. Fixed.
+- **Open:** `--plan` cannot price the seat aliases `haiku` and `fable`, so it prints tokens and no dollars.
 
 ## Lab #2: the same task, 72 new issues, and a judge that could see the answer (2026-12-15)
 
@@ -224,6 +330,22 @@ python scripts/lab/run_lab.py --state <dir> --start-api --split       # add --ap
 python scripts/lab/judge_lab.py --state <dir> --start-api --blind     # the compared judges, blind
 python scripts/lab/judge_lab.py --state <dir> --start-api             # the same judges, shown the reference
 python scripts/lab/export_recording.py --state <dir> --start-api --blind
+```
+
+Lab #3, from the committed recording (no model, no network), and live:
+
+```bash
+python scripts/lab/screen_stats.py         # every table above
+lt-runner spec fairness --from-trials cases/trace-screening/fairness-trials.jsonl \
+  --trials 4 --target-band 1-3 --reference-min 3
+
+export LIGHTTRACK_MAX_TS_SKEW_PAST_SECS=100000000   # for the API: the runs are from 2025
+python scripts/lab/trace_lab.py load gpt-4.1-2025-04-14_retail_default.json lab3 truth.json
+lt-runner score-traces --project <id> --rubric "$(cat cases/trace-screening/rubric.txt)" --judge fable \
+  --evidence trace --screen model:haiku --budget 150 --random-share 0.6667 --limit 500 --settle-secs 0 --once
+# the rules pass runs on a copy of the database, before any run there is judged:
+lt-runner --base <copy> score-traces ... --screen rules --budget 1
+python scripts/lab/trace_lab.py export truth.json recording.json --rules-api <copy>
 ```
 
 The procedure, ports and environment are in `scripts/lab/run_lab.py`'s docstring. The schemas are

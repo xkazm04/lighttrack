@@ -38,7 +38,7 @@ trust exits `4 unverified`, not `3 regressed`.
 
 | If you are… | Read | What is there |
 | --- | --- | --- |
-| Deciding whether to try it | [The Lab](docs/LAB.md) | Two public runs on 108 real kubernetes issues: each model's accuracy against the maintainers, the judge's κ with and without the answer in view, what went wrong, how to check every number |
+| Deciding whether to try it | [The Lab](docs/LAB.md) | Three public runs. Two on 108 real kubernetes issues: each model's accuracy against the maintainers, the judge's κ with and without the answer in view, what went wrong. One on 456 recorded agent runs: which ones a judge should read. How to check every number |
 | | [How it compares](docs/compare/README.md) | Langfuse, Promptfoo, Phoenix, Opik, DeepEval, Helicone and Portkey cell by cell with sources; who owns each; where each is stronger; where LightTrack is weaker |
 | Installing it | [Install](#install), [deploy/](deploy/README.md) | Container, prebuilt binaries, from source; Compose, Helm and Terraform; production notes |
 | Adding it to an app | [First event](#your-first-tracked-event), [SDKs](#supported-tooling-to-integrate-with), [OTLP](docs/OTLP.md), [Gateway](docs/GATEWAY.md) | `lt init` and `lt doctor`; Python, TypeScript and Rust clients; OpenTelemetry GenAI spans; a local endpoint over Claude and Codex seats |

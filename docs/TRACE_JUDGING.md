@@ -65,12 +65,18 @@ A rubric's deterministic dimensions check the same text the judge reads. With `-
 | `truncated_answer` | the last answer was cut off by a length limit |
 | `length_outlier`, `cost_outlier`, `step_outlier` | far above the other traces in the same cycle. Needs at least 8 traces, and cost needs every span priced |
 
-The signals add up to a suspicion from 0 to 1. The weights were set by hand and have not been
-measured against labelled failures. Use the number to order traces. It is not a probability.
+The signals add up to a suspicion from 0 to 1. Use the number to order traces. It is not a probability.
+
+**Do not rely on the rules alone.** On 456 labelled agent runs they found failures no better than picking
+at random ([Lab #3](LAB.md)). They notice crashes, loops and missing answers, and every one of those
+runs ended normally.
 
 **`model:<judge spec>`**, for example `model:openai/gpt-5-mini`, makes one small call per trace. The
 model gets up to 24,000 characters of the run and the signals the rules raised, and answers with a
 suspicion and one sentence. The text of the trace is fenced as untrusted, as it is for the judge.
+
+In the same Lab, a small model reading every run found 25% of all failures when 10% of runs were judged,
+against 10% for random picks and 39% for a perfect one. This is the screener to use.
 
 A screen is stored with a digest of the evidence it was made over. The same trace is not screened
 again until it changes. If one screening call fails, that trace has no suspicion in this cycle and

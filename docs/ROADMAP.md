@@ -302,6 +302,15 @@ Build an MCP server and prove models pick its tools, with no human labels.
   - [x] Anthropic tool translation: the tool lane and the gateway on the Messages API (D71)
   - [x] a plugin marketplace entry: the skill with `lt-mcp`, a file only, nothing published (D72)
 
+## Failure modes, screened trace judging, fair cases (M34) (2026-12-28)
+Brief: `docs/design/M34-failure-modes-and-trace-screening.md`. Decisions: `D74..D80` in `docs/DECISIONS.md`.
+  - [x] judge the whole trace; screen every trace first; a hard budget with a random slice
+  - [x] failure-mode lists: propose, freeze, tag, count, over the CLI and MCP
+  - [x] `spec fairness`: too easy, out of reach, suspect
+  - [x] measured on a public dataset (Lab #3)
+  - [ ] `spec admit --samples` still pins its repeated draws to temperature 0
+  - [ ] unknown query parameters are ignored on every route
+
 ## Parallelism & scale targets
 - Expected: 5–10 apps × 10–100 calls/hour ≈ ≤1k calls/hr. `api` handles ingest concurrently (async axum);
   batched writes to the Store. Comfortably inside every GCP free-tier ceiling.
