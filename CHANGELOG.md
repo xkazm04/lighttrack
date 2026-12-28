@@ -28,6 +28,23 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Whole-trace judging on a budget** ([docs/TRACE_JUDGING.md](docs/TRACE_JUDGING.md)). `lt-runner
+  score-traces --evidence trace` judges every step of an agent's run, not only its first and last message.
+  `--screen rules|model:<spec>` looks at every settled trace first and `--budget N` caps how many the
+  judge reads: a random slice, then the most suspicious. `--plan` prints the cost and calls nothing.
+  Without the new options the command does what it did. New routes: `POST`/`GET /v1/trace-screens`.
+- **Failure modes** ([docs/FAILURE_MODES.md](docs/FAILURE_MODES.md)). `lt-runner failures propose` reads traces
+  and drafts a list of the ways they go wrong; `lt failures freeze` fixes it; `lt-runner failures tag` marks
+  traces under it; `lt failures summary` counts them. New routes: `/v1/failure-taxonomies`,
+  `/v1/trace-annotations`, `/v1/failure-modes/summary`. Six MCP tools; the two that create and freeze a list
+  need full write mode. SQLite and Postgres; Firestore answers 501.
+- **`lt-runner spec fairness`** runs each benchmark case several times on your model and on a stronger one,
+  and says which cases are too easy, out of reach or suspect. It changes nothing in the suite.
+- `POST /v1/traces/{id}/score` accepts `evidence: "root" | "trace"`. A `trace` verdict goes stale as
+  `changed` when a step is added.
+
 ### Security
 
 - **Dependencies updated past eleven RustSec advisories** (compatible updates, `Cargo.lock` only):
@@ -57,6 +74,16 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `OutcomeReport::observed_at(..)` builder takes `impl Into<Timestamp>`, so a `jiff::Timestamp` passes
   as it is; from chrono, `Timestamp::from_timestamp(dt.timestamp(), dt.timestamp_subsec_nanos())`.
   What the SDK sends is unchanged, byte for byte.
+
+### Fixed
+
+- **A Claude judge no longer has tools.** Judge and generation calls through the `claude` CLI loaded the
+  user's tools and MCP servers, which the model could call while reading an untrusted transcript. They now
+  pass `--tools ""` and `--strict-mcp-config`, which also makes each call smaller by whatever those
+  cost: 48k to 17k tokens on a machine with many MCP servers. This needs a `claude` CLI that knows `--tools`.
+- **`lt-runner try` and `spec admit` price their judge calls** from the price book instead of reporting them
+  as unpriced, so the dollars they print go up.
+- MCP `score_trace` sends `rubric_id`. It advertised the argument and dropped it.
 
 ## [0.0.13] — 2026-12-15
 

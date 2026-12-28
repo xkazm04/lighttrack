@@ -1437,3 +1437,48 @@ maintained library. *The Rust SDK* (`clients/rust`, outside the workspace) alrea
 second definition of the wire format beside the one its events already go through. Its public time
 fields change type (breaking for SDK users, in the CHANGELOG); what it sends does not, and
 `clients/rust/tests/time_golden.rs` holds that to the same record.
+
+## D74 — A frozen failure-mode list never changes; an agent may freeze one (2026-12-28)
+Counting how often a mode occurs needs its definition to hold still. *Decision:* a list is a draft until it
+is frozen, and after that an edit is a new version under the same name; annotations name the version
+they were made under, and a draft cannot tag. *Who freezes:* the owner chose that agents may, over the
+recommendation that only a person does. So `freeze_failure_taxonomy` exists over MCP, listed only when
+`LIGHTTRACK_MCP_ALLOW_WRITES` is in full mode and never in `operate`, and `frozen_by` records which key did
+it. Lists, screens and annotations are ground truth, so an `operate` key can write none of them.
+
+## D75 — A count of tagged traces is never presented as a rate (2026-12-28)
+Traces are screened so that the suspicious ones are read, which makes their failure rate higher than the
+traffic's by construction. *Decision:* `estimated_share` reads only traces admitted by the random slice, is
+omitted below 30 of them, and the answer says in words what `tagged` is and is not, because its reader is
+often a model that was handed the numbers and not the documentation.
+
+## D76 — A screen is its own record, not a score (2026-12-28)
+"Unscored" means no score of any kind, and `POST /v1/scores` feeds the score-drop alert. A suspicion stored
+as a score would take its trace out of the judge's work list and move the averages. *Decision:* screens have
+their own table and routes, keyed by a digest of the evidence they were made over, so an unchanged trace
+is not paid for twice.
+
+## D77 — Staleness is judged against the evidence a verdict was formed over (2026-12-28)
+A verdict on the root exchange is *grown* when a span is added; one on the whole trace is *changed*,
+because it read every span. *Decision:* `coverage.evidence` records which, absent meaning root, so every verdict
+stored before this keeps its meaning.
+
+## D78 — The judge budget is a hard ceiling with a random slice taken first (2026-12-28)
+*Decision:* `--budget N` counts traces and includes the error traces. The random slice is taken before
+suspicion has a say, by a hash of the trace id, so it stays an unbiased sample whatever the screener
+thinks. A trace in the slice that was judged earlier on suspicion is relabelled `random`; without that
+the slice would lose its worst traces.
+
+## D79 — Case fairness reports and never edits (2026-12-28)
+A case the target always passes, or never passes while a stronger model does, says little about a change. A
+case the stronger model fails too is probably broken. *Decision:* `spec fairness` gives a verdict per
+case and changes neither the suite nor a case's `difficulty`: a difficulty derived from pass rates and
+then used to explain pass rates is circular. It prints the chance that a case near a band edge lands
+on the other side in a rerun, because eight trials are few.
+
+## D80 — A Claude generate run has no tools and no MCP servers (2026-12-28)
+The seam said a generate run "takes no tools", and enforced it by approving none. The CLI still loaded its
+tools and the user's MCP servers into every judge call, and a model asked to read a file did call `Read`;
+only the approval step stopped it. A judge reads text a stranger wrote. *Decision:* generate runs pass
+`--tools ""` and `--strict-mcp-config`. A side effect found first: in Lab #3 a judge call fell from about
+48,000 to 17,000 tokens. *Cost:* a `claude` CLI too old to know `--tools` now fails with its own message.
