@@ -71,6 +71,15 @@ pub(crate) fn plan(inv: &Invocation<'_>) -> Result<Plan> {
     if inv.bare {
         args.push("--bare".to_string());
     }
+    if inv.mode == Mode::Generate {
+        // An empty allowlist only means nothing is pre-approved: the CLI still loads its tools and
+        // the user's MCP servers, and the model can still call them. A judge reads text a stranger
+        // wrote, so it gets none. It also stops paying for them: their descriptions were about 32k
+        // of the 37k tokens in a short call (measured 2026-12-28).
+        args.push("--tools".to_string());
+        args.push(String::new());
+        args.push("--strict-mcp-config".to_string());
+    }
     // Both tool flags are variadic: each takes every following word up to the next flag. So they
     // go last, deny before allow, and nothing positional ever follows them (the prompt is stdin).
     if !inv.disallowed_tools.is_empty() {

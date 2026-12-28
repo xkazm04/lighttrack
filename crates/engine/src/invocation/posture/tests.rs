@@ -30,6 +30,9 @@ fn posture_matrix_pins_each_mode_argv() {
     assert!(!p.args.iter().any(|a| a == "--allowedTools"));
     assert!(!p.args.iter().any(|a| a == "--permission-mode"));
     assert!(!p.args.iter().any(|a| a == "judge this"));
+    // No tools at all, said to the CLI and not only left off the approved list.
+    assert_eq!(flag(&p.args, "--tools"), Some(""));
+    assert!(p.args.iter().any(|a| a == "--strict-mcp-config"));
     assert!(p.strict_exit);
     assert_ne!(p.cwd, std::env::current_dir().unwrap());
 
@@ -56,6 +59,10 @@ fn posture_matrix_pins_each_mode_argv() {
         .with_permission_mode(Some("acceptEdits"));
     let p = plan(&inv).unwrap();
     assert_eq!(flag(&p.args, "--permission-mode"), Some("acceptEdits"));
+    assert!(
+        flag(&p.args, "--tools").is_none(),
+        "an edit run keeps its tools"
+    );
     assert_eq!(p.cwd, PathBuf::from("/repo"));
     assert!(!p.args.iter().any(|a| a == "--allowedTools"));
 }
