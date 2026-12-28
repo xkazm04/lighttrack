@@ -11,7 +11,8 @@
 //! `event_id → trace_id` path the read side joins on — no separate schema.
 //!
 //! A whole-trace verdict also records **what it judged** (`ScoreDetail::coverage`: the trace's span
-//! count and a fingerprint of the judged root exchange). A trace has no completion signal, so a span
+//! count and a fingerprint of the judged text: the root exchange, or every step when the verdict was
+//! formed over the whole trace). A trace has no completion signal, so a span
 //! that lands after scoring is folded straight into the next read while the verdict stays put; the
 //! detail read compares each verdict's coverage against the trace as it now stands and marks the
 //! ones that stopped describing it (`scores[].stale`).
@@ -25,7 +26,7 @@ use axum::{
 use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use lighttrack_core::{Score, Trace, TraceCoverage, TraceRef};
+use lighttrack_core::{Score, Trace, TraceCoverage, TraceEvidence, TraceRef};
 use lighttrack_store::{TraceFilter, MAX_TRACE_SPANS};
 
 use crate::error::ApiError;
@@ -133,16 +134,22 @@ pub(crate) struct TraceScoreView {
 /// Why a stored verdict no longer covers its trace, in the terms an operator needs to act on.
 #[derive(Serialize)]
 pub(crate) struct VerdictStaleness {
-    /// `changed` — the judged root exchange itself differs, so the verdict describes text that is no
-    /// longer there (this is what earns a re-score). `grown` — the same exchange, but the trace has
-    /// gained or lost spans since; the verdict is narrower than the trace it sits on.
+    /// `changed` — the judged text itself differs, so the verdict describes text that is no longer
+    /// there (this is what earns a re-score). A verdict over the whole trace reads every span, so a
+    /// span added later is `changed` for it. `grown` — the same judged root exchange, but the trace
+    /// has gained or lost spans since; the verdict is narrower than the trace it sits on.
     reason: &'static str,
     scored_spans: usize,
     current_spans: usize,
 }
 
-/// Compare each stored verdict's recorded coverage against the trace as it now reads.
-fn views(scores: Vec<Score>, current: &TraceCoverage) -> Vec<TraceScoreView> {
+/// Compare each stored verdict's recorded coverage against the trace as it now reads, over the
+/// evidence that verdict was formed from. Comparing a whole-trace digest with the root's would call
+/// every whole-trace verdict changed the moment it was written.
+fn views(scores: Vec<Score>, trace: &Trace) -> Vec<TraceScoreView> {
+    let root = trace.coverage();
+    // Rendering every step costs more than hashing the root, and most verdicts never need it.
+    let mut whole: Option<TraceCoverage> = None;
     scores
         .into_iter()
         .map(|score| {
@@ -151,6 +158,10 @@ fn views(scores: Vec<Score>, current: &TraceCoverage) -> Vec<TraceScoreView> {
                 .as_ref()
                 .and_then(|d| d.coverage.as_ref())
                 .and_then(|cov| {
+                    let current = match cov.evidence {
+                        TraceEvidence::Root => &root,
+                        e => whole.get_or_insert_with(|| trace.coverage_of(e)),
+                    };
                     cov.drift(current).reason().map(|reason| VerdictStaleness {
                         reason,
                         scored_spans: cov.spans,
@@ -176,8 +187,9 @@ pub(crate) async fn get_trace(
     let tid = id.to_string();
     let sc = scope.clone();
     let scores = spawn_db(move || store.list_trace_scores(sc.as_deref().into(), &tid)).await?;
-    let scores = views(scores, &trace.coverage());
+    // Before the comparison: a whole-trace verdict covers the tool calls too.
     trace.tool_calls = crate::tool_calls::trace_spans(&st, scope, id.as_str()).await?;
+    let scores = views(scores, &trace);
     Ok(Json(TraceDetail { trace, scores }))
 }
 

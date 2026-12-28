@@ -39,6 +39,7 @@
 //!   lt mcp evals init --catalog evals/mcp/tools.json --out evals/mcp   |   lt mcp evals check evals/mcp/lighttrack.yml
 //!   lt mcp skill install --dir .
 //!   lt outcomes add --subject event:<id> --signal merged   |   lt outcomes list --signal merged
+//!   lt failures list --project <id>   |   lt failures freeze <id>   |   lt failures summary --project <id>
 //!
 //! Layout: `cli` (args, one module per domain), `http` (API client + output), `query` (query-string
 //! building), then one module per domain — `platform` (the deployment's own doors), `projects`
@@ -78,6 +79,7 @@ mod ui;
 mod usage;
 mod use_cases;
 // Track residue (M32): appended as one block.
+mod failures;
 mod outcomes;
 mod replays;
 
@@ -153,5 +155,7 @@ fn main() -> Result<()> {
         // Track residue (M32): appended as one block.
         Cmd::Outcomes { action } => outcomes::run(&cli, action),
         Cmd::Replays { action } => replays::run(&cli, action),
+        // Failure modes (M34).
+        Cmd::Failures { action } => failures::run(&cli, action),
     }
 }

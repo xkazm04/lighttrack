@@ -12,7 +12,9 @@ use axum::{
 use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
-use lighttrack_core::{new_id, LlmEvent, Score, ScoreDetail, TraceCoverage, TraceRef, TraceSpan};
+use lighttrack_core::{
+    new_id, LlmEvent, Score, ScoreDetail, TraceCoverage, TraceEvidence, TraceRef, TraceSpan,
+};
 
 use crate::error::ApiError;
 use crate::guards::{authenticate, resolve_read_project};
@@ -46,6 +48,10 @@ pub(crate) struct TraceScoreBody {
     /// `evidence_redacted_spans` and overwrites whatever a client sends for those two.
     #[serde(default)]
     detail: Option<ScoreDetail>,
+    /// What the judge read: the root exchange (default), or every step of the trace. It decides
+    /// which later changes make this verdict stale.
+    #[serde(default)]
+    evidence: TraceEvidence,
 }
 
 fn one() -> f64 {
@@ -66,7 +72,11 @@ pub(crate) async fn score_trace(
     // not a configuration change).
     crate::auth_scopes::ensure_scope(&p, lighttrack_core::Scope::Ingest)?;
     let scope = resolve_read_project(&p, None)?;
-    let trace = load_trace(&st, scope, id.as_str()).await?;
+    let mut trace = load_trace(&st, scope.clone(), id.as_str()).await?;
+    if !body.evidence.is_root() {
+        // The digest must cover what the detail read will compare it with, tool calls included.
+        trace.tool_calls = crate::tool_calls::trace_spans(&st, scope, id.as_str()).await?;
+    }
 
     // Every span, not only the roots: `trace.spans` is a forest whose inner calls sit in
     // `children`. Walking the top level alone meant a per-call verdict on a nested span never
@@ -106,9 +116,14 @@ pub(crate) async fn score_trace(
         .map(|r| r.spans)
         .reduce(|a, b| a.saturating_add(b));
     let whole_trace = event_id.is_some() && event_id.as_deref() == trace.root_event_id();
+    if !whole_trace && !body.evidence.is_root() {
+        return Err(ApiError::bad_request(
+            "evidence 'trace' is a verdict on the whole trace: omit event_id, or name the root span",
+        ));
+    }
     let detail = merge_detail(
         body.detail,
-        whole_trace.then(|| trace.coverage()),
+        whole_trace.then(|| trace.coverage_of(body.evidence)),
         evidence_redacted_spans,
     );
     let score = Score {

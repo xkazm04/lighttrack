@@ -6,6 +6,7 @@
 
 use serde_json::{json, Value};
 
+mod failure_modes;
 mod tool_calls;
 
 /// The `outputSchema` for a tool's structured result, or `None` if the tool returns text only.
@@ -62,6 +63,13 @@ pub(crate) fn output_schema(tool: &str) -> Option<Value> {
         "list_outcome_policies" => outcome_policies_resp(),
         "list_replays" => replays_resp(),
         "get_replay" => replay_resp(),
+        // Failure modes (M34): appended as one block. The two writes answer the list they wrote.
+        "list_failure_taxonomies" => failure_modes::taxonomies(),
+        "get_failure_taxonomy" | "create_failure_taxonomy" | "freeze_failure_taxonomy" => {
+            failure_modes::taxonomy()
+        }
+        "get_failure_modes" => failure_modes::summary(),
+        "list_trace_annotations" => failure_modes::annotations(),
         _ => return None,
     };
     Some(s)

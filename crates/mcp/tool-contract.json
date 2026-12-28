@@ -65,6 +65,21 @@
       "project"
     ]
   },
+  "create_failure_taxonomy": {
+    "properties": {
+      "last_new_mode_at": "integer",
+      "modes": "array",
+      "name": "string",
+      "project_id": "string",
+      "proposed_by": "string",
+      "traces_read": "integer"
+    },
+    "readOnly": false,
+    "required": [
+      "modes",
+      "name"
+    ]
+  },
   "create_limit": {
     "properties": {
       "action": "string",
@@ -189,6 +204,15 @@
       "dataset"
     ]
   },
+  "freeze_failure_taxonomy": {
+    "properties": {
+      "taxonomy": "string"
+    },
+    "readOnly": false,
+    "required": [
+      "taxonomy"
+    ]
+  },
   "get_benchmark": {
     "properties": {
       "benchmark": "string"
@@ -307,6 +331,24 @@
     "readOnly": true,
     "required": [
       "event"
+    ]
+  },
+  "get_failure_modes": {
+    "properties": {
+      "bucket": "string",
+      "project": "string",
+      "taxonomy": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
+  "get_failure_taxonomy": {
+    "properties": {
+      "taxonomy": "string"
+    },
+    "readOnly": true,
+    "required": [
+      "taxonomy"
     ]
   },
   "get_forecast": {
@@ -531,6 +573,14 @@
       "project"
     ]
   },
+  "list_failure_taxonomies": {
+    "properties": {
+      "project": "string",
+      "status": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
   "list_jobs": {
     "properties": {
       "limit": "integer",
@@ -688,6 +738,18 @@
     "readOnly": true,
     "required": []
   },
+  "list_trace_annotations": {
+    "properties": {
+      "cursor": "string",
+      "limit": "integer",
+      "mode": "string",
+      "project": "string",
+      "taxonomy": "string",
+      "trace_id": "string"
+    },
+    "readOnly": true,
+    "required": []
+  },
   "list_traces": {
     "properties": {
       "cursor": "string",
@@ -835,6 +897,7 @@
     "properties": {
       "cost_usd": "number",
       "event": "string",
+      "evidence": "string",
       "max": "number",
       "pass": "boolean",
       "reasoning": "string",

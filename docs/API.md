@@ -10,13 +10,13 @@ describe a route that does not exist, or miss one that does.
 
 | | |
 |---|---|
-| Endpoints (method × path) | 165 |
-| Distinct `/v1` routes | 130 |
-| MCP tools | 82 (59 read, 23 write) |
-| CLI verbs | 122 |
-| Endpoints with a Markdown renderer | 55 |
-| Machine doors (SDK / device / provider) | 19 |
-| Paged reads | 8 |
+| Endpoints (method × path) | 175 |
+| Distinct `/v1` routes | 136 |
+| MCP tools | 88 (63 read, 25 write) |
+| CLI verbs | 127 |
+| Endpoints with a Markdown renderer | 61 |
+| Machine doors (SDK / device / provider) | 22 |
+| Paged reads | 10 |
 | Reachable from neither MCP nor CLI | 0 |
 
 ## Endpoints
@@ -193,6 +193,16 @@ those are machine doors (an SDK's ingest, a device agent's lease, a provider's w
 | POST | `/v1/replays` | `operate` | `start_replay` |  |  |
 | GET | `/v1/replays` | `read` | `list_replays` | `lt replays list` | `list_replays` |
 | GET | `/v1/replays/{id}` | `read` | `get_replay` | `lt replays show` | `get_replay` |
+| POST | `/v1/failure-taxonomies` | `manage` | `create_failure_taxonomy` |  | `get_failure_taxonomy` |
+| GET | `/v1/failure-taxonomies` | `read` | `list_failure_taxonomies` | `lt failures list` | `list_failure_taxonomies` |
+| GET | `/v1/failure-taxonomies/{id}` | `read` | `get_failure_taxonomy` | `lt failures show` | `get_failure_taxonomy` |
+| PUT | `/v1/failure-taxonomies/{id}` | `manage` |  | `lt failures edit` |  |
+| POST | `/v1/failure-taxonomies/{id}/freeze` | `manage` | `freeze_failure_taxonomy` | `lt failures freeze` | `get_failure_taxonomy` |
+| POST | `/v1/trace-screens` | `ingest` | 🔒 |  |  |
+| GET | `/v1/trace-screens` | `read` | 🔒 |  |  |
+| POST | `/v1/trace-annotations` | `ingest` | 🔒 |  |  |
+| GET | `/v1/trace-annotations` | `read` | `list_trace_annotations` |  | `list_trace_annotations` |
+| GET | `/v1/failure-modes/summary` | `read` | `get_failure_modes` | `lt failures summary` | `get_failure_modes` |
 
 ## Replays
 
@@ -209,6 +219,8 @@ acknowledged, never double-counted.
 | POST | `/v1/labels` | `id`, when the client sends one |
 | POST | `/v1/projects/{id}/rubrics` | `name` within the project, against its newest generation; change one through `POST /v1/rubrics/{id}/versions` |
 | POST | `/v1/outcomes` | `id`, when the client sends one |
+| POST | `/v1/trace-screens` | (project, trace_id, screener, evidence_digest) |
+| POST | `/v1/trace-annotations` | (project, trace_id, taxonomy_id, evidence_digest) |
 
 ## Ground-truth routes
 
@@ -247,11 +259,16 @@ call are the ones whose scope reads `operate` in the table above.
 | POST | `/v1/outcomes` | `ingest` |
 | PUT | `/v1/projects/{id}/outcome-policies/{name}` | `manage` |
 | POST | `/v1/projects/{id}/outcome-policies/{name}/derive` | `manage` |
+| POST | `/v1/failure-taxonomies` | `manage` |
+| PUT | `/v1/failure-taxonomies/{id}` | `manage` |
+| POST | `/v1/failure-taxonomies/{id}/freeze` | `manage` |
+| POST | `/v1/trace-screens` | `ingest` |
+| POST | `/v1/trace-annotations` | `ingest` |
 
 ## Response types
 
-69 of 165 endpoints return a named type that derives `schemars::JsonSchema`, so
-`/openapi.json` describes their fields. The other 95 build their body with
+73 of 175 endpoints return a named type that derives `schemars::JsonSchema`, so
+`/openapi.json` describes their fields. The other 101 build their body with
 `serde_json::json!` and have no struct to point at; the contract describes each in prose and
 the generated document carries that prose instead of a field list. Turning one into a named
 type is a strict improvement that needs no coordination — add the struct, derive

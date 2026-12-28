@@ -369,6 +369,19 @@ mod tests_use_case_evidence;
 #[cfg(test)]
 mod tests_verdict_identity;
 
+// Failure modes (M34): appended as one block.
+mod failure_modes_summary;
+mod failure_taxonomies;
+#[cfg(test)]
+mod tests_failure_modes;
+#[cfg(test)]
+mod tests_trace_counts;
+#[cfg(test)]
+mod tests_trace_evidence;
+#[cfg(test)]
+mod tests_trace_tags;
+mod trace_tags;
+
 // Track residue (M32): appended as one block, per docs/design/README.md.
 mod benchmarks_case_stats;
 mod outcome_policies;
@@ -1060,6 +1073,31 @@ pub(crate) fn build_router(state: AppState) -> Router {
             post(traffic_replays_start::start_replay).get(traffic_replays::list_replays),
         )
         .route("/v1/replays/{id}", get(traffic_replays::get_replay))
+        // Failure modes (M34): appended as one block.
+        .route(
+            "/v1/failure-taxonomies",
+            post(failure_taxonomies::create_taxonomy).get(failure_taxonomies::list_taxonomies),
+        )
+        .route(
+            "/v1/failure-taxonomies/{id}",
+            get(failure_taxonomies::get_taxonomy).put(failure_taxonomies::update_taxonomy),
+        )
+        .route(
+            "/v1/failure-taxonomies/{id}/freeze",
+            post(failure_taxonomies::freeze_taxonomy),
+        )
+        .route(
+            "/v1/trace-screens",
+            post(trace_tags::create_screens).get(trace_tags::list_screens),
+        )
+        .route(
+            "/v1/trace-annotations",
+            post(trace_tags::create_annotations).get(trace_tags::list_annotations),
+        )
+        .route(
+            "/v1/failure-modes/summary",
+            get(failure_modes_summary::summary),
+        )
         // Innermost of the three router-wide layers: the contract's `access` column, enforced.
         // It resolves (method, MatchedPath) to one `Endpoint` row and applies the declared rule
         // BEFORE any extractor runs, which is what lets an unauthenticated POST be told 401 rather

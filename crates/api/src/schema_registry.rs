@@ -37,6 +37,7 @@ pub(crate) fn schema_for_name(name: &str) -> Option<Value> {
         "Dataset" => core::Dataset,
         "DatasetItem" => core::DatasetItem,
         "Device" => core::Device,
+        "FailureTaxonomy" => core::FailureTaxonomy,
         "Job" => core::Job,
         "Label" => core::Label,
         "LabelSession" => core::LabelSession,

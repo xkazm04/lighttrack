@@ -225,6 +225,25 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
             }
             (Err(e), _) | (_, Err(e)) => Err(e),
         },
+        // Failure modes (M34): appended as one block.
+        "create_failure_taxonomy" => post_with(
+            c,
+            args,
+            &["name", "modes"],
+            &[
+                "project_id",
+                "name",
+                "modes",
+                "traces_read",
+                "last_new_mode_at",
+                "proposed_by",
+            ],
+            "/v1/failure-taxonomies".to_string(),
+        ),
+        "freeze_failure_taxonomy" => match need(args, "taxonomy") {
+            Ok(id) => c.post(&format!("/v1/failure-taxonomies/{id}/freeze"), &json!({})),
+            Err(e) => Err(e),
+        },
         _ => return None,
     };
     Some(r)

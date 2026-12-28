@@ -118,8 +118,8 @@ fn refuse_ground_truth(
                 crate::error::ErrorCode::GroundTruth,
                 format!(
                     "key '{key_id}' carries 'operate': an operate key cannot write labels, \
-                     outcomes, policies, baselines or calibrations ({} {} is a ground-truth \
-                     route). It may start a stored benchmark or a replay and read the result.",
+                     outcomes, policies, baselines, calibrations or failure modes ({} {} is a \
+                     ground-truth route). It may start a stored benchmark or a replay and read the result.",
                     row.method.as_str().to_ascii_uppercase(),
                     row.path
                 ),

@@ -151,8 +151,8 @@ fn write_refusal(name: &str, writes: Writes) -> String {
         Writes::Operate => format!(
             "tool '{name}' is not available in operate mode (LIGHTTRACK_MCP_ALLOW_WRITES=operate): \
              this session may start a stored benchmark or a replay and read results, and may not \
-             write labels, outcomes, policies, scores, baselines, datasets, rubrics or \
-             configuration. Ask the operator to do it, do not ask for a broader key."
+             write labels, outcomes, policies, scores, baselines, datasets, rubrics, \
+             failure-mode lists or configuration. Ask the operator to do it, do not ask for a broader key."
         ),
         _ => format!(
             "tool '{name}' performs writes, which are disabled. Restart lt-mcp with \

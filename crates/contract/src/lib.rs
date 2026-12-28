@@ -210,12 +210,14 @@ mod tests {
     /// that is not flagged is a door an operate key could be handed by a later access change.
     /// `label_sessions` and `judge_forge` (calibration track) were added at the merge: a session
     /// writes labels and a calibration, a forge writes trials and mints rubric versions.
-    const GROUND_TRUTH_SURFACES: [&str; 5] = [
+    const GROUND_TRUTH_SURFACES: [&str; 6] = [
         "labels",
         "calibrations",
         "outcomes",
         "label_sessions",
         "judge_forge",
+        // Failure modes (M34): the list, and the screens and tags counted under it.
+        "failure_modes",
     ];
 
     #[test]
@@ -229,7 +231,7 @@ mod tests {
                 e.id, e.surface
             );
         }
-        assert!(n >= 13, "only {n} ground-truth-surface writes found");
+        assert!(n >= 18, "only {n} ground-truth-surface writes found");
     }
 
     /// The number the operator loop exists for: zero ground-truth rows an operate key can reach.
