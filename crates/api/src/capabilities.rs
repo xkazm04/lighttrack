@@ -214,6 +214,11 @@ fn consequence(s: Surface) -> &'static str {
              to a served answer, so a judge here can only be checked against labels somebody \
              entered by hand."
         }
+        Surface::FailureModes => {
+            "The /v1/failure-taxonomies, /v1/trace-screens, /v1/trace-annotations and \
+             /v1/failure-modes routes are unavailable — traces can still be judged here, but \
+             nothing records which kinds of failure they show or how often."
+        }
         Surface::DatasetLineage => {
             "POST /v1/datasets/{id}/fork, POST /v1/datasets/{id}/items/import and the version walk \
              are unavailable — a frozen dataset is terminal here, `version` stays 1 forever, and \

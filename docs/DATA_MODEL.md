@@ -262,6 +262,34 @@ is arrival. The row carries no verdict — nothing here says pass or fail. `id` 
 client, which is what makes a re-sent outcome a replay rather than a second row. Not a foreign key
 to `events`: an outcome may arrive before the event it names.
 
+## Failure modes: `failure_taxonomies`, `trace_screens`, `trace_annotations`
+How a project's traces go wrong, by name and count (M34). Three tables, one store surface
+(`failure_modes`), served by SQLite and Postgres; Firestore answers 501.
+
+- **`failure_taxonomies`**: one version of a named list. `(project_id, name, version)` is unique and
+  the server assigns the version. `modes` is JSON: `[{ key, title, definition, exclusions?,
+  example_trace_ids? }]`. A `draft` can be edited. A `frozen` list never changes, so an edit is a new
+  version under the same name. `frozen_by` holds the id of the key that froze it (`admin` for the
+  admin key). `traces_read` and `last_new_mode_at` say how much was read to write the list and when
+  the reading stopped finding new modes.
+- **`trace_screens`**: one screener's cheap look at one trace, unique on `(project_id, trace_id,
+  screener, evidence_digest)`. It is not a score: a score of any kind takes its trace out of the
+  judge's work list. `admitted_by` is why the trace went on to the judge: `suspicion`, `random` or
+  `error`; NULL means it was screened and not judged.
+- **`trace_annotations`**: which modes of one frozen list a trace shows, unique on `(project_id,
+  trace_id, taxonomy_id, evidence_digest)`. `modes` empty with `none_fit` false means no failure was
+  seen; `none_fit` means it failed in a way no mode names.
+
+Writing the same screen or annotation again **replaces the whole row** and keeps its `id`. A screen
+sent again without `admitted_by` therefore clears it.
+
+`GET /v1/failure-modes/summary` counts each trace once, by its newest annotation under the list, and
+dates it by the trace's first event, so a backlog tagged in one night keeps the days it happened on.
+`tagged` is not a rate, because most tagged traces were picked for looking suspicious.
+`estimated_share` is one: it uses only tagged traces that some screen admitted as `random`, and is
+absent below 30 of them. It describes traffic only if every randomly admitted trace is tagged,
+passing ones included; `random_admitted` above `random_traces` shows when that is not so.
+
 ## Judge structured output (`--json-schema`)
 `claude -p` returns this in `structured_output` (see `core::score::judge_verdict_schema`):
 ```json
@@ -311,7 +339,10 @@ Rendered from the declarative model in `crates/store/src/schema/tables/`, which 
 | `judge_trials` | 13 | 0 | 1 | `id` |
 | `outcomes` | 10 | 0 | 2 | `id` |
 | `outcome_policies` | 5 | 0 | 0 | `project_id, name, version` |
+| `failure_taxonomies` | 12 | 0 | 1 | `id` |
+| `trace_screens` | 10 | 0 | 1 | `id` |
+| `trace_annotations` | 10 | 0 | 1 | `id` |
 
-Totals: **33 tables**, **420 columns**, of which **56** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-6de92fed82ae93f4` — the same value `GET /v1/capabilities` reports.
+Totals: **36 tables**, **452 columns**, of which **56** were added after their table shipped (those are `ALTER TABLE … ADD COLUMN` on every dialect, never edits to a `CREATE TABLE`). Schema fingerprint: `sha256-07bb9a6782c55681` — the same value `GET /v1/capabilities` reports.
 
 <!-- END generated table index -->

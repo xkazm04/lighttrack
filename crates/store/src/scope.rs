@@ -171,6 +171,8 @@ mod trait_signature {
         Surface::JudgeForge,
         // Track residue (M32): an outcome is about one project's answer.
         Surface::Outcomes,
+        // Failure modes (M34): a list, a screen and a tag are each about one project's traces.
+        Surface::FailureModes,
     ];
 
     /// Methods on a tenant surface that legitimately take no scope, each for a stated reason.
@@ -227,6 +229,21 @@ mod trait_signature {
         ("insert_outcome", "the outcome carries its project"),
         ("list_outcomes", "OutcomeFilter::project"),
         ("put_outcome_policy", "the policy carries its project"),
+        (
+            "insert_failure_taxonomy",
+            "the taxonomy carries its project",
+        ),
+        (
+            "update_failure_taxonomy",
+            "the taxonomy carries its project",
+        ),
+        ("upsert_trace_screens", "each screen carries its project"),
+        ("list_trace_screens", "TraceScreenFilter::project"),
+        (
+            "upsert_trace_annotations",
+            "each annotation carries its project",
+        ),
+        ("list_trace_annotations", "TraceAnnotationFilter::project"),
         ("insert_calibration", "the record carries its project"),
         (
             "insert_label_session",

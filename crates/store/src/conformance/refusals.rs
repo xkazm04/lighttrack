@@ -81,6 +81,7 @@ pub(super) fn assert_all_refuse(store: &dyn Store, surface: Surface) -> Result<(
         Surface::JudgeForge => judge_forge(store),
         Surface::ToolCalls => super::tool_calls::refusals(store),
         Surface::Outcomes => outcomes(store),
+        Surface::FailureModes => super::trace_tags::refusals(store),
     };
 
     let uncovered: Vec<&str> = surface
@@ -283,7 +284,7 @@ fn dataset_lineage(store: &dyn Store) -> Vec<&'static str> {
 }
 
 /// Assert one call refused, naming the method in the failure.
-fn refused<T: std::fmt::Debug>(what: &str, r: Result<T>) {
+pub(super) fn refused<T: std::fmt::Debug>(what: &str, r: Result<T>) {
     match r {
         Err(StoreError::Unsupported(_)) => {}
         got => panic!(

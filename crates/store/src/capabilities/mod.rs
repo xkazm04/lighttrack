@@ -188,6 +188,14 @@ pub enum Surface {
     /// that must never be accidental is the empty one: a coverage of "no outcomes" on a backend
     /// that simply dropped them reads as "nobody ever did anything with these answers".
     Outcomes,
+    /// Failure modes (M34): the versioned lists of ways a project's traces go wrong, the cheap
+    /// screen of each trace, and which traces show which mode.
+    ///
+    /// One surface for the three tables, because the summary reads all of them: a count of tagged
+    /// traces without the record of how each was picked would present suspicion-picked traces as a
+    /// share of traffic. The answer that must never be accidental is the empty one: "no trace shows
+    /// this mode" on a backend that dropped the annotations is a clean bill of health.
+    FailureModes,
 }
 
 impl Surface {
@@ -228,6 +236,8 @@ impl Surface {
         Surface::ToolCalls,
         // Track residue (M32): appended as one block.
         Surface::Outcomes,
+        // Failure modes (M34): appended as one block.
+        Surface::FailureModes,
     ];
 
     /// Stable wire/doc name (`snake_case`, matching the `Serialize` impl).
@@ -267,6 +277,7 @@ impl Surface {
             Surface::JudgeForge => "judge_forge",
             Surface::ToolCalls => "tool_calls",
             Surface::Outcomes => "outcomes",
+            Surface::FailureModes => "failure_modes",
         }
     }
 
@@ -616,6 +627,22 @@ pub const SURFACE_METHODS: &[(Surface, &[&str])] = &[
             "get_outcome_policy",
             "list_outcome_policies",
             "latest_outcome_calibration",
+        ],
+    ),
+    // Failure modes (M34): appended as one block.
+    (
+        Surface::FailureModes,
+        &[
+            "insert_failure_taxonomy",
+            "update_failure_taxonomy",
+            "freeze_failure_taxonomy",
+            "get_failure_taxonomy",
+            "list_failure_taxonomies",
+            "upsert_trace_screens",
+            "list_trace_screens",
+            "upsert_trace_annotations",
+            "list_trace_annotations",
+            "tagged_traces",
         ],
     ),
 ];

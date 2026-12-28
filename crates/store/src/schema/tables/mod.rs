@@ -15,6 +15,8 @@ mod ops;
 mod registry;
 // Track residue (M32): appended as one block.
 mod outcomes;
+// Failure modes (M34): appended as one block.
+mod failure_modes;
 
 use super::model::Table;
 
@@ -32,6 +34,8 @@ pub use registry::{
 };
 // Track residue (M32): appended as one block.
 pub use outcomes::{OUTCOMES, OUTCOME_POLICIES};
+// Failure modes (M34): appended as one block.
+pub use failure_modes::{FAILURE_TAXONOMIES, TRACE_ANNOTATIONS, TRACE_SCREENS};
 
 /// The whole logical schema, in creation order.
 pub fn all() -> &'static [&'static Table] {
@@ -74,6 +78,10 @@ pub static ALL: &[&Table] = &[
     // Track residue (M32): appended as one block.
     &OUTCOMES,
     &OUTCOME_POLICIES,
+    // Failure modes (M34): appended as one block.
+    &FAILURE_TAXONOMIES,
+    &TRACE_SCREENS,
+    &TRACE_ANNOTATIONS,
 ];
 
 /// The table with this name, if the model declares one.

@@ -44,6 +44,7 @@ conformance suite asserts that refusal, so a gap can never quietly become an emp
 | `judge_forge` | full | full | refused |
 | `tool_calls` | full | full | refused |
 | `outcomes` | full | full | refused |
+| `failure_modes` | full | full | refused |
 
 ## Atomic admission
 
@@ -93,3 +94,4 @@ cap that reads as enforced is the failure this row exists to name.
 - **`judge_forge`** — `insert_label_split`, `get_label_split`, `list_label_splits`, `unseal_label_split`, `accept_label_split`, `insert_judge_trial`, `list_judge_trials`
 - **`tool_calls`** — `insert_tool_calls`, `list_tool_calls`, `tool_call_stats`, `trace_tool_calls`
 - **`outcomes`** — `insert_outcome`, `list_outcomes`, `count_outcomes_by_signal`, `put_outcome_policy`, `get_outcome_policy`, `list_outcome_policies`, `latest_outcome_calibration`
+- **`failure_modes`** — `insert_failure_taxonomy`, `update_failure_taxonomy`, `freeze_failure_taxonomy`, `get_failure_taxonomy`, `list_failure_taxonomies`, `upsert_trace_screens`, `list_trace_screens`, `upsert_trace_annotations`, `list_trace_annotations`, `tagged_traces`

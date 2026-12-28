@@ -140,9 +140,13 @@ mod tests {
             // Track residue (M32).
             "outcomes",
             "outcome_policies",
+            // Failure modes (M34).
+            "failure_taxonomies",
+            "trace_screens",
+            "trace_annotations",
         ] {
             assert!(names.contains(&want), "{want} is missing from the model");
         }
-        assert_eq!(names.len(), 33, "a table was added or removed: {names:?}");
+        assert_eq!(names.len(), 36, "a table was added or removed: {names:?}");
     }
 }

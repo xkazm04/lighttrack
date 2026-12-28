@@ -59,3 +59,58 @@ pub struct TraceScreen {
     #[serde(default = "Timestamp::now")]
     pub created_at: Timestamp,
 }
+
+/// Most signals one screen may name, and the longest screener or signal in bytes.
+pub const MAX_SCREEN_SIGNALS: usize = 50;
+const MAX_SCREEN_TEXT: usize = 200;
+
+impl TraceScreen {
+    /// Check what a client chooses, returning the sentence a caller is shown.
+    pub fn validate(&self) -> Result<(), String> {
+        use crate::failure_modes_check::{bounded, spend, trace_ref, unit};
+        trace_ref(&self.trace_id)?;
+        bounded("screener", &self.screener, MAX_SCREEN_TEXT)?;
+        bounded("evidence_digest", &self.evidence_digest, MAX_SCREEN_TEXT)?;
+        unit("suspicion", self.suspicion)?;
+        spend(self.cost_usd)?;
+        if self.signals.len() > MAX_SCREEN_SIGNALS {
+            return Err(format!(
+                "at most {MAX_SCREEN_SIGNALS} signals, got {}",
+                self.signals.len()
+            ));
+        }
+        for s in &self.signals {
+            bounded("each signal", s, MAX_SCREEN_TEXT)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_suspicion_outside_zero_to_one_is_refused() {
+        let with = |suspicion: f64| {
+            TraceScreen {
+                id: String::new(),
+                project_id: "p".into(),
+                trace_id: "tr".into(),
+                screener: RULES_SCREENER.into(),
+                suspicion,
+                signals: vec!["error_span".into()],
+                evidence_digest: "d".into(),
+                admitted_by: None,
+                cost_usd: None,
+                created_at: Timestamp::now(),
+            }
+            .validate()
+        };
+        assert_eq!(with(0.0), Ok(()));
+        assert_eq!(with(1.0), Ok(()));
+        for bad in [-0.01, 1.01, f64::NAN, f64::INFINITY] {
+            assert!(with(bad).unwrap_err().contains("suspicion"), "{bad}");
+        }
+    }
+}

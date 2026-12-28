@@ -12,6 +12,7 @@ pub mod codec;
 pub mod collective;
 pub mod conformance;
 pub mod dataset_import;
+pub mod failure_modes;
 mod job_finish;
 pub mod pricing;
 mod rollup_compat;
@@ -43,9 +44,12 @@ use lighttrack_core::{
 use lighttrack_core::{ToolCall, ToolCallStats};
 // Track residue (M32): appended as one block.
 use lighttrack_core::{Outcome, OutcomeFilter, OutcomePolicy, OutcomeSignalCount};
+// Failure modes (M34): appended as one block.
+use lighttrack_core::{FailureTaxonomy, TaxonomyStatus, TraceAnnotation, TraceScreen};
 
 pub use capabilities::{Capabilities, Surface};
 pub use collective::{replace_collective_contribution_nonatomic, CollectiveFilter, ReplaceAck};
+pub use failure_modes::{TaggedTrace, TaggedTraces, TraceAnnotationFilter, TraceScreenFilter};
 pub use job_finish::finish_target;
 pub use schema::fingerprint as schema_fingerprint;
 pub use scope::Scope;
@@ -2470,6 +2474,72 @@ pub trait Store: Send + Sync {
         _dimension: Option<&str>,
     ) -> Result<Option<CalibrationRecord>> {
         Err(StoreError::Unsupported("the outcome ledger"))
+    }
+    // --- failure modes (M34) ---
+    //
+    // Every method refuses by default: an empty annotation listing would read as "no trace shows
+    // any failure mode", which is the most reassuring possible answer to a question nobody asked.
+
+    /// Store one version of a taxonomy. `(project, name, version)` is unique and a taken one is a
+    /// [`StoreError::Conflict`], so two writers racing for a version cannot both have it.
+    fn insert_failure_taxonomy(&self, _t: &FailureTaxonomy) -> Result<()> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Replace a **draft**'s modes, reading record and author, found by `(project, id)`. One
+    /// conditional statement: `Ok(false)` means no draft was there to change, so a write that
+    /// raced a freeze cannot edit what annotations are already counted under.
+    fn update_failure_taxonomy(&self, _t: &FailureTaxonomy) -> Result<bool> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Turn a draft into the frozen version, recording when and by which key. The same
+    /// compare-and-set: exactly one caller sees `Ok(true)`.
+    fn freeze_failure_taxonomy(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+        _at: Timestamp,
+        _by: &str,
+    ) -> Result<bool> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    fn get_failure_taxonomy(
+        &self,
+        _scope: Scope<'_>,
+        _id: &str,
+    ) -> Result<Option<FailureTaxonomy>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Every version in scope, by name then newest version first; `status` narrows.
+    fn list_failure_taxonomies(
+        &self,
+        _scope: Scope<'_>,
+        _status: Option<TaxonomyStatus>,
+    ) -> Result<Vec<FailureTaxonomy>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Write each screen, all or none. A look already stored under the same `(project, trace,
+    /// screener, evidence digest)` is replaced and keeps its id. Returns the stored ids, in order.
+    fn upsert_trace_screens(&self, _screens: &[TraceScreen]) -> Result<Vec<String>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Screens newest first, keyset-paged on `(created_at, id)`.
+    fn list_trace_screens(&self, _f: &TraceScreenFilter) -> Result<Vec<TraceScreen>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Write each annotation, all or none, replacing one already stored under the same `(project,
+    /// trace, taxonomy, evidence digest)`. Returns the stored ids, in order. That the taxonomy is
+    /// frozen is the caller's check, and a frozen list never thaws.
+    fn upsert_trace_annotations(&self, _annotations: &[TraceAnnotation]) -> Result<Vec<String>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// Annotations newest first, keyset-paged on `(created_at, id)`.
+    fn list_trace_annotations(&self, _f: &TraceAnnotationFilter) -> Result<Vec<TraceAnnotation>> {
+        Err(StoreError::Unsupported("failure modes"))
+    }
+    /// What the failure-mode summary counts: the newest annotation of every trace tagged under
+    /// one taxonomy, when that trace happened, and whether it was ever admitted at random.
+    fn tagged_traces(&self, _project: &str, _taxonomy_id: &str) -> Result<TaggedTraces> {
+        Err(StoreError::Unsupported("failure modes"))
     }
 }
 
