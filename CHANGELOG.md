@@ -105,6 +105,8 @@ loaded while it read text you may not trust (see Fixed).
 - **`lt-runner try` and `spec admit` price their judge calls** from the price book instead of reporting them
   as unpriced, so the dollars they print go up.
 - MCP `score_trace` sends `rubric_id`. It advertised the argument and dropped it.
+- **Benchmarking a coding agent from a git hook could write to the wrong repository.** Git's hook variables
+  override the directory `git` is pointed at; the agent benchmark and `lt init` now drop them.
 
 ## [0.0.13] — 2026-12-15
 

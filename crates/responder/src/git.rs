@@ -3,26 +3,12 @@
 
 use std::process::Output;
 
+use lighttrack_core::git_env::GIT_REPO_ENV;
 use tokio::process::Command;
-
-/// Variables that locate a repository and silently override `-C`. Git exports `GIT_DIR` (and in a
-/// worktree `GIT_INDEX_FILE`'s neighbours) to hooks, so a process started from a hook inherits
-/// them: on 2026-09-19 the pre-push gate ran this module's tests from a worktree and `git -C
-/// <scratch> init` reinitialized the REAL repository (`core.bare = true`), committed the scratch
-/// "base" onto the pushed branch, and checked out `lt-fix/test` there.
-const REPO_ENV: &[&str] = &[
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_PREFIX",
-];
 
 async fn git(repo: &str, args: &[&str]) -> std::io::Result<Output> {
     let mut cmd = Command::new("git");
-    for k in REPO_ENV {
+    for k in GIT_REPO_ENV {
         cmd.env_remove(k);
     }
     cmd.arg("-C").arg(repo).args(args).output().await
@@ -87,7 +73,7 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("scratch dir");
         let run = |args: &[&str]| {
             let mut cmd = std::process::Command::new("git");
-            for k in REPO_ENV {
+            for k in GIT_REPO_ENV {
                 cmd.env_remove(k);
             }
             let out = cmd
@@ -159,7 +145,7 @@ mod tests {
         let decoy = scratch_repo("envdecoy");
         let mut cmd = std::process::Command::new("git");
         cmd.env("GIT_DIR", std::path::Path::new(&decoy).join(".git"));
-        for k in REPO_ENV {
+        for k in GIT_REPO_ENV {
             cmd.env_remove(k);
         }
         let out = cmd

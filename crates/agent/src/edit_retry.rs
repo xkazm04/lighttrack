@@ -15,25 +15,13 @@
 use std::path::Path;
 use std::process::Command;
 
+use lighttrack_core::git_env::GIT_REPO_ENV;
 use lighttrack_core::RelayTask;
-
-/// Variables that locate a repository and silently override `-C`. A process started from a git hook
-/// (the pre-push gate) inherits them, so an unscrubbed spawn acts on the hook's repository instead
-/// of the workspace it names; see `lighttrack-responder`'s `git.rs` for the 2026-09-19 incident.
-const REPO_ENV: &[&str] = &[
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_COMMON_DIR",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_PREFIX",
-];
 
 /// A `git` command with the repository-locating environment removed.
 fn git_command() -> Command {
     let mut cmd = Command::new("git");
-    for k in REPO_ENV {
+    for k in GIT_REPO_ENV {
         cmd.env_remove(k);
     }
     cmd

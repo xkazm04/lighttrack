@@ -14,6 +14,7 @@ use std::process::Command;
 use std::sync::Mutex;
 
 use lighttrack_core::agent_target::{validate_config_path, validate_git_ref};
+use lighttrack_core::git_env::GIT_REPO_ENV;
 
 /// `git worktree add/remove/prune` rewrite the repository's shared `worktrees/` administration.
 /// Cells run concurrently under `--jobs`, so those three are serialised; the harness runs, which
@@ -36,7 +37,11 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 
 /// [`git`], with stdout exactly as git wrote it — a blob is bytes, not text.
 pub(crate) fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    for k in GIT_REPO_ENV {
+        cmd.env_remove(k);
+    }
+    let out = cmd
         .arg("-C")
         .arg(dir)
         // Never wait on a credential or editor prompt nobody will answer.

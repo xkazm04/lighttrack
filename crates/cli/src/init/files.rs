@@ -106,7 +106,11 @@ pub(crate) enum GitIgnored {
 /// Ask git itself rather than parsing `.gitignore`: nested ignores, global excludes and
 /// `info/exclude` all count, and only git knows how they combine.
 pub(crate) fn git_ignored(dir: &Path, file: &str) -> GitIgnored {
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    for k in lighttrack_core::git_env::GIT_REPO_ENV {
+        cmd.env_remove(k);
+    }
+    let out = cmd
         .arg("-C")
         .arg(dir)
         .args(["check-ignore", "-q", file])

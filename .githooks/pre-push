@@ -30,5 +30,12 @@ if [ ! -f "$root/scripts/gates.sh" ]; then
     exit 0
 fi
 
+# Git tells a hook which repository it runs for, and in a linked worktree that overrides the directory
+# of every `git` started below, tests' scratch repositories included. On 2026-12-28 they were created
+# in the real one.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+cd "$root"
+
 echo "pre-push: running the blocking gates locally. LIGHTTRACK_SKIP_GATES=1 to skip." >&2
 sh "$root/scripts/gates.sh"

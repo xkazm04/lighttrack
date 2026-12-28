@@ -34,6 +34,7 @@ pub mod event;
 pub mod forecast;
 pub mod forecast_gate;
 pub mod gen_spend;
+pub mod git_env;
 pub mod grounding;
 pub mod job;
 pub mod job_kinds;
