@@ -1482,3 +1482,17 @@ tools and the user's MCP servers into every judge call, and a model asked to rea
 only the approval step stopped it. A judge reads text a stranger wrote. *Decision:* generate runs pass
 `--tools ""` and `--strict-mcp-config`. A side effect found first: in Lab #3 a judge call fell from about
 48,000 to 17,000 tokens. *Cost:* a `claude` CLI too old to know `--tools` now fails with its own message.
+
+## D81 — The free rules are hints for the model, not a screener (2026-12-29)
+`--screen rules` shipped in v0.0.14 with a warning that it ranked failures no better than chance on 456 runs. A
+second version, tuned on 656 runs, was tested once on 912 new ones: +2.1 points over random at a 10% budget,
+95% interval −1.1 to +5.4. The condition for keeping it, an interval above zero, was written down first.
+*Decision:* remove it, and refuse the name with an error that says what to use, since a stored schedule may
+still hold it. An option that costs nothing and finds nothing still costs whoever believes it. The signals stay in
+the model screener's prompt unchanged, because that is the screener Lab #3 measured. *Cost:* nothing free
+ranks traces any more; `--sample-every` and `--errors-always` remain.
+
+## D82 — Every paid answer is stored when it arrives (2026-12-29)
+`score-traces` posted its verdicts after the last judge call, in a fixed order, so stopping a cycle threw away all it had
+paid for. The screening pass had the same fault and was fixed in v0.0.14. *Decision:* a verdict is posted as soon
+as it is returned. *Cost:* with more than one job, the printed lines come in the order the judge finished.

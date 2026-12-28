@@ -4,6 +4,91 @@ The Lab is LightTrack measuring a public, renewable LLM task with its own toolin
 the numbers, including the ones that are unflattering to its judge. `lt demo` replays Lab #2, so anyone can see its exact figures recomputed by their own server in
 about 15 seconds.
 
+## Lab #4: asked only how the run ended, our judge is usable (2026-12-29)
+
+**Finding: a judge asked only about the outcome of an agent's run agreed with the benchmark at κ 0.74 on
+one new set of runs and 0.84 on another. On the second set, five of the six runs it "wrongly" failed
+broke a written rule that the benchmark does not check. The free rules, improved and tried again, still
+find no more than chance, so we removed them as a screener.**
+
+[Lab #3](#lab-3-which-agent-runs-should-the-judge-read-2026-12-28) could not say whether its judge can be
+trusted on outcomes, because our rubric asked about the outcome *and* about how the agent got there. Lab #4
+asks again on runs nobody here had read, from the same benchmark: 114 retail runs by `o4-mini` and 114
+telecom runs by `gpt-4.1`, one run per task.
+
+### Can the judge be trusted on outcomes?
+
+| Runs | Rubric | κ | Failed runs caught | Good runs failed |
+| --- | --- | --- | --- | --- |
+| Retail, `o4-mini` | **outcome only** | **0.74** [0.58, 0.87] | 25 of 34 | 3 of 80 |
+| Retail, `o4-mini` | outcome and process (Lab #3's) | 0.69 [0.55, 0.83] | 28 of 34 | 9 of 80 |
+| Telecom, `gpt-4.1` | **outcome only** | **0.84** [0.72, 0.94] | 71 of 73 | 6 of 41 |
+
+- **Retail, the result we had named as the main one, passes the 0.60 bar, but not beyond doubt**: its interval
+  starts at 0.58. Telecom is clear of the bar.
+- **We cannot say the new rubric is better than the old one.** On the same 114 retail runs the difference is
+  +0.04 [−0.11, +0.19]. It fails fewer good runs and misses a few more bad ones.
+- **That comparison was a weak test, and we saw it too late.** Lab #3's judge mostly failed good runs for making
+  several tool calls at once. `gpt-4.1` did that in 318 of 456 retail runs. `o4-mini` did it in none of these 114.
+
+### Where the judge and the benchmark disagree
+
+We read all 20 disagreements under the outcome rubric.
+
+**Five of the six good telecom runs it failed are the benchmark's gap.** The policy says a suspended line
+must not be resumed once its contract has ended, "even if the user has paid all their overdue bills". In
+these five the agent resumed one. A count with no model finds the same in 32 of all 456 telecom runs, and
+the benchmark passed 22 of them.
+
+**Six of the nine failed retail runs it missed cannot be seen from the conversation.** The customer is played by
+a model with a hidden script. In four, the customer asked for or agreed to something other than the script.
+In one, it made up a ZIP code. In one, the benchmark looked for the text "64GB" and the agent wrote "64 GB".
+Two are real misses: the agent saw the wrong address on a second order and did not say so, and it
+told a customer which of two orders was older with nothing to go on. One we could not decide.
+
+So κ against a benchmark is not a judge's error rate. Read the disagreements before you blame either side.
+
+### Can free rules pick what the judge reads?
+
+Lab #3's rules did no better than random, so we tried to improve them. On the 656 runs we had already read, 21
+simple measures were compared. Errors, retries, apologies and hand-offs said close to nothing. The length of a
+run and its number of tool calls said a little, so the new version ranks by both. Then it ran once over all
+912 runs of the two new sets.
+
+| Failures found, minus random | 5% of runs | 10% of runs | 20% of runs |
+| --- | --- | --- | --- |
+| Lab #3's rules | +1.2 points [−1.1, +3.4] | +2.1 [−1.0, +5.4] | +2.0 [−2.1, +6.2] |
+| Improved rules | +1.1 points [−1.4, +3.5] | +2.1 [−1.1, +5.4] | +0.4 [−4.1, +5.0] |
+
+We had written down the condition for keeping them: at 10%, an interval above zero. It is not, so
+`--screen rules` is gone (D81). Their signals still reach the small model as hints. An agent that fails
+politely looks, from the outside, like one that succeeds. Something has to read the run.
+
+### How it was run
+
+| | |
+| --- | --- |
+| Data | tau2-bench v1.0.1, commit `fc0055d` (MIT). Neither file had been read before; only their structure was checked first |
+| Runs judged | one per task, picked by a hash. The rules looked at all 912 |
+| Rubric check | the outcome rubric was tried on 40 airline runs from Lab #3 (κ 0.83, against 0.75 for the old one) and not edited after |
+| Judge | `claude-fable-5-2` through `claude -p`, `--evidence trace`. It saw no label |
+| Calls | 382 judge calls on a subscription seat. The 342 on the new runs cost about $72 at list price |
+| Plan | written before the first call: sets, main result, bar, the condition for keeping the rules |
+
+**Deviations.** The first rules pass on each set had also judged one run, so both were repeated under a
+rubric no run had been judged by. Together the rules passes made ten `haiku` judge calls, whose verdicts were not used.
+
+**What this does not show.** One judge, one benchmark, simulated customers. The telecom set fails 64% of
+the time, which is far from normal traffic. No small-model screen was run here, so Lab #3's result for it
+has not been repeated.
+
+### What the Lab found in LightTrack itself
+
+- **A stopped cycle lost every verdict it had paid for**, because `score-traces` stored them after the last
+  call. Fixed: each is stored when it arrives.
+- **Our own tests could write to the wrong git repository** when run from a git hook. It happened on this
+  machine while v0.0.14 was being prepared, and nothing wrong was pushed. Fixed in that release.
+
 ## Lab #3: which agent runs should the judge read? (2026-12-28)
 
 **Finding: a small model that reads every run first finds two and a half times as many failures as
@@ -51,7 +136,7 @@ breaking the written policy on the way, most often "at most one tool call at a t
 inventing that: a count with no model finds 318 of the 456 runs break that rule, and 222 of those passed.
 The dataset checks the final database and what the customer was told, and nothing about the way there.
 
-**This is a flaw in our rubric.** It asked for a right outcome *and* no broken rule, and we then compared it
+**This is a flaw in our rubric** (Lab #4 asks again without it). It asked for a right outcome *and* no broken rule, and we then compared it
 with a label that is only about the outcome. So 0.54 mixes two questions, and we cannot say how well this
 judge would do on outcomes alone. We did not rewrite the rubric and try again, because the test set was
 to be read once. If your label and your rubric do not ask the same question, κ measures the gap between
@@ -343,9 +428,20 @@ export LIGHTTRACK_MAX_TS_SKEW_PAST_SECS=100000000   # for the API: the runs are 
 python scripts/lab/trace_lab.py load gpt-4.1-2025-04-14_retail_default.json lab3 truth.json
 lt-runner score-traces --project <id> --rubric "$(cat cases/trace-screening/rubric.txt)" --judge fable \
   --evidence trace --screen model:haiku --budget 150 --random-share 0.6667 --limit 500 --settle-secs 0 --once
-# the rules pass runs on a copy of the database, before any run there is judged:
+# the rules pass needs v0.0.14, the last release with it. It runs on a copy of the database, before any
+# run there is judged:
 lt-runner --base <copy> score-traces ... --screen rules --budget 1
 python scripts/lab/trace_lab.py export truth.json recording.json --rules-api <copy>
+```
+
+Lab #4, the same way. The rules table needs the screens of two versions that are not in a release, so live it
+gives the judge's half only:
+
+```bash
+python scripts/lab/outcome_stats.py        # every table of Lab #4, about 15 seconds
+python scripts/lab/trace_lab.py load o4-mini-2025-04-16_retail_default_gpt-4.1-2025-04-14_4trials.json lab4 truth.json --one-per-task
+lt-runner score-traces --project <id> --rubric "$(cat cases/trace-screening/rubric-outcome.txt)" \
+  --judge fable --evidence trace --limit 200 --settle-secs 0 --once
 ```
 
 The procedure, ports and environment are in `scripts/lab/run_lab.py`'s docstring. The schemas are

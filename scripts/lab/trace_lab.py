@@ -1,7 +1,8 @@
-"""Lab #3: load recorded agent runs into LightTrack, and export what the screeners and judge said.
+"""Labs #3 and #4: load recorded agent runs into LightTrack, and export what was said about them.
 
-    python scripts/lab/trace_lab.py load <tau2 results.json> <project name> <truth.json>
+    python scripts/lab/trace_lab.py load <tau2 results.json> <project name> <truth.json> [--one-per-task]
     python scripts/lab/trace_lab.py export <truth.json> <recording.json> [--rules-api URL]
+    python scripts/lab/trace_lab.py verdicts <truth.json> <recording.json> --judged-api URL
 
 The runs are tau2-bench's published trajectories (MIT). The API never receives whether a run failed:
 that stays in `truth.json`, and trace ids are hashes that say nothing of the task or the trial. Also
@@ -18,7 +19,8 @@ import os
 import sys
 import urllib.request
 
-BATCH = 100
+# Every event repeats the conversation so far, so a hundred long ones time the server out.
+BATCH = 20
 
 
 def request(method, path, body=None, base=None):
@@ -50,6 +52,13 @@ def events(run, trace_id, project, policy, model):
     said = [{"role": "system", "content": policy}]
     n = 0
     for m in run["messages"]:
+        # Telecom customers act on their own phone. The application never sees that, only what they say.
+        if m["role"] == "tool" and m.get("requestor") == "user":
+            continue
+        if m["role"] == "user":
+            if not m.get("content"):
+                continue
+            m = {"role": "user", "content": m["content"]}
         msg = openai_message(m)
         # The opening greeting is a fixed string and has no usage: no model wrote it.
         if m["role"] == "assistant" and m.get("usage"):
@@ -71,6 +80,14 @@ def send(batch):
         sys.exit(f"{len(refused)} events refused, first: {json.dumps(refused[0])}")
 
 
+def one_per_task(runs):
+    """One trial of each task, picked by a hash: independent runs, and nobody's choice."""
+    pick = {}
+    for r in sorted(runs, key=lambda r: hashlib.sha256(("lab4" + r["id"]).encode()).hexdigest()):
+        pick.setdefault(r["task_id"], r)
+    return list(pick.values())
+
+
 def load(args):
     with open(args.source, encoding="utf-8") as f:
         data = json.load(f)
@@ -78,7 +95,8 @@ def load(args):
     policy = data["info"]["environment_info"]["policy"]
     model = data["info"]["agent_info"]["llm"]
     truth, batch, sent = {}, [], 0
-    for run in data["simulations"]:
+    runs = one_per_task(data["simulations"]) if args.one_per_task else data["simulations"]
+    for run in runs:
         trace_id = "run-" + hashlib.sha256(("lab3" + run["id"]).encode()).hexdigest()[:16]
         truth[trace_id] = {"task": run["task_id"], "reward": run["reward_info"]["reward"],
                            "start": run["start_time"]}
@@ -129,10 +147,39 @@ def export(args):
             "judge_failed": None if verdict is None else not verdict["pass"],
             "judge_score": None if verdict is None else verdict["value"],
         })
-    with open(args.recording, "w", encoding="utf-8", newline="\n") as f:
+    write_rows(args.recording, rows)
+    print(f"{len(rows)} runs, {sum(r['judge_failed'] is not None for r in rows)} judged")
+
+
+def write_rows(path, rows):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         # One run a line, so a change to one of them is one line of diff.
         f.write('{"runs": [\n' + ",\n".join(json.dumps(r) for r in rows) + "\n]}\n")
-    print(f"{len(rows)} runs, {sum(r['judge_failed'] is not None for r in rows)} judged")
+
+
+def verdicts(args):
+    """Lab #4: both rule versions over every run, and each rubric's verdict on the runs it judged."""
+    with open(args.truth, encoding="utf-8") as f:
+        d = json.load(f)
+    here = os.path.join(os.path.dirname(__file__), "..", "..", "cases", "trace-screening")
+    rubrics = {}
+    for name, file in (("outcome", "rubric-outcome.txt"), ("both", "rubric.txt")):
+        with open(os.path.join(here, file), encoding="utf-8") as f:
+            rubrics[f.read().strip()] = name + "_failed"
+    old, new = screens(d["project"], "rules/1"), screens(d["project"], "rules/2")
+    judged = {t["trace_id"] for t in request("GET", "/v1/traces?limit=1000", base=args.judged_api)}
+    rows = []
+    for t, r in sorted(d["runs"].items()):
+        # A telecom task id spells out the faults planted in it, up to several hundred characters.
+        task = r["task"] if len(r["task"]) < 9 else hashlib.sha256(r["task"].encode()).hexdigest()[:10]
+        row = {"id": t, "task": task, "failed": r["reward"] < 1, "rules": old[t]["suspicion"],
+               "rules_retry": new[t]["suspicion"]}
+        if t in judged:
+            for s in request("GET", f"/v1/traces/{t}", base=args.judged_api)["scores"]:
+                row[rubrics[s["rubric"].strip()]] = not s["pass"]
+        rows.append(row)
+    write_rows(args.recording, rows)
+    print(f"{len(rows)} runs, {sum('outcome_failed' in r for r in rows)} judged")
 
 
 def main():
@@ -142,12 +189,18 @@ def main():
     a.add_argument("source")
     a.add_argument("name")
     a.add_argument("truth")
+    a.add_argument("--one-per-task", action="store_true")
     a.set_defaults(run=load)
     a = sub.add_parser("export")
     a.add_argument("truth")
     a.add_argument("recording")
     a.add_argument("--rules-api", help="API holding the rules pass, when it is another one")
     a.set_defaults(run=export)
+    a = sub.add_parser("verdicts")
+    a.add_argument("truth")
+    a.add_argument("recording")
+    a.add_argument("--judged-api", required=True, help="API holding the judged runs")
+    a.set_defaults(run=verdicts)
     args = p.parse_args()
     args.run(args)
 

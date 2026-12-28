@@ -13,7 +13,7 @@ claims about the judge and the gate are reproducible by anyone. Each case direct
 | `with-reference.json` | the compared judges' scores when their prompt showed the reference `kind` (Lab #2's inflated condition), keyed `item\|target` | `scripts/lab/export_recording.py --blind` |
 | `lab1/` | Lab #1's case, rubric and recording as published; tests and docs cite them. Replay with `LIGHTTRACK_DEMO_PACK_DIR=cases/issue-triage/lab1 lt demo` | archived |
 
-`trace-screening/` (Lab #3) is a different kind of case, recorded agent runs instead of prompts. Its own
+`trace-screening/` (Labs #3 and #4) is a different kind of case, recorded agent runs instead of prompts. Its own
 [README](trace-screening/README.md) describes its files.
 
 Item **text is never stored here.** Only ids, `updated_at` and labels are: issue text belongs to its

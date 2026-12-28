@@ -28,6 +28,22 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+### Added
+
+- **Lab #4** ([docs/LAB.md](docs/LAB.md)): asked only how an agent's run ended, the judge agreed with a benchmark's own check
+  at κ 0.74 and 0.84 on 228 new runs. The rubric is `cases/trace-screening/rubric-outcome.txt`.
+
+### Removed
+
+- **`score-traces --screen rules`**, and `"screen": "rules"` in a job or schedule. It ranked failures no better than
+  chance on 1,368 labelled runs. Both now stop with an error that says what to use: `model:<judge spec>`, or
+  `--sample-every` for a free random sample. Change a stored schedule that names it.
+
+### Fixed
+
+- **Stopping `score-traces` no longer loses verdicts already paid for.** Each is stored when it arrives and not after
+  the last one. With `--jobs` above 1, the printed lines now come in the order the judge finished.
+
 ## [0.0.14] — 2026-12-28
 
 Judge whole agent runs without paying to judge all of them. A small model reads every run and picks

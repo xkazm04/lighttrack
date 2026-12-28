@@ -10,17 +10,17 @@ Three options change that. Without them the command does exactly what it did bef
 | Option | What it does |
 |---|---|
 | `--evidence trace` | The judge reads every step of the run instead of the root exchange |
-| `--screen rules` or `--screen model:<judge spec>` | Every settled trace is looked at first, and the judge reads them in the order that look suggests |
+| `--screen model:<judge spec>` | Every settled trace is looked at first, and the judge reads them in the order that look suggests |
 | `--budget N` | The judge reads at most N traces per cycle. Needs `--screen` |
 
 ```bash
 # What would it cost? Calls no model, stores nothing.
 lt-runner score-traces --project proj-a --rubric-id r-1 \
-  --evidence trace --screen rules --budget 20 --plan
+  --evidence trace --screen model:haiku --budget 20 --plan
 
 # One cycle.
 lt-runner score-traces --project proj-a --rubric-id r-1 \
-  --evidence trace --screen rules --budget 20 --once
+  --evidence trace --screen model:haiku --budget 20 --once
 ```
 
 `--screen` and `--evidence trace` need an API that serves `/v1/trace-screens`. Against an older one
@@ -51,9 +51,25 @@ again.
 A rubric's deterministic dimensions check the same text the judge reads. With `--evidence trace`, a
 `json_valid` or `regex` dimension runs over the whole written-out run and not over the final answer.
 
-## The two screeners
+## Ask one question at a time
 
-**`rules`** is free. It raises named signals:
+A rubric that asks for a right outcome *and* for no broken rule on the way gives one verdict for both, and
+you cannot tell which it was. If you compare the judge with a label, ask what the label asks. In
+[Lab #4](LAB.md) a judge asked only how the run ended agreed with a benchmark's own check at κ 0.74 and 0.84.
+Its rubric is [`rubric-outcome.txt`](../cases/trace-screening/rubric-outcome.txt); put the process in a second
+rubric.
+
+## The screener
+
+`model:<judge spec>`, for example `model:openai/gpt-5-mini`, makes one small call per trace. The
+model gets up to 24,000 characters of the run and the hints below, and answers with a suspicion from 0 to 1
+and one sentence. Use the number to order traces. It is not a probability. The text of the trace is fenced
+as untrusted, as it is for the judge.
+
+In [Lab #3](LAB.md), a small model reading every run found 25% of all failures when 10% of runs were judged,
+against 10% for random picks and 39% for a perfect one.
+
+The hints are found without a model and stored as the screen's `signals`:
 
 | Signal | Raised when |
 |---|---|
@@ -65,18 +81,11 @@ A rubric's deterministic dimensions check the same text the judge reads. With `-
 | `truncated_answer` | the last answer was cut off by a length limit |
 | `length_outlier`, `cost_outlier`, `step_outlier` | far above the other traces in the same cycle. Needs at least 8 traces, and cost needs every span priced |
 
-The signals add up to a suspicion from 0 to 1. Use the number to order traces. It is not a probability.
-
-**Do not rely on the rules alone.** On 456 labelled agent runs they found failures no better than picking
-at random ([Lab #3](LAB.md)). They notice crashes, loops and missing answers, and every one of those
-runs ended normally.
-
-**`model:<judge spec>`**, for example `model:openai/gpt-5-mini`, makes one small call per trace. The
-model gets up to 24,000 characters of the run and the signals the rules raised, and answers with a
-suspicion and one sentence. The text of the trace is fenced as untrusted, as it is for the judge.
-
-In the same Lab, a small model reading every run found 25% of all failures when 10% of runs were judged,
-against 10% for random picks and 39% for a perfect one. This is the screener to use.
+**The hints are not a screener.** v0.0.14 had a free `--screen rules` that ranked by them alone. On 1,368
+labelled runs it found failures no better than picking at random, also after we tried to improve it
+([Lab #4](LAB.md)), so it was removed and the option is refused with an error. For a free sample use
+`--sample-every N`, and `--errors-always` for the runs that ended in an error. A trace that is judged although its screening call
+failed is still recorded under `rules/1`.
 
 A screen is stored with a digest of the evidence it was made over. The same trace is not screened
 again until it changes. If one screening call fails, that trace has no suspicion in this cycle and
@@ -123,7 +132,7 @@ in its payload, all optional:
 
 ```json
 { "project": "proj-a", "rubric_id": "r-1",
-  "evidence": "trace", "screen": "rules", "budget": 20, "random_share": 0.2 }
+  "evidence": "trace", "screen": "model:haiku", "budget": 20, "random_share": 0.2 }
 ```
 
 The job's result gets a `stages` object with the counts and the spend of each stage.

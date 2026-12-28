@@ -21,9 +21,9 @@ LightTrack has.
 1. **The whole trace as evidence.** `core::trace_transcript` writes a run out as text, each message once,
    shortened with visible marks. A verdict's `coverage.evidence` says whether it read the root exchange or the
    whole trace, and staleness compares like with like.
-2. **Screen, then judge.** `score-traces --screen rules|model:<spec> --budget N`. Every settled trace gets a
+2. **Screen, then judge.** `score-traces --screen model:<spec> --budget N`. Every settled trace gets a
    suspicion; the judge reads at most N of them: a random slice, then errors if asked for, then the most
-   suspicious. How each was admitted is stored.
+   suspicious. How each was admitted is stored. (v0.0.14 also had a free `rules` screener; see D81.)
 3. **A list of failure modes.** `failures propose` reads traces with no list in hand, names what goes wrong and
    posts a draft. Somebody freezes it. `failures tag` marks traces under the frozen list. The summary
    counts them, and estimates a share of traffic only from traces picked at random.
