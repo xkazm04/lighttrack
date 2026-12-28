@@ -89,6 +89,7 @@ mod vocab_check;
 pub mod lab_fixture;
 
 // Whole-trace judging and failure modes (M34).
+pub mod case_fairness;
 pub mod failure_modes;
 pub mod trace_screen;
 pub mod trace_transcript;
@@ -258,6 +259,9 @@ pub use use_case_evidence::{
 };
 
 // Whole-trace judging and failure modes (M34).
+pub use case_fairness::{
+    CaseFairness, CaseTrials, FairnessBand, FairnessVerdict, PassRateInterval,
+};
 pub use failure_modes::{
     FailureMode, FailureTaxonomy, ModeHit, TaxonomyStatus, TraceAnnotation, MAX_FAILURE_MODES,
     MAX_MODE_EXAMPLES,
