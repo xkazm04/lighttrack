@@ -111,7 +111,13 @@ mod tests {
             "no admission beyond the cap while the slow write runs"
         );
 
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        // Polled, not one fixed sleep: on a busy machine the write ends late and still releases it.
+        for _ in 0..200 {
+            if guard.in_flight() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
         assert_eq!(guard.in_flight(), 0, "released when the store work ended");
         let third = app.clone().oneshot(req()).await.unwrap();
         assert_ne!(third.status(), StatusCode::SERVICE_UNAVAILABLE);
