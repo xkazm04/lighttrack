@@ -34,6 +34,8 @@ pub(crate) struct CycleStats {
     pub(crate) failed_spend: Spend,
     pub(crate) failed_cost_usd: f64,
     pub(crate) failed_cost_priced: bool,
+    /// What a screened or whole-trace cycle did stage by stage (M34); `None` for every other cycle.
+    pub(crate) stages: Option<crate::score_traces::StageReport>,
 }
 
 impl CycleStats {
@@ -92,7 +94,7 @@ impl CycleStats {
 
     /// The job result's scoring counts.
     pub(crate) fn to_json(&self) -> Value {
-        json!({
+        let mut v = json!({
             "scored": self.scored,
             "failed": self.failures(),
             "judge_failed": self.judge_failed,
@@ -105,7 +107,11 @@ impl CycleStats {
                 "input_tokens": self.failed_spend.input_tokens,
                 "output_tokens": self.failed_spend.output_tokens,
             },
-        })
+        });
+        if let Some(s) = &self.stages {
+            v["stages"] = s.to_json();
+        }
+        v
     }
 }
 

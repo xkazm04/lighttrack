@@ -179,60 +179,7 @@ fn run() -> Result<()> {
                 judge_spec::Judge::resolve(&cli, &http, rubric.as_deref(), rubric_id.as_deref())?;
             score::score_text(&cli, &http, &engine, &judge, input, output, project)
         }
-        Cmd::ScoreTraces {
-            project,
-            rubric,
-            rubric_id,
-            sample_every,
-            errors_always,
-            settle_secs,
-            limit,
-            judge,
-            interval,
-            once,
-            via_queue,
-        } => {
-            if *via_queue {
-                let mut p = Map::new();
-                enqueue::judge_fields(&mut p, rubric.as_deref(), rubric_id.as_deref())?;
-                p.insert("project".into(), json!(project));
-                p.insert("sample_every".into(), json!(sample_every));
-                p.insert("errors_always".into(), json!(errors_always));
-                p.insert("settle_secs".into(), json!(settle_secs));
-                p.insert("limit".into(), json!(limit));
-                if let Some(j) = judge {
-                    p.insert("judge_model".into(), json!(j));
-                }
-                return enqueue::run_via_queue(
-                    &cli,
-                    &http,
-                    &engine,
-                    JobKind::ScoreTraces,
-                    Value::Object(p),
-                );
-            }
-            // Per-command judge override, else the global --model. Built without cloning EngineConfig.
-            let eng = EngineConfig {
-                claude_bin: engine.claude_bin.clone(),
-                model: judge.clone().unwrap_or_else(|| engine.model.clone()),
-                bare: engine.bare,
-                // The judge model is overridden; the run's sandbox is not.
-                sandbox: engine.sandbox.clone(),
-            };
-            let params = score_traces::Params {
-                project,
-                rubric_text: rubric.as_deref(),
-                rubric_id: rubric_id.as_deref(),
-                sample_every: *sample_every,
-                errors_always: *errors_always,
-                settle_secs: *settle_secs,
-                limit: *limit,
-                interval: *interval,
-                once: *once,
-                jobs: cli.jobs,
-            };
-            score_traces::run(&cli, &http, &eng, &params)
-        }
+        Cmd::ScoreTraces(args) => score_traces::command(&cli, &http, &engine, args),
         Cmd::Bench {
             benchmark,
             spec,

@@ -24,7 +24,7 @@ exists to remove:
 |---|---|---|---|
 | `bench_run` | a stored benchmark | `benchmark_id` | `samples`, `gen_samples`, `heal`, `pairwise`, `jobs` |
 | `score_events` | judging recent unscored events | `rubric` **or** `rubric_id` | `project`, `limit` |
-| `score_traces` | judging whole traces | `project` + `rubric`/`rubric_id` | `sample_every`, `errors_always`, `settle_secs`, `limit`, `judge_model` |
+| `score_traces` | judging whole traces | `project` + `rubric`/`rubric_id` | `sample_every`, `errors_always`, `settle_secs`, `limit`, `judge_model`, and [`evidence`, `screen`, `budget`, `random_share`](TRACE_JUDGING.md#from-the-job-queue) |
 | `dataset_sample` | sampling live events into a frozen dataset | `project` | `n`, `name_prefix`, `llm_scrub` |
 | `calibrate` | judge/human agreement against a golden set | `file` + `rubric`/`rubric_id` | `project`, `threshold`, `kappa_bar`, `drift_threshold`, `samples` |
 

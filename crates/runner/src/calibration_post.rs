@@ -151,7 +151,7 @@ pub(crate) fn previous_kappa(
 
 /// Percent-encode a query value. A judge is `provider/model` and a rubric id is caller-chosen, so
 /// neither can be pasted into a query string raw.
-fn urlencode(s: &str) -> String {
+pub(crate) fn urlencode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {

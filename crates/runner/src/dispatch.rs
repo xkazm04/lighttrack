@@ -168,32 +168,8 @@ fn score_traces(
     p: ScoreTracesPayload,
     ctl: &RunControl,
 ) -> Result<Value> {
-    // Per-job judge override, else the worker's global --model. Built without cloning EngineConfig,
-    // the same way the CLI path does it.
-    let eng = EngineConfig {
-        claude_bin: engine.claude_bin.clone(),
-        model: p
-            .judge_model
-            .clone()
-            .unwrap_or_else(|| engine.model.clone()),
-        bare: engine.bare,
-        // The judge model is overridden; the run's sandbox is not.
-        sandbox: engine.sandbox.clone(),
-    };
     ctl.note(&format!("scoring traces for {}", p.project));
-    let params = score_traces::Params {
-        project: &p.project,
-        rubric_text: p.judge.rubric.as_deref(),
-        rubric_id: p.judge.rubric_id.as_deref(),
-        sample_every: p.sample_every,
-        errors_always: p.errors_always,
-        settle_secs: p.settle_secs,
-        limit: p.limit,
-        interval: 0,
-        once: true,
-        jobs: cli.jobs,
-    };
-    let stats = score_traces::run_stats(cli, http, &eng, &params)?;
+    let stats = score_traces::job(cli, http, engine, &p)?;
     Ok(json!({ "kind": "score_traces", "project": p.project, "result": stats.to_json() }))
 }
 
