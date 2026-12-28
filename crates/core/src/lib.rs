@@ -88,6 +88,11 @@ mod vocab_check;
 #[cfg(any(test, feature = "lab-fixture"))]
 pub mod lab_fixture;
 
+// Whole-trace judging and failure modes (M34).
+pub mod failure_modes;
+pub mod trace_screen;
+pub mod trace_transcript;
+
 // Track residue (M32): appended as one block.
 pub mod case_stats;
 pub mod job_replay;
@@ -241,8 +246,8 @@ pub use tool_report::{
 };
 pub use tool_synth::{arg_type, known_good, known_good_result, known_good_value, type_default};
 pub use trace::{
-    normalize_trace_ref, trace_ref_within_bound, Trace, TraceCoverage, TraceDrift, TraceShape,
-    TraceSpan, TraceSummary, TraceTotals, MAX_TRACE_REF_LEN,
+    normalize_trace_ref, trace_ref_within_bound, Trace, TraceCoverage, TraceDrift, TraceEvidence,
+    TraceShape, TraceSpan, TraceSummary, TraceTotals, MAX_TRACE_REF_LEN,
 };
 pub use trace_ref::TraceRef;
 pub use unpriced::{UnpricedLedger, UnpricedRow, UNPRICED_NOTES};
@@ -251,6 +256,14 @@ pub use use_case::{UseCase, UseCaseKind, UseCaseStatus};
 pub use use_case_evidence::{
     age_days, assess_models, is_stale, ModelAgreement, DEFAULT_EVIDENCE_MAX_AGE_DAYS,
 };
+
+// Whole-trace judging and failure modes (M34).
+pub use failure_modes::{
+    FailureMode, FailureTaxonomy, ModeHit, TaxonomyStatus, TraceAnnotation, MAX_FAILURE_MODES,
+    MAX_MODE_EXAMPLES,
+};
+pub use trace_screen::{AdmittedBy, TraceScreen, RULES_SCREENER};
+pub use trace_transcript::{transcript, TraceTranscript, TranscriptOptions};
 
 // Track residue (M32): appended as one block.
 pub use case_stats::{

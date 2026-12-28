@@ -136,6 +136,30 @@ pub struct TraceCoverage {
     /// drift signal.
     #[serde(default, skip_serializing_if = "is_false")]
     pub truncated: bool,
+    /// What the judge was handed. Absent means [`TraceEvidence::Root`], which is what every verdict
+    /// written before whole-trace judging read. It decides what `digest` covers, so two coverages
+    /// are comparable only when it matches.
+    #[serde(default, skip_serializing_if = "TraceEvidence::is_root")]
+    pub evidence: TraceEvidence,
+}
+
+/// How much of a trace a verdict was formed over.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TraceEvidence {
+    /// The root span's input and output.
+    #[default]
+    Root,
+    /// Every step, as [`crate::trace_transcript`] renders it.
+    Trace,
+}
+
+impl TraceEvidence {
+    pub fn is_root(&self) -> bool {
+        *self == TraceEvidence::Root
+    }
 }
 
 /// How far a trace has moved from the verdict that covers it.
@@ -180,7 +204,7 @@ impl TraceDrift {
 
 /// FNV-1a 64-bit, hex. Small, dependency-free and stable across processes and releases — a digest
 /// that changed with the toolchain would re-score every trace once, which costs real money.
-fn fingerprint(parts: &[&str]) -> String {
+pub(crate) fn fingerprint(parts: &[&str]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut mix = |bytes: &[u8]| {
         for b in bytes {
@@ -389,6 +413,22 @@ impl Trace {
             root_event_id,
             digest,
             truncated: self.spans_truncated,
+            evidence: TraceEvidence::Root,
+        }
+    }
+
+    /// The coverage of a verdict formed over `evidence`. A whole-trace digest covers every step, so
+    /// a span added later reads as [`TraceDrift::Changed`]: unlike a root verdict, judging again
+    /// would send different text.
+    pub fn coverage_of(&self, evidence: TraceEvidence) -> TraceCoverage {
+        let root = self.coverage();
+        match evidence {
+            TraceEvidence::Root => root,
+            TraceEvidence::Trace => TraceCoverage {
+                digest: crate::trace_transcript::transcript(self, &Default::default()).digest,
+                evidence,
+                ..root
+            },
         }
     }
 }
@@ -948,6 +988,7 @@ mod tests {
             root_event_id: "e-a".into(),
             digest: "deadbeefdeadbeef".into(),
             truncated: false,
+            ..Default::default()
         };
         assert_eq!(legacy.drift(&now), TraceDrift::None);
         assert_eq!(
