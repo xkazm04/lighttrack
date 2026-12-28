@@ -43,6 +43,7 @@ mod dataset;
 mod dataset_import;
 mod dispatch;
 mod enqueue;
+mod failures;
 mod gate;
 mod gate_outcome;
 #[cfg(test)]
@@ -690,5 +691,7 @@ fn run() -> Result<()> {
             }
             Ok(())
         }
+        // Whole-trace judging and failure modes (M34).
+        Cmd::Failures { action } => failures::run(&cli, &http, &engine, action),
     }
 }

@@ -18,6 +18,7 @@
 //! - `scorers`   — deterministic (non-LLM) rubric dimensions: exact/regex/numeric/json_valid/contains.
 //! - `judge`      — [`run_rubric_judge`], [`run_rubric_judge_with_evidence`] (the `grounding`
 //!   kind), [`run_text`], [`parse_judge_spec`].
+//! - `structured` — one fenced question with a caller-defined answer shape, on the judge's path (M34).
 //! - `judge::freeform` — the **freeform** contract ([`FreeformContract`]): criteria text with an
 //!   identity and a locally-computed pass threshold, plus [`run_freeform_judge`]. The counterpart to
 //!   the structured rubric, and the path `score` / `bench` simple / `calibrate` take.
@@ -42,6 +43,7 @@ mod providers;
 mod retry;
 pub mod sandbox;
 mod scorers;
+mod structured;
 pub mod tool_render;
 mod tool_support;
 
@@ -94,6 +96,9 @@ pub use scorers::tool_call::{
     matching as match_tool_calls, satisfied as arg_satisfied, score as score_tool_call,
     Matching as ToolCallMatching, PartScore as ToolCallPartScore,
 };
+
+// Whole-trace judging and failure modes (M34).
+pub use structured::{build_fenced_prompt, run_structured_accounted, StructuredAnswer};
 
 /// Errors from the scoring engine. Transport failures carry a typed classification (not string
 /// matches) so [`retry`](crate::retry) can retry only the transient ones and the judge can tell an

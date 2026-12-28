@@ -511,6 +511,12 @@ pub(crate) enum Cmd {
         #[arg(long)]
         gate: bool,
     },
+    /// Failure modes: `propose` names the ways this project's traces go wrong, `tag` marks which
+    /// traces show them (M34, docs/FAILURE_MODES.md).
+    Failures {
+        #[command(subcommand)]
+        action: FailuresCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -794,4 +800,82 @@ pub(crate) enum SpecCmd {
         #[arg(long, conflicts_with_all = ["from_trials", "report"])]
         plan: bool,
     },
+}
+
+// Whole-trace judging and failure modes (M34).
+#[derive(Subcommand)]
+pub(crate) enum FailuresCmd {
+    /// Read traces with no list in hand, name what goes wrong in them, and post the names as a
+    /// DRAFT. Never freezes, and never replaces a list already frozen: it becomes the next version
+    /// of its name.
+    ///
+    /// Reads traces that errored or failed a verdict, plus a random share, and stops once further
+    /// traces add no new mode. Every answer is saved under `.lighttrack/failures/`, so an
+    /// interrupted run goes on from where it stopped when the same command is run again.
+    Propose {
+        #[arg(long)]
+        project: String,
+        /// The list's name. Posting under a name in use makes its next version.
+        #[arg(long)]
+        name: String,
+        /// Read at most this many traces.
+        #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(u32).range(1..=2000))]
+        max_traces: u32,
+        /// How much of --max-traces is drawn at random from all settled traces, 0 to 1. The only
+        /// way a failure nobody flagged gets on the list.
+        #[arg(long, default_value_t = 0.3, value_parser = parse_share)]
+        random_share: f64,
+        /// Stop after this many traces in a row add no new mode.
+        #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u32).range(1..))]
+        saturate_after: u32,
+        /// The model that reads and names, `[provider/]model[@effort]` (default: the global --model).
+        #[arg(long)]
+        model: Option<String>,
+        /// Read these traces instead of the API's: one `{"trace_id", "text"}` JSON object a line.
+        /// Runs with no API, so the draft goes to --out only.
+        #[arg(long, requires = "out")]
+        from_file: Option<String>,
+        /// Also write the draft here as JSON.
+        #[arg(long)]
+        out: Option<String>,
+        /// Print how many traces would be read and what that would cost, then stop.
+        #[arg(long)]
+        plan: bool,
+    },
+    /// Mark which modes of one FROZEN list each settled trace shows, or that it failed in a way
+    /// none of them names, or that nothing went wrong. A trace already tagged with this list, and
+    /// unchanged since, is skipped.
+    Tag {
+        #[arg(long)]
+        project: String,
+        /// The list's id (default: the project's newest frozen one).
+        #[arg(long, conflicts_with = "taxonomy_file")]
+        taxonomy: Option<String>,
+        /// The model that tags, `[provider/]model[@effort]`. One call a trace, so the default is a
+        /// cheap model and the global --model, an expensive judge, is not used here.
+        #[arg(long, default_value = "haiku")]
+        model: String,
+        /// Tag at most this many traces in this run.
+        #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u32).range(1..))]
+        limit: u32,
+        /// Tag these traces with no API: one `{"trace_id", "text"}` JSON object a line.
+        #[arg(long, requires_all = ["taxonomy_file", "out"])]
+        from_file: Option<String>,
+        /// The frozen list as a JSON file, for --from-file.
+        #[arg(long, requires = "from_file")]
+        taxonomy_file: Option<String>,
+        /// Where --from-file appends its annotations, one JSON object a line.
+        #[arg(long, requires = "from_file")]
+        out: Option<String>,
+        /// Print how many traces would be tagged and what that would cost, then stop.
+        #[arg(long)]
+        plan: bool,
+    },
+}
+
+fn parse_share(s: &str) -> Result<f64, String> {
+    s.parse::<f64>()
+        .ok()
+        .filter(|f| (0.0..=1.0).contains(f))
+        .ok_or_else(|| "expected a number from 0 to 1".to_string())
 }
