@@ -1,0 +1,9 @@
+[
+{"doc":"123","option":{"err":"invalid type: integer `123`, expected an RFC 3339 formatted date and time string at line 1 column 3"},"result":{"err":"invalid type: integer `123`, expected an RFC 3339 formatted date and time string at line 1 column 3"}},
+{"doc":"-1.5","option":{"err":"invalid type: floating point `-1.5`, expected an RFC 3339 formatted date and time string at line 1 column 4"},"result":{"err":"invalid type: floating point `-1.5`, expected an RFC 3339 formatted date and time string at line 1 column 4"}},
+{"doc":"null","option":{"ok":null},"result":{"err":"invalid type: null, expected an RFC 3339 formatted date and time string at line 1 column 4"}},
+{"doc":"true","option":{"err":"invalid type: boolean `true`, expected an RFC 3339 formatted date and time string at line 1 column 4"},"result":{"err":"invalid type: boolean `true`, expected an RFC 3339 formatted date and time string at line 1 column 4"}},
+{"doc":"[]","option":{"err":"invalid type: sequence, expected an RFC 3339 formatted date and time string at line 1 column 0"},"result":{"err":"invalid type: sequence, expected an RFC 3339 formatted date and time string at line 1 column 0"}},
+{"doc":"{}","option":{"err":"invalid type: map, expected an RFC 3339 formatted date and time string at line 1 column 0"},"result":{"err":"invalid type: map, expected an RFC 3339 formatted date and time string at line 1 column 0"}},
+{"doc":"[\"2026-05-31T00:07:14Z\"]","option":{"err":"invalid type: sequence, expected an RFC 3339 formatted date and time string at line 1 column 0"},"result":{"err":"invalid type: sequence, expected an RFC 3339 formatted date and time string at line 1 column 0"}}
+]
