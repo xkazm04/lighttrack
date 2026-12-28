@@ -6,7 +6,7 @@
 //! loop needs to stop on.
 
 use anyhow::Result;
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::Job;
@@ -41,8 +41,8 @@ pub(crate) fn renew_lease(
     cli: &Cli,
     http: &reqwest::blocking::Client,
     id: &str,
-    fence: Option<DateTime<Utc>>,
-) -> Result<Option<DateTime<Utc>>> {
+    fence: Option<Timestamp>,
+) -> Result<Option<Timestamp>> {
     // No lease was stamped at claim, so there is nothing to prove and nothing to lose.
     let Some(fence) = fence else {
         return Ok(None);
@@ -55,7 +55,7 @@ pub(crate) fn renew_lease(
     ) {
         Ok(v) => Ok(v
             .get("claimed_at")
-            .and_then(|c| serde_json::from_value::<DateTime<Utc>>(c.clone()).ok())),
+            .and_then(|c| serde_json::from_value::<Timestamp>(c.clone()).ok())),
         Err(e) if is_conflict(&e) => Ok(None),
         Err(e) => Err(e),
     }
@@ -77,7 +77,7 @@ pub(crate) fn finish(
     status: &str,
     result: &Value,
     error: Option<&str>,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<()> {
     post(
         cli,

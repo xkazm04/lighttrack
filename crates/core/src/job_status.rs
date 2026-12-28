@@ -9,7 +9,7 @@
 //! Claim and cancel are store-internal transitions (`queued → running`, `queued → cancelled`,
 //! `running → cancelling`); [`JobStatus::finishable_from`] describes the one door a *worker* has.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::{Job, JobFinish};
@@ -92,7 +92,7 @@ impl JobStatus {
 /// Why a finish to `to` did not land, given the job as it stands now. A terminal job, or one whose
 /// lease is not the caller's, is `NotHeld` (someone else owns the outcome); a live job the caller
 /// does hold that simply cannot move there is `IllegalTransition` (the caller is wrong).
-pub fn finish_refusal(job: &Job, to: JobStatus, fence: Option<DateTime<Utc>>) -> JobFinish {
+pub fn finish_refusal(job: &Job, to: JobStatus, fence: Option<Timestamp>) -> JobFinish {
     let terminal = JobStatus::from_wire(&job.status).is_some_and(JobStatus::is_terminal);
     let fence_mismatch = fence.is_some_and(|f| job.claimed_at != Some(f));
     if terminal || fence_mismatch {
@@ -119,7 +119,7 @@ pub enum JobProgress {
     NotHeld {
         status: String,
         #[serde(skip_serializing_if = "Option::is_none")]
-        claimed_at: Option<DateTime<Utc>>,
+        claimed_at: Option<Timestamp>,
     },
     /// There is no such job (-> 404).
     NoSuchJob,

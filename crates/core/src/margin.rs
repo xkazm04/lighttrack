@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::Serialize;
 
 use crate::revenue::{RevenueEvent, RevenueKind};
@@ -83,8 +83,8 @@ pub fn compute_margin(
     revenue: &[RevenueEvent],
     costs: &[CostByDimension],
     dim: MarginDimension,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Vec<MarginRow> {
     let mut rev: BTreeMap<String, f64> = BTreeMap::new();
     for r in revenue {
@@ -136,11 +136,7 @@ pub(crate) fn dim_key(r: &RevenueEvent, dim: MarginDimension) -> String {
 /// period amortize linearly across the overlap; everything else is recognized fully at `ts`. Shared by
 /// the window rollup ([`compute_margin`]) and the per-day trend ([`crate::margin_trend`]) so both apply
 /// identical recognition rules — a daily point is just this over a one-day window.
-pub(crate) fn recognized_amount(
-    r: &RevenueEvent,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
-) -> f64 {
+pub(crate) fn recognized_amount(r: &RevenueEvent, since: Timestamp, until: Timestamp) -> f64 {
     let signed = if r.kind == RevenueKind::Refund {
         -r.amount_usd.abs()
     } else {
@@ -175,8 +171,8 @@ fn round(x: f64) -> f64 {
 mod tests {
     use super::*;
 
-    fn t(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn t(s: &str) -> Timestamp {
+        Timestamp::parse_from_rfc3339(s).unwrap()
     }
 
     fn rev(customer: &str, amount: f64, kind: RevenueKind, ts: &str) -> RevenueEvent {
@@ -209,7 +205,7 @@ mod tests {
         }
     }
 
-    fn window() -> (DateTime<Utc>, DateTime<Utc>) {
+    fn window() -> (Timestamp, Timestamp) {
         (t("2026-06-01T00:00:00Z"), t("2026-07-01T00:00:00Z"))
     }
 

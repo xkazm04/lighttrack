@@ -10,7 +10,7 @@
 //! the guarantee is data an operator (and the conformance suite) can read rather than a property
 //! each backend quietly does or does not have.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_core::CollectiveEntry;
@@ -57,7 +57,7 @@ pub struct ReplaceAck {
 #[derive(Debug, Clone, Default)]
 pub struct CollectiveFilter {
     /// Keep only entries received at or after this instant (the retention cutoff).
-    pub received_after: Option<DateTime<Utc>>,
+    pub received_after: Option<Timestamp>,
 }
 
 /// The composed, **non-atomic** fallback behind [`Store::replace_collective_contribution`]'s default.
@@ -69,7 +69,7 @@ pub fn replace_collective_contribution_nonatomic<S: Store + ?Sized>(
     store: &S,
     contributor_id: &str,
     entries: &[CollectiveEntry],
-    purge_before: Option<DateTime<Utc>>,
+    purge_before: Option<Timestamp>,
 ) -> Result<ReplaceAck> {
     let deleted = store.delete_collective_entries(contributor_id)?;
     for e in entries {
@@ -88,7 +88,7 @@ pub fn replace_collective_contribution_nonatomic<S: Store + ?Sized>(
 /// `Unsupported` is not an error here: the retention *policy* is enforced at read time on every
 /// backend (the leaderboard drops expired entries before merging), so a missing sweep leaves dead
 /// rows on disk but never publishes them.
-pub(crate) fn sweep<S: Store + ?Sized>(store: &S, cutoff: Option<DateTime<Utc>>) -> Result<u64> {
+pub(crate) fn sweep<S: Store + ?Sized>(store: &S, cutoff: Option<Timestamp>) -> Result<u64> {
     match cutoff {
         None => Ok(0),
         Some(c) => match store.purge_collective_entries_before(c) {
@@ -103,7 +103,7 @@ pub(crate) fn sweep<S: Store + ?Sized>(store: &S, cutoff: Option<DateTime<Utc>>)
 pub(crate) fn latest_receipt_scanned<S: Store + ?Sized>(
     store: &S,
     contributor_id: &str,
-) -> Result<Option<DateTime<Utc>>> {
+) -> Result<Option<Timestamp>> {
     Ok(store
         .list_collective_entries()?
         .into_iter()

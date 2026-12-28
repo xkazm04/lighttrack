@@ -29,11 +29,11 @@ use lighttrack_store::Scope as TenantScope;
 /// both directions, and unaffected by the passage of time.
 ///
 /// Resolved once per process, so every fixture and every assertion in this file share one instant —
-/// a per-call `Utc::now()` would make "the start time became the event timestamp" unassertable.
+/// a per-call `Timestamp::now()` would make "the start time became the event timestamp" unassertable.
 fn base_nanos() -> i64 {
     static BASE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     *BASE.get_or_init(|| {
-        (chrono::Utc::now() - chrono::Duration::seconds(60))
+        (lighttrack_core::time::Timestamp::now() - lighttrack_core::time::Duration::seconds(60))
             .timestamp_nanos_opt()
             .expect("a timestamp near now is representable in nanoseconds")
     })

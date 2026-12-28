@@ -1,6 +1,6 @@
 //! `Surface::Schedules`: recurrence as a row — write it, list it, disable it, and see it come due.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, Schedule};
@@ -15,10 +15,10 @@ pub(super) fn sample_schedule(pid: &str) -> Schedule {
         kind: "bench_run".into(),
         payload: json!({ "benchmark_id": "b-conf", "samples": 2 }),
         interval_secs: 3600,
-        next_due: Utc::now() - Duration::seconds(1),
+        next_due: Timestamp::now() - Duration::seconds(1),
         last_job_id: None,
         enabled: true,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -49,7 +49,7 @@ pub(super) fn schedules(store: &dyn Store, pid: &str) -> Result<()> {
     // due work in one pass), so on a shared DB assert on our id and tolerate other rows.
     assert!(
         store
-            .due_schedules(Utc::now())?
+            .due_schedules(Timestamp::now())?
             .iter()
             .any(|x| x.id == s.id),
         "an enabled schedule whose next_due has passed must come back due"
@@ -58,7 +58,7 @@ pub(super) fn schedules(store: &dyn Store, pid: &str) -> Result<()> {
     // The sweep's own write: record the job it produced and push next_due out.
     let mut fired = got;
     fired.last_job_id = Some("job-conf".into());
-    fired.next_due = fired.advance_from(Utc::now());
+    fired.next_due = fired.advance_from(Timestamp::now());
     assert!(
         store.update_schedule(Scope::Operator, &fired)?,
         "update finds the row"
@@ -69,7 +69,7 @@ pub(super) fn schedules(store: &dyn Store, pid: &str) -> Result<()> {
     assert_eq!(after.last_job_id.as_deref(), Some("job-conf"));
     assert!(
         !store
-            .due_schedules(Utc::now())?
+            .due_schedules(Timestamp::now())?
             .iter()
             .any(|x| x.id == s.id),
         "a fired schedule must not still be due — that is how a sweep stacks duplicate jobs"
@@ -79,11 +79,11 @@ pub(super) fn schedules(store: &dyn Store, pid: &str) -> Result<()> {
     // operator pausing a schedule must be able to see the thing they paused.
     let mut off = after;
     off.enabled = false;
-    off.next_due = Utc::now() - Duration::days(1);
+    off.next_due = Timestamp::now() - Duration::days(1);
     store.update_schedule(Scope::Operator, &off)?;
     assert!(
         !store
-            .due_schedules(Utc::now())?
+            .due_schedules(Timestamp::now())?
             .iter()
             .any(|x| x.id == s.id),
         "a disabled schedule is never due, however long overdue it looks"

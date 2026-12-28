@@ -12,7 +12,7 @@
 
 use std::sync::OnceLock;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{trace_ref_within_bound, LlmEvent, MAX_LATENCY_MS, MAX_TRACE_REF_LEN};
 
@@ -143,7 +143,7 @@ impl IngestPolicy {
     }
 
     /// Validate one event against `now`, returning the first failing rule as a coded [`Rejection`].
-    pub(crate) fn validate(&self, ev: &LlmEvent, now: DateTime<Utc>) -> Result<(), Rejection> {
+    pub(crate) fn validate(&self, ev: &LlmEvent, now: Timestamp) -> Result<(), Rejection> {
         if ev.model.trim().is_empty() {
             return Err(Rejection::new(
                 ErrorCode::BadRequest,
@@ -279,13 +279,13 @@ mod tests {
 
     #[test]
     fn accepts_a_well_formed_event() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(disabled_skew().validate(&ev(json!({})), now).is_ok());
     }
 
     #[test]
     fn rejects_an_over_long_trace_ref_on_every_one_of_the_three_fields() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let over = "a".repeat(MAX_TRACE_REF_LEN + 1);
         for field in ["trace_id", "span_id", "parent_span_id"] {
             let e = ev(json!({ field: over.clone() }));
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn accepts_ids_at_and_under_the_bound_whatever_they_look_like() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         // Exactly at the cap, an opaque id, a W3C trace id and a W3C span id all pass.
         let at_cap = "a".repeat(MAX_TRACE_REF_LEN);
         for id in [
@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn rejects_latency_beyond_the_declared_bound_and_accepts_the_bound() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let at = ev(json!({ "latency_ms": MAX_LATENCY_MS }));
         assert!(disabled_skew().validate(&at, now).is_ok());
         for l in [MAX_LATENCY_MS + 1, u64::MAX] {
@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_or_whitespace_model() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         for m in ["", "   ", "\t"] {
             let e = ev(json!({ "model": m }));
             let err = disabled_skew().validate(&e, now).unwrap_err();
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn accepts_unmodeled_provider() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         // An unmodeled provider is accepted *as itself* (M8) — observability must ingest traffic
         // from providers we haven't modeled, and keeping the name is what makes its price row and
         // its limit scope reachable.
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn ts_skew_disabled_accepts_ancient_and_future_events() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let ancient = ev(json!({ "ts": "2000-01-01T00:00:00Z" }));
         let future = ev(json!({ "ts": "2099-01-01T00:00:00Z" }));
         assert!(disabled_skew().validate(&ancient, now).is_ok());
@@ -380,17 +380,20 @@ mod tests {
             max_past_secs: 3600,
             check_usage_subcounts: true,
         };
-        let now = Utc::now();
+        let now = Timestamp::now();
         // Within the window: accepted.
-        let recent = ev(json!({ "ts": (now - chrono::Duration::minutes(30)).to_rfc3339() }));
+        let recent =
+            ev(json!({ "ts": (now - lighttrack_core::time::Duration::minutes(30)).to_rfc3339() }));
         assert!(pol.validate(&recent, now).is_ok());
         // Too far in the past / future — separately identifiable, never one blurred "bad ts".
-        let old = ev(json!({ "ts": (now - chrono::Duration::hours(5)).to_rfc3339() }));
+        let old =
+            ev(json!({ "ts": (now - lighttrack_core::time::Duration::hours(5)).to_rfc3339() }));
         assert_eq!(
             pol.validate(&old, now).unwrap_err().code,
             ErrorCode::TsTooOld
         );
-        let ahead = ev(json!({ "ts": (now + chrono::Duration::hours(5)).to_rfc3339() }));
+        let ahead =
+            ev(json!({ "ts": (now + lighttrack_core::time::Duration::hours(5)).to_rfc3339() }));
         assert_eq!(
             pol.validate(&ahead, now).unwrap_err().code,
             ErrorCode::TsTooNew
@@ -402,7 +405,7 @@ mod tests {
     /// is decoration.
     #[test]
     fn the_usage_subcount_invariant_is_refused_through_validate_and_follows_its_flag() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let violating = ev(json!({ "usage": { "input": 100, "output": 10, "cached_input": 400 } }));
         assert_eq!(
             disabled_skew().validate(&violating, now).unwrap_err().code,
@@ -430,13 +433,15 @@ mod tests {
             max_past_secs: DEFAULT_SKEW_PAST_SECS,
             check_usage_subcounts: true,
         };
-        let now = Utc::now();
-        let day_old = ev(json!({ "ts": (now - chrono::Duration::days(1)).to_rfc3339() }));
+        let now = Timestamp::now();
+        let day_old =
+            ev(json!({ "ts": (now - lighttrack_core::time::Duration::days(1)).to_rfc3339() }));
         assert!(
             pol.validate(&day_old, now).is_ok(),
             "a day-old backfill is legitimate"
         );
-        let hour_ahead = ev(json!({ "ts": (now + chrono::Duration::hours(1)).to_rfc3339() }));
+        let hour_ahead =
+            ev(json!({ "ts": (now + lighttrack_core::time::Duration::hours(1)).to_rfc3339() }));
         assert_eq!(
             pol.validate(&hour_ahead, now).unwrap_err().code,
             ErrorCode::TsTooNew

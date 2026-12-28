@@ -3,8 +3,8 @@
 //! comparable (no direction at all), unpairable or no significant change (neutral), a lead (the
 //! test moved but the judge is unproven), and a verdict (a trusted judge, the only green).
 
-use chrono::Utc;
 use lighttrack_core::stats::{Direction, PairedComparison};
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::JudgeTrust;
 use maud::{html, Html};
 
@@ -46,7 +46,7 @@ pub(crate) fn render(d: &Diff, opened: Option<&(u32, Html)>) -> Html {
 }
 
 fn side_card(letter: &str, role: &str, s: &Side, trust: JudgeTrust) -> Html {
-    let now = Utc::now();
+    let now = Timestamp::now();
     html! {
         div .card .dside-card {
             div .dside-top {

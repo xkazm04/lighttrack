@@ -18,7 +18,7 @@
 //! 3. **Self-expiring.** Every rule it creates carries an `expires_at`, so a guardrail cannot
 //!    outlive the sweep that raised it.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::forecast::MarginForecast;
@@ -195,7 +195,7 @@ pub fn evaluate_policies(
     rows: &[MarginRow],
     forecasts: &[MarginForecast],
     existing: &[LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Vec<RuleChange> {
     evaluate_policies_over(
         policies,
@@ -221,7 +221,7 @@ pub fn evaluate_policies_over(
     rows: &[MarginRow],
     forecasts: &[MarginForecast],
     existing: &[LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
     basis_days: f64,
 ) -> Vec<RuleChange> {
     let mut out = Vec::new();
@@ -304,7 +304,7 @@ fn desired_rule(
     p: &MarginPolicy,
     row: &MarginRow,
     origin: &str,
-    now: DateTime<Utc>,
+    now: Timestamp,
     basis_days: f64,
 ) -> LimitRule {
     let threshold = match p.action {
@@ -352,7 +352,7 @@ fn differs(a: &LimitRule, b: &LimitRule) -> bool {
 /// Is the existing rule close enough to lapsing that this sweep should renew it? Renewing only in
 /// the last third of its life keeps a steady state write-free while guaranteeing an active policy's
 /// rule never actually expires under it.
-fn renewal_due(current: &LimitRule, next: &LimitRule, now: DateTime<Utc>) -> bool {
+fn renewal_due(current: &LimitRule, next: &LimitRule, now: Timestamp) -> bool {
     match (current.expires_at, next.expires_at) {
         (Some(cur), Some(want)) => {
             let full = (want - now).num_seconds().max(1);
@@ -374,8 +374,8 @@ fn renewal_due(current: &LimitRule, next: &LimitRule, now: DateTime<Utc>) -> boo
 pub fn recognized_revenue(
     revenue: &[crate::revenue::RevenueEvent],
     customer: Option<&str>,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> f64 {
     revenue
         .iter()
@@ -424,7 +424,7 @@ mod tests {
     /// a timer that churned the rule table every tick would be worse than no sweep at all.
     #[test]
     fn evaluate_policies_is_idempotent() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(PolicyTrigger::NegativeMargin, PolicyAction::Warn);
         let rows = vec![row("cus-a", 10.0, 40.0)];
         let first = evaluate_policies(std::slice::from_ref(&p), &rows, &[], &[], now);
@@ -443,7 +443,7 @@ mod tests {
     /// Property 2: automation never edits a rule it did not create.
     #[test]
     fn a_rule_without_a_matching_origin_is_never_touched() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(PolicyTrigger::NegativeMargin, PolicyAction::Block);
         let rows = vec![row("cus-a", 0.0, 40.0)];
         let hand_made = LimitRule {
@@ -490,7 +490,7 @@ mod tests {
     /// taken back down.
     #[test]
     fn a_cleared_condition_removes_the_policys_own_rule() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(PolicyTrigger::NegativeMargin, PolicyAction::Warn);
         let losing = vec![row("cus-a", 10.0, 40.0)];
         let first = evaluate_policies(std::slice::from_ref(&p), &losing, &[], &[], now);
@@ -509,7 +509,7 @@ mod tests {
 
     #[test]
     fn cap_to_revenue_creates_a_self_rederiving_revenue_share_rule() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(
             PolicyTrigger::BelowPct(20.0),
             PolicyAction::CapToRevenue { factor: 0.8 },
@@ -537,7 +537,7 @@ mod tests {
 
     #[test]
     fn the_min_cost_floor_keeps_trivial_losses_quiet() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut p = policy(PolicyTrigger::NegativeMargin, PolicyAction::Warn);
         p.min_cost_usd = 25.0;
         let rows = vec![row("cus-tiny", 0.0, 0.04)];
@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn erosion_fires_only_for_a_forecast_inside_the_eta() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(PolicyTrigger::ErosionEtaDays(5.0), PolicyAction::Warn);
         let rows = vec![row("cus-a", 100.0, 40.0)]; // profitable today
         let mk = |eta: Option<f64>| MarginForecast {
@@ -574,7 +574,7 @@ mod tests {
 
     #[test]
     fn an_expired_policy_rule_is_reaped_even_while_the_condition_holds() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let p = policy(PolicyTrigger::NegativeMargin, PolicyAction::Warn);
         let rows = vec![row("cus-a", 0.0, 40.0)];
         let stale = LimitRule {

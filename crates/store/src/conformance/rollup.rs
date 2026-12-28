@@ -9,7 +9,7 @@
 //! Ordering is normalised before comparing — the legacy methods sort by cost, `rollup` leaves
 //! ordering to the caller, and neither ordering is the thing being checked here.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{new_id, Dimension, RollupQuery, TimeKey};
 
@@ -18,7 +18,7 @@ use crate::{rollup_compat, Result, Store};
 
 pub(super) fn rollup(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let since = now - Duration::days(3);
     let until = now + Duration::hours(1);
 
@@ -120,8 +120,8 @@ pub(super) fn rollup(store: &dyn Store) -> Result<()> {
 fn equals_the_legacy_methods(
     store: &dyn Store,
     pid: &str,
-    since: chrono::DateTime<Utc>,
-    until: chrono::DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<()> {
     let p = Some(pid);
 

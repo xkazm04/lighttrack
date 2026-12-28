@@ -7,7 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{LlmEvent, ProviderId, TraceRef};
@@ -85,7 +85,7 @@ fn is_truthy(v: Option<&str>) -> bool {
 }
 
 /// A parsed `(since, until)` pair; either side may be open.
-type Window = (Option<DateTime<Utc>>, Option<DateTime<Utc>>);
+type Window = (Option<Timestamp>, Option<Timestamp>);
 
 /// The `since`/`until` window, parsed and checked for order. A window whose end precedes its start
 /// matches nothing, and an empty page reads as "no data" - the answer to a swapped pair of flags
@@ -106,16 +106,11 @@ pub(crate) fn parse_window(since: Option<&str>, until: Option<&str>) -> Result<W
 }
 
 /// Parse an optional RFC3339 query param into a UTC instant, 400 on malformed input.
-pub(crate) fn parse_opt_ts(
-    field: &str,
-    raw: Option<&str>,
-) -> Result<Option<DateTime<Utc>>, ApiError> {
+pub(crate) fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<Timestamp>, ApiError> {
     match raw {
-        Some(s) => Ok(Some(
-            DateTime::parse_from_rfc3339(s)
-                .map_err(|e| ApiError::bad_request(format!("invalid '{field}' timestamp: {e}")))?
-                .with_timezone(&Utc),
-        )),
+        Some(s) => Ok(Some(Timestamp::parse_from_rfc3339(s).map_err(|e| {
+            ApiError::bad_request(format!("invalid '{field}' timestamp: {e}"))
+        })?)),
         None => Ok(None),
     }
 }
@@ -263,9 +258,9 @@ pub(crate) async fn get_prompt_costs(
 ) -> Result<Json<Vec<lighttrack_core::CostByDimension>>, ApiError> {
     let p = authenticate(&st, &headers).await?;
     let project = resolve_read_project(&p, q.project.as_deref())?;
-    let until = parse_opt_ts("until", q.until.as_deref())?.unwrap_or_else(Utc::now);
-    let since =
-        parse_opt_ts("since", q.since.as_deref())?.unwrap_or(until - chrono::Duration::days(30));
+    let until = parse_opt_ts("until", q.until.as_deref())?.unwrap_or_else(Timestamp::now);
+    let since = parse_opt_ts("since", q.since.as_deref())?
+        .unwrap_or(until - lighttrack_core::time::Duration::days(30));
     let store = st.store.clone();
     let mut rows = spawn_db(move || {
         store.cost_by_dimension(project.as_deref().into(), "prompt", since, until)

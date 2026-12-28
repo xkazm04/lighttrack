@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// A paying customer, normalized from a billing provider. Phase 1 keeps this as a model anchor —
@@ -20,8 +20,8 @@ pub struct Customer {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// A billable product/SKU. Used to attribute cost (and, when products map 1:1 to SKUs, revenue) to a
@@ -39,8 +39,8 @@ pub struct BillingProduct {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
     pub name: String,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 fn default_source() -> String {

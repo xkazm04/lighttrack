@@ -179,8 +179,11 @@ mod tests {
         BenchmarkRun {
             id: new_id(),
             benchmark_id: "b".into(),
-            started_at: chrono::Utc::now(),
-            finished_at: Some(chrono::Utc::now() + chrono::Duration::seconds(finished_offset)),
+            started_at: lighttrack_core::time::Timestamp::now(),
+            finished_at: Some(
+                lighttrack_core::time::Timestamp::now()
+                    + lighttrack_core::time::Duration::seconds(finished_offset),
+            ),
             n_cases: 0,
             mean_score: None,
             pass_rate: None,

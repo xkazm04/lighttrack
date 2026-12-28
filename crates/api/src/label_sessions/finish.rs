@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::label_session::{REASON_NOT_BLIND, STOP_FUTILE};
@@ -82,7 +82,7 @@ pub(crate) async fn finish_session(
         },
         stop_reason: stop.then(|| STOP_FUTILE.to_string()),
         calibration_id: rec.as_ref().map(|r| r.id.clone()),
-        finished_at: Utc::now(),
+        finished_at: Timestamp::now(),
     };
     // The compare-and-set first: only the call that ends the session writes its calibration.
     let (store, pid, sid, end2) = (

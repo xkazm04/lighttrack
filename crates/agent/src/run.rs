@@ -266,7 +266,7 @@ fn announce(client: &Client, task: &lighttrack_core::RelayTask, report: &RunRepo
 fn settle(
     client: &Client,
     task: &lighttrack_core::RelayTask,
-    fence: Option<chrono::DateTime<chrono::Utc>>,
+    fence: Option<lighttrack_core::time::Timestamp>,
     report: &RunReport,
 ) {
     // The same classifier the renewal uses — one taxonomy, one authority. What was here was a

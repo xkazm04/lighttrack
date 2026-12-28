@@ -1,6 +1,6 @@
 //! The definition catalog every backend must carry: prices, benchmarks, datasets, rubrics.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -19,7 +19,7 @@ pub(super) fn prices(store: &dyn Store) -> Result<()> {
         input_per_mtok: 1.0,
         output_per_mtok: 2.0,
         cached_input_per_mtok: Some(0.1),
-        effective_from: Utc::now(),
+        effective_from: Timestamp::now(),
         verified_at: None,
         note: None,
         source_url: None,
@@ -89,7 +89,7 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
         ],
         baseline_score: Some(0.8),
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_benchmark(&b)?;
     let got = store
@@ -117,8 +117,8 @@ pub(super) fn benchmarks(store: &dyn Store, pid: &str) -> Result<()> {
     let run = BenchmarkRun {
         id: new_id(),
         benchmark_id: b.id.clone(),
-        started_at: Utc::now(),
-        finished_at: Some(Utc::now()),
+        started_at: Timestamp::now(),
+        finished_at: Some(Timestamp::now()),
         n_cases: 1,
         mean_score: Some(1.0),
         pass_rate: Some(1.0),
@@ -166,7 +166,7 @@ pub(super) fn datasets(store: &dyn Store, pid: &str) -> Result<()> {
         version: 1,
         frozen: false,
         source: Some("conf".into()),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     store.create_dataset(&d)?;
@@ -287,7 +287,7 @@ pub(super) fn rubrics(store: &dyn Store, pid: &str) -> Result<()> {
             },
         ],
         threshold: 0.7,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         context: None,
         hide_expected: false,
     };

@@ -13,7 +13,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
@@ -42,7 +42,8 @@ pub(crate) async fn insert_dedup(
 
     if !cooldown.is_zero() {
         let cutoff = a.fired_at
-            - chrono::Duration::from_std(cooldown).unwrap_or_else(|_| chrono::Duration::zero());
+            - lighttrack_core::time::Duration::from_std(cooldown)
+                .unwrap_or_else(|_| lighttrack_core::time::Duration::zero());
         let existing: Option<String> = sqlx::query_scalar(
             "SELECT fired_at FROM alerts WHERE dedup_key = $1 AND fired_at > $2 \
              ORDER BY fired_at DESC LIMIT 1",
@@ -130,7 +131,7 @@ pub(crate) async fn ack(
     project: Option<&str>,
     id: &str,
     by: &str,
-    at: DateTime<Utc>,
+    at: Timestamp,
 ) -> Result<bool> {
     let n = sqlx::query("UPDATE alerts SET acked_at = $2, acked_by = $3 WHERE id = $1 AND ($4::text IS NULL OR project_id = $4)")
         .bind(id.to_string())

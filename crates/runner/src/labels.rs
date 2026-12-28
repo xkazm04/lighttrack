@@ -154,7 +154,7 @@ fn parse_rows(text: &str, file: &str) -> Result<Vec<ImportRow>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
+    use lighttrack_core::time::{Duration, Timestamp};
 
     fn item(id: &str, output: Option<&str>) -> DatasetItem {
         DatasetItem {
@@ -184,7 +184,7 @@ mod tests {
             labeler: "reviewer".into(),
             note: None,
             session_id: None,
-            created_at: Utc::now() - Duration::seconds(age_secs),
+            created_at: Timestamp::now() - Duration::seconds(age_secs),
         }
     }
 

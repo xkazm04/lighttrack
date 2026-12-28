@@ -10,7 +10,7 @@ use std::sync::Arc;
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -30,7 +30,7 @@ fn key_with(
     store: &SqliteStore,
     project_id: &str,
     scopes: Vec<Scope>,
-    expires_at: Option<chrono::DateTime<Utc>>,
+    expires_at: Option<Timestamp>,
 ) -> String {
     let g = auth::generate_key();
     store
@@ -40,7 +40,7 @@ fn key_with(
             name: "scoped".into(),
             prefix: g.prefix.clone(),
             key_hash: g.key_hash,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             last_used_at: None,
             revoked: false,
             scopes,
@@ -90,7 +90,7 @@ fn event() -> Value {
 /// A minimal but valid OTLP export, so the third ingest door can be exercised without dragging in
 /// the full semconv fixture.
 fn otlp_export() -> Value {
-    let now = Utc::now().timestamp_nanos_opt().unwrap();
+    let now = Timestamp::now().timestamp_nanos_opt().unwrap();
     json!({
       "resourceSpans": [{
         "scopeSpans": [{
@@ -205,13 +205,13 @@ async fn an_expired_key_is_401_key_expired_not_a_guess() {
         &store,
         "proj-a",
         lighttrack_core::default_scopes(),
-        Some(Utc::now() - Duration::seconds(1)),
+        Some(Timestamp::now() - Duration::seconds(1)),
     );
     let live = key_with(
         &store,
         "proj-a",
         lighttrack_core::default_scopes(),
-        Some(Utc::now() + Duration::hours(1)),
+        Some(Timestamp::now() + Duration::hours(1)),
     );
     let app = crate::build_router(state);
 
@@ -279,7 +279,7 @@ async fn rotation_mints_a_successor_and_gives_the_predecessor_a_deadline() {
 
     // Close the window the way time would, and the predecessor is dead while the successor lives.
     assert!(store
-        .set_api_key_expiry(&old_id, Some(Utc::now() - Duration::seconds(1)))
+        .set_api_key_expiry(&old_id, Some(Timestamp::now() - Duration::seconds(1)))
         .unwrap());
     let (s, v) = ingest(&app, &old, event()).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED, "{v}");

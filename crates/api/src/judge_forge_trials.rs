@@ -12,7 +12,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -125,7 +125,7 @@ pub(crate) async fn create_trials(
             n: k.n,
             evidence: Some(json!({ "table": k.table })),
             cost_usd: Some(0.0),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         });
     }
     let (store, rows) = (st.store.clone(), trials.clone());

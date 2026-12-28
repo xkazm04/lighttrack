@@ -14,7 +14,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{valid_policy_name, OutcomePolicy, PolicyRule};
@@ -68,7 +68,7 @@ fn store_version(
             name: name.to_string(),
             version: newest.map(|n| n.version + 1).unwrap_or(1),
             rule: rule.clone(),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         match store.put_outcome_policy(&next) {
             Ok(()) => return Ok(next),

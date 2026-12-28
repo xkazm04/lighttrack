@@ -14,6 +14,24 @@ fn needle() -> String {
 
 const REQUIRED_ARGS: &str = "SecondsFormat::Nanos, true";
 
+/// Directories whose job is to exercise every `SecondsFormat`, not to produce a stored string. Each
+/// is a claim checked below: the path exists and still makes the call, or the entry is stale.
+const OPTS_EXEMPT: &[(&str, &str)] = &[
+    (
+        "crates/core/src/time/",
+        "defines the formatter; its storage form is `Timestamp::to_storage`, (Nanos, true)",
+    ),
+    (
+        "crates/core/tests/time_golden/",
+        "the golden guard checks all ten (SecondsFormat, use_z) renderings against chrono's record",
+    ),
+];
+
+fn exempt(path: &Path) -> bool {
+    let rel = path.to_string_lossy().replace('\\', "/");
+    OPTS_EXEMPT.iter().any(|(p, _)| rel.contains(p))
+}
+
 fn scan(dir: &Path, needle: &str, violations: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
@@ -28,7 +46,7 @@ fn scan(dir: &Path, needle: &str, violations: &mut Vec<String>) {
             }
             continue;
         }
-        if path.extension().is_none_or(|e| e != "rs") {
+        if path.extension().is_none_or(|e| e != "rs") || exempt(&path) {
             continue;
         }
         let Ok(content) = fs::read_to_string(&path) else {
@@ -61,6 +79,26 @@ fn all_rfc3339_formatting_is_fixed_width_nanos_utc() {
          Architect/strong-patterns.md (fixed-width RFC3339 codec seam). Offenders:\n{}",
         violations.join("\n")
     );
+}
+
+#[test]
+fn opts_exemptions_have_no_stale_entries() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let needle = needle();
+    for (dir, _) in OPTS_EXEMPT {
+        let mut found = false;
+        let Ok(entries) = fs::read_dir(root.join(dir)) else {
+            panic!("OPTS_EXEMPT entry {dir} does not exist; remove it");
+        };
+        for entry in entries.flatten() {
+            let content = fs::read_to_string(entry.path()).unwrap_or_default();
+            found |= content.contains(&needle);
+        }
+        assert!(
+            found,
+            "OPTS_EXEMPT entry {dir} no longer formats with options; remove it"
+        );
+    }
 }
 
 // The guard above only sees the `_opts` form. A bare call to the plain formatter is the same

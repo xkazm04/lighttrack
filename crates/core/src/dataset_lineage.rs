@@ -12,7 +12,7 @@
 //! [`SamplingStrategy`] rather than by the single hard-coded "newest N events with an input" that
 //! `docs/BENCHMARK_FRAMEWORK.md` §1 has promised four of since it was written.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::event::Status;
@@ -104,7 +104,7 @@ pub struct ImportFilter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     /// Only meaningful with [`ImportSource::Scores`]: mine verdicts whose **normalised** value
     /// (`value / max`) is strictly below this.
     ///

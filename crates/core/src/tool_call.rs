@@ -6,7 +6,7 @@
 //! mean something different the day an MCP server was connected. So tool calls are rows of their
 //! own (`tool_calls`), read through their own routes.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -51,8 +51,8 @@ pub struct ToolCall {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_span_id: Option<String>,
     /// Span start.
-    pub ts: DateTime<Utc>,
-    pub received_at: DateTime<Utc>,
+    pub ts: Timestamp,
+    pub received_at: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latency_ms: Option<u64>,
     /// The exporting service (`service.name`).
@@ -92,7 +92,7 @@ pub struct ToolCallSpan {
     pub span_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_span_id: Option<String>,
-    pub ts: DateTime<Utc>,
+    pub ts: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latency_ms: Option<u64>,
     pub server: String,
@@ -132,11 +132,11 @@ pub struct ToolCallStats {
     pub p50_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p95_ms: Option<u64>,
-    pub last_seen: DateTime<Utc>,
+    pub last_seen: Timestamp,
 }
 
 /// The minimal row a stats read scans: `(server, tool, status, latency_ms, ts)`.
-pub type ToolCallSample = (String, String, ToolCallStatus, Option<u64>, DateTime<Utc>);
+pub type ToolCallSample = (String, String, ToolCallStatus, Option<u64>, Timestamp);
 
 impl ToolCallStats {
     /// Aggregate scanned rows. Every backend scans the same tuple and calls this, so the numbers
@@ -144,7 +144,7 @@ impl ToolCallStats {
     /// Ordered by calls descending, then server and tool.
     pub fn aggregate(rows: impl IntoIterator<Item = ToolCallSample>) -> Vec<ToolCallStats> {
         use std::collections::BTreeMap;
-        type Acc = (u64, u64, Vec<u64>, DateTime<Utc>);
+        type Acc = (u64, u64, Vec<u64>, Timestamp);
         let mut by: BTreeMap<(String, String), Acc> = BTreeMap::new();
         for (server, tool, status, latency, ts) in rows {
             let e = by
@@ -193,10 +193,9 @@ fn nearest_rank(sorted: &[u64], pct: u64) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
 
-    fn at(s: i64) -> DateTime<Utc> {
-        Utc.timestamp_opt(1_800_000_000 + s, 0).unwrap()
+    fn at(s: i64) -> Timestamp {
+        Timestamp::from_timestamp(1_800_000_000 + s, 0).unwrap()
     }
 
     #[test]

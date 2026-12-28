@@ -7,7 +7,7 @@
 //! in the lease filter, the enqueue verdict, and every backend — and a `LIKE` pattern rebuilt per
 //! backend is how those three quietly drift apart.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::{Device, DeviceEligibility};
@@ -100,7 +100,7 @@ pub(super) fn touch(
              capabilities = COALESCE(?3, capabilities), \
              agent_version = COALESCE(?4, agent_version) \
          WHERE id = ?1",
-        params![id, fmt_ts(Utc::now()), caps, agent_version],
+        params![id, fmt_ts(Timestamp::now()), caps, agent_version],
     )?;
     Ok(())
 }

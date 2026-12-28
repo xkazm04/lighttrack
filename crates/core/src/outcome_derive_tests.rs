@@ -1,5 +1,4 @@
 use super::*;
-use chrono::TimeZone;
 use serde_json::json;
 
 use crate::outcome::OutcomeSubject;
@@ -8,10 +7,8 @@ fn rule(v: serde_json::Value) -> PolicyRule {
     serde_json::from_value(v).expect("rule parses")
 }
 
-fn at(secs: i64) -> DateTime<Utc> {
-    Utc.timestamp_opt(1_800_000_000 + secs, 0)
-        .single()
-        .expect("ts")
+fn at(secs: i64) -> Timestamp {
+    Timestamp::from_timestamp(1_800_000_000 + secs, 0).expect("ts")
 }
 
 fn outcome(id: &str, signal: &str, value: Option<serde_json::Value>, secs: i64) -> Outcome {

@@ -6,7 +6,7 @@
 //! refusing), and its parts **sum to that customer's window total** — a breakdown that quietly drops
 //! a bucket is a number someone reprices on.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::new_id;
 
@@ -16,7 +16,7 @@ use crate::{Result, Store};
 
 pub(super) fn margin(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let since = now - Duration::hours(1);
     let until = now + Duration::hours(1);
 

@@ -132,9 +132,9 @@ async fn list_and_detail_agree_on_duration_and_status() {
             "latency_ms": latency, "status": status
         })
     };
-    let now = chrono::Utc::now();
-    let t0 = (now - chrono::Duration::seconds(30)).to_rfc3339();
-    let t2 = (now - chrono::Duration::seconds(28)).to_rfc3339();
+    let now = lighttrack_core::time::Timestamp::now();
+    let t0 = (now - lighttrack_core::time::Duration::seconds(30)).to_rfc3339();
+    let t2 = (now - lighttrack_core::time::Duration::seconds(28)).to_rfc3339();
     for body in [
         span(&t0, "s1", 120, "success"),
         span(&t2, "s2", 750, "error"),
@@ -269,7 +269,9 @@ async fn a_verdict_records_its_coverage_and_a_changed_trace_reads_stale() {
     // Now the judged exchange itself moves: a *new* root lands ahead of the scored one (an OTel
     // parent span exported when it finished). The verdict describes text that is no longer judged.
     let mut late_root = exchange("s0", "the real answer is 4, with working");
-    late_root["ts"] = json!((chrono::Utc::now() - chrono::Duration::seconds(60)).to_rfc3339());
+    late_root["ts"] = json!((lighttrack_core::time::Timestamp::now()
+        - lighttrack_core::time::Duration::seconds(60))
+    .to_rfc3339());
     let (status, v) = ingest(&app, &key, late_root).await;
     assert_eq!(status, StatusCode::OK, "{v}");
     let (_, detail) = get(&app, &key, "/v1/traces/tr-cov").await;

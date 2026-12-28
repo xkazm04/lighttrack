@@ -18,7 +18,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::ToolCallStats;
@@ -49,17 +49,16 @@ pub(crate) struct StatsParams {
     until: Option<String>,
 }
 
-fn ts(field: &str, raw: Option<&str>) -> Result<Option<DateTime<Utc>>, ApiError> {
+fn ts(field: &str, raw: Option<&str>) -> Result<Option<Timestamp>, ApiError> {
     raw.map(|s| {
-        DateTime::parse_from_rfc3339(s)
-            .map(|t| t.with_timezone(&Utc))
+        Timestamp::parse_from_rfc3339(s)
             .map_err(|e| ApiError::bad_request(format!("invalid '{field}' timestamp: {e}")))
     })
     .transpose()
 }
 
 /// A `[since, until)` bound pair, either side open.
-type Window = (Option<DateTime<Utc>>, Option<DateTime<Utc>>);
+type Window = (Option<Timestamp>, Option<Timestamp>);
 
 /// The window both reads share; an inverted one is a 400, not an empty page.
 fn window(since: Option<&str>, until: Option<&str>) -> Result<Window, ApiError> {

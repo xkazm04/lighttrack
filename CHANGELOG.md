@@ -37,9 +37,26 @@ entry is written while the change is still fresh, not reconstructed at tag time.
   `webpki-roots` and `webpki-root-certs` 1.0.12 (distrusted emSign intermediates); `serde_json`
   1.0.157 (stack overflow on untrusted input, `RawValue` skipping validation, a non-UTF-8 error
   message); `url` 2.5.9 (stack overflow in `Url::origin()`); `ctutils` 0.4.9 (non-constant-time
-  comparisons). `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases. `chrono` is
-  still reported as unmaintained (RUSTSEC-2026-0543): there is no maintained release to move to, and
-  replacing it is a separate change.
+  comparisons). `serde` 1.0.230 and `pin-project-lite` 0.2.19 replace yanked releases. `chrono` was
+  still reported as unmaintained (RUSTSEC-2026-0543), with no maintained release to move to; it is
+  replaced in the next entry.
+- **`chrono` is gone from the dependency tree** (RUSTSEC-2026-0543, unmaintained): `cargo deny check
+  advisories` reports nothing. Timestamps are LightTrack's own type (`lighttrack_core::time`, D73),
+  with `jiff` 1.1.1 for the clock.
+
+### Changed
+
+- **No timestamp changed shape when chrono left.** Stored rows, API bodies, exports and NDJSON keep
+  chrono's bytes (`2026-05-31T00:07:14.110948400Z` in storage; `Z` with 0, 3, 6 or 9 fractional
+  digits on the wire), every route accepts and rejects the timestamps it did with the same error
+  text, and `/openapi.json` still describes them as `{"type": "string", "format": "date-time"}`. A
+  build from source no longer compiles `chrono` or its time-zone crates.
+- **Breaking, Rust SDK (`lighttrack-client`): its time fields are `lighttrack_client::Timestamp`,
+  not `chrono::DateTime<Utc>`.** That is `OutcomeReport::observed_at`, and `LlmEvent::ts` /
+  `received_at` on the event `EventBuilder::build` returns and `Client::track` takes. The
+  `OutcomeReport::observed_at(..)` builder takes `impl Into<Timestamp>`, so a `jiff::Timestamp` passes
+  as it is; from chrono, `Timestamp::from_timestamp(dt.timestamp(), dt.timestamp_subsec_nanos())`.
+  What the SDK sends is unchanged, byte for byte.
 
 ## [0.0.13] — 2026-12-15
 

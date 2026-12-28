@@ -18,7 +18,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use crate::state::AppState;
 
@@ -150,7 +150,8 @@ pub(crate) fn touch_key_later(st: &AppState, key_id: &str) {
     let store = st.store.clone();
     let id = key_id.to_string();
     tokio::spawn(async move {
-        let r = tokio::task::spawn_blocking(move || store.touch_api_key(&id, Utc::now())).await;
+        let r =
+            tokio::task::spawn_blocking(move || store.touch_api_key(&id, Timestamp::now())).await;
         if let Ok(Err(e)) = r {
             tracing::warn!(error = %e, "could not record an API key's last use");
         }

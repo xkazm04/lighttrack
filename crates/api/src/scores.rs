@@ -281,7 +281,7 @@ mod tests {
             case_index: None,
             scored_by: "judge".into(),
             cost_usd: None,
-            created_at: chrono::Utc::now(),
+            created_at: lighttrack_core::time::Timestamp::now(),
         }
     }
 

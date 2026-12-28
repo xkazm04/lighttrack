@@ -11,7 +11,7 @@
 //! something a judge produced and is budgeted, costed and alerted on; a label is ground truth and
 //! has none of those. Conflating them is how κ history ended up encoded in a reserved rubric name.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::score::ScoreDim;
@@ -113,8 +113,8 @@ pub struct Label {
     /// carries none, and can never join a session afterwards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// Bounds applied by the API on insert, so one posted label cannot balloon the table.
@@ -216,7 +216,7 @@ mod tests {
             labeler: "x".repeat(MAX_LABEL_TEXT + 50),
             note: None,
             session_id: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
         .capped();
         assert_eq!(l.value, 1.0);
@@ -239,7 +239,7 @@ mod tests {
             labeler: "me".into(),
             note: None,
             session_id: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         assert!(!base.passed(0.7));
         assert!(Label {

@@ -5,7 +5,7 @@
 //! now" (the latest row that has taken effect, per key); [`history`] answers "what were we charging
 //! in June", which is the only way a June cost number can be defended.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use lighttrack_core::ModelPriceRow;
@@ -70,7 +70,7 @@ pub(super) fn list(conn: &Connection) -> Result<Vec<ModelPriceRow>> {
     );
     let mut stmt = conn.prepare(&sql)?;
     let raws = stmt
-        .query_map([fmt_ts(Utc::now())], map_raw)?
+        .query_map([fmt_ts(Timestamp::now())], map_raw)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     raws.into_iter().map(from_raw).collect()
 }

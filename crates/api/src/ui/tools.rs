@@ -2,7 +2,7 @@
 //! benchmark's newest tool-use eval run, one row per tool, with the reading the join gives (D67).
 //! The join itself lives in core, so `lt mcp report --benchmark` prints the same rows.
 
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use lighttrack_core::time::{Duration, SecondsFormat, Timestamp};
 use lighttrack_core::{latest_tool_run, tool_report, BenchmarkRun, ToolReport};
 use maud::Html;
 
@@ -53,7 +53,7 @@ impl Window {
     }
 
     /// The lower bound, in the fixed-width form the store compares as a string.
-    pub(crate) fn since(self, now: DateTime<Utc>) -> Option<String> {
+    pub(crate) fn since(self, now: Timestamp) -> Option<String> {
         let back = match self {
             Window::Day => Duration::hours(24),
             Window::Week => Duration::days(7),
@@ -77,7 +77,7 @@ pub(crate) struct Tools {
 
 async fn load(r: &Reader, ctx: Ctx, p: &Params) -> UiResult<Tools> {
     let window = Window::parse(p.window());
-    let since = window.since(Utc::now());
+    let since = window.since(Timestamp::now());
     let stats = r.tool_stats(&ctx.project, since.as_deref()).await?;
     let run = latest_tool_run(&ctx.runs).cloned();
     let report = tool_report(stats.as_deref().unwrap_or_default(), run.as_ref());
@@ -121,8 +121,8 @@ mod tests {
         for w in Window::ALL {
             assert_eq!(Window::parse(Some(w.key())), w);
         }
-        assert_eq!(Window::All.since(Utc::now()), None);
-        let now = Utc::now();
+        assert_eq!(Window::All.since(Timestamp::now()), None);
+        let now = Timestamp::now();
         let day = Window::Day.since(now).unwrap_or_default();
         assert!(day.ends_with('Z') && day.len() == "2026-01-01T00:00:00.000000000Z".len());
         assert!(day < now.to_rfc3339_opts(SecondsFormat::Nanos, true));

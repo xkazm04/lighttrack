@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{derived_label, score_against_reference, CaseClass, OutcomeDecision};
@@ -98,9 +98,9 @@ fn seed(api: &MiniApi) -> BTreeMap<String, Value> {
             reference: Some(reference.clone()),
             signal: "labels_applied".into(),
             outcome_id: format!("{id}-labels"),
-            observed_at: Utc::now(),
+            observed_at: Timestamp::now(),
         };
-        let label = derived_label(&policy, &id, &decided, Utc::now());
+        let label = derived_label(&policy, &id, &decided, Timestamp::now());
         api.labels.lock().unwrap().push(json!(label));
     }
     api.policies.lock().unwrap().push(json!(policy));

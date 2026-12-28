@@ -5,7 +5,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{new_id, BenchTarget, Benchmark, BenchmarkRun, JudgeTrustVerdict};
@@ -241,7 +241,7 @@ pub(crate) async fn create_benchmark(
         rubric_id: req.rubric_id,
         baseline_score: req.baseline_score,
         use_case,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let store = st.store.clone();
     let b2 = b.clone();

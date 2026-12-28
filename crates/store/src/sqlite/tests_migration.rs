@@ -106,7 +106,7 @@ fn opening_a_pre_m26_database_rebuilds_the_price_table_without_losing_a_row() {
     // The migrated table really is append-only now.
     let mut later = row.clone();
     later.input_per_mtok = 9.0;
-    later.effective_from = row.effective_from + chrono::Duration::days(30);
+    later.effective_from = row.effective_from + lighttrack_core::time::Duration::days(30);
     store.upsert_price(&later).expect("append");
     assert_eq!(
         store
@@ -134,9 +134,9 @@ fn the_rebuild_is_idempotent_across_opens() {
                 input_per_mtok: 2.0,
                 output_per_mtok: 3.0,
                 cached_input_per_mtok: None,
-                effective_from: chrono::Utc::now(),
+                effective_from: lighttrack_core::time::Timestamp::now(),
                 source_url: None,
-                verified_at: Some(chrono::Utc::now()),
+                verified_at: Some(lighttrack_core::time::Timestamp::now()),
                 note: Some("written after the rebuild".into()),
             })
             .expect("write");

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 
 use lighttrack_core::{
@@ -19,8 +19,8 @@ fn ev(project: &str, model: &str, inp: u64, out: u64, cost: f64) -> LlmEvent {
         trace_id: Some("trace-1".into()),
         span_id: None,
         parent_span_id: None,
-        ts: Utc::now(),
-        received_at: Utc::now(),
+        ts: Timestamp::now(),
+        received_at: Timestamp::now(),
         provider: "anthropic".into(),
         model: model.into(),
         name: None,
@@ -77,7 +77,7 @@ fn batch_admission_counts_prior_items_no_cap_bypass() {
         collective_opt_in: false,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     })
     .unwrap();
     // Block when usage-with-event reaches 3 (admission breaches on `>=`), so items 1-2 admit.
@@ -147,13 +147,13 @@ fn batch_reports_duplicate_id_as_conflict_without_aborting() {
 
 #[test]
 fn keyset_pagination_is_stable_across_interleaved_inserts() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
     let s = SqliteStore::open_in_memory().unwrap();
     // Five events, strictly increasing ts (so DESC order is e5,e4,e3,e2,e1).
     let mk = |n: u32| {
         let mut e = ev("p1", "m", 1, 1, 0.0);
         e.id = format!("e{n}");
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, n).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, n).unwrap();
         e
     };
     for n in 1..=5 {
@@ -266,19 +266,19 @@ fn filtered_listing_ands_all_predicates() {
 
 #[test]
 fn windowed_filter_and_cost_summary_respect_since_inclusive_until_exclusive() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
     let s = SqliteStore::open_in_memory().unwrap();
     let at = |h: u32, id: &str| {
         let mut e = ev("p1", "m", 1, 1, 1.0);
         e.id = id.into();
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, h, 0, 0).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, h, 0, 0).unwrap();
         e
     };
     for (h, id) in [(1, "h1"), (2, "h2"), (3, "h3")] {
         s.insert_event(&at(h, id)).unwrap();
     }
-    let since = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 2, 0, 0).unwrap();
-    let until = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 3, 0, 0).unwrap();
+    let since = Timestamp::with_ymd_and_hms(2026, 1, 1, 2, 0, 0).unwrap();
+    let until = Timestamp::with_ymd_and_hms(2026, 1, 1, 3, 0, 0).unwrap();
 
     // [since, until): h2 only (h1 before since, h3 at until is excluded).
     let f = crate::EventFilter {
@@ -366,9 +366,9 @@ fn usecase_costs_groups_by_name_with_fallback_and_window() {
     // Windowing: a call stamped 10 days ago is excluded by a 7-day `since`.
     let mut old = ev("p1", "claude-haiku-4-5", 1, 1, 0.5);
     old.name = Some("summarize".into());
-    old.ts = Utc::now() - chrono::Duration::days(10);
+    old.ts = Timestamp::now() - lighttrack_core::time::Duration::days(10);
     s.insert_event(&old).unwrap();
-    let since = Utc::now() - chrono::Duration::days(7);
+    let since = Timestamp::now() - lighttrack_core::time::Duration::days(7);
     let windowed = s.usecase_costs(Scope::Project("p1"), Some(since)).unwrap();
     let summ_win = windowed
         .iter()
@@ -448,7 +448,7 @@ fn trace_rollup_groups_events_and_scores() {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: Some(0.0001),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     s.insert_score(&mk_score(&child.id, "call-quality"))
         .unwrap();
@@ -464,7 +464,7 @@ fn trace_rollup_groups_events_and_scores() {
 
 #[test]
 fn list_and_detail_report_the_same_duration_and_status() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
 
     let s = SqliteStore::open_in_memory().unwrap();
     // The exact case that drifted: the LAST span has real latency. `MAX(ts) - MIN(ts)` says 2000ms;
@@ -477,7 +477,7 @@ fn list_and_detail_report_the_same_duration_and_status() {
         e.span_id = Some(id.into());
         e.latency_ms = Some(latency);
         e.status = status;
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
         e
     };
     s.insert_event(&mk(0, "e0", 120, lighttrack_core::Status::Success))
@@ -511,7 +511,7 @@ fn list_and_detail_report_the_same_duration_and_status() {
 
 #[test]
 fn a_runaway_trace_is_clipped_and_says_so() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
 
     let s = SqliteStore::open_in_memory().unwrap();
     for i in 0..7u32 {
@@ -519,7 +519,7 @@ fn a_runaway_trace_is_clipped_and_says_so() {
         e.id = format!("e{i}");
         e.trace_id = Some("tr-loop".into());
         e.span_id = Some(format!("s{i}"));
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, i).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, i).unwrap();
         s.insert_event(&e).unwrap();
     }
 
@@ -556,7 +556,7 @@ fn colliding_trace_id_across_projects_stays_separate() {
     theirs.id = "e-theirs".into();
     theirs.trace_id = Some("req-1".into());
     theirs.span_id = Some("s-theirs".into());
-    theirs.ts = Utc::now() - chrono::Duration::seconds(60);
+    theirs.ts = Timestamp::now() - lighttrack_core::time::Duration::seconds(60);
     theirs.input = Some("their private prompt".into());
     let mut ours = ev("p1", "claude-haiku-4-5", 10, 5, 0.001);
     ours.id = "e-ours".into();
@@ -624,7 +624,7 @@ fn colliding_trace_id_across_projects_stays_separate() {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     s.insert_score(&score).unwrap();
     assert!(
@@ -648,7 +648,7 @@ fn colliding_trace_id_across_projects_stays_separate() {
 
 #[test]
 fn trace_list_and_detail_models_match_first_seen_order() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
 
     let s = SqliteStore::open_in_memory().unwrap();
     // One trace, models by timestamp: beta (t0), alpha (t1), beta again (t2). Distinct first-seen
@@ -657,7 +657,7 @@ fn trace_list_and_detail_models_match_first_seen_order() {
         let mut e = ev("p1", model, 1, 1, 0.0);
         e.id = id.into();
         e.trace_id = Some("tr-order".into());
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
         e
     };
     s.insert_event(&mk(0, "beta", "e0")).unwrap();
@@ -737,7 +737,7 @@ fn trace_queries_use_indexes_not_full_scan() {
 
 #[test]
 fn trace_filters_and_keyset_pagination() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
 
     let s = SqliteStore::open_in_memory().unwrap();
     // One single-span trace each, at distinct `ended` seconds, with distinct cost + status.
@@ -747,7 +747,7 @@ fn trace_filters_and_keyset_pagination() {
         e.trace_id = Some(trace.into());
         e.span_id = Some(format!("s-{trace}"));
         e.status = status;
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
         // Pages key on first arrival (`MIN(received_at)`), so the fixture makes arrival follow `ts`.
         e.received_at = e.ts;
         e
@@ -833,7 +833,7 @@ fn trace_filters_and_keyset_pagination() {
     assert_eq!(ids(&costly), vec!["tr-e", "tr-d", "tr-c"]);
 
     // since/until on the `ended` bound.
-    let since = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, 26).unwrap();
+    let since = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 26).unwrap();
     let recent = s
         .list_traces_filtered(
             Scope::Project("p1"),
@@ -845,7 +845,7 @@ fn trace_filters_and_keyset_pagination() {
         )
         .unwrap();
     assert_eq!(ids(&recent), vec!["tr-e", "tr-d", "tr-c"], "ended >= 26");
-    let until = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, 26).unwrap();
+    let until = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 26).unwrap();
     let older = s
         .list_traces_filtered(
             Scope::Project("p1"),
@@ -887,7 +887,7 @@ fn trace_filters_and_keyset_pagination() {
 
 #[test]
 fn trace_since_prunes_to_in_window_spans() {
-    use chrono::{TimeZone, Utc as ChronoUtc};
+    use lighttrack_core::time::Timestamp;
 
     let s = SqliteStore::open_in_memory().unwrap();
     // A trace straddling the window start: one span at :05 (cost 1.0), one at :32 (cost 2.0).
@@ -896,13 +896,13 @@ fn trace_since_prunes_to_in_window_spans() {
         e.id = format!("strad-{sec}");
         e.trace_id = Some("tr-strad".into());
         e.span_id = Some(format!("s-{sec}"));
-        e.ts = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, sec).unwrap();
         e
     };
     s.insert_event(&span(5, 1.0)).unwrap();
     s.insert_event(&span(32, 2.0)).unwrap();
 
-    let since = ChronoUtc.with_ymd_and_hms(2026, 1, 1, 0, 0, 15).unwrap();
+    let since = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 15).unwrap();
     let page = s
         .list_traces_filtered(
             Scope::Project("p1"),
@@ -926,7 +926,7 @@ fn trace_since_prunes_to_in_window_spans() {
 #[test]
 fn projects_keys_limits_usage() {
     let s = SqliteStore::open_in_memory().unwrap();
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     let proj = Project {
         id: "p1".into(),
@@ -989,7 +989,7 @@ fn projects_keys_limits_usage() {
         .unwrap();
 
     let u = s
-        .usage_since("p1", LimitWindow::Hour.since(Utc::now()))
+        .usage_since("p1", LimitWindow::Hour.since(Timestamp::now()))
         .unwrap();
     assert_eq!(u.calls, 2);
     assert_eq!(u.tokens, 3700);
@@ -999,7 +999,7 @@ fn projects_keys_limits_usage() {
 
 #[test]
 fn usage_cache_equals_full_scan_reference_over_randomized_windows() {
-    use chrono::{Duration, TimeZone, Utc as CU};
+    use lighttrack_core::time::{Duration, Timestamp};
     use lighttrack_core::LimitScope;
 
     // The incremental admission cache must be byte-for-byte equivalent to the full-scan reference
@@ -1021,7 +1021,7 @@ fn usage_cache_equals_full_scan_reference_over_randomized_windows() {
         seed >> 33
     };
 
-    let base = CU.with_ymd_and_hms(2026, 3, 1, 12, 0, 0).unwrap();
+    let base = Timestamp::with_ymd_and_hms(2026, 3, 1, 12, 0, 0).unwrap();
     let models = ["m-a", "m-b", "m-c"];
     let names: [Option<&str>; 3] = [Some("x"), Some("y"), None];
     let providers: [lighttrack_core::ProviderId; 2] = ["openai".into(), "anthropic".into()];
@@ -1133,7 +1133,7 @@ fn usage_cache_reset_recovers_rowids_reused_after_a_rollback() {
     let mut cache = super::usage_cache::UsageCache::default();
     let conn = s.conn.lock().unwrap();
     let win = LimitWindow::Day;
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     let tx = conn.unchecked_transaction().unwrap();
     let mut lost = ev("p", "m", 10, 10, 1.0);
@@ -1182,7 +1182,7 @@ fn usage_cache_reset_recovers_rowids_reused_after_a_rollback() {
 
 #[test]
 fn usage_cache_evicts_events_leaving_the_window() {
-    use chrono::{Duration, TimeZone, Utc as CU};
+    use lighttrack_core::time::{Duration, Timestamp};
     // The hard part of any incremental design: an event that ages out of the rolling window must be
     // *subtracted* from the running total, not merely left in place. Three events one hour apart; as
     // `now` marches forward, an Hour window should shed them one by one down to exactly zero.
@@ -1190,7 +1190,7 @@ fn usage_cache_evicts_events_leaving_the_window() {
     let mut cache = super::usage_cache::UsageCache::default();
     let conn = s.conn.lock().unwrap();
 
-    let base = CU.with_ymd_and_hms(2026, 4, 1, 0, 0, 0).unwrap();
+    let base = Timestamp::with_ymd_and_hms(2026, 4, 1, 0, 0, 0).unwrap();
     for (h, id) in [(0, "a"), (1, "b"), (2, "c")] {
         let mut e = ev("p", "m", 10, 10, 1.0);
         e.id = id.into();
@@ -1221,12 +1221,12 @@ fn usage_cache_evicts_events_leaving_the_window() {
 
 #[test]
 fn a_skewed_client_ts_cannot_move_a_budget_window() {
-    use chrono::{Duration, TimeZone, Utc as CU};
+    use lighttrack_core::time::{Duration, Timestamp};
     // The trust invariant. A client controls `ts`; it must not control which rolling window its spend
     // lands in. Two events arrive NOW but claim to be a year old and a year in the future — both must
     // still be counted by an Hour cap, and neither may be counted twice or dodge it.
     let s = SqliteStore::open_in_memory().unwrap();
-    let now = CU.with_ymd_and_hms(2026, 4, 1, 12, 0, 0).unwrap();
+    let now = Timestamp::with_ymd_and_hms(2026, 4, 1, 12, 0, 0).unwrap();
     for (id, ts) in [
         ("backdated", now - Duration::days(365)),
         ("future", now + Duration::days(365)),
@@ -1270,7 +1270,7 @@ fn a_skewed_client_ts_cannot_move_a_budget_window() {
 /// strictly increasing `ts` so DESC order is deterministic (`e{n}` … `e1`).
 #[cfg(test)]
 fn seed_query_corpus(s: &SqliteStore, n: u32) {
-    use chrono::{TimeZone, Utc as CU};
+    use lighttrack_core::time::Timestamp;
     for i in 1..=n {
         let mut e = ev(
             "p1",
@@ -1284,8 +1284,8 @@ fn seed_query_corpus(s: &SqliteStore, n: u32) {
             0.0,
         );
         e.id = format!("e{i}");
-        e.ts =
-            CU.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap() + chrono::Duration::seconds(i as i64);
+        e.ts = Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()
+            + lighttrack_core::time::Duration::seconds(i as i64);
         e.received_at = e.ts;
         e.provider = if i % 2 == 0 {
             "openai".into()
@@ -1633,7 +1633,7 @@ fn insert_event_checked_enforces_caps() {
         "rejected event not persisted"
     );
     let u = s
-        .usage_since("p1", LimitWindow::Hour.since(Utc::now()))
+        .usage_since("p1", LimitWindow::Hour.since(Timestamp::now()))
         .unwrap();
     assert_eq!(u.calls, 1);
 
@@ -1835,7 +1835,7 @@ fn scoped_cap_rejects_only_matching_dimension() {
     let scoped = s
         .usage_since_scoped(
             "p1",
-            LimitWindow::Hour.since(Utc::now()),
+            LimitWindow::Hour.since(Timestamp::now()),
             &LimitScope::Model("gpt-4o".into()),
         )
         .unwrap();
@@ -1861,7 +1861,7 @@ fn scoped_cap_rejects_only_matching_dimension() {
     let after = s
         .usage_since_scoped(
             "p1",
-            LimitWindow::Hour.since(Utc::now()),
+            LimitWindow::Hour.since(Timestamp::now()),
             &LimitScope::Model("gpt-4o".into()),
         )
         .unwrap();
@@ -1898,7 +1898,7 @@ fn scoped_cap_rejects_only_matching_dimension() {
     let family = s
         .usage_since_scoped(
             "p2",
-            LimitWindow::Hour.since(Utc::now()),
+            LimitWindow::Hour.since(Timestamp::now()),
             &LimitScope::Model("gpt-4o".into()),
         )
         .unwrap();
@@ -1949,7 +1949,7 @@ fn a_per_key_cap_binds_only_its_own_key_and_usage_is_visible_before_it_breaches(
     legacy.metadata = serde_json::Value::Null;
     assert!(s.insert_event_checked(&legacy).unwrap().admitted);
 
-    let since = LimitWindow::Hour.since(Utc::now());
+    let since = LimitWindow::Hour.since(Timestamp::now());
     let by_key = s.usage_by_scope("p1", since, "api_key").unwrap();
     let find = |v: Option<&str>| {
         by_key
@@ -2086,11 +2086,11 @@ fn a_customer_scoped_cap_reads_the_billing_linkage() {
 fn usage_by_scope_rejects_an_unknown_dimension() {
     let s = SqliteStore::open_in_memory().unwrap();
     assert!(s
-        .usage_by_scope("p1", LimitWindow::Hour.since(Utc::now()), "nope")
+        .usage_by_scope("p1", LimitWindow::Hour.since(Timestamp::now()), "nope")
         .is_err());
     // Every advertised kind is queryable.
     for k in lighttrack_core::LimitScope::KINDS {
-        s.usage_by_scope("p1", LimitWindow::Hour.since(Utc::now()), k)
+        s.usage_by_scope("p1", LimitWindow::Hour.since(Timestamp::now()), k)
             .unwrap_or_else(|e| panic!("kind {k} failed: {e}"));
     }
 }
@@ -2133,7 +2133,7 @@ fn insert_event_checked_alert_never_blocks() {
 #[test]
 fn job_queue_claim_finish() {
     let s = SqliteStore::open_in_memory().unwrap();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let job = Job {
         id: "j1".into(),
         job_type: "bench_run".into(),
@@ -2160,7 +2160,7 @@ fn job_queue_claim_finish() {
     assert_eq!(claimed.payload["benchmark_id"], "b1");
 
     assert!(s
-        .claim_job(now - chrono::Duration::seconds(1), &[])
+        .claim_job(now - lighttrack_core::time::Duration::seconds(1), &[])
         .unwrap()
         .is_none());
 
@@ -2186,7 +2186,7 @@ fn job_queue_claim_finish() {
 #[test]
 fn prompt_registry_versions_and_labels() {
     let s = SqliteStore::open_in_memory().unwrap();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let prompt = Prompt {
         id: "pr1".into(),
         project_id: "p1".into(),
@@ -2239,7 +2239,7 @@ fn prompt_registry_versions_and_labels() {
     // Promote a label, then read it back.
     let mut updated = by_name;
     updated.labels.insert("production".into(), 2);
-    updated.updated_at = Utc::now();
+    updated.updated_at = Timestamp::now();
     s.update_prompt(&updated).unwrap();
     let reloaded = s.get_prompt("p1", "support-reply").unwrap().unwrap();
     assert_eq!(reloaded.labels.get("production"), Some(&2));
@@ -2249,7 +2249,7 @@ fn prompt_registry_versions_and_labels() {
 /// A relay task due immediately, with a zero retry interval so failure requeues are leasable
 /// right away in tests.
 fn relay_task(project: &str, action: &str, max_attempts: u32) -> lighttrack_core::RelayTask {
-    let now = Utc::now();
+    let now = Timestamp::now();
     lighttrack_core::RelayTask {
         id: new_id(),
         project_id: project.into(),
@@ -2284,7 +2284,7 @@ fn settled(v: lighttrack_core::RelaySettle) -> lighttrack_core::RelayTask {
 }
 
 /// The fence the store handed the current holder at lease time.
-fn fence_of(s: &SqliteStore, id: &str) -> Option<chrono::DateTime<Utc>> {
+fn fence_of(s: &SqliteStore, id: &str) -> Option<Timestamp> {
     s.get_relay_task(Scope::Operator, id)
         .unwrap()
         .unwrap()
@@ -2587,7 +2587,7 @@ fn score_detail_round_trips_multi_dimension_multi_sample() {
         case_index: None,
         scored_by: "google/gemini".into(),
         cost_usd: Some(0.002),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     s.insert_score(&score).unwrap();
 
@@ -2707,7 +2707,7 @@ fn a_database_predating_job_failure_accounting_migrates_on_open() {
 
     // …and the widened table serves the statements that now reference the new columns.
     let claimed = s
-        .claim_job(Utc::now(), &[])
+        .claim_job(Timestamp::now(), &[])
         .unwrap()
         .expect("claim the legacy job");
     assert_eq!(claimed.id, "old-1");
@@ -2748,7 +2748,7 @@ fn a_database_predating_job_failure_accounting_migrates_on_open() {
 fn cancel_is_race_safe_against_stale_reclaim() {
     use lighttrack_core::JobCancel;
     let s = SqliteStore::open_in_memory().unwrap();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mk = |id: &str| Job {
         id: id.into(),
         job_type: "bench_run".into(),
@@ -2775,7 +2775,7 @@ fn cancel_is_race_safe_against_stale_reclaim() {
         Some(JobCancel::Cancelled)
     );
     assert!(
-        s.claim_job(Utc::now(), &[]).unwrap().is_none(),
+        s.claim_job(Timestamp::now(), &[]).unwrap().is_none(),
         "a cancelled job is not claimable"
     );
 
@@ -2784,16 +2784,22 @@ fn cancel_is_race_safe_against_stale_reclaim() {
     // `status='running' AND claimed_at < stale`, so a cancelled runaway was handed straight back to
     // the next worker and kept spending.
     s.create_job(&mk("b")).unwrap();
-    let claimed = s.claim_job(Utc::now(), &[]).unwrap().expect("claim b");
+    let claimed = s
+        .claim_job(Timestamp::now(), &[])
+        .unwrap()
+        .expect("claim b");
     assert_eq!(claimed.id, "b");
     assert_eq!(
         s.cancel_job(Scope::Operator, "b").unwrap(),
         Some(JobCancel::Cancelling)
     );
     assert!(
-        s.claim_job(Utc::now() + chrono::Duration::seconds(1), &[])
-            .unwrap()
-            .is_none(),
+        s.claim_job(
+            Timestamp::now() + lighttrack_core::time::Duration::seconds(1),
+            &[]
+        )
+        .unwrap()
+        .is_none(),
         "a cancelling job must never be reclaimed as stale"
     );
     // Its worker never wound it down (the cutoff above made the lease stale), so the claim path
@@ -2810,7 +2816,9 @@ fn cancel_is_race_safe_against_stale_reclaim() {
     // Order C — a live worker winds a cancelling job down: it finishes as cancelled with no
     // error, so no retry is consumed.
     s.create_job(&mk("c")).unwrap();
-    s.claim_job(Utc::now(), &[]).unwrap().expect("claim c");
+    s.claim_job(Timestamp::now(), &[])
+        .unwrap()
+        .expect("claim c");
     assert_eq!(
         s.cancel_job(Scope::Operator, "c").unwrap(),
         Some(JobCancel::Cancelling)
@@ -2827,7 +2835,10 @@ fn cancel_is_race_safe_against_stale_reclaim() {
     let done = s.get_job(Scope::Operator, "c").unwrap().unwrap();
     assert_eq!((done.status.as_str(), done.failures), ("cancelled", 0));
     assert!(s
-        .claim_job(Utc::now() + chrono::Duration::seconds(1), &[])
+        .claim_job(
+            Timestamp::now() + lighttrack_core::time::Duration::seconds(1),
+            &[]
+        )
         .unwrap()
         .is_none());
 }
@@ -2839,7 +2850,7 @@ fn cost_capped_store(threshold: f64) -> SqliteStore {
     s.create_project(&Project {
         id: "p1".into(),
         name: "p1".into(),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         enabled: true,
         redaction: Redaction::None,
         collective_opt_in: false,
@@ -2922,7 +2933,7 @@ fn an_unpriced_model_cannot_walk_past_a_cost_cap() {
     assert!(admitted_unpriced < 20, "it cannot all be free");
     // Sanity: the stored cost never grew (we never wrote a phantom price onto an event row).
     let u = s
-        .usage_since("p1", LimitWindow::Hour.since(Utc::now()))
+        .usage_since("p1", LimitWindow::Hour.since(Timestamp::now()))
         .unwrap();
     assert!(
         (u.cost_usd - 0.80).abs() < 1e-9,
@@ -2951,7 +2962,7 @@ fn cost_evidence_reports_imputation_and_the_client_reported_share() {
     assert!(a.admitted);
 
     let e = s
-        .usage_since("p1", LimitWindow::Hour.since(Utc::now()))
+        .usage_since("p1", LimitWindow::Hour.since(Timestamp::now()))
         .unwrap()
         .cost_evidence();
     assert_eq!(e.priced_calls, 3);
@@ -2965,7 +2976,7 @@ fn cost_evidence_reports_imputation_and_the_client_reported_share() {
     );
     // The stored sum is untouched; only the limit view adds the imputation.
     let u = s
-        .usage_since("p1", LimitWindow::Hour.since(Utc::now()))
+        .usage_since("p1", LimitWindow::Hour.since(Timestamp::now()))
         .unwrap();
     assert!((u.cost_usd - 0.75).abs() < 1e-9);
     assert!((u.cost_for_limits() - 1.00).abs() < 1e-9);
@@ -3016,7 +3027,7 @@ fn a_seed_that_fails_part_way_leaves_the_book_empty() {
         input_per_mtok: input,
         output_per_mtok: 1.0,
         cached_input_per_mtok: None,
-        effective_from: Utc::now(),
+        effective_from: Timestamp::now(),
         source_url: None,
         verified_at: None,
         note: None,

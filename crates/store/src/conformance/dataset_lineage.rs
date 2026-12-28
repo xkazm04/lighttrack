@@ -13,7 +13,7 @@
 //! 3. **A frozen dataset refuses an import.** Appending to the corpus a finished run was scored
 //!    against silently rewrites that run's meaning, and `Ok(0)` would read as "nothing matched".
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{
@@ -85,7 +85,7 @@ fn seed_v1(store: &dyn Store, pid: &str, name: &str) -> Result<Dataset> {
         version: 1,
         frozen: false,
         source: Some("manual".to_string()),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     store.create_dataset(&ds)?;

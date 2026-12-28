@@ -16,7 +16,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -108,7 +108,7 @@ pub(crate) async fn create_split(
         unsealed_trial_id: None,
         sealed_result: None,
         accepted_rubric_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let (store, s2) = (st.store.clone(), split.clone());
     spawn_db(move || store.insert_label_split(&s2)).await?;
@@ -248,7 +248,7 @@ pub(crate) async fn unseal_split(
     let unseal = SplitUnseal {
         trial_id: trial.id.clone(),
         result: result.clone(),
-        at: Utc::now(),
+        at: Timestamp::now(),
     };
     let (store, pid, sid) = (st.store.clone(), s.project_id.clone(), s.id.clone());
     let won = spawn_db(move || store.unseal_label_split(Some(pid.as_str()).into(), &sid, &unseal))
@@ -266,7 +266,7 @@ pub(crate) async fn unseal_split(
             kappa_hi: result.tuned.kappa_hi,
             n: result.tuned.n,
             evidence: Some(json!({ "table": result.tuned.table, "train_trial_id": trial.id })),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             ..trial
         };
         let store = st.store.clone();

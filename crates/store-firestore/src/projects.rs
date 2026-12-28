@@ -1,6 +1,6 @@
 //! `projects` + `api_keys` collections.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{decode_scopes, encode_scopes, ApiKey, Project, Redaction};
@@ -61,7 +61,7 @@ pub(crate) fn find_api_key_by_prefix(rest: &Rest, prefix: &str) -> Result<Option
     docs.first().map(api_key_from).transpose()
 }
 
-pub(crate) fn touch_api_key(rest: &Rest, id: &str, when: DateTime<Utc>) -> Result<()> {
+pub(crate) fn touch_api_key(rest: &Rest, id: &str, when: Timestamp) -> Result<()> {
     let mut m = Fields::new();
     m.insert("last_used_at".into(), json!(fmt_ts(when)));
     rest.patch_fields("api_keys", id, &m, &["last_used_at"])
@@ -87,11 +87,7 @@ pub(crate) fn set_api_key_revoked(rest: &Rest, id: &str, revoked: bool) -> Resul
 
 /// Stamp (or clear) a key's expiry — the durable half of a rotation's grace window. Same
 /// existence probe as [`set_api_key_revoked`]: a PATCH alone cannot tell "written" from "typo".
-pub(crate) fn set_api_key_expiry(
-    rest: &Rest,
-    id: &str,
-    when: Option<DateTime<Utc>>,
-) -> Result<bool> {
+pub(crate) fn set_api_key_expiry(rest: &Rest, id: &str, when: Option<Timestamp>) -> Result<bool> {
     if rest.get_doc("api_keys", id)?.is_none() {
         return Ok(false);
     }

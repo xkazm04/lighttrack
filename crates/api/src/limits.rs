@@ -31,7 +31,7 @@ pub(crate) async fn evaluate_project_limits(
     let pid = project.to_string();
     let statuses = spawn_db(move || {
         let rules = store.list_limit_rules(&pid, true)?;
-        let now = chrono::Utc::now();
+        let now = lighttrack_core::time::Timestamp::now();
         // The same resolution the admission path runs, against the same helper — so the number on
         // the status page and the number in the 429 are one value, not two computations. A backend
         // that cannot serve revenue leaves them unresolved, i.e. inert and labelled `unknown`.
@@ -341,11 +341,13 @@ pub(crate) async fn limits_status(
         .ok_or_else(|| ApiError::bad_request("project is required"))?;
     let statuses = evaluate_project_limits(&st, &project).await?;
     let throttled = statuses.iter().any(|s| s.rejects_ingest());
-    let rejected = st.rejections.snapshot(&project, chrono::Utc::now());
+    let rejected = st
+        .rejections
+        .snapshot(&project, lighttrack_core::time::Timestamp::now());
     let cost_basis = cost_basis(&statuses);
     let store = st.store.clone();
     let pid = project.clone();
-    let now = chrono::Utc::now();
+    let now = lighttrack_core::time::Timestamp::now();
     let escalations = spawn_db(move || store.list_limit_rules(&pid, false))
         .await?
         .iter()

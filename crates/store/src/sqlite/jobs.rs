@@ -1,6 +1,6 @@
 //! Background job queue.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::Value;
 
@@ -58,7 +58,7 @@ pub(super) fn cancel(
     project: Option<&str>,
     id: &str,
 ) -> Result<Option<JobCancel>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let scope = super::scope_and(3);
     let sql = format!(
         "UPDATE jobs SET status = CASE WHEN status='queued' THEN 'cancelled' ELSE 'cancelling' END, \
@@ -95,10 +95,10 @@ pub(super) fn cancel(
 /// its way through the retry budget while a capable worker sits idle beside it.
 pub(super) fn claim(
     conn: &Connection,
-    stale_before: DateTime<Utc>,
+    stale_before: Timestamp,
     kinds: &[&str],
 ) -> Result<Option<Job>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let stale = fmt_ts(stale_before);
     // A JSON array + `json_each` keeps this ONE statement with a fixed parameter count: building an
     // `IN (?,?,?)` list would make the SQL vary with the caller and defeat the statement cache.
@@ -148,11 +148,11 @@ pub(super) fn update_progress(
     conn: &Connection,
     id: &str,
     progress: &str,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobProgress> {
     let n = conn.execute(
         "UPDATE jobs SET progress = ?2, updated_at = ?3          WHERE id = ?1 AND status IN ('running','cancelling')            AND (?4 IS NULL OR claimed_at = ?4)",
-        params![id, progress, fmt_ts(Utc::now()), fence.map(fmt_ts)],
+        params![id, progress, fmt_ts(Timestamp::now()), fence.map(fmt_ts)],
     )?;
     if n > 0 {
         return Ok(JobProgress::Recorded);
@@ -170,9 +170,9 @@ pub(super) fn update_progress(
 pub(super) fn renew_lease(
     conn: &Connection,
     id: &str,
-    fence: DateTime<Utc>,
-) -> Result<Option<DateTime<Utc>>> {
-    let now = Utc::now();
+    fence: Timestamp,
+) -> Result<Option<Timestamp>> {
+    let now = Timestamp::now();
     let n = conn.execute(
         "UPDATE jobs SET claimed_at = ?3, updated_at = ?3 \
          WHERE id = ?1 AND claimed_at = ?2 AND status IN ('running','cancelling')",
@@ -198,7 +198,7 @@ pub(super) fn finish(
     status: &str,
     result: &Value,
     error: Option<&str>,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
 ) -> Result<JobFinish> {
     let to = crate::finish_target(status)?;
     let result_s = json_or_null(result)?;
@@ -213,7 +213,14 @@ pub(super) fn finish(
                  WHERE id = ?1 AND status IN ({from}) \
                    AND (?6 IS NULL OR claimed_at = ?6)"
             ),
-            params![id, status, result_s, error, fmt_ts(Utc::now()), fence_s],
+            params![
+                id,
+                status,
+                result_s,
+                error,
+                fmt_ts(Timestamp::now()),
+                fence_s
+            ],
         )?;
         if n > 0 {
             return Ok(JobFinish::Finished);

@@ -25,7 +25,7 @@
 //! `"<traceId>-<spanId>"` — deterministic, so a retried OTLP export replays into the existing
 //! duplicate-acknowledgement path instead of double-counting.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{Map, Value};
 
 use lighttrack_core::{new_id, LlmEvent, Operation, ProviderId, Status, TokenUsage};
@@ -184,11 +184,11 @@ pub(crate) fn map_span(
         trace_id: nonempty(fs.span.trace_id.as_deref()),
         span_id: nonempty(fs.span.span_id.as_deref()),
         parent_span_id: nonempty(fs.span.parent_span_id.as_deref()),
-        ts: start.unwrap_or_else(Utc::now),
+        ts: start.unwrap_or_else(Timestamp::now),
         // Placeholder only: `prepare_event` re-stamps `received_at` from the server clock for every
         // event, this door included. An OTLP export's spans carry their own (client) start times,
         // which is exactly the clock windowed accounting must not trust.
-        received_at: Utc::now(),
+        received_at: Timestamp::now(),
         provider: provider_of(fs),
         model,
         name: fs
@@ -226,7 +226,7 @@ pub(crate) fn map_span(
 
 /// The span's own start time, when the exporter sent a usable one. Its absence means `ts` falls back
 /// to the server clock, which the replay comparison must not treat as something the client said.
-pub(super) fn start_of(fs: &FlatSpan<'_>) -> Option<DateTime<Utc>> {
+pub(super) fn start_of(fs: &FlatSpan<'_>) -> Option<Timestamp> {
     fs.span
         .start_time_unix_nano
         .as_ref()
@@ -264,10 +264,10 @@ pub(super) fn nonempty(s: Option<&str>) -> Option<String> {
         .map(lighttrack_core::normalize_trace_ref)
 }
 
-fn from_nanos(nanos: i128) -> Option<DateTime<Utc>> {
+fn from_nanos(nanos: i128) -> Option<Timestamp> {
     let secs = i64::try_from(nanos.div_euclid(1_000_000_000)).ok()?;
     let rem = nanos.rem_euclid(1_000_000_000) as u32;
-    DateTime::from_timestamp(secs, rem)
+    Timestamp::from_timestamp(secs, rem)
 }
 
 /// `gen_ai.system` values are namespaced (`az.ai.openai`, `gcp.gemini`, `vertex_ai`, …). We keep the

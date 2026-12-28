@@ -14,7 +14,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{Dimension, ProviderId, RollupQuery, RollupRow, TimeKey, MAX_GROUP_BY};
@@ -59,8 +59,9 @@ pub(crate) async fn get_rollup(
 
     let group_by = parse_group_by(q.by.as_deref(), admin)?;
     let until = parse_opt_ts("until", q.until.as_deref())?;
-    let since = parse_opt_ts("since", q.since.as_deref())?
-        .unwrap_or_else(|| until.unwrap_or_else(Utc::now) - chrono::Duration::days(30));
+    let since = parse_opt_ts("since", q.since.as_deref())?.unwrap_or_else(|| {
+        until.unwrap_or_else(Timestamp::now) - lighttrack_core::time::Duration::days(30)
+    });
     let time_key = match q.time.as_deref() {
         None => TimeKey::Ts,
         Some(s) => TimeKey::parse(s)
@@ -163,13 +164,11 @@ fn gate_api_key(d: Dimension, admin: bool) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<DateTime<Utc>>, ApiError> {
+fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<Timestamp>, ApiError> {
     match raw {
-        Some(s) => Ok(Some(
-            DateTime::parse_from_rfc3339(s)
-                .map_err(|e| ApiError::bad_request(format!("invalid '{field}' timestamp: {e}")))?
-                .with_timezone(&Utc),
-        )),
+        Some(s) => Ok(Some(Timestamp::parse_from_rfc3339(s).map_err(|e| {
+            ApiError::bad_request(format!("invalid '{field}' timestamp: {e}"))
+        })?)),
         None => Ok(None),
     }
 }

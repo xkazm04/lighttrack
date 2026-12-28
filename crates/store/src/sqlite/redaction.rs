@@ -5,7 +5,7 @@
 //! field order (`core::RedactionStamp`), never by a client — the ingest path strips whatever a caller
 //! sent under the key first.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use lighttrack_core::RedactionStamp;
@@ -22,7 +22,7 @@ use crate::{RedactionPostureRow, Result};
 pub(super) fn posture(
     conn: &Connection,
     project: Option<&str>,
-    since: DateTime<Utc>,
+    since: Timestamp,
 ) -> Result<Vec<RedactionPostureRow>> {
     let sql = format!(
         "SELECT json_extract(metadata, '$.redaction') AS stamp, COUNT(*) AS n \
@@ -203,7 +203,12 @@ mod tests {
         backdated.ts = parse_ts("2001-01-01T00:00:00Z").unwrap();
         super::super::events::insert(&c, &backdated).unwrap();
 
-        let rows = posture(&c, Some("p1"), Utc::now() - chrono::Duration::hours(1)).unwrap();
+        let rows = posture(
+            &c,
+            Some("p1"),
+            Timestamp::now() - lighttrack_core::time::Duration::hours(1),
+        )
+        .unwrap();
         assert_eq!(rows.len(), 1, "the backdated row is still in the window");
         assert_eq!(rows[0].events, 1);
     }

@@ -5,7 +5,7 @@
 
 use crate::prompts_gate::*;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{new_id, BenchmarkRun, RESOLVED_PROMPT_VERSION};
 use serde_json::Value;
 
@@ -13,8 +13,10 @@ fn run_with(report: Value, mean: Option<f64>, finished_offset_secs: i64) -> Benc
     BenchmarkRun {
         id: new_id(),
         benchmark_id: "b".into(),
-        started_at: Utc::now(),
-        finished_at: Some(Utc::now() + chrono::Duration::seconds(finished_offset_secs)),
+        started_at: Timestamp::now(),
+        finished_at: Some(
+            Timestamp::now() + lighttrack_core::time::Duration::seconds(finished_offset_secs),
+        ),
         n_cases: 1,
         mean_score: mean,
         pass_rate: mean,

@@ -5,7 +5,7 @@
 //! difference is readable: shadow usage (observed, never declared), the uninstrumented bucket, and
 //! a model running under a use case that never declared it.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, UseCase, UseCaseKind, UseCaseStatus};
 
@@ -23,8 +23,8 @@ pub(super) fn sample(project: &str, key: &str, models: &[&str]) -> UseCase {
         component: Some("conformance".into()),
         expected_models: models.iter().map(|m| m.to_string()).collect(),
         owner: None,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
+        created_at: Timestamp::now(),
+        updated_at: Timestamp::now(),
     }
 }
 

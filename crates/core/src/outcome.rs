@@ -12,7 +12,7 @@
 //! did. Keeping the raw observation apart from its interpretation is what lets a policy be changed
 //! and re-derived without asking anyone to send the data again.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -41,10 +41,10 @@ pub struct Outcome {
     #[serde(default = "default_source")]
     pub source: String,
     /// When it happened, as the application saw it. A policy settles on this, not on arrival.
-    #[serde(default = "Utc::now")]
-    pub observed_at: DateTime<Utc>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub observed_at: Timestamp,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 fn default_source() -> String {
@@ -126,9 +126,9 @@ pub struct OutcomeFilter {
     pub subject: Option<OutcomeSubject>,
     pub signal: Option<String>,
     /// Only outcomes observed at or after this instant.
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     /// Only outcomes observed strictly before this instant.
-    pub until: Option<DateTime<Utc>>,
+    pub until: Option<Timestamp>,
     /// `0` means [`OutcomeFilter::DEFAULT_LIMIT`].
     pub limit: usize,
     /// Opaque keyset cursor from a previous page, over `(observed_at, id)`.
@@ -168,8 +168,8 @@ mod tests {
             value: Some(json!({ "kind": "bug", "sigs": ["node"] })),
             actor: None,
             source: SOURCE_SDK.into(),
-            observed_at: Utc::now(),
-            created_at: Utc::now(),
+            observed_at: Timestamp::now(),
+            created_at: Timestamp::now(),
         }
     }
 

@@ -238,7 +238,7 @@ pub(super) fn run_from_raw(r: RunRaw) -> Result<BenchmarkRun> {
 #[cfg(test)]
 mod order_tests {
     use super::*;
-    use chrono::{TimeZone, Utc};
+    use lighttrack_core::time::Timestamp;
 
     /// The `started_at` tie-break is a contract, not an accident of the query plan.
     ///
@@ -294,8 +294,14 @@ mod order_tests {
         )
         .expect("benchmark");
         for (id, at) in [
-            ("run-z", Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()),
-            ("run-a", Utc.with_ymd_and_hms(2026, 1, 1, 1, 0, 0).unwrap()),
+            (
+                "run-z",
+                Timestamp::with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap(),
+            ),
+            (
+                "run-a",
+                Timestamp::with_ymd_and_hms(2026, 1, 1, 1, 0, 0).unwrap(),
+            ),
         ] {
             c.execute(
                 "INSERT INTO benchmark_runs (id, benchmark_id, started_at, n_cases, cost_usd, status) \

@@ -2,8 +2,8 @@
 //! verdicts — trusted, untrusted, uncalibrated — each with its own icon, word and colour, so
 //! uncalibrated never passes for trust and untrusted always says why.
 
-use chrono::Utc;
 use lighttrack_core::calibration_trust::KAPPA_BAR_FLOOR;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{
     effective_bar, CalibrationRecord, Decided, JudgeTrust, Repeatability, TrustInterval,
     MIN_CLASS_N, MIN_TRUST_N,
@@ -88,7 +88,7 @@ fn identity(c: &JudgeCard, rec: Option<&CalibrationRecord>) -> Html {
                 dt { "Provenance" }
                 dd { (provenance(r)) (label_source_suffix(r)) }
                 dt { "Measured" }
-                dd { time datetime=(fmt::iso(r.created_at)) title=(fmt::when(r.created_at)) { (fmt::ago(r.created_at, Utc::now())) } }
+                dd { time datetime=(fmt::iso(r.created_at)) title=(fmt::when(r.created_at)) { (fmt::ago(r.created_at, Timestamp::now())) } }
             }
         }
     }

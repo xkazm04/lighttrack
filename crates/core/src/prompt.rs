@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -36,10 +36,10 @@ pub struct Prompt {
     /// promotion, and there would be no version for a revert to fall *back* to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub label_history: Vec<LabelChange>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
-    #[serde(default = "Utc::now")]
-    pub updated_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
+    #[serde(default = "Timestamp::now")]
+    pub updated_at: Timestamp,
 }
 
 impl Prompt {
@@ -53,7 +53,7 @@ impl Prompt {
         self.label_history.push(LabelChange {
             label: label.to_string(),
             version,
-            at: Utc::now(),
+            at: Timestamp::now(),
             reason: Some(reason.to_string()),
         });
         let excess = self.label_history.len().saturating_sub(MAX_LABEL_HISTORY);
@@ -93,8 +93,8 @@ pub struct PromptVersion {
     /// Optional change note ("commit message") describing why this version was cut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 #[cfg(test)]
@@ -111,8 +111,8 @@ mod tests {
             labels: BTreeMap::new(),
             canary: None,
             label_history: Vec::new(),
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: Timestamp::now(),
+            updated_at: Timestamp::now(),
         }
     }
 

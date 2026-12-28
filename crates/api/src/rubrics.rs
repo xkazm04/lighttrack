@@ -5,7 +5,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{
@@ -164,7 +164,7 @@ pub(crate) async fn create_rubric(
         // Every rubric starts at generation 1; POST /v1/rubrics/:id/versions mints the next.
         version: 1,
         supersedes: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         context: ctx,
         hide_expected,
     };
@@ -267,7 +267,7 @@ mod tests {
             kappa_hi: None,
             session_id: None,
             label_source: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 

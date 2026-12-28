@@ -27,7 +27,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::forecast::MarginForecast;
 use lighttrack_core::margin_policy::evaluate_policies_over;
@@ -42,12 +42,12 @@ use lighttrack_store::Scope as TenantScope;
 /// consequence: at worst one extra application after a deploy) as the alert cooldown map.
 #[derive(Default)]
 pub(crate) struct PolicyCooldowns {
-    seen: Mutex<HashMap<String, chrono::DateTime<Utc>>>,
+    seen: Mutex<HashMap<String, Timestamp>>,
 }
 
 impl PolicyCooldowns {
     /// Whether `origin` may be acted on now, recording the attempt when it may.
-    fn allow(&self, origin: &str, cooldown_secs: u64, now: chrono::DateTime<Utc>) -> bool {
+    fn allow(&self, origin: &str, cooldown_secs: u64, now: Timestamp) -> bool {
         let Ok(mut seen) = self.seen.lock() else {
             return false; // a poisoned lock must not become "apply everything, always"
         };
@@ -95,7 +95,7 @@ pub(crate) async fn escalate(
     let store = st.store.clone();
     let pid = project.to_string();
     let rules = spawn_db(move || store.list_limit_rules(&pid, false)).await?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut out = GuardrailOutcome::default();
 
     for rule in rules.iter().filter(|r| r.escalation.is_some()) {
@@ -185,7 +185,7 @@ pub(crate) async fn apply_policies(
     let pid = project.to_string();
     let existing = spawn_db(move || store.list_limit_rules(&pid, false)).await?;
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let changes = evaluate_policies_over(&policies, rows, forecasts, &existing, now, basis_days);
     let mut out = GuardrailOutcome::default();
     for change in changes {
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn the_cooldown_blocks_a_repeat_and_releases_after_its_window() {
         let c = PolicyCooldowns::default();
-        let t0 = Utc::now();
+        let t0 = Timestamp::now();
         assert!(c.allow("margin_policy:p:cus", 60, t0), "first pass applies");
         assert!(
             !c.allow("margin_policy:p:cus", 60, t0 + Duration::seconds(30)),
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn a_zero_cooldown_never_blocks() {
         let c = PolicyCooldowns::default();
-        let t0 = Utc::now();
+        let t0 = Timestamp::now();
         assert!(c.allow("o", 0, t0));
         assert!(c.allow("o", 0, t0));
     }

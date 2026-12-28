@@ -13,7 +13,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -222,7 +222,7 @@ pub(crate) async fn create_model_trial(
             "table": k.table, "stock_on_same": stock_on_same, "unservable": unservable,
         })),
         cost_usd: cost_usd.filter(|c| c.is_finite() && *c >= 0.0),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let (store, row) = (st.store.clone(), trial.clone());
     spawn_db(move || store.insert_judge_trial(&row)).await?;

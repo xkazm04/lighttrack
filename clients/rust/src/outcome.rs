@@ -9,7 +9,7 @@
 //! `clients/contract/fixtures/outcomes.json` holds it to the same bodies and the same error keys in
 //! every language.
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use lighttrack_core::time::{SecondsFormat, Timestamp};
 use serde_json::{json, Value};
 
 /// One fact to report. Build with [`OutcomeReport::event`] or [`OutcomeReport::trace`]; the fields
@@ -24,7 +24,8 @@ pub struct OutcomeReport {
     /// values.
     pub value: Option<Value>,
     pub actor: Option<String>,
-    pub observed_at: Option<DateTime<Utc>>,
+    /// When the outcome happened, if not now. Sent as RFC 3339 with nine fractional digits and `Z`.
+    pub observed_at: Option<Timestamp>,
     /// Your own id, so a re-sent batch is a replay rather than a second row. Minted when `None`.
     pub id: Option<String>,
     /// Overrides the client's project.
@@ -94,8 +95,9 @@ impl OutcomeReport {
         self
     }
 
-    pub fn observed_at(mut self, at: DateTime<Utc>) -> Self {
-        self.observed_at = Some(at);
+    /// Takes a [`Timestamp`] or anything that converts into one, such as a `jiff::Timestamp`.
+    pub fn observed_at(mut self, at: impl Into<Timestamp>) -> Self {
+        self.observed_at = Some(at.into());
         self
     }
 
@@ -153,7 +155,7 @@ mod tests {
 
     #[test]
     fn a_report_builds_the_wire_body_and_always_carries_an_id() {
-        let at = "2026-12-01T10:00:00Z".parse::<DateTime<Utc>>().unwrap();
+        let at = "2026-12-01T10:00:00Z".parse::<Timestamp>().unwrap();
         let body = OutcomeReport::event("e-1", "thumb")
             .value(json!(0))
             .actor("user-7")

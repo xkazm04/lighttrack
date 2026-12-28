@@ -9,7 +9,7 @@
 //! lives and the single place a build notices a new wire enum arriving without a clamp. This module
 //! decides *which* fields to run it over and what to disclose; it does not own the vocabularies.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::collective::vocab;
 use lighttrack_core::{CollectiveEntry, ModelAliases};
@@ -68,7 +68,7 @@ pub(super) fn implausible(e: &lighttrack_core::ModelDigestEntry) -> bool {
 pub(super) fn sanitize_entry(
     contributor: &str,
     e: lighttrack_core::ModelDigestEntry,
-    now: chrono::DateTime<Utc>,
+    now: Timestamp,
     aliases: &ModelAliases,
 ) -> Result<Sanitized, Reject> {
     let provider = e.provider.trim();
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn sanitize_entry_clamps_and_drops_identityless() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let a = ModelAliases::default();
         let good = lighttrack_core::ModelDigestEntry {
             provider: "anthropic".into(),
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn implausible_counts_are_rejected_not_clamped() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let a = ModelAliases::default();
         let base = || lighttrack_core::ModelDigestEntry {
             provider: "anthropic".into(),
@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn an_off_vocabulary_task_type_is_clamped_and_the_clamp_is_reported() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let a = ModelAliases::default();
         let e = |task_type: &str| lighttrack_core::ModelDigestEntry {
             provider: "anthropic".into(),
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn ingest_normalizes_model_identity() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let a = ModelAliases::from_json_str(
             r#"{"providers":{"azure-openai":"openai"},"models":{"gpt-4o-2024-08-06":"gpt-4o"}}"#,
         )

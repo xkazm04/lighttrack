@@ -100,7 +100,7 @@ pub(crate) async fn post_resolution(
         "cost_usd": cost_usd,
         "report": report_path,
         "act": act,
-        "at": chrono::Utc::now().to_rfc3339(),
+        "at": lighttrack_core::time::Timestamp::now().to_rfc3339(),
     });
     let url = format!("{base_url}/v1/alerts/{alert_id}/resolution");
     match client()

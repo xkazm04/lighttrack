@@ -29,7 +29,7 @@
 
 use std::time::Duration;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{CanaryPolicy, Dimension, Prompt, REASON_CANARY_REGRESSED};
 use lighttrack_store::ScoreSummaryRow;
@@ -197,7 +197,8 @@ async fn one_prompt(
     // scored against different criteria are not comparable, and the mean of a mixture is a number
     // with no meaning that would still trip a threshold.
     let rubric_id = benchmark_rubric(st, &prompt).await;
-    let since = Utc::now() - chrono::Duration::seconds(policy.window_secs as i64);
+    let since =
+        Timestamp::now() - lighttrack_core::time::Duration::seconds(policy.window_secs as i64);
     let store = st.store.clone();
     let pid = project.to_string();
     let rubric = rubric_id.clone();
@@ -282,7 +283,7 @@ pub(crate) fn regression(
 async fn revert(st: &AppState, mut prompt: Prompt, policy: &CanaryPolicy) -> Option<u32> {
     let previous = prompt.previous_version(&policy.label)?;
     prompt.set_label(&policy.label, previous, REASON_CANARY_REGRESSED);
-    prompt.updated_at = Utc::now();
+    prompt.updated_at = Timestamp::now();
     let store = st.store.clone();
     let p2 = prompt.clone();
     match spawn_db(move || store.update_prompt(&p2)).await {

@@ -10,7 +10,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -60,7 +60,7 @@ async fn a_foreign_id_is_not_found_rather_than_forbidden() {
         dataset: Vec::new(),
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.create_benchmark(&bench).unwrap();
 
@@ -71,7 +71,7 @@ async fn a_foreign_id_is_not_found_rather_than_forbidden() {
         version: 1,
         frozen: false,
         source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     store.create_dataset(&ds).unwrap();
@@ -84,7 +84,7 @@ async fn a_foreign_id_is_not_found_rather_than_forbidden() {
         threshold: 0.7,
         version: 1,
         supersedes: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         context: None,
         hide_expected: false,
     };
@@ -134,7 +134,7 @@ async fn the_job_queue_is_read_under_a_scope() {
         dataset: Vec::new(),
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let (ba, bb) = (mk("proj-a"), mk("proj-b"));
     store.create_benchmark(&ba).unwrap();

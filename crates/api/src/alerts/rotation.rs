@@ -12,7 +12,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -41,7 +41,7 @@ pub(crate) struct RotateReq {
     overlap_secs: Option<i64>,
 }
 
-fn overlap_until(req: &RotateReq, now: DateTime<Utc>) -> Result<DateTime<Utc>, ApiError> {
+fn overlap_until(req: &RotateReq, now: Timestamp) -> Result<Timestamp, ApiError> {
     let secs = req.overlap_secs.unwrap_or(DEFAULT_OVERLAP_SECS);
     if !(0..=MAX_OVERLAP_SECS).contains(&secs) {
         return Err(ApiError::bad_request(format!(
@@ -59,7 +59,7 @@ pub(crate) async fn rotate_secret(
 ) -> Result<Json<Value>, ApiError> {
     let p = authenticate(&st, &headers).await?;
     ensure_can_admin(&p)?;
-    let until = overlap_until(&req, Utc::now())?;
+    let until = overlap_until(&req, Timestamp::now())?;
     let secret = mint_secret();
     let new_hash = sign::derive_key(&secret);
 

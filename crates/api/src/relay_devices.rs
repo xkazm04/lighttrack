@@ -20,7 +20,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{new_id, Device};
@@ -185,7 +185,7 @@ pub(crate) async fn create_device(
             .collect(),
         last_seen_at: None,
         agent_version: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         revoked: false,
     };
     let store = st.store.clone();
@@ -225,11 +225,11 @@ pub(crate) async fn list_devices(
     let store = st.store.clone();
     let project = q.project;
     let devices = spawn_db(move || store.list_devices(project.as_deref().into())).await?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     Ok(Json(devices.iter().map(|d| view(d, now)).collect()))
 }
 
-fn view(d: &Device, now: chrono::DateTime<Utc>) -> DeviceView {
+fn view(d: &Device, now: Timestamp) -> DeviceView {
     let seen_secs_ago = d.last_seen_at.map(|t| (now - t).num_seconds());
     DeviceView {
         online: !d.revoked && seen_secs_ago.is_some_and(|s| s <= ONLINE_WITHIN_SECS),
@@ -266,7 +266,7 @@ pub(crate) async fn revoke_device(
 mod tests {
     use super::*;
 
-    fn sample(last_seen: Option<chrono::DateTime<Utc>>, revoked: bool) -> Device {
+    fn sample(last_seen: Option<Timestamp>, revoked: bool) -> Device {
         Device {
             id: "d1".into(),
             project_id: None,
@@ -276,22 +276,28 @@ mod tests {
             capabilities: vec!["xprice/*".into()],
             last_seen_at: last_seen,
             agent_version: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             revoked,
         }
     }
 
     #[test]
     fn liveness_is_last_contact_and_a_revoked_device_is_never_online() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let fresh = view(
-            &sample(Some(now - chrono::Duration::seconds(30)), false),
+            &sample(
+                Some(now - lighttrack_core::time::Duration::seconds(30)),
+                false,
+            ),
             now,
         );
         assert!(fresh.online);
         assert_eq!(fresh.seen_secs_ago, Some(30));
 
-        let stale = view(&sample(Some(now - chrono::Duration::hours(2)), false), now);
+        let stale = view(
+            &sample(Some(now - lighttrack_core::time::Duration::hours(2)), false),
+            now,
+        );
         assert!(!stale.online, "two hours of silence is not a live device");
 
         // Never called in: no timestamp to report, and certainly not online.
@@ -307,7 +313,7 @@ mod tests {
 
     #[test]
     fn the_stored_digest_never_reaches_a_response() {
-        let v = view(&sample(None, false), Utc::now());
+        let v = view(&sample(None, false), Timestamp::now());
         assert!(v.device.key_hash.is_empty());
         let json = serde_json::to_value(&v).expect("serialize device view");
         assert_eq!(json["key_hash"], "");

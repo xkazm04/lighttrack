@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::Value;
 
@@ -33,8 +33,9 @@ pub(super) fn insert_dedup(
     // fired in the same nanosecond as its predecessor is still a separate incident to an operator
     // who asked for no deduplication at all.
     if !cooldown.is_zero() {
-        let cutoff =
-            a.fired_at - chrono::Duration::from_std(cooldown).unwrap_or(chrono::Duration::zero());
+        let cutoff = a.fired_at
+            - lighttrack_core::time::Duration::from_std(cooldown)
+                .unwrap_or(lighttrack_core::time::Duration::zero());
         let existing: Option<String> = tx
             .query_row(
                 "SELECT fired_at FROM alerts WHERE dedup_key = ?1 AND fired_at > ?2 \
@@ -114,7 +115,7 @@ pub(super) fn ack(
     project: Option<&str>,
     id: &str,
     by: &str,
-    at: DateTime<Utc>,
+    at: Timestamp,
 ) -> Result<bool> {
     let sql = format!(
         "UPDATE alerts SET acked_at = ?2, acked_by = ?3 WHERE id = ?1{}",

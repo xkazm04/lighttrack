@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -51,7 +51,7 @@ pub(crate) async fn create_schedule(
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
     let kind = parse_kind(&req.kind)?;
     validate_payload(kind, &req.payload).map_err(ApiError::bad_request)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let s = Schedule {
         id: new_id(),
         project_id: project,

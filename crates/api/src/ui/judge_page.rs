@@ -1,7 +1,7 @@
 //! The Judge page as data: the Judge Card for one (judge, rubric, dimension) key at page scale, its
 //! κ history per dimension, and the cases where this judge and a person disagree.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{CalibrationRecord, Label};
 use maud::Html;
 
@@ -24,7 +24,7 @@ pub(crate) const MAX_RUNS: usize = 20;
 
 pub(crate) struct Disagreement {
     pub(crate) run_id: String,
-    pub(crate) started_at: DateTime<Utc>,
+    pub(crate) started_at: Timestamp,
     pub(crate) target: String,
     pub(crate) case: u32,
     pub(crate) judge: f64,

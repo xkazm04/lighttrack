@@ -18,7 +18,7 @@
 //! backend that does not declare `Surface::Schedules` simply skips the schedules block (its refusal
 //! is already asserted by [`super::refusals`]).
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -148,7 +148,7 @@ fn events(store: &dyn Store, t: &Tenants) -> Result<()> {
             case_index: None,
             scored_by: "conformance".into(),
             cost_usd: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         })?;
     }
     collide("scored_event_ids", t, |s| {
@@ -170,7 +170,7 @@ fn benchmarks(store: &dyn Store, t: &Tenants) -> Result<()> {
         dataset: Vec::new(),
         baseline_score: None,
         use_case: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let (mine, theirs) = (mk(&t.mine), mk(&t.theirs));
     store.create_benchmark(&mine)?;
@@ -187,8 +187,8 @@ fn benchmarks(store: &dyn Store, t: &Tenants) -> Result<()> {
         store.create_benchmark_run(&BenchmarkRun {
             id: new_id(),
             benchmark_id: bid.clone(),
-            started_at: Utc::now(),
-            finished_at: Some(Utc::now()),
+            started_at: Timestamp::now(),
+            finished_at: Some(Timestamp::now()),
             n_cases: 1,
             mean_score: Some(1.0),
             pass_rate: Some(1.0),
@@ -216,7 +216,7 @@ fn datasets(store: &dyn Store, t: &Tenants) -> Result<()> {
         version: 1,
         frozen: false,
         source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     let (mine, theirs) = (mk(&t.mine), mk(&t.theirs));
@@ -265,7 +265,7 @@ fn rubrics(store: &dyn Store, t: &Tenants) -> Result<()> {
         threshold: 0.7,
         version: 1,
         supersedes: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         context: None,
         hide_expected: false,
     };
@@ -491,7 +491,7 @@ fn alerts(store: &dyn Store, t: &Tenants) -> Result<()> {
         ))
     })?;
     assert!(
-        !store.ack_alert(Scope::Project(&t.third), &a, "nobody", Utc::now())?,
+        !store.ack_alert(Scope::Project(&t.third), &a, "nobody", Timestamp::now())?,
         "a foreign scope must not acknowledge another project's alert"
     );
     Ok(())
@@ -545,7 +545,7 @@ fn labels(store: &dyn Store, t: &Tenants) -> Result<()> {
         version: 1,
         frozen: false,
         source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         parent_id: None,
     };
     let (dm, dt) = (mk(&t.mine), mk(&t.theirs));

@@ -14,7 +14,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{parse_price_date, ModelPriceRow, PriceBook};
@@ -81,7 +81,7 @@ fn flag(v: Option<&String>) -> bool {
 /// Parse an optional wire date (`YYYY-MM-DD` or RFC3339), refusing anything else rather than
 /// silently defaulting: a mis-typed `effective_from` that fell back to "now" would put the rate at
 /// the wrong point on a timeline the operator cannot see.
-fn opt_date(field: &str, raw: Option<&String>) -> Result<Option<DateTime<Utc>>, ApiError> {
+fn opt_date(field: &str, raw: Option<&String>) -> Result<Option<Timestamp>, ApiError> {
     match raw {
         None => Ok(None),
         Some(s) if s.trim().is_empty() => Ok(None),
@@ -106,7 +106,7 @@ pub(crate) async fn put_price(
         output_per_mtok: req.output_per_mtok,
         cached_input_per_mtok: req.cached_input_per_mtok,
         effective_from: opt_date("effective_from", req.effective_from.as_ref())?
-            .unwrap_or_else(Utc::now),
+            .unwrap_or_else(Timestamp::now),
         source_url: req.source_url,
         verified_at: opt_date("verified_at", req.verified_at.as_ref())?,
         note: req.note,
@@ -127,8 +127,8 @@ pub(crate) async fn put_price(
         }));
     }
 
-    let since =
-        opt_date("since", q.since.as_ref())?.unwrap_or_else(|| Utc::now() - Duration::days(90));
+    let since = opt_date("since", q.since.as_ref())?
+        .unwrap_or_else(|| Timestamp::now() - Duration::days(90));
     let (p, m) = (provider.clone(), model.clone());
     let store = st.store.clone();
     let (filled, remaining) =
@@ -152,7 +152,7 @@ fn fill_and_recount(
     book: &PriceBook,
     provider: &str,
     model: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
 ) -> lighttrack_store::Result<(u64, u64)> {
     let filled = store.fill_unpriced_cost(&PriceFill::new(provider, model, book))?;
     let remaining = store

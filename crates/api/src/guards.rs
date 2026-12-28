@@ -1,7 +1,7 @@
 //! Request authentication + project-scoping guards.
 
 use axum::http::HeaderMap;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::Scope;
 
@@ -71,7 +71,7 @@ async fn resolve_principal(st: &AppState, headers: &HeaderMap) -> Result<Princip
         let key = spawn_db(move || store.find_api_key_by_prefix(&prefix)).await?;
         if let Some(k) = key {
             if !k.revoked && auth::verify_key(&k.key_hash, &token) {
-                let now = Utc::now();
+                let now = Timestamp::now();
                 // A correct secret that ran out of time. Checked before anything else this key
                 // could unlock, and reported as its own code so the failed-credential throttle
                 // does not meter it — an expired key is not a guess.
@@ -205,7 +205,7 @@ pub(crate) async fn ensure_dev_default_project(st: &AppState) {
         collective_opt_in: false,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     match crate::projects::insert_project(st, &proj).await {
         Ok(()) => tracing::info!(

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -65,11 +65,11 @@ pub struct Job {
     /// to be sized to the longest legitimate job (hours). Those are the two quantities a single
     /// claim timestamp used to conflate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub claimed_at: Option<DateTime<Utc>>,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
-    #[serde(default = "Utc::now")]
-    pub updated_at: DateTime<Utc>,
+    pub claimed_at: Option<Timestamp>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
+    #[serde(default = "Timestamp::now")]
+    pub updated_at: Timestamp,
 }
 
 fn default_status() -> String {
@@ -198,7 +198,7 @@ pub enum JobFinish {
     NotHeld {
         status: String,
         #[serde(skip_serializing_if = "Option::is_none")]
-        claimed_at: Option<DateTime<Utc>>,
+        claimed_at: Option<Timestamp>,
     },
     /// There is no such job (→ 404). Distinct from `NotHeld`, which is a live job someone else owns.
     NoSuchJob,
@@ -288,7 +288,7 @@ mod tests {
             .expect("job from wire");
         assert_eq!(j.kind(), Some(JobKind::ScoreTraces));
         assert!(j.fence().is_none(), "an unclaimed job holds no lease");
-        let at = Utc::now();
+        let at = Timestamp::now();
         j.claimed_at = Some(at);
         assert_eq!(j.fence().map(|f| f.at()), Some(at));
         // A kind from a newer release reads as None instead of failing the whole row.

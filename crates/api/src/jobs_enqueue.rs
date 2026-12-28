@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{new_id, validate_payload, Job, JobKind, Scope};
@@ -145,8 +145,8 @@ pub(crate) async fn enqueue(
         error: None,
         result: serde_json::Value::Null,
         claimed_at: None,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
+        created_at: Timestamp::now(),
+        updated_at: Timestamp::now(),
     };
     let store = st.store.clone();
     let j2 = job.clone();

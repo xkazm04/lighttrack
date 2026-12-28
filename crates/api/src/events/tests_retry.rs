@@ -52,7 +52,9 @@ async fn a_retry_with_an_id_but_no_ts_is_acknowledged_on_the_single_door() {
 
     // A client-pinned ts that differs is still a genuine conflict.
     let mut pinned = event_no_ts("no-ts-1");
-    pinned["ts"] = json!((chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339());
+    pinned["ts"] = json!((lighttrack_core::time::Timestamp::now()
+        - lighttrack_core::time::Duration::minutes(1))
+    .to_rfc3339());
     let (s3, _) = ingest(&app, &key, pinned).await;
     assert_eq!(s3, StatusCode::CONFLICT);
     assert_eq!(

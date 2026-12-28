@@ -2,7 +2,7 @@
 //! eval run that lists cases, one reading per tool, and the window narrowing the production side.
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{ToolCall, ToolCallStatus};
 use lighttrack_store::Store;
 use serde_json::{json, Value};
@@ -19,7 +19,7 @@ fn case(tool: Option<&str>, pass: bool) -> Value {
 }
 
 fn run(id: &str, bid: &str, age_min: i64, cases: Option<Vec<Value>>) -> Value {
-    let at = Utc::now() - Duration::minutes(age_min);
+    let at = Timestamp::now() - Duration::minutes(age_min);
     let mut report = json!({ "target": "openrouter/some-model", "judge_model": "judge-1" });
     if let Some(c) = cases {
         report["cases"] = json!(c);
@@ -31,7 +31,7 @@ fn run(id: &str, bid: &str, age_min: i64, cases: Option<Vec<Value>>) -> Value {
 }
 
 fn call(i: i64, tool: &str, age: Duration, ok: bool) -> ToolCall {
-    let at = Utc::now() - age;
+    let at = Timestamp::now() - age;
     ToolCall {
         id: format!("tc-{i}"),
         project_id: "p1".into(),

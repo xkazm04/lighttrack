@@ -15,7 +15,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::Dimension;
@@ -102,7 +102,7 @@ pub(crate) async fn get_prompt_quality(
     let project = resolve_read_project(&p, q.project.as_deref())?;
     let until = parse_opt_ts("until", q.until.as_deref())?;
     let since = parse_opt_ts("since", q.since.as_deref())?
-        .unwrap_or_else(|| Utc::now() - Duration::days(DEFAULT_WINDOW_DAYS));
+        .unwrap_or_else(|| Timestamp::now() - Duration::days(DEFAULT_WINDOW_DAYS));
     if let Some(u) = until {
         if u < since {
             return Err(ApiError::bad_request(

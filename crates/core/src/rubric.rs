@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -350,8 +350,8 @@ pub struct Rubric {
     /// version and trust starts again at unknown.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_expected: bool,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 /// Longest `Rubric::context` the API accepts, in characters. Every judge call pays for it as
@@ -393,7 +393,7 @@ impl Rubric {
             threshold,
             version: self.version.saturating_add(1),
             supersedes: Some(self.id.clone()),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             context: self.context.clone(),
             hide_expected: self.hide_expected,
         }

@@ -15,7 +15,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::{CanaryPolicy, Prompt};
@@ -61,7 +61,7 @@ pub(crate) async fn set_canary(
     }
 
     prompt.canary = req.canary;
-    prompt.updated_at = Utc::now();
+    prompt.updated_at = Timestamp::now();
     let store = st.store.clone();
     let p2 = prompt.clone();
     spawn_db(move || store.update_prompt(&p2)).await?;

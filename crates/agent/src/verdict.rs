@@ -13,7 +13,7 @@
 //! taxonomy does not recognise must leave a live run alone, because "I could not tell" and "you
 //! lost the lease" have opposite correct responses and only one of them is reversible.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::LeaseHeld;
 
@@ -25,7 +25,7 @@ use crate::cloud::Answer;
 pub(crate) enum Verdict {
     /// Still ours, nobody has asked us to stop. `deadline` is the lease's new expiry when the call
     /// extended it.
-    Held { deadline: Option<DateTime<Utc>> },
+    Held { deadline: Option<Timestamp> },
     /// Still ours, and an operator has asked this run to **stop**. The lease is kept — so the run
     /// settles honestly — but the irreversible half must not happen.
     Stop { reason: String },
@@ -116,7 +116,7 @@ impl Verdict {
 mod tests {
     use super::*;
 
-    fn at(s: &str) -> DateTime<Utc> {
+    fn at(s: &str) -> Timestamp {
         s.parse().expect("timestamp")
     }
 

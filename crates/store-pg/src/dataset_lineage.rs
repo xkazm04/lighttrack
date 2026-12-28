@@ -58,7 +58,7 @@ pub(crate) async fn fork(pool: &PgPool, project: Option<&str>, id: &str) -> Resu
         version: next.max(1) as u32,
         frozen: false,
         source: src.source.clone(),
-        created_at: chrono::Utc::now(),
+        created_at: lighttrack_core::time::Timestamp::now(),
         parent_id: Some(src.id.clone()),
     };
     datasets::create(pool, &forked).await?;

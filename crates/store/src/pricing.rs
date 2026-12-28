@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{Map, Value};
 
 use lighttrack_core::{
@@ -43,7 +43,7 @@ pub struct PriceFill<'a> {
     pub model: &'a str,
     pub book: &'a PriceBook,
     /// Stamped into `metadata.priced_at` on every row this fill touches.
-    pub priced_at: DateTime<Utc>,
+    pub priced_at: Timestamp,
     /// Rows per transaction. A fill can span a very large table; paging keeps the write lock (and,
     /// on Postgres, the transaction) bounded instead of holding ingest for the whole backfill.
     pub page: usize,
@@ -58,7 +58,7 @@ impl<'a> PriceFill<'a> {
             provider,
             model,
             book,
-            priced_at: Utc::now(),
+            priced_at: Timestamp::now(),
             page: DEFAULT_FILL_PAGE,
         }
     }
@@ -97,7 +97,7 @@ impl<'a> PriceFill<'a> {
 pub fn list_unpriced_via_rollup<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
-    since: DateTime<Utc>,
+    since: Timestamp,
 ) -> Result<Vec<UnpricedRow>> {
     let q = RollupQuery::new(
         &[Dimension::Provider, Dimension::Model, Dimension::Day],
@@ -139,7 +139,7 @@ pub fn list_unpriced_via_rollup<S: Store + ?Sized>(
 }
 
 /// The `YYYY-MM-DD` bucket key a `Dimension::Day` rollup returns, as midnight UTC.
-fn day_start(day: &str) -> Option<DateTime<Utc>> {
+fn day_start(day: &str) -> Option<Timestamp> {
     lighttrack_core::parse_price_date(day)
 }
 
@@ -148,7 +148,7 @@ fn day_start(day: &str) -> Option<DateTime<Utc>> {
 ///
 /// The SQL backends narrow this in the query; this is the shared fold for a backend that can only
 /// hand back every row (Firestore), so "current" means the same thing on all three.
-pub fn current_rows(rows: Vec<ModelPriceRow>, at: DateTime<Utc>) -> Vec<ModelPriceRow> {
+pub fn current_rows(rows: Vec<ModelPriceRow>, at: Timestamp) -> Vec<ModelPriceRow> {
     let mut best: BTreeMap<(String, String), ModelPriceRow> = BTreeMap::new();
     for r in rows.into_iter().filter(|r| r.effective_from <= at) {
         match best.entry((r.provider.clone(), r.model.clone())) {

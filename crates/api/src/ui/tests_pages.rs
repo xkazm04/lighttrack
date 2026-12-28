@@ -3,8 +3,8 @@
 //! puts the success colour on a verdict.
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
 use lighttrack_core::stats::{Direction, PairedComparison};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::JudgeTrust;
 use serde_json::{json, Value};
 
@@ -18,7 +18,7 @@ use crate::tests_ingest::setup;
 const KEY: Option<&str> = Some("admin-secret");
 
 fn run_body(id: &str, bid: &str, age_min: i64, status: &str, judge: &str) -> Value {
-    let at = Utc::now() - Duration::minutes(age_min);
+    let at = Timestamp::now() - Duration::minutes(age_min);
     json!({
         "id": id, "benchmark_id": bid, "started_at": at, "finished_at": at, "n_cases": 3,
         "mean_score": 0.6, "pass_rate": 0.66, "cost_usd": 0.0, "status": status,

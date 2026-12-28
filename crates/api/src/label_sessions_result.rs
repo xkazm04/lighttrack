@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::calibration_record::KAPPA_BAR_FLOOR;
 use lighttrack_core::kappa_interval::{bootstrap_interval, table, Table};
@@ -203,7 +203,7 @@ pub(crate) fn record(s: &LabelSession, p: &Progress, stopped: bool) -> Option<Ca
         session_id: Some(s.id.clone()),
         // A sprint's answers are labels people entered.
         label_source: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     rec.recompute_trusted();
     // A judge that cannot clear the bar is recorded as such, whatever the partial κ reads.

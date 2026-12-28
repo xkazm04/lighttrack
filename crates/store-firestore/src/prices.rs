@@ -9,7 +9,7 @@
 //! backend uses — and it is the *shared* one (`lighttrack_store::pricing::current_rows`), so
 //! "current" means exactly what it means on the SQL backends.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::ModelPriceRow;
@@ -46,7 +46,7 @@ pub(crate) fn upsert_price(rest: &Rest, p: &ModelPriceRow) -> Result<()> {
 
 /// The **current** book: one row per key, the latest rate that has taken effect.
 pub(crate) fn list_prices(rest: &Rest) -> Result<Vec<ModelPriceRow>> {
-    let mut rows = current_rows(all(rest)?, Utc::now());
+    let mut rows = current_rows(all(rest)?, Timestamp::now());
     rows.sort_by(|a, b| (&a.provider, &a.model).cmp(&(&b.provider, &b.model)));
     Ok(rows)
 }

@@ -9,7 +9,6 @@ description = "Billing-provider adapters (Stripe/Polar) → normalized RevenueEv
 lighttrack-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-chrono.workspace = true
 thiserror.workspace = true
 hmac = "0.13"
 sha2 = "0.11"

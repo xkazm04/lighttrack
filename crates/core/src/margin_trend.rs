@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{Duration, NaiveDate};
+use crate::time::{Date, Duration};
 use serde::Serialize;
 
 use crate::margin::{dim_key, recognized_amount, MarginDimension};
@@ -60,15 +60,14 @@ pub fn compute_margin_trend(
     revenue: &[RevenueEvent],
     daily_cost: &[DailyKeyCost],
     dim: MarginDimension,
-    start_day: NaiveDate,
+    start_day: Date,
     days: u32,
     top_n: usize,
 ) -> MarginTrend {
     let day_strings: Vec<String> = (0..days)
         .map(|i| {
-            (start_day + Duration::days(i as i64))
-                .format("%Y-%m-%d")
-                .to_string()
+            // `Date`'s `Display` is chrono's `%Y-%m-%d`.
+            (start_day + Duration::days(i as i64)).to_string()
         })
         .collect();
 
@@ -78,10 +77,7 @@ pub fn compute_margin_trend(
     for r in revenue {
         let key = dim_key(r, dim);
         for (i, day) in day_strings.iter().enumerate() {
-            let d0 = (start_day + Duration::days(i as i64))
-                .and_hms_opt(0, 0, 0)
-                .unwrap()
-                .and_utc();
+            let d0 = (start_day + Duration::days(i as i64)).start_of_day();
             let d1 = d0 + Duration::days(1);
             let amt = recognized_amount(r, d0, d1);
             if amt != 0.0 {
@@ -192,13 +188,13 @@ fn round(x: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::revenue::RevenueKind;
-    use chrono::{DateTime, Utc};
+    use crate::time::Timestamp;
 
-    fn day(s: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+    fn day(s: &str) -> Date {
+        Date::parse_ymd(s).unwrap()
     }
-    fn t(s: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    fn t(s: &str) -> Timestamp {
+        Timestamp::parse_from_rfc3339(s).unwrap()
     }
 
     fn rev(customer: &str, amount: f64, kind: RevenueKind, ts: &str) -> RevenueEvent {

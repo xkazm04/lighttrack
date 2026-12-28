@@ -150,7 +150,7 @@ impl Alerter {
             channel_id: ALL_FAILED_CHANNEL.into(),
             ok: false,
             status: Some(format!("undelivered: {why}; cooldown released")),
-            at: chrono::Utc::now(),
+            at: lighttrack_core::time::Timestamp::now(),
         };
         let Some(store) = self.store() else { return };
         let id = alert.id.clone();

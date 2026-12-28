@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{anyhow, bail, Result};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::BenchTarget;
@@ -127,7 +127,7 @@ pub(crate) fn run(cli: &Cli, engine: &EngineConfig, a: &TryArgs) -> Result<i32> 
         .map_or_else(|| ledger::default_path(&s.name), PathBuf::from);
     let history = ledger::read(&path).map_err(|e| anyhow!(e))?;
     let resets = ledger::resets(&history, &family);
-    let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    let at = Timestamp::now().to_rfc3339_opts(lighttrack_core::time::SecondsFormat::Nanos, true);
 
     let (mut lines, mut rows_out, mut facts) = (Vec::new(), Vec::new(), Vec::new());
     let (mut failing, mut spent, mut errored, mut attempt) = (Vec::new(), Spent::default(), 0, 0);

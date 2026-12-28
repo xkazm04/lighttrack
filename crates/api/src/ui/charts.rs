@@ -2,7 +2,7 @@
 //! page needs no inline `style` (the CSP forbids it) and no client charting code. Every chart
 //! carries a `<title>` with its numbers: the hover tooltip and the screen-reader text are one thing.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use maud::{html, Html};
 
 use super::fmt;
@@ -107,7 +107,7 @@ pub(crate) fn balance(pass: u32, fail: u32, label: &str) -> Html {
 }
 
 /// κ over time for one (judge, rubric, dimension) key, with the trust bar as a dashed line.
-pub(crate) fn kappa_history(points: &[(DateTime<Utc>, f64)], bar: f64) -> Html {
+pub(crate) fn kappa_history(points: &[(Timestamp, f64)], bar: f64) -> Html {
     const W: f64 = 320.0;
     const H: f64 = 64.0;
     const P: f64 = 8.0;

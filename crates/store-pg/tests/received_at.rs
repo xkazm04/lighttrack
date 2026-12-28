@@ -7,7 +7,7 @@
 
 mod common;
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{
     new_id, LimitAction, LimitMetric, LimitRule, LimitWindow, LlmEvent, Operation, Status,
     Threshold, TokenUsage,
@@ -17,7 +17,7 @@ use lighttrack_store::Store;
 use lighttrack_store_pg::PgStore;
 
 fn event(pid: &str) -> LlmEvent {
-    let now = Utc::now();
+    let now = Timestamp::now();
     LlmEvent {
         id: new_id(),
         project_id: pid.into(),
@@ -55,7 +55,7 @@ fn windowed_accounting_ignores_a_backdated_client_clock() {
     };
     let store = PgStore::connect(&url).expect("connect postgres");
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     // Backdated a month by the client, but it arrived now: it counts.
     let mut backdated = event(&pid);

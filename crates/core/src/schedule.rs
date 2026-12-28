@@ -12,7 +12,7 @@
 //! of work recurs by the same mechanism; it carries its own `next_due`, so the sweep is a cheap
 //! indexed read; and it is enumerable, so `GET /v1/schedules` lists every recurring workload.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -36,14 +36,14 @@ pub struct Schedule {
     pub payload: Value,
     pub interval_secs: u32,
     /// When the sweep should next enqueue for this schedule.
-    pub next_due: DateTime<Utc>,
+    pub next_due: Timestamp,
     /// The most recent job this schedule produced — the link `GET /v1/schedules/:id/runs` follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_job_id: Option<String>,
     #[serde(default = "yes")]
     pub enabled: bool,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 impl Schedule {
@@ -58,7 +58,7 @@ impl Schedule {
     /// classic cron catch-up: a sweep that was down for a day comes back and fires a day's worth of
     /// intervals at once, which for a benchmark means a day of generation spend nobody asked for.
     /// A missed window is skipped, and the operator's cadence resumes from the moment it resumed.
-    pub fn advance_from(&self, now: DateTime<Utc>) -> DateTime<Utc> {
+    pub fn advance_from(&self, now: Timestamp) -> Timestamp {
         now + Duration::seconds(self.interval_secs.max(MIN_INTERVAL_SECS) as i64)
     }
 }
@@ -79,10 +79,10 @@ mod tests {
             kind: "bench_run".into(),
             payload: json!({ "benchmark_id": "b1" }),
             interval_secs: interval,
-            next_due: Utc::now(),
+            next_due: Timestamp::now(),
             last_job_id: None,
             enabled: true,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
 
@@ -91,8 +91,8 @@ mod tests {
         let mut s = sched(3600);
         // The schedule was due a full day ago (the sweep was down). Advancing from NOW must land one
         // interval ahead — not twenty-four catch-up firings' worth behind.
-        s.next_due = Utc::now() - Duration::days(1);
-        let now = Utc::now();
+        s.next_due = Timestamp::now() - Duration::days(1);
+        let now = Timestamp::now();
         let next = s.advance_from(now);
         assert!(next > now, "next_due must move forward");
         assert_eq!((next - now).num_seconds(), 3600);
@@ -103,7 +103,7 @@ mod tests {
         // A stored row can carry anything; the floor is applied where it matters, on the next due
         // time, so a 0-second schedule cannot become a spin loop.
         let s = sched(0);
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert_eq!(
             (s.advance_from(now) - now).num_seconds(),
             MIN_INTERVAL_SECS as i64

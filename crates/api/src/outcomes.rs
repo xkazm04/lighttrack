@@ -12,7 +12,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -45,7 +45,7 @@ pub(crate) struct CreateOutcomeReq {
     #[serde(default)]
     source: Option<String>,
     #[serde(default)]
-    observed_at: Option<DateTime<Utc>>,
+    observed_at: Option<Timestamp>,
 }
 
 pub(crate) async fn create_outcome(
@@ -60,7 +60,7 @@ pub(crate) async fn create_outcome(
         Some(id) => replay::client_id(id)?,
         None => new_id(),
     };
-    let now = Utc::now();
+    let now = Timestamp::now();
     let client_dated = req.observed_at.is_some();
     let mut o = Outcome {
         id,

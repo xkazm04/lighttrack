@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -111,7 +111,7 @@ impl Client {
     /// not yours any more — which `crate::verdict` tells apart from the status and the typed body.
     /// A blip must not abandon a healthy run; a takeover must stop one; a cancel must stop one
     /// without abandoning its report.
-    pub(crate) fn renew(&self, task_id: &str, fence: DateTime<Utc>) -> Verdict {
+    pub(crate) fn renew(&self, task_id: &str, fence: Timestamp) -> Verdict {
         verdict::classify(self.post_raw(
             &format!("/v1/relay/tasks/{task_id}/renew"),
             &json!({ "fence": fence }),
@@ -125,12 +125,7 @@ impl Client {
     /// every other call in this module the answer is **not** classified into a `Verdict` — progress
     /// is a read model, so a refusal here is a log line and nothing else. Giving it an ownership
     /// opinion would let a telemetry channel stop the work it reports on.
-    pub(crate) fn progress(
-        &self,
-        task_id: &str,
-        fence: DateTime<Utc>,
-        progress: &str,
-    ) -> Result<()> {
+    pub(crate) fn progress(&self, task_id: &str, fence: Timestamp, progress: &str) -> Result<()> {
         let a = self.post_raw(
             &format!("/v1/relay/tasks/{task_id}/progress"),
             &json!({ "fence": fence, "progress": progress }),
@@ -150,7 +145,7 @@ impl Client {
     pub(crate) fn settle(
         &self,
         task_id: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
         report: &RunReport,
     ) -> Verdict {
         verdict::classify(self.post_raw(

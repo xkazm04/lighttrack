@@ -120,10 +120,10 @@ pub(crate) async fn rollup(pool: &PgPool, q: &RollupQuery<'_>) -> Result<Vec<Rol
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
 
     fn q<'a>(dims: &[Dimension]) -> RollupQuery<'a> {
-        RollupQuery::new(dims, Utc::now()).project(Some("p1"))
+        RollupQuery::new(dims, Timestamp::now()).project(Some("p1"))
     }
 
     /// Values reach the statement as binds; a dimension only ever contributes a fixed literal. If
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn placeholders_are_numbered_in_bind_order() {
         let query = q(&[Dimension::Model])
-            .until(Some(Utc::now()))
+            .until(Some(Timestamp::now()))
             .filter(Dimension::Customer, "acme");
         let (sql, binds) = build(&query).expect("valid");
         assert_eq!(binds.len(), 4, "project, since, until, filter");
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn an_all_projects_rollup_numbers_from_the_window() {
         let (sql, binds) =
-            build(&RollupQuery::new(&[Dimension::Model], Utc::now())).expect("valid");
+            build(&RollupQuery::new(&[Dimension::Model], Timestamp::now())).expect("valid");
         assert!(!sql.contains("project_id"), "{sql}");
         assert_eq!(binds.len(), 1);
         assert!(sql.contains("ts >= $1"), "{sql}");

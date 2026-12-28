@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -199,8 +199,8 @@ pub struct LlmEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_span_id: Option<String>,
 
-    #[serde(default = "Utc::now")]
-    pub ts: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub ts: Timestamp,
     /// Server-stamped arrival time — when this API instance accepted the call for accounting.
     ///
     /// Distinct from [`LlmEvent::ts`], which is *client* event time: the client owns it, may backdate
@@ -212,8 +212,8 @@ pub struct LlmEvent {
     /// Never read from a request body (`skip_deserializing`) — the server always stamps it — but
     /// always serialized on reads. Rows written before the column existed carry `received_at = ts`
     /// (the migration's backfill).
-    #[serde(skip_deserializing, default = "Utc::now")]
-    pub received_at: DateTime<Utc>,
+    #[serde(skip_deserializing, default = "Timestamp::now")]
+    pub received_at: Timestamp,
     #[serde(default)]
     pub provider: ProviderId,
     pub model: String,
@@ -351,7 +351,6 @@ impl LlmEvent {
 
 #[cfg(test)]
 mod tests {
-    use chrono::Datelike;
     use serde_json::json;
 
     use super::*;
@@ -382,7 +381,7 @@ mod tests {
         .unwrap();
         assert_eq!(e.ts.to_rfc3339(), "2000-01-01T00:00:00+00:00");
         assert!(
-            e.received_at.year() > 2020,
+            e.received_at.date_naive().year() > 2020,
             "received_at must be server-stamped, not client-supplied"
         );
         // …and it still round-trips out on reads.

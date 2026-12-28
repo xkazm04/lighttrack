@@ -1,6 +1,6 @@
 //! `Surface::LabelSessions`: a session round-trips whole and ends exactly once.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     new_id, LabelFilter, LabelSession, LabelSubject, QueueItem, SessionEnd, SessionExcluded,
@@ -45,7 +45,7 @@ pub(super) fn sample_session(project: &str) -> LabelSession {
         status: SessionStatus::Open,
         stop_reason: None,
         calibration_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         finished_at: None,
     }
 }
@@ -72,7 +72,7 @@ pub(super) fn label_sessions(store: &dyn Store, pid: &str) -> Result<()> {
 
     // Newest first, and never another project's.
     let mut newer = sample_session(pid);
-    newer.created_at = s.created_at + chrono::Duration::seconds(5);
+    newer.created_at = s.created_at + lighttrack_core::time::Duration::seconds(5);
     newer.blind = false;
     store.insert_label_session(&newer)?;
     let listed = store.list_label_sessions(scope, 10)?;
@@ -93,7 +93,7 @@ pub(super) fn label_sessions(store: &dyn Store, pid: &str) -> Result<()> {
         status: SessionStatus::Finished,
         stop_reason: None,
         calibration_id: Some(new_id()),
-        finished_at: Utc::now(),
+        finished_at: Timestamp::now(),
     };
     assert!(
         !store.finish_label_session(Scope::Project(&other), &s.id, &end)?,
@@ -104,7 +104,7 @@ pub(super) fn label_sessions(store: &dyn Store, pid: &str) -> Result<()> {
         status: SessionStatus::Stopped,
         stop_reason: Some("futile".to_string()),
         calibration_id: Some(new_id()),
-        finished_at: Utc::now(),
+        finished_at: Timestamp::now(),
     };
     assert!(
         !store.finish_label_session(scope, &s.id, &again)?,

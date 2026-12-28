@@ -4,7 +4,7 @@
 //! destinations have always had. Those are synthesised at startup rather than written here, so
 //! adding this table changes nothing for a deployment that has not created a channel.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, DecodedFilters};
@@ -43,7 +43,7 @@ pub(super) fn rotate_secret(
     project: Option<&str>,
     id: &str,
     new_hash: &str,
-    prev_until: DateTime<Utc>,
+    prev_until: Timestamp,
 ) -> Result<Option<AlertChannel>> {
     let predicate = match project {
         Some(_) => "project_id = ?4",

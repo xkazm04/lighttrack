@@ -32,7 +32,7 @@ mod scope;
 mod scores;
 mod unscored;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 
 use lighttrack_core::{
@@ -205,8 +205,8 @@ impl Store for FirestoreStore {
     fn cost_summary_windowed(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
+        until: Option<Timestamp>,
     ) -> Result<Vec<CostRow>> {
         let project = project.project();
         events::cost_summary_windowed(&self.rest, project, since, until)
@@ -214,18 +214,18 @@ impl Store for FirestoreStore {
     fn usecase_costs(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
     ) -> Result<Vec<UseCaseCostRow>> {
         let project = project.project();
         events::usecase_costs(&self.rest, project, since)
     }
-    fn usage_since(&self, project: &str, since: DateTime<Utc>) -> Result<Usage> {
+    fn usage_since(&self, project: &str, since: Timestamp) -> Result<Usage> {
         events::usage_since(&self.rest, project, since)
     }
     fn usage_since_scoped(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         scope: &LimitScope,
     ) -> Result<Usage> {
         // A `Model` scope's membership is the canonical family, wider than the client-side string
@@ -245,7 +245,7 @@ impl Store for FirestoreStore {
     fn usage_by_scope(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         kind: &str,
     ) -> Result<Vec<ScopeUsage>> {
         events::usage_by_scope(&self.rest, project, since, kind)
@@ -275,10 +275,10 @@ impl Store for FirestoreStore {
     fn set_api_key_revoked(&self, id: &str, revoked: bool) -> Result<bool> {
         projects::set_api_key_revoked(&self.rest, id, revoked)
     }
-    fn set_api_key_expiry(&self, id: &str, when: Option<DateTime<Utc>>) -> Result<bool> {
+    fn set_api_key_expiry(&self, id: &str, when: Option<Timestamp>) -> Result<bool> {
         projects::set_api_key_expiry(&self.rest, id, when)
     }
-    fn touch_api_key(&self, id: &str, when: DateTime<Utc>) -> Result<()> {
+    fn touch_api_key(&self, id: &str, when: Timestamp) -> Result<()> {
         projects::touch_api_key(&self.rest, id, when)
     }
 
@@ -433,7 +433,7 @@ impl Store for FirestoreStore {
     fn create_job(&self, j: &Job) -> Result<()> {
         jobs::create_job(&self.rest, j)
     }
-    fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> Result<Option<Job>> {
+    fn claim_job(&self, stale_before: Timestamp, kinds: &[&str]) -> Result<Option<Job>> {
         jobs::claim_job(&self.rest, stale_before, kinds)
     }
     fn cancel_job(&self, scope: Scope<'_>, id: &str) -> Result<Option<JobCancel>> {
@@ -443,11 +443,11 @@ impl Store for FirestoreStore {
         &self,
         id: &str,
         progress: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobProgress> {
         jobs::update_job_progress(&self.rest, id, progress, fence)
     }
-    fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+    fn renew_job_lease(&self, id: &str, fence: Timestamp) -> Result<Option<Timestamp>> {
         jobs::renew_job_lease(&self.rest, id, fence)
     }
     fn finish_job(
@@ -456,7 +456,7 @@ impl Store for FirestoreStore {
         status: &str,
         result: &Value,
         error: Option<&str>,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobFinish> {
         jobs::finish_job(&self.rest, id, status, result, error, fence)
     }
@@ -513,8 +513,8 @@ impl Store for FirestoreStore {
     fn list_revenue_events(
         &self,
         project: Scope<'_>,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<RevenueEvent>> {
         let project = project.project();
         revenue::list(&self.rest, project, since, until)
@@ -523,8 +523,8 @@ impl Store for FirestoreStore {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CostByDimension>> {
         let project = project.project();
         revenue::cost_by_dimension(&self.rest, project, dim, since, until)
@@ -540,18 +540,18 @@ impl Store for FirestoreStore {
     fn list_collective_entries(&self) -> Result<Vec<CollectiveEntry>> {
         collective::list(&self.rest)
     }
-    fn purge_collective_entries_before(&self, cutoff: DateTime<Utc>) -> Result<u64> {
+    fn purge_collective_entries_before(&self, cutoff: Timestamp) -> Result<u64> {
         collective::purge_before(&self.rest, cutoff)
     }
     fn replace_collective_contribution(
         &self,
         contributor_id: &str,
         entries: &[CollectiveEntry],
-        purge_before: Option<DateTime<Utc>>,
+        purge_before: Option<Timestamp>,
     ) -> Result<ReplaceAck> {
         collective::replace(&self.rest, contributor_id, entries, purge_before)
     }
-    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<DateTime<Utc>>> {
+    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<Timestamp>> {
         collective::latest_receipt(&self.rest, contributor_id)
     }
     fn list_collective_entries_filtered(
@@ -593,7 +593,7 @@ impl Store for FirestoreStore {
     fn get_alert(&self, scope: Scope<'_>, id: &str) -> Result<Option<Alert>> {
         alerts::get_alert(&self.rest, scope.project(), id)
     }
-    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: DateTime<Utc>) -> Result<bool> {
+    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: Timestamp) -> Result<bool> {
         alerts::ack_alert(&self.rest, scope.project(), id, by, at)
     }
     fn attach_alert_resolution(
@@ -623,7 +623,7 @@ impl Store for FirestoreStore {
         scope: Scope<'_>,
         id: &str,
         new_secret_hash: &str,
-        prev_valid_until: chrono::DateTime<chrono::Utc>,
+        prev_valid_until: Timestamp,
     ) -> Result<Option<AlertChannel>> {
         alert_channels::rotate_alert_channel_secret(
             &self.rest,

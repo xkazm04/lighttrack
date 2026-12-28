@@ -6,7 +6,7 @@
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     Escalation, LimitAction, LimitMetric, LimitRule, LimitScope, LimitWindow, Threshold,
@@ -220,7 +220,7 @@ fn limit_from_raw(r: LimitRaw) -> Result<LimitRule> {
     })
 }
 
-fn opt_ts(s: Option<&str>) -> Result<Option<DateTime<Utc>>> {
+fn opt_ts(s: Option<&str>) -> Result<Option<Timestamp>> {
     s.map(parse_ts).transpose()
 }
 

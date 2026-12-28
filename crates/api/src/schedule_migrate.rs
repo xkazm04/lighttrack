@@ -11,7 +11,7 @@
 //! migration that runs once and is never checked again is a migration that half-ran on the deploy
 //! that crashed.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, JobKind, Schedule, RECURRENCE_KEY, SCHEDULE_MIN_INTERVAL_SECS};
 
@@ -42,7 +42,7 @@ pub(crate) async fn migrate_benchmark_recurrence(st: &AppState) -> usize {
                 if already {
                     continue;
                 }
-                let now = Utc::now();
+                let now = Timestamp::now();
                 store.create_schedule(&Schedule {
                     id: new_id(),
                     project_id: project.id.clone(),
@@ -51,7 +51,7 @@ pub(crate) async fn migrate_benchmark_recurrence(st: &AppState) -> usize {
                     interval_secs: (secs as u32).max(SCHEDULE_MIN_INTERVAL_SECS),
                     // Due one interval out, not immediately: a migration must not fire every
                     // recurring benchmark in the deployment the moment the new build boots.
-                    next_due: now + chrono::Duration::seconds(secs as i64),
+                    next_due: now + lighttrack_core::time::Duration::seconds(secs as i64),
                     last_job_id: None,
                     enabled: true,
                     created_at: now,
@@ -120,7 +120,7 @@ mod tests {
         assert_eq!(scheds[0].payload["benchmark_id"], recurring.as_str());
         assert_eq!(scheds[0].interval_secs, 3600);
         assert!(
-            scheds[0].next_due > Utc::now(),
+            scheds[0].next_due > Timestamp::now(),
             "a migration must not fire every recurring benchmark the moment a new build boots"
         );
         assert!(!scheds

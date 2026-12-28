@@ -6,7 +6,7 @@
 //! destinations have always been; the API synthesises those rather than storing them, so adding
 //! this table changes nothing for a deployment that has not created a channel.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::alert::{AlertKind, Severity};
@@ -69,7 +69,7 @@ pub struct AlertChannel {
     /// `prev_secret_hash` present means no expiry was declared, so it stays live; a rotation always
     /// declares one. See [`AlertChannel::live_prev_secret`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prev_secret_expires_at: Option<DateTime<Utc>>,
+    pub prev_secret_expires_at: Option<Timestamp>,
     /// Output-only: whether deliveries are signed. Set by [`AlertChannel::redacted`] (which strips
     /// the keys), so a read can still say `signed: false` for a channel an operator should harden.
     /// Never stored.
@@ -82,8 +82,8 @@ pub struct AlertChannel {
     pub kinds: Vec<AlertKind>,
     #[serde(default = "yes")]
     pub enabled: bool,
-    #[serde(default = "Utc::now")]
-    pub created_at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub created_at: Timestamp,
 }
 
 impl AlertChannel {
@@ -109,7 +109,7 @@ impl AlertChannel {
     /// The previous signing key, only while its declared overlap has not lapsed. Deliveries carry
     /// a `v1=` for it so a receiver that has not yet picked up the new secret still verifies —
     /// and stop carrying it afterwards, so a retired secret does not stay accepted forever.
-    pub fn live_prev_secret(&self, now: DateTime<Utc>) -> Option<&str> {
+    pub fn live_prev_secret(&self, now: Timestamp) -> Option<&str> {
         let prev = self.prev_secret_hash.as_deref()?;
         match self.prev_secret_expires_at {
             Some(until) if until <= now => None,
@@ -217,7 +217,7 @@ mod tests {
             min_severity: Severity::Info,
             kinds: Vec::new(),
             enabled: true,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         }
     }
     #[test]
@@ -252,15 +252,15 @@ mod tests {
     /// older than rotation) stays live, as it always did.
     #[test]
     fn the_previous_key_signs_only_inside_its_overlap() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut c = channel(ChannelKind::Webhook, "https://example.test/hook");
         assert_eq!(c.live_prev_secret(now), None, "no previous key");
         c.prev_secret_hash = Some("f00d".into());
         assert_eq!(c.live_prev_secret(now), Some("f00d"), "no expiry declared");
-        c.prev_secret_expires_at = Some(now + chrono::Duration::seconds(5));
+        c.prev_secret_expires_at = Some(now + crate::time::Duration::seconds(5));
         assert_eq!(c.live_prev_secret(now), Some("f00d"));
         assert_eq!(
-            c.live_prev_secret(now + chrono::Duration::seconds(5)),
+            c.live_prev_secret(now + crate::time::Duration::seconds(5)),
             None,
             "the instant the overlap ends the key is retired"
         );

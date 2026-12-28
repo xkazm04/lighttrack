@@ -10,8 +10,8 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, TimeZone, Utc};
 use hmac::{Hmac, KeyInit, Mac};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use sha2::Sha256;
 
@@ -170,7 +170,7 @@ pub fn normalize_invoice(obj: &Value, fx: &FxTable) -> Option<RevenueEvent> {
         kind,
         period_start,
         period_end,
-        ts: unix_dt(obj.get("created")).unwrap_or_else(Utc::now),
+        ts: unix_dt(obj.get("created")).unwrap_or_else(Timestamp::now),
     })
 }
 
@@ -208,12 +208,12 @@ pub fn normalize_refund(obj: &Value, fx: &FxTable) -> Option<RevenueEvent> {
         // refund on the charge is the event this delivery announces.
         ts: latest_refund_at(obj)
             .or_else(|| unix_dt(obj.get("created")))
-            .unwrap_or_else(Utc::now),
+            .unwrap_or_else(Timestamp::now),
     })
 }
 
 /// The `created` of the most recent entry in a Charge's `refunds.data`, when present.
-fn latest_refund_at(charge: &Value) -> Option<DateTime<Utc>> {
+fn latest_refund_at(charge: &Value) -> Option<Timestamp> {
     charge
         .pointer("/refunds/data")?
         .as_array()?
@@ -222,9 +222,9 @@ fn latest_refund_at(charge: &Value) -> Option<DateTime<Utc>> {
         .max()
 }
 
-fn unix_dt(v: Option<&Value>) -> Option<DateTime<Utc>> {
+fn unix_dt(v: Option<&Value>) -> Option<Timestamp> {
     v.and_then(Value::as_i64)
-        .and_then(|s| Utc.timestamp_opt(s, 0).single())
+        .and_then(|s| Timestamp::from_timestamp(s, 0))
 }
 
 fn decode_hex(s: &str) -> Option<Vec<u8>> {

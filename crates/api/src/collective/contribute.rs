@@ -15,7 +15,7 @@
 //!    a secret at rest in the observability database.
 
 use axum::{extract::State, http::HeaderMap, Json};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -256,7 +256,7 @@ fn record_of(
         digest_sha256: hash.to_string(),
         ack,
         status,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -269,7 +269,7 @@ mod tests {
         CollectiveDigest {
             schema_version: DIGEST_SCHEMA_VERSION,
             contributor_id: "c-me".into(),
-            generated_at: Utc::now(),
+            generated_at: Timestamp::now(),
             min_cases: 5,
             projects_included: 1,
             projects_excluded: 0,

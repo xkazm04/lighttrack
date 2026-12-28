@@ -5,7 +5,7 @@
 //! verdict belongs to a benchmark case can be split, because the cut is a rule on the case; the
 //! rest are counted, never silently dropped.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_core::case_key::case_key;
@@ -94,7 +94,7 @@ pub(crate) async fn gather(
     rubric_id: &str,
     judge: &str,
     benchmark: Option<&str>,
-    upto: Option<DateTime<Utc>>,
+    upto: Option<Timestamp>,
 ) -> Result<Gathered, ApiError> {
     let (store, pid, rid, jd) = (
         st.store.clone(),

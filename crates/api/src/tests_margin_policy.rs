@@ -6,7 +6,7 @@
 //! admission path enforces is resolved from rows in the database, and that a rule the sweep writes
 //! is still there on the next read.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use lighttrack_core::{
     new_id, Escalation, LimitAction, LimitMetric, LimitRule, LimitScope, LimitWindow, MarginPolicy,
     PolicyAction, PolicyTrigger, RevenueEvent, RevenueKind, Threshold, ThresholdDimension,
@@ -32,7 +32,7 @@ fn revenue(project: &str, customer: &str, amount: f64) -> RevenueEvent {
         kind: RevenueKind::OneTime,
         period_start: None,
         period_end: None,
-        ts: Utc::now() - Duration::days(2),
+        ts: Timestamp::now() - Duration::days(2),
         amount_minor: None,
         fx_rate: None,
         fx_book_version: None,
@@ -124,7 +124,7 @@ async fn an_expired_guardrail_disappears_from_the_status_surface() {
     make_key(&store, "proj-a");
     let mut rule = share_rule("proj-a", "cus-a", 80.0);
     rule.threshold = Threshold::Fixed(5.0);
-    rule.expires_at = Some(Utc::now() - Duration::hours(1));
+    rule.expires_at = Some(Timestamp::now() - Duration::hours(1));
     rule.origin = Some("margin_policy:pol-1:cus-a".into());
     store.create_limit_rule(&rule).unwrap();
 

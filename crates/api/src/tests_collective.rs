@@ -112,7 +112,7 @@ fn contributor_key(store: &SqliteStore, name: &str) -> String {
 }
 
 fn mint_key(store: &SqliteStore, name: &str, opt_in: bool) -> String {
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::{new_id, ApiKey, Project, Redaction};
     let project_id = format!("proj-{name}");
     store
@@ -124,7 +124,7 @@ fn mint_key(store: &SqliteStore, name: &str, opt_in: bool) -> String {
             collective_opt_in: opt_in,
             require_trusted_judge: false,
             archived_at: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         })
         .unwrap();
     let g = crate::auth::generate_key();
@@ -135,7 +135,7 @@ fn mint_key(store: &SqliteStore, name: &str, opt_in: bool) -> String {
             name: name.into(),
             prefix: g.prefix.clone(),
             key_hash: g.key_hash.clone(),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             last_used_at: None,
             revoked: false,
             scopes: lighttrack_core::default_scopes(),
@@ -398,7 +398,7 @@ async fn v2_variance_is_carried_through_to_storage_and_ci() {
 
 #[tokio::test]
 async fn digest_includes_only_consenting_projects() {
-    use chrono::Utc;
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::{new_id, Benchmark, BenchmarkCase, BenchmarkRun, Project, Redaction};
 
     let (state, store) = setup(true, false, 1);
@@ -413,7 +413,7 @@ async fn digest_includes_only_consenting_projects() {
         collective_opt_in: opt_in,
         require_trusted_judge: false,
         archived_at: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     let mk_bench_run = |project: &str, model: &str| {
         let b = Benchmark {
@@ -436,15 +436,15 @@ async fn digest_includes_only_consenting_projects() {
             }],
             baseline_score: None,
             use_case: None,
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         store.create_benchmark(&b).unwrap();
         store
             .create_benchmark_run(&BenchmarkRun {
                 id: new_id(),
                 benchmark_id: b.id.clone(),
-                started_at: Utc::now(),
-                finished_at: Some(Utc::now()),
+                started_at: Timestamp::now(),
+                finished_at: Some(Timestamp::now()),
                 n_cases: 10,
                 mean_score: Some(0.9),
                 pass_rate: Some(0.9),
@@ -951,7 +951,7 @@ async fn a_contributor_can_withdraw_its_own_contribution_and_only_its_own() {
 
 #[tokio::test]
 async fn expired_entries_stop_being_published_and_are_swept() {
-    use chrono::{Duration, Utc};
+    use lighttrack_core::time::{Duration, Timestamp};
     let (state, store) = setup(true, false, 5);
     let ka = contributor_key(&store, "a");
     let app = crate::build_router(state);
@@ -964,7 +964,7 @@ async fn expired_entries_stop_being_published_and_are_swept() {
 
     // Age the stored row past the 90-day retention policy.
     let mut aged = store.list_collective_entries().unwrap().remove(0);
-    aged.received_at = Utc::now() - Duration::days(120);
+    aged.received_at = Timestamp::now() - Duration::days(120);
     store.upsert_collective_entry(&aged).unwrap();
 
     let (_s, lb) = leaderboard(&app).await;

@@ -11,7 +11,7 @@
 use rusqlite::types::ToSql;
 use rusqlite::{params_from_iter, Connection, Row};
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{Dimension, Storage};
 
 use crate::codec::fmt_ts;
@@ -32,8 +32,8 @@ pub(super) fn score_summary(
     conn: &Connection,
     project: Option<&str>,
     dim: Dimension,
-    since: DateTime<Utc>,
-    until: Option<DateTime<Utc>>,
+    since: Timestamp,
+    until: Option<Timestamp>,
     rubric_id: Option<&str>,
 ) -> Result<Vec<ScoreSummaryRow>> {
     let key = key_expr(dim);

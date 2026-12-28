@@ -12,7 +12,7 @@
 //! * the keyset page is **stable under append**, which is the whole reason it is a keyset page: the
 //!   table is written to while it is being read.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, ContributionRecord, ContributionStatus};
@@ -20,7 +20,7 @@ use lighttrack_core::{new_id, ContributionRecord, ContributionStatus};
 use crate::codec::encode_event_cursor;
 use crate::{Result, Store};
 
-fn record(hub: &str, status: ContributionStatus, at: chrono::DateTime<Utc>) -> ContributionRecord {
+fn record(hub: &str, status: ContributionStatus, at: Timestamp) -> ContributionRecord {
     ContributionRecord {
         id: new_id(),
         hub_url_hash: hub.to_string(),
@@ -40,7 +40,11 @@ fn record(hub: &str, status: ContributionStatus, at: chrono::DateTime<Utc>) -> C
 /// One well-formed row, shared with the refusal walk so both halves of the contract probe the same
 /// shape.
 pub(super) fn sample_contribution() -> ContributionRecord {
-    record("h-refusal-probe", ContributionStatus::Sent, Utc::now())
+    record(
+        "h-refusal-probe",
+        ContributionStatus::Sent,
+        Timestamp::now(),
+    )
 }
 
 pub(super) fn contributions(store: &dyn Store) -> Result<()> {
@@ -48,7 +52,7 @@ pub(super) fn contributions(store: &dyn Store) -> Result<()> {
     // database may already hold other rows and every assertion below is written to tolerate that.
     let hub_a = format!("h-{}", new_id());
     let hub_b = format!("h-{}", new_id());
-    let now = Utc::now();
+    let now = Timestamp::now();
 
     let first = record(
         &hub_a,

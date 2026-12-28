@@ -2,8 +2,8 @@ use super::*;
 use crate::replay_traffic::candidate_arm::NOT_ASKED;
 use crate::replay_traffic::score::{Scored, Source};
 use crate::replay_traffic::select::Replayable;
-use chrono::Utc;
 use lighttrack_core::stats::AnchorSource;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{ArmVerdict, ScoreDetail};
 
 fn arm(score: f64) -> Option<Scored> {
@@ -40,7 +40,7 @@ fn fixture() -> (
         sampled.push(Replayable {
             event_id: format!("e{i}"),
             trace_id: None,
-            ts: Utc::now(),
+            ts: Timestamp::now(),
             system: None,
             user: format!("q{i}"),
             served_output: format!("served {i}"),

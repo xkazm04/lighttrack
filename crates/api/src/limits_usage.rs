@@ -17,7 +17,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{ApiKey, LimitScope, LimitStatus, LimitWindow};
@@ -47,7 +47,7 @@ pub(crate) struct UsageByScopeResp {
     project_id: String,
     by: String,
     window: LimitWindow,
-    since: DateTime<Utc>,
+    since: Timestamp,
     /// Project-wide totals over the same window, so a row's share is checkable against the whole.
     total: Usage,
     entries: Vec<ScopeEntry>,
@@ -110,7 +110,7 @@ pub(crate) async fn usage_by_scope(
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let may_label = ensure_can_admin(&p).is_ok();
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let since = window.since(now);
     let store = st.store.clone();
     let (pid, kind) = (project.clone(), by.clone());
@@ -152,8 +152,8 @@ fn compose(
     project: String,
     by: String,
     window: LimitWindow,
-    since: DateTime<Utc>,
-    now: DateTime<Utc>,
+    since: Timestamp,
+    now: Timestamp,
     total: Usage,
     mut rows: Vec<ScopeUsage>,
     rules: &[lighttrack_core::LimitRule],
@@ -304,8 +304,8 @@ mod tests {
             "p".into(),
             "api_key".into(),
             LimitWindow::Day,
-            Utc::now(),
-            Utc::now(),
+            Timestamp::now(),
+            Timestamp::now(),
             total,
             rows,
             rules,
@@ -321,7 +321,7 @@ mod tests {
     fn an_expired_policy_rule_does_not_bind_a_row() {
         let live = key_rule("r-live", "k", 5.0);
         let expired = LimitRule {
-            expires_at: Some(Utc::now() - chrono::Duration::hours(1)),
+            expires_at: Some(Timestamp::now() - lighttrack_core::time::Duration::hours(1)),
             ..key_rule("r-expired", "k", 1.0)
         };
         let r = resp(vec![row(Some("k"), 6.0, 2)], &[live, expired], &[], 10);
@@ -399,7 +399,7 @@ mod tests {
             name: "staging".into(),
             prefix: "ab12cd".into(),
             key_hash: "salt:deadbeef".into(),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             last_used_at: None,
             revoked: false,
             scopes: lighttrack_core::default_scopes(),

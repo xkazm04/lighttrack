@@ -14,7 +14,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -152,7 +152,7 @@ pub(crate) async fn create_session(
         status: SessionStatus::Open,
         stop_reason: None,
         calibration_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
         finished_at: None,
     };
     let (store, s2) = (st.store.clone(), session.clone());

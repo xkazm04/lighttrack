@@ -507,7 +507,7 @@ mod tests {
     use super::*;
     use crate::collective::contribution::digest_sha256;
     use crate::collective::types::CollectiveDigest;
-    use chrono::Utc;
+    use crate::time::Timestamp;
 
     fn stat(provider: &str, model: &str, task: &str, q: f64, cost: f64, cases: u32) -> RunStat {
         RunStat {
@@ -565,7 +565,7 @@ mod tests {
             determinism: None,
             frozen_dataset: Coverage::Unknown,
             significance_tested: Coverage::Unknown,
-            received_at: Utc::now(),
+            received_at: Timestamp::now(),
         }
     }
 
@@ -613,7 +613,7 @@ mod tests {
         CollectiveDigest {
             schema_version: 3,
             contributor_id: "c-abc".into(),
-            generated_at: Utc::now(),
+            generated_at: Timestamp::now(),
             min_cases: 5,
             projects_included: 1,
             projects_excluded: 0,
@@ -1093,7 +1093,7 @@ mod tests {
     fn rubriced(contrib: &str, fp: Option<&str>, age_days: i64) -> CollectiveEntry {
         let mut e = entry(contrib, "haiku", 0.8, 50, None);
         e.rubric_fingerprint = fp.map(str::to_string);
-        e.received_at = Utc::now() - chrono::Duration::days(age_days);
+        e.received_at = Timestamp::now() - crate::time::Duration::days(age_days);
         e
     }
 
@@ -1149,11 +1149,13 @@ mod tests {
         let oldest = rows[0].oldest_at.as_deref().expect("window present");
         assert_eq!(
             newest,
-            super::super::provenance::day_stamp(Utc::now() - chrono::Duration::days(3))
+            super::super::provenance::day_stamp(Timestamp::now() - crate::time::Duration::days(3))
         );
         assert_eq!(
             oldest,
-            super::super::provenance::day_stamp(Utc::now() - chrono::Duration::days(200))
+            super::super::provenance::day_stamp(
+                Timestamp::now() - crate::time::Duration::days(200)
+            )
         );
         assert_eq!(newest.len(), 30, "fixed-width RFC3339(Nanos, Z)");
         assert!(oldest < newest, "string order is time order");

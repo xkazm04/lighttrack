@@ -11,7 +11,7 @@
 use sqlx::postgres::PgPool;
 use sqlx::Row;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{Dimension, Storage};
 use lighttrack_store::{Result, ScoreSummaryRow};
 
@@ -32,8 +32,8 @@ fn key_expr(d: Dimension) -> String {
 fn build(
     project: Option<&str>,
     dim: Dimension,
-    since: DateTime<Utc>,
-    until: Option<DateTime<Utc>>,
+    since: Timestamp,
+    until: Option<Timestamp>,
     rubric_id: Option<&str>,
 ) -> (String, Vec<String>) {
     let key = key_expr(dim);
@@ -72,8 +72,8 @@ pub(crate) async fn score_summary(
     pool: &PgPool,
     project: Option<&str>,
     dim: Dimension,
-    since: DateTime<Utc>,
-    until: Option<DateTime<Utc>>,
+    since: Timestamp,
+    until: Option<Timestamp>,
     rubric_id: Option<&str>,
 ) -> Result<Vec<ScoreSummaryRow>> {
     let (sql, binds) = build(project, dim, since, until, rubric_id);
@@ -150,7 +150,7 @@ mod tests {
     /// a `Dimension` variant, and the project / window / rubric are always bound.
     #[test]
     fn the_statement_binds_every_value_and_interpolates_only_enum_literals() {
-        let since = Utc::now();
+        let since = Timestamp::now();
         let (sql, binds) = build(
             Some("p1"),
             Dimension::Prompt,
@@ -177,7 +177,7 @@ mod tests {
     /// An admin read (no project) must not leave a `$1` with nothing bound to it.
     #[test]
     fn an_unscoped_read_renumbers_its_placeholders() {
-        let (sql, binds) = build(None, Dimension::Model, Utc::now(), None, None);
+        let (sql, binds) = build(None, Dimension::Model, Timestamp::now(), None, None);
         assert_eq!(binds.len(), 1);
         assert!(sql.contains("s.created_at >= $1"), "{sql}");
         assert!(!sql.contains("project_id"), "{sql}");

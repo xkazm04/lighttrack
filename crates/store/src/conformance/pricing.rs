@@ -4,7 +4,7 @@
 //! gap close. A backend that listed the gap but filled nothing, or filled rows without labelling
 //! them, would leave an operator worse informed than the honest NULL did.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{new_id, ModelPrice, ModelPriceRow, PriceBook};
 
@@ -36,7 +36,7 @@ fn book_for(provider: &str, model: &str) -> PriceBook {
 fn unpriced_ledger_and_fill(store: &dyn Store) -> Result<()> {
     let pid = new_id();
     let model = format!("unpriced-{}", new_id());
-    let since = Utc::now() - Duration::days(1);
+    let since = Timestamp::now() - Duration::days(1);
 
     // Two unpriceable calls (cost_usd = NULL — the null-cost invariant) and one the caller costed
     // itself. The third is the row a fill must never touch.
@@ -127,9 +127,9 @@ fn dated_book(store: &dyn Store) -> Result<()> {
         input_per_mtok: rate,
         output_per_mtok: 0.0,
         cached_input_per_mtok: None,
-        effective_from: Utc::now() - Duration::days(days),
+        effective_from: Timestamp::now() - Duration::days(days),
         source_url: None,
-        verified_at: Some(Utc::now() - Duration::days(days)),
+        verified_at: Some(Timestamp::now() - Duration::days(days)),
         note: Some(format!("rate {rate}")),
     };
     store.upsert_price(&at(30, 1.0))?;
@@ -160,7 +160,7 @@ fn dated_book(store: &dyn Store) -> Result<()> {
 
     // A future-dated rate is stored but must not price today.
     let mut future = at(0, 99.0);
-    future.effective_from = Utc::now() + Duration::days(30);
+    future.effective_from = Timestamp::now() + Duration::days(30);
     store.upsert_price(&future)?;
     let current = store
         .list_prices()?

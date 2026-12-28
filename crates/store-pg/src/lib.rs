@@ -67,7 +67,7 @@ mod util;
 mod outcome_policies;
 mod outcomes;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use tokio::runtime::Runtime;
@@ -258,8 +258,8 @@ impl Store for PgStore {
     fn cost_summary_windowed(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
+        until: Option<Timestamp>,
     ) -> Result<Vec<CostRow>> {
         let project = project.project();
         self.rt.block_on(events::cost_summary_windowed(
@@ -269,20 +269,20 @@ impl Store for PgStore {
     fn usecase_costs(
         &self,
         project: Scope<'_>,
-        since: Option<DateTime<Utc>>,
+        since: Option<Timestamp>,
     ) -> Result<Vec<UseCaseCostRow>> {
         let project = project.project();
         self.rt
             .block_on(events::usecase_costs(&self.pool, project, since))
     }
-    fn usage_since(&self, project: &str, since: DateTime<Utc>) -> Result<Usage> {
+    fn usage_since(&self, project: &str, since: Timestamp) -> Result<Usage> {
         self.rt
             .block_on(events::usage_since(&self.pool, project, since))
     }
     fn usage_since_scoped(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         scope: &LimitScope,
     ) -> Result<Usage> {
         // A `Model` scope's membership is the canonical family, wider than `= $3`. One authority
@@ -305,7 +305,7 @@ impl Store for PgStore {
     fn usage_by_scope(
         &self,
         project: &str,
-        since: DateTime<Utc>,
+        since: Timestamp,
         kind: &str,
     ) -> Result<Vec<ScopeUsage>> {
         self.rt
@@ -314,7 +314,7 @@ impl Store for PgStore {
     fn redaction_posture(
         &self,
         project: Scope<'_>,
-        since: DateTime<Utc>,
+        since: Timestamp,
     ) -> Result<Vec<RedactionPostureRow>> {
         let project = project.project();
         self.rt
@@ -382,7 +382,7 @@ impl Store for PgStore {
         self.rt
             .block_on(projects::find_key_by_prefix(&self.pool, prefix))
     }
-    fn touch_api_key(&self, id: &str, when: DateTime<Utc>) -> Result<()> {
+    fn touch_api_key(&self, id: &str, when: Timestamp) -> Result<()> {
         self.rt.block_on(projects::touch_key(&self.pool, id, when))
     }
     fn list_api_keys(&self, project: &str) -> Result<Vec<ApiKey>> {
@@ -392,7 +392,7 @@ impl Store for PgStore {
         self.rt
             .block_on(projects::set_key_revoked(&self.pool, id, revoked))
     }
-    fn set_api_key_expiry(&self, id: &str, when: Option<DateTime<Utc>>) -> Result<bool> {
+    fn set_api_key_expiry(&self, id: &str, when: Option<Timestamp>) -> Result<bool> {
         self.rt
             .block_on(projects::set_key_expiry(&self.pool, id, when))
     }
@@ -500,8 +500,8 @@ impl Store for PgStore {
         &self,
         project: Scope<'_>,
         dim: Dimension,
-        since: DateTime<Utc>,
-        until: Option<DateTime<Utc>>,
+        since: Timestamp,
+        until: Option<Timestamp>,
         rubric_id: Option<&str>,
     ) -> Result<Vec<ScoreSummaryRow>> {
         let project = project.project();
@@ -601,7 +601,7 @@ impl Store for PgStore {
     fn create_job(&self, j: &Job) -> Result<()> {
         self.rt.block_on(jobs::create(&self.pool, j))
     }
-    fn claim_job(&self, stale_before: DateTime<Utc>, kinds: &[&str]) -> Result<Option<Job>> {
+    fn claim_job(&self, stale_before: Timestamp, kinds: &[&str]) -> Result<Option<Job>> {
         self.rt
             .block_on(jobs::claim(&self.pool, stale_before, kinds))
     }
@@ -642,12 +642,12 @@ impl Store for PgStore {
         &self,
         id: &str,
         progress: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobProgress> {
         self.rt
             .block_on(jobs::update_progress(&self.pool, id, progress, fence))
     }
-    fn renew_job_lease(&self, id: &str, fence: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
+    fn renew_job_lease(&self, id: &str, fence: Timestamp) -> Result<Option<Timestamp>> {
         self.rt.block_on(jobs::renew_lease(&self.pool, id, fence))
     }
     fn finish_job(
@@ -656,7 +656,7 @@ impl Store for PgStore {
         status: &str,
         result: &Value,
         error: Option<&str>,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     ) -> Result<JobFinish> {
         self.rt
             .block_on(jobs::finish(&self.pool, id, status, result, error, fence))
@@ -688,7 +688,7 @@ impl Store for PgStore {
         self.rt
             .block_on(schedules::delete(&self.pool, scope.project(), id))
     }
-    fn due_schedules(&self, now: DateTime<Utc>) -> Result<Vec<Schedule>> {
+    fn due_schedules(&self, now: Timestamp) -> Result<Vec<Schedule>> {
         self.rt.block_on(schedules::due(&self.pool, now))
     }
 
@@ -751,25 +751,20 @@ impl Store for PgStore {
     fn settle_relay_task(
         &self,
         id: &str,
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
         outcome: &RelayOutcome,
     ) -> Result<RelaySettle> {
         self.rt
             .block_on(relay_lease::settle(&self.pool, id, fence, outcome))
     }
-    fn renew_relay_lease(
-        &self,
-        id: &str,
-        fence: DateTime<Utc>,
-        lease_secs: i64,
-    ) -> Result<LeaseHeld> {
+    fn renew_relay_lease(&self, id: &str, fence: Timestamp, lease_secs: i64) -> Result<LeaseHeld> {
         self.rt
             .block_on(relay_lease::renew(&self.pool, id, fence, lease_secs))
     }
     fn update_relay_progress(
         &self,
         id: &str,
-        fence: DateTime<Utc>,
+        fence: Timestamp,
         progress: &str,
     ) -> Result<LeaseHeld> {
         self.rt.block_on(relay_lease::update_progress(
@@ -791,8 +786,8 @@ impl Store for PgStore {
     fn list_revenue_events(
         &self,
         project: Scope<'_>,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<RevenueEvent>> {
         let project = project.project();
         self.rt
@@ -815,8 +810,8 @@ impl Store for PgStore {
         &self,
         project: Scope<'_>,
         dim: &str,
-        since: DateTime<Utc>,
-        until: DateTime<Utc>,
+        since: Timestamp,
+        until: Timestamp,
     ) -> Result<Vec<CostByDimension>> {
         let project = project.project();
         self.rt.block_on(revenue::cost_by_dimension(
@@ -835,7 +830,7 @@ impl Store for PgStore {
     fn list_collective_entries(&self) -> Result<Vec<CollectiveEntry>> {
         self.rt.block_on(collective::list(&self.pool))
     }
-    fn purge_collective_entries_before(&self, cutoff: DateTime<Utc>) -> Result<u64> {
+    fn purge_collective_entries_before(&self, cutoff: Timestamp) -> Result<u64> {
         self.rt
             .block_on(collective::purge_before(&self.pool, cutoff))
     }
@@ -843,7 +838,7 @@ impl Store for PgStore {
         &self,
         contributor_id: &str,
         entries: &[CollectiveEntry],
-        purge_before: Option<DateTime<Utc>>,
+        purge_before: Option<Timestamp>,
     ) -> Result<ReplaceAck> {
         self.rt.block_on(collective::replace(
             &self.pool,
@@ -852,7 +847,7 @@ impl Store for PgStore {
             purge_before,
         ))
     }
-    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<DateTime<Utc>>> {
+    fn latest_collective_receipt(&self, contributor_id: &str) -> Result<Option<Timestamp>> {
         self.rt
             .block_on(collective::latest_receipt(&self.pool, contributor_id))
     }
@@ -979,7 +974,7 @@ impl Store for PgStore {
         self.rt
             .block_on(alerts::get(&self.pool, scope.project(), id))
     }
-    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: DateTime<Utc>) -> Result<bool> {
+    fn ack_alert(&self, scope: Scope<'_>, id: &str, by: &str, at: Timestamp) -> Result<bool> {
         self.rt
             .block_on(alerts::ack(&self.pool, scope.project(), id, by, at))
     }
@@ -1017,7 +1012,7 @@ impl Store for PgStore {
         scope: Scope<'_>,
         id: &str,
         new_secret_hash: &str,
-        prev_valid_until: chrono::DateTime<chrono::Utc>,
+        prev_valid_until: Timestamp,
     ) -> Result<Option<AlertChannel>> {
         self.rt.block_on(alert_channels::rotate_secret(
             &self.pool,

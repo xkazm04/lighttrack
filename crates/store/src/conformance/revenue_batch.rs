@@ -1,6 +1,6 @@
 //! The revenue batch's all-or-nothing contract, held to every backend.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, RevenueEvent, RevenueKind};
 
@@ -15,7 +15,7 @@ use crate::{Result, Scope, Store};
 /// third outcome the old per-record loop produced: an error AND one record committed.
 pub(super) fn revenue_batch_is_all_or_nothing(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mk = |tag: &str, customer: &str| RevenueEvent {
         id: format!("{pid}:{tag}"),
         project_id: pid.clone(),
@@ -38,8 +38,8 @@ pub(super) fn revenue_batch_is_all_or_nothing(store: &dyn Store) -> Result<()> {
     let stored = store
         .list_revenue_events(
             Scope::Project(&pid),
-            now - chrono::Duration::hours(1),
-            now + chrono::Duration::hours(1),
+            now - lighttrack_core::time::Duration::hours(1),
+            now + lighttrack_core::time::Duration::hours(1),
         )?
         .len();
     match outcome {

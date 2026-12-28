@@ -20,7 +20,7 @@ fn channel(kind: ChannelKind, target: &str) -> AlertChannel {
         min_severity: Severity::Info,
         kinds: Vec::new(),
         enabled: true,
-        created_at: chrono::Utc::now(),
+        created_at: lighttrack_core::time::Timestamp::now(),
     }
 }
 
@@ -32,7 +32,7 @@ fn alert() -> Alert {
         dedup_key: "k".into(),
         severity: Severity::Info,
         payload: serde_json::json!({}),
-        fired_at: chrono::Utc::now(),
+        fired_at: lighttrack_core::time::Timestamp::now(),
         delivered: Vec::new(),
         acked_at: None,
         acked_by: None,

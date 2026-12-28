@@ -10,7 +10,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{LeaseHeld, RelayCancel, RelayTask};
@@ -149,7 +149,7 @@ async fn touch(
 #[derive(Deserialize)]
 pub(crate) struct FenceReq {
     /// The `lease_fence` the device was handed at lease time — its proof the task is still its own.
-    fence: DateTime<Utc>,
+    fence: Timestamp,
 }
 
 /// Heartbeat: "I am still running this, extend my lease." A **409** means the lease is no longer
@@ -174,7 +174,7 @@ pub(crate) async fn renew_lease(
 
 #[derive(Deserialize)]
 pub(crate) struct ProgressReq {
-    fence: DateTime<Utc>,
+    fence: Timestamp,
     progress: String,
 }
 

@@ -279,7 +279,7 @@ async fn the_preview_persists_nothing_at_all() {
         store
             .usage_since(
                 "proj-a",
-                lighttrack_core::LimitWindow::Day.since(chrono::Utc::now())
+                lighttrack_core::LimitWindow::Day.since(lighttrack_core::time::Timestamp::now())
             )
             .unwrap()
             .calls,

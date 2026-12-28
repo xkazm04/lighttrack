@@ -16,7 +16,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{Alert, AlertKind, Delivery, Severity};
@@ -43,7 +43,8 @@ pub(crate) fn insert_alert_dedup(
 ) -> Result<AlertAdmission> {
     let guard_id = dedup_doc_id(&a.dedup_key);
     let cutoff = a.fired_at
-        - chrono::Duration::from_std(cooldown).unwrap_or_else(|_| chrono::Duration::zero());
+        - lighttrack_core::time::Duration::from_std(cooldown)
+            .unwrap_or_else(|_| lighttrack_core::time::Duration::zero());
 
     let mut guard = Fields::new();
     guard.insert("dedup_key".into(), json!(a.dedup_key));
@@ -127,7 +128,7 @@ pub(crate) fn ack_alert(
     project: Option<&str>,
     id: &str,
     by: &str,
-    at: DateTime<Utc>,
+    at: Timestamp,
 ) -> Result<bool> {
     if get_alert(rest, project, id)?.is_none() {
         return Ok(false);
@@ -297,7 +298,8 @@ mod tests {
             json!({}),
         );
         a.id = id.into();
-        a.fired_at = DateTime::from_timestamp(1_700_000_000 + secs, 0).unwrap_or_else(Utc::now);
+        a.fired_at =
+            Timestamp::from_timestamp(1_700_000_000 + secs, 0).unwrap_or_else(Timestamp::now);
         a
     }
 

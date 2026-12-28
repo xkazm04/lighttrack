@@ -16,7 +16,7 @@
 //!
 //! No I/O, so the ramp and the episode folding are unit-testable against hand-built series.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::Serialize;
 
 use super::{CostEvidence, LimitRule, ThresholdBasis};
@@ -25,7 +25,7 @@ use super::{CostEvidence, LimitRule, ThresholdBasis};
 #[derive(Debug, Clone)]
 pub struct BacktestSample {
     /// The replayed clock instant. The window behind it is the caller's business.
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     /// The metric figure the rule compares against — already `Usage::metric_value`, so a cost cap
     /// sees the imputed charge for unpriced traffic exactly as enforcement would.
     pub current: f64,
@@ -40,7 +40,7 @@ pub struct BacktestSample {
 /// One step of the replayed timeline: what the rule would have said at that instant.
 #[derive(Debug, Clone, Serialize)]
 pub struct BacktestStep {
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     pub current: f64,
     pub ratio: f64,
     /// Share of ingest a `throttle` rule would have been shedding here, in `[0, 1]`. Always `0` for
@@ -55,8 +55,8 @@ pub struct BacktestStep {
 /// A run of consecutive breached steps — one incident the cap would have caused.
 #[derive(Debug, Clone, Serialize)]
 pub struct BacktestEpisode {
-    pub first_at: DateTime<Utc>,
-    pub last_at: DateTime<Utc>,
+    pub first_at: Timestamp,
+    pub last_at: Timestamp,
     pub peak_ratio: f64,
     /// How many sampled steps the episode spans.
     pub steps: usize,
@@ -158,8 +158,8 @@ fn episodes(timeline: &[BacktestStep]) -> Vec<BacktestEpisode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::time::Duration;
     use crate::{LimitAction, LimitMetric, LimitRule, LimitWindow, Threshold};
-    use chrono::Duration;
 
     fn rule(action: LimitAction, threshold: f64, warn_at: Option<f64>) -> LimitRule {
         LimitRule {
@@ -180,7 +180,7 @@ mod tests {
     }
 
     fn series(values: &[f64]) -> Vec<BacktestSample> {
-        let t0 = Utc::now() - Duration::days(7);
+        let t0 = Timestamp::now() - Duration::days(7);
         values
             .iter()
             .enumerate()

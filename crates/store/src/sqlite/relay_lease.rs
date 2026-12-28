@@ -7,7 +7,7 @@
 //! device's late report landed on the second device's run and overwrote it — silently, with a
 //! plausible-looking result.
 
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use lighttrack_core::{LeaseHeld, RelayCancel, RelayOutcome, RelaySettle, RelayStatus};
@@ -27,10 +27,10 @@ use super::relay::{get, is_live_lease};
 pub(super) fn renew(
     conn: &Connection,
     id: &str,
-    fence: DateTime<Utc>,
+    fence: Timestamp,
     lease_secs: i64,
 ) -> Result<LeaseHeld> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let deadline = now + Duration::seconds(lease_secs.max(0));
     // `RETURNING status` rather than a row count, because the one thing the renewal must carry back
     // is which of the two live states the row is in: `cancelling` means an operator asked this
@@ -58,7 +58,7 @@ pub(super) fn renew(
 pub(super) fn update_progress(
     conn: &Connection,
     id: &str,
-    fence: DateTime<Utc>,
+    fence: Timestamp,
     progress: &str,
 ) -> Result<LeaseHeld> {
     let mut stmt = conn.prepare(
@@ -68,7 +68,7 @@ pub(super) fn update_progress(
     )?;
     let status: Option<String> = stmt
         .query_row(
-            params![id, fmt_ts(fence), progress, fmt_ts(Utc::now())],
+            params![id, fmt_ts(fence), progress, fmt_ts(Timestamp::now())],
             |r| r.get(0),
         )
         .optional()?;
@@ -90,7 +90,7 @@ pub(super) fn cancel(
     project: Option<&str>,
     id: &str,
 ) -> Result<Option<RelayCancel>> {
-    let now = fmt_ts(Utc::now());
+    let now = fmt_ts(Timestamp::now());
     let scope = super::scope_and(3);
     let sql = format!(
         "UPDATE relay_tasks \
@@ -127,7 +127,7 @@ pub(super) fn cancel(
 pub(super) fn settle(
     conn: &Connection,
     id: &str,
-    fence: Option<DateTime<Utc>>,
+    fence: Option<Timestamp>,
     outcome: &RelayOutcome,
 ) -> Result<RelaySettle> {
     let Some(task) = get(conn, None, id)? else {
@@ -140,7 +140,7 @@ pub(super) fn settle(
             fence: task.lease_fence,
         });
     }
-    let now = Utc::now();
+    let now = Timestamp::now();
     let now_s = fmt_ts(now);
     // A cancelled run terminates as `cancelled` whatever it reports: an operator stopped it, so its
     // outcome is not a verdict on the action and must not consume the retry budget.
@@ -208,7 +208,7 @@ pub(super) fn settle(
 }
 
 /// The landed-write answer, told apart by the live state the row is in.
-fn held(deadline: Option<DateTime<Utc>>, status: &str) -> LeaseHeld {
+fn held(deadline: Option<Timestamp>, status: &str) -> LeaseHeld {
     if status == RelayStatus::Cancelling.as_str() {
         LeaseHeld::held_cancelling(deadline)
     } else {

@@ -2,7 +2,7 @@
 //! "there is nothing left to score". The online scorer reads an empty list as done, so a backend that
 //! reads the newest page and drops the scored ones afterwards strands every older unscored event.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, Score, ScoreKind};
@@ -27,13 +27,13 @@ fn score_for(pid: &str, event_id: &str) -> Score {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
 pub(super) fn unscored_beyond_the_newest_page(store: &dyn Store) -> Result<()> {
     let pid = &new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut older = Vec::new();
     for (i, tag) in ["canary", "stable", "stable"].iter().enumerate() {
         let mut e = sample_event(pid, "claude-haiku-4-5", 1, 1, 0.0);

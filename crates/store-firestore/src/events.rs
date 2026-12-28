@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 
 use lighttrack_core::{LimitScope, LlmEvent, TokenUsage};
@@ -75,8 +75,8 @@ pub(crate) fn cost_summary(rest: &Rest, project: Option<&str>) -> Result<Vec<Cos
 pub(crate) fn cost_summary_windowed(
     rest: &Rest,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
-    until: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
 ) -> Result<Vec<CostRow>> {
     let mut filters = project_filter(project);
     if let Some(s) = since {
@@ -159,7 +159,7 @@ fn fold_usage(u: &mut Usage, m: &serde_json::Map<String, serde_json::Value>) {
 fn receipt_window(
     rest: &Rest,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     select: &[&str],
 ) -> Result<Vec<Fields>> {
     let mut fields: Vec<&str> = select.to_vec();
@@ -189,7 +189,7 @@ fn receipt_window(
     Ok(out)
 }
 
-pub(crate) fn usage_since(rest: &Rest, project: &str, since: DateTime<Utc>) -> Result<Usage> {
+pub(crate) fn usage_since(rest: &Rest, project: &str, since: Timestamp) -> Result<Usage> {
     let docs = receipt_window(rest, project, since, USAGE_FIELDS)?;
     let mut u = Usage::default();
     for m in &docs {
@@ -270,7 +270,7 @@ pub(crate) fn list_events_filtered(
 pub(crate) fn usage_since_scoped(
     rest: &Rest,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     scope: &LimitScope,
 ) -> Result<Usage> {
     let docs = receipt_window(rest, project, since, SCOPED_USAGE_FIELDS)?;
@@ -306,7 +306,7 @@ fn scope_value(m: &serde_json::Map<String, serde_json::Value>, kind: &str) -> Op
 pub(crate) fn usage_by_scope(
     rest: &Rest,
     project: &str,
-    since: DateTime<Utc>,
+    since: Timestamp,
     kind: &str,
 ) -> Result<Vec<ScopeUsage>> {
     if !LimitScope::KINDS.contains(&kind) {
@@ -338,7 +338,7 @@ pub(crate) fn usage_by_scope(
 pub(crate) fn usecase_costs(
     rest: &Rest,
     project: Option<&str>,
-    since: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
 ) -> Result<Vec<UseCaseCostRow>> {
     let mut filters = project_filter(project);
     if let Some(s) = since {
@@ -464,6 +464,7 @@ pub(crate) fn from_fields(m: &Fields) -> Result<LlmEvent> {
 mod tests {
     use super::{from_fields, to_fields};
     use crate::codec::{decode_doc, encode_fields};
+    use lighttrack_core::time::Timestamp;
     use lighttrack_core::LlmEvent;
     use serde_json::json;
 
@@ -476,9 +477,7 @@ mod tests {
             "usage": { "input": 1, "output": 1 }, "ts": "2026-01-01T00:00:00Z"
         }))
         .unwrap();
-        ev.received_at = chrono::DateTime::parse_from_rfc3339("2026-03-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
+        ev.received_at = Timestamp::parse_from_rfc3339("2026-03-01T00:00:00Z").unwrap();
         let doc = json!({ "fields": encode_fields(&to_fields(&ev).unwrap()) });
         let back = from_fields(&decode_doc(&doc)).unwrap();
         assert_eq!(back.received_at, ev.received_at);

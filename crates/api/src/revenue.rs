@@ -6,7 +6,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::margin::UNATTRIBUTED;
@@ -88,8 +88,8 @@ pub(crate) fn filter_below(rows: Vec<MarginRow>, below: f64) -> Vec<MarginRow> {
 #[derive(Serialize)]
 pub(crate) struct MarginResponse {
     dimension: String,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     total_revenue_usd: f64,
     total_cost_usd: f64,
     total_margin_usd: f64,
@@ -154,7 +154,7 @@ pub(crate) async fn get_margin(
 
     let until = match q.until.as_deref() {
         Some(s) => parse_rfc3339(s)?,
-        None => Utc::now(),
+        None => Timestamp::now(),
     };
     let since = match q.since.as_deref() {
         Some(s) => parse_rfc3339(s)?,
@@ -251,8 +251,8 @@ pub(crate) struct MarginSimulateResponse {
     /// Always `true` — a read-only what-if; nothing is persisted.
     simulated: bool,
     dimension: String,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     /// The hypothetical price model applied (echoed back with the proration basis).
     assumptions: SimAssumptions,
     total_actual_margin_usd: f64,
@@ -282,7 +282,7 @@ pub(crate) async fn get_margin_simulate(
 
     let until = match q.until.as_deref() {
         Some(s) => parse_rfc3339(s)?,
-        None => Utc::now(),
+        None => Timestamp::now(),
     };
     let since = match q.since.as_deref() {
         Some(s) => parse_rfc3339(s)?,
@@ -358,8 +358,8 @@ pub(crate) struct MarginTrendParams {
 #[derive(Serialize)]
 pub(crate) struct MarginTrendResponse {
     dimension: String,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     days: u32,
     /// Distinct dimension keys before the top-N cap (so the client can say "showing N of key_count").
     key_count: usize,
@@ -385,10 +385,10 @@ pub(crate) async fn get_margin_trend(
     let days = q.days.unwrap_or(30).clamp(1, MAX_TREND_DAYS);
     let top_n = q.top.unwrap_or_else(default_top_n).max(1);
 
-    let until = Utc::now();
+    let until = Timestamp::now();
     // `days` UTC calendar days ending today; `start_day` is the oldest bucket's date.
     let start_day = (until - Duration::days((days - 1) as i64)).date_naive();
-    let since = start_day.and_hms_opt(0, 0, 0).unwrap().and_utc();
+    let since = start_day.start_of_day();
 
     let store = st.store.clone();
     let proj = project.clone();
@@ -443,8 +443,8 @@ pub(crate) struct CustomerMarginParams {
 #[derive(Serialize)]
 pub(crate) struct CustomerMarginResponse {
     customer_id: String,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     revenue_usd: f64,
     cost_usd: f64,
     margin_usd: f64,
@@ -470,7 +470,7 @@ pub(crate) async fn get_customer_margin(
 
     let until = match q.until.as_deref() {
         Some(s) => parse_rfc3339(s)?,
-        None => Utc::now(),
+        None => Timestamp::now(),
     };
     let since = match q.since.as_deref() {
         Some(s) => parse_rfc3339(s)?,
@@ -533,9 +533,8 @@ fn parse_dimension(by: Option<&str>) -> Result<MarginDimension, ApiError> {
     })
 }
 
-fn parse_rfc3339(s: &str) -> Result<DateTime<Utc>, ApiError> {
-    DateTime::parse_from_rfc3339(s)
-        .map(|d| d.with_timezone(&Utc))
+fn parse_rfc3339(s: &str) -> Result<Timestamp, ApiError> {
+    Timestamp::parse_from_rfc3339(s)
         .map_err(|_| ApiError::bad_request(format!("invalid RFC3339 timestamp: {s}")))
 }
 
@@ -596,8 +595,8 @@ mod tests {
         // reads as a window-wide business total (the totals are summed over the filtered rows).
         let filtered = MarginResponse {
             dimension: "customer".into(),
-            since: Utc::now(),
-            until: Utc::now(),
+            since: Timestamp::now(),
+            until: Timestamp::now(),
             total_revenue_usd: 100.0,
             total_cost_usd: 90.0,
             total_margin_usd: 10.0,

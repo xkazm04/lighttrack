@@ -7,7 +7,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::Value;
 use tower::ServiceExt; // oneshot
 
@@ -67,7 +67,7 @@ pub(crate) async fn probe(app: &Router, e: &Endpoint, token: Option<&str>) -> (S
 /// A project and a key carrying exactly `scopes` — `tests_ingest::make_key` always mints the
 /// default pair, and the point here is the key that is missing a capability.
 pub(crate) fn scoped_key(store: &SqliteStore, project_id: &str, scopes: Vec<Scope>) -> String {
-    let now = Utc::now();
+    let now = Timestamp::now();
     store
         .create_project(&Project {
             id: project_id.into(),

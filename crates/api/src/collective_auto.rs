@@ -15,7 +15,7 @@
 //! left alone, including its interval. A boot must not silently reset a cadence an operator changed
 //! through `PUT /v1/schedules/:id`.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{
     hub_url_hash, new_id, normalize_hub_url, ContributePayload, JobKind, Schedule,
@@ -104,7 +104,7 @@ pub(crate) async fn ensure_schedule(st: &AppState, cfg: &AutoContribute) -> bool
                 }
             }
         }
-        let now = Utc::now();
+        let now = Timestamp::now();
         store.create_schedule(&Schedule {
             id: new_id(),
             project_id: owner.id.clone(),

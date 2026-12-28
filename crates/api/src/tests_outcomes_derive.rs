@@ -2,7 +2,7 @@
 //! decide is counted — unresolved, pending, superseded — and never guessed into a label.
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 
 use lighttrack_store::{Scope as TenantScope, Store};
@@ -132,8 +132,8 @@ async fn an_unsettled_outcome_is_pending_and_a_late_one_never_rewrites_a_label()
     )
     .await;
     let subject = format!("event:{}", ev["id"].as_str().expect("id"));
-    let post = |id: &str, signal: &str, at: chrono::DateTime<Utc>| json!({ "id": id, "subject": subject, "signal": signal, "observed_at": at });
-    let now = Utc::now();
+    let post = |id: &str, signal: &str, at: Timestamp| json!({ "id": id, "subject": subject, "signal": signal, "observed_at": at });
+    let now = Timestamp::now();
     let o = post("o-1", "accepted", now - Duration::minutes(5));
     call(&app, "POST", "/v1/outcomes", &key, Some(o)).await;
     // Only an ignored signal on a second answer: it is not read at all.

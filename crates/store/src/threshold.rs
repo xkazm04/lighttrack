@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{
     recognized_revenue, LimitRule, LimitScope, RevenueEvent, Threshold, ThresholdBasis,
@@ -48,11 +48,11 @@ pub fn revenue_subject(rule: &LimitRule) -> Option<&str> {
 /// threshold are absent from it (their resolution needs nothing).
 pub fn resolve_all<F>(
     rules: &[LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
     mut fetch: F,
 ) -> Result<HashMap<String, (f64, ThresholdBasis)>>
 where
-    F: FnMut(DateTime<Utc>, DateTime<Utc>) -> Result<Vec<RevenueEvent>>,
+    F: FnMut(Timestamp, Timestamp) -> Result<Vec<RevenueEvent>>,
 {
     let mut windows: RevenueWindows = HashMap::new();
     for r in rules.iter().filter(|r| needs_revenue(r)) {
@@ -79,7 +79,7 @@ pub fn window_key(rule: &LimitRule) -> i64 {
 /// revenue" is precisely how a cap and its status come to disagree.
 pub fn resolve_from_windows(
     rules: &[LimitRule],
-    now: DateTime<Utc>,
+    now: Timestamp,
     windows: &RevenueWindows,
 ) -> HashMap<String, (f64, ThresholdBasis)> {
     let mut out = HashMap::new();
@@ -113,12 +113,12 @@ pub fn resolver(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use lighttrack_core::time::Duration;
     use lighttrack_core::{
         LimitAction, LimitMetric, LimitWindow, RevenueKind, ThresholdDimension, ThresholdKind,
     };
 
-    fn rev(customer: &str, amount: f64, ts: DateTime<Utc>) -> RevenueEvent {
+    fn rev(customer: &str, amount: f64, ts: Timestamp) -> RevenueEvent {
         RevenueEvent {
             id: "rev".into(),
             project_id: "p".into(),
@@ -165,7 +165,7 @@ mod tests {
         let mut r = share_rule("r", None);
         r.threshold = Threshold::Fixed(5.0);
         let mut calls = 0;
-        let out = resolve_all(&[r], Utc::now(), |_, _| {
+        let out = resolve_all(&[r], Timestamp::now(), |_, _| {
             calls += 1;
             Ok(vec![])
         })
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn one_fetch_serves_every_rule_on_the_same_window() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let rules = vec![
             share_rule("r1", Some("cus-a")),
             share_rule("r2", Some("cus-b")),
@@ -201,7 +201,7 @@ mod tests {
     /// unmeasurable, not free. Capping them at `$0.00` would hard-stop them on their first call.
     #[test]
     fn a_subject_with_no_revenue_resolves_to_inert_not_to_zero() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let rules = vec![share_rule("r1", Some("cus-new"))];
         let rows = vec![rev("cus-a", 412.0, now - Duration::days(1))];
         let out = resolve_all(&rules, now, |_, _| Ok(rows.clone())).unwrap();

@@ -4,7 +4,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -111,7 +111,7 @@ fn seed_cells(store: &SqliteStore, n: u32, expected: bool) -> Vec<(String, bool)
     }))
     .expect("benchmark");
     store.create_benchmark(&bench).expect("benchmark row");
-    let at = Utc::now();
+    let at = Timestamp::now();
     let run: BenchmarkRun = serde_json::from_value(json!({
         "id": "run", "benchmark_id": "bench", "started_at": at, "finished_at": at, "n_cases": n,
         "status": "no_baseline", "report": { "target": "t", "rubric_id": "rb" },

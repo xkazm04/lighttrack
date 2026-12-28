@@ -8,7 +8,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{default_scopes, new_id, operate_set_is_valid, ApiKey, Scope};
@@ -29,7 +29,7 @@ pub(crate) struct CreateKeyReq {
     scopes: Option<Vec<String>>,
     /// Optional hard expiry (RFC3339). Past it the key authenticates as nothing (401 `key_expired`).
     #[serde(default)]
-    expires_at: Option<DateTime<Utc>>,
+    expires_at: Option<Timestamp>,
 }
 
 fn default_key_name() -> String {
@@ -80,8 +80,8 @@ pub(crate) struct CreateKeyResp {
     key: String,
     scopes: Vec<Scope>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    expires_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
+    expires_at: Option<Timestamp>,
+    created_at: Timestamp,
 }
 
 /// Mint a key on a project, with the requested capabilities and optional expiry.
@@ -90,10 +90,10 @@ async fn mint(
     pid: &str,
     name: String,
     scopes: Vec<Scope>,
-    expires_at: Option<DateTime<Utc>>,
+    expires_at: Option<Timestamp>,
 ) -> Result<CreateKeyResp, ApiError> {
     let generated = auth::generate_key();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let key = ApiKey {
         id: new_id(),
         project_id: pid.to_string(),
@@ -131,7 +131,7 @@ pub(crate) async fn create_key(
     load_project(&st, &pid).await?;
     let scopes = parse_scopes(&req.scopes)?;
     if let Some(exp) = req.expires_at {
-        if exp <= Utc::now() {
+        if exp <= Timestamp::now() {
             return Err(ApiError::bad_request(
                 "expires_at is already in the past — the key would be dead on arrival",
             ));
@@ -149,13 +149,13 @@ pub(crate) struct KeyInfo {
     id: String,
     name: String,
     prefix: String,
-    created_at: DateTime<Utc>,
+    created_at: Timestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
-    last_used_at: Option<DateTime<Utc>>,
+    last_used_at: Option<Timestamp>,
     revoked: bool,
     scopes: Vec<Scope>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    expires_at: Option<DateTime<Utc>>,
+    expires_at: Option<Timestamp>,
 }
 
 impl KeyInfo {
@@ -244,21 +244,21 @@ pub(crate) struct RotateKeyResp {
 pub(crate) enum Retirement {
     /// Irreversible: the row is disowned and no later clock reading can undo it.
     Revoke,
-    /// A stamped absolute deadline. `guards::resolve_principal` compares it against `Utc::now()`
+    /// A stamped absolute deadline. `guards::resolve_principal` compares it against `Timestamp::now()`
     /// per request, so its meaning is only as true as the clock at both ends.
-    ExpireAt(DateTime<Utc>),
+    ExpireAt(Timestamp),
 }
 
 /// The predecessor's new deadline never *extends* an expiry it already had: rotating a key must
 /// only ever shorten its life.
 ///
 /// A window that is already closed is not a bound, and an instant is the wrong instrument for
-/// one. `expires_at = now` is re-read against `Utc::now()` on every later request, so a clock
+/// one. `expires_at = now` is re-read against `Timestamp::now()` on every later request, so a clock
 /// that steps backwards — an NTP correction, a host migration, a box that boots without a
 /// real-time clock — brings the predecessor back to life; a revocation cannot be undone by any
 /// later reading of any clock. So a zero grace window, and a window the predecessor's own expiry
 /// has already closed, retire the key outright instead of stamping a date on it.
-fn retirement_for(old_expiry: Option<DateTime<Utc>>, grace: i64, now: DateTime<Utc>) -> Retirement {
+fn retirement_for(old_expiry: Option<Timestamp>, grace: i64, now: Timestamp) -> Retirement {
     if grace <= 0 {
         return Retirement::Revoke;
     }
@@ -307,7 +307,7 @@ pub(crate) async fn rotate_key(
     )
     .await?;
 
-    let retirement = retirement_for(old.expires_at, grace, Utc::now());
+    let retirement = retirement_for(old.expires_at, grace, Timestamp::now());
     let store = st.store.clone();
     let kid2 = kid.clone();
     let found = match retirement {
@@ -388,15 +388,13 @@ mod tests {
 
     const DAY: i64 = 24 * 3600;
 
-    fn t0() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-09-17T12:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn t0() -> Timestamp {
+        Timestamp::parse_from_rfc3339("2026-09-17T12:00:00Z").unwrap()
     }
 
     /// Mirrors the authentication window in `guards::resolve_principal`: a key opens doors when it
     /// is not revoked and not yet expired, with `ApiKey::is_expired` reading `expires_at <= now`.
-    fn live_at(r: Retirement, at: DateTime<Utc>) -> bool {
+    fn live_at(r: Retirement, at: Timestamp) -> bool {
         match r {
             Retirement::Revoke => false,
             Retirement::ExpireAt(deadline) => deadline > at,
@@ -404,7 +402,7 @@ mod tests {
     }
 
     /// The three rotations an operator actually performs.
-    fn cases(now: DateTime<Utc>) -> [Retirement; 3] {
+    fn cases(now: Timestamp) -> [Retirement; 3] {
         [
             // "retire at once"
             retirement_for(None, 0, now),

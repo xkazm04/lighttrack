@@ -12,7 +12,6 @@ lighttrack-core.workspace = true
 lighttrack-anon = { path = "../anon" }
 serde.workspace = true
 serde_json.workspace = true
-chrono.workspace = true
 thiserror.workspace = true
 rusqlite = { version = "0.43", features = ["bundled"] }
 # The schema fingerprint (crates/store/src/schema) is a sha256 of the declarative model.

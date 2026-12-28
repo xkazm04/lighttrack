@@ -1,7 +1,7 @@
 //! The query side of the `tool_calls` surface: the filter and page shapes the four trait methods
 //! take, beside their event twins ([`crate::EventFilter`], [`crate::EventPage`]).
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::ToolCall;
 
@@ -20,9 +20,9 @@ pub struct ToolCallFilter {
     pub status: Option<String>,
     pub trace_id: Option<String>,
     /// Inclusive lower bound on `ts`.
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     /// Exclusive upper bound on `ts`.
-    pub until: Option<DateTime<Utc>>,
+    pub until: Option<Timestamp>,
     pub cursor: Option<String>,
 }
 

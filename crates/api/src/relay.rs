@@ -9,7 +9,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -186,7 +186,7 @@ pub(crate) async fn enqueue_task(
     // and "you are over budget" is a fact about the project, and a caller with both should hear
     // about the typo it can fix.
     let warning = budget_allows(&st, &project).await?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let task = RelayTask {
         id: new_id(),
         project_id: project,

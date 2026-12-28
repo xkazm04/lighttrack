@@ -5,7 +5,7 @@
 //! and an error is indistinguishable from a transient failure. Each carries what the record holds
 //! **now**, so the loser can name what beat it.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::relay::RelayTask;
@@ -32,7 +32,7 @@ pub enum RelaySettle {
     NotHeld {
         status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        fence: Option<DateTime<Utc>>,
+        fence: Option<Timestamp>,
     },
     /// There is no such task (→ 404).
     NoSuchTask,
@@ -60,7 +60,7 @@ mod tests {
     fn a_settle_verdict_says_which_of_the_three_things_happened() {
         let v = RelaySettle::NotHeld {
             status: "leased".into(),
-            fence: Some(Utc::now()),
+            fence: Some(Timestamp::now()),
         };
         let j = serde_json::to_value(&v).expect("serialize settle verdict");
         assert_eq!(j["outcome"], "not_held");

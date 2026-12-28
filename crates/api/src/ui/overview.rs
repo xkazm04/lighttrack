@@ -1,7 +1,7 @@
 //! What the overview page loads: the caller's project/benchmark index (the switcher), the selected
 //! benchmark (asked for, or the most recently active one), its matrix rows, and its Judge Card.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{Benchmark, BenchmarkMatrix, BenchmarkRun, Score};
 
@@ -19,7 +19,7 @@ pub(crate) struct BenchEntry {
 
 impl BenchEntry {
     /// Activity = the newest run's start; a benchmark that never ran is as old as its definition.
-    pub(crate) fn last_active(&self) -> DateTime<Utc> {
+    pub(crate) fn last_active(&self) -> Timestamp {
         self.runs
             .iter()
             .map(|r| r.started_at)
@@ -45,7 +45,7 @@ pub(crate) struct Overview {
     pub(crate) project: String,
     pub(crate) bench: Benchmark,
     pub(crate) runs_total: usize,
-    pub(crate) last_active: DateTime<Utc>,
+    pub(crate) last_active: Timestamp,
     pub(crate) rows: Vec<Row>,
     pub(crate) matrix: Option<BenchmarkMatrix>,
     pub(crate) card: JudgeCard,

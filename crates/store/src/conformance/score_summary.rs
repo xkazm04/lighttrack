@@ -12,7 +12,7 @@
 //! * the window bounds the verdict's `created_at`, and `rubric_id` narrows to one rubric — which is
 //!   what makes a canary comparison paired.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::json;
 
 use lighttrack_core::{new_id, Dimension, Score, ScoreKind};
@@ -39,7 +39,7 @@ fn verdict(project: &str, event: Option<&str>, value: f64, max: f64, rubric_id: 
         case_index: None,
         scored_by: "conformance".into(),
         cost_usd: Some(0.001),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -85,7 +85,7 @@ pub(super) fn score_summaries(store: &dyn Store) -> Result<()> {
     let other = new_id();
     store.insert_score(&verdict(&project, Some(&e3), 1.0, 1.0, &other))?;
 
-    let since = Utc::now() - Duration::hours(1);
+    let since = Timestamp::now() - Duration::hours(1);
     let rows = store.score_summary_by_dimension(
         Scope::Project(&project),
         Dimension::Prompt,

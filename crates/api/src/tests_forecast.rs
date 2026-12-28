@@ -9,7 +9,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 use tower::ServiceExt; // oneshot
 
@@ -69,7 +69,7 @@ async fn forecast_projects_budget_breach_and_margin_erosion() {
     let expired_budget_id = new_id();
     let mut expired_budget = live_budget.clone();
     expired_budget.id = expired_budget_id.clone();
-    expired_budget.expires_at = Some(Utc::now() - Duration::hours(1));
+    expired_budget.expires_at = Some(Timestamp::now() - Duration::hours(1));
     store.create_limit_rule(&expired_budget).unwrap();
 
     // A guardrail a margin policy raised for acme, expiring well after this forecast: it is what is
@@ -79,7 +79,7 @@ async fn forecast_projects_budget_breach_and_margin_erosion() {
     guardrail.id = guardrail_id.clone();
     guardrail.threshold = Threshold::Fixed(1_000.0);
     guardrail.origin = Some("margin_policy:pol-1:acme".into());
-    guardrail.expires_at = Some(Utc::now() + Duration::days(30));
+    guardrail.expires_at = Some(Timestamp::now() + Duration::days(30));
     store.create_limit_rule(&guardrail).unwrap();
 
     // Revenue that currently covers acme ($120 one-time, recognized in-window) → ~$12/day.
@@ -100,7 +100,7 @@ async fn forecast_projects_budget_breach_and_margin_erosion() {
             kind: RevenueKind::OneTime,
             period_start: None,
             period_end: None,
-            ts: Utc::now() - Duration::days(5),
+            ts: Timestamp::now() - Duration::days(5),
         })
         .unwrap();
 
@@ -112,7 +112,7 @@ async fn forecast_projects_budget_breach_and_margin_erosion() {
     // series buckets on **server arrival time** — a forecast a caller could reshape by backdating its
     // own events would not be worth alerting on. So "ten real days of traffic" is exactly what this
     // writes: each event's arrival stamped on its own day.
-    let now = Utc::now();
+    let now = Timestamp::now();
     for i in 0..10u32 {
         let day = now - Duration::days((9 - i) as i64);
         let mut e: lighttrack_core::LlmEvent = serde_json::from_value(json!({
@@ -262,7 +262,7 @@ async fn a_project_with_two_days_of_history_refuses_instead_of_forecasting() {
 
     // $2 yesterday, $20 today — a 10× ramp, and exactly the kind of two-point line that fits itself
     // perfectly and means nothing.
-    let now = Utc::now();
+    let now = Timestamp::now();
     for (days_ago, cost) in [(1i64, 2.0f64), (0, 20.0)] {
         let day = now - Duration::days(days_ago);
         let mut e: lighttrack_core::LlmEvent = serde_json::from_value(json!({
@@ -400,7 +400,7 @@ async fn a_scoped_budget_is_refused_not_forecast_from_the_project_series() {
         })
         .unwrap();
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     for i in 0..10u32 {
         let day = now - Duration::days((9 - i) as i64);
         let mut e: lighttrack_core::LlmEvent = serde_json::from_value(json!({

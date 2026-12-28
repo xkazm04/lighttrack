@@ -2,7 +2,7 @@
 //! row of the Judge page — `12% (3 runs)` when `calibrate --repeat` measured it, `—` when not.
 
 use axum::http::StatusCode;
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{CalibrationEvidence, CalibrationRecord, Repeatability};
 use serde_json::{json, Value};
 
@@ -55,7 +55,7 @@ async fn seeded(evidence: Value) -> (axum::Router, String) {
     )
     .await;
     let bid = b["id"].as_str().unwrap().to_string();
-    let at = Utc::now();
+    let at = Timestamp::now();
     post(
         &api,
         "/v1/benchmark-runs",

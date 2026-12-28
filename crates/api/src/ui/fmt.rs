@@ -1,7 +1,7 @@
 //! Number and time formatting for the viewer. One place, so a ratio is always a percent with the
 //! same precision and an absent value is always the same em dash rather than a `0`.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 /// What every view prints for a value nobody measured. Never `0`: an absent cost or latency that
 /// rendered as zero would be a measurement nobody took.
@@ -56,17 +56,17 @@ pub(crate) fn signed(x: f64) -> String {
 /// The machine-readable form for a `<time datetime>` attribute. The one place the viewer formats a
 /// bare RFC3339 string: it is display-only, read by a browser, never compared against a stored
 /// timestamp (those use the store's fixed-width `fmt_ts`).
-pub(crate) fn iso(t: DateTime<Utc>) -> String {
+pub(crate) fn iso(t: Timestamp) -> String {
     t.to_rfc3339()
 }
 
 /// `2026-12-13 16:33 UTC` — the absolute form, for the `title` and the `datetime` reader.
-pub(crate) fn when(t: DateTime<Utc>) -> String {
+pub(crate) fn when(t: Timestamp) -> String {
     t.format("%Y-%m-%d %H:%M UTC").to_string()
 }
 
 /// `21 h ago` — the form a person scans; the absolute time rides beside it in a tooltip.
-pub(crate) fn ago(t: DateTime<Utc>, now: DateTime<Utc>) -> String {
+pub(crate) fn ago(t: Timestamp, now: Timestamp) -> String {
     let s = (now - t).num_seconds();
     match s {
         i64::MIN..=-1 => "just now".into(),

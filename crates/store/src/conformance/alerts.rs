@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{new_id, AlertKind, ChannelKind, Delivery, Severity};
@@ -74,7 +74,7 @@ pub(super) fn alerts(store: &dyn Store, pid: &str) -> Result<()> {
             channel_id: "env:webhook".into(),
             ok: false,
             status: Some("503".into()),
-            at: Utc::now(),
+            at: Timestamp::now(),
         },
     )?);
     assert!(store.mark_delivery(
@@ -83,7 +83,7 @@ pub(super) fn alerts(store: &dyn Store, pid: &str) -> Result<()> {
             channel_id: "env:ntfy".into(),
             ok: true,
             status: Some("200".into()),
-            at: Utc::now(),
+            at: Timestamp::now(),
         },
     )?);
     let got = store
@@ -104,7 +104,12 @@ pub(super) fn alerts(store: &dyn Store, pid: &str) -> Result<()> {
     );
 
     // Ack and resolution are separate facts: someone saw it, and something came of it.
-    assert!(store.ack_alert(Scope::Operator, &first.id, "ops@example.test", Utc::now())?);
+    assert!(store.ack_alert(
+        Scope::Operator,
+        &first.id,
+        "ops@example.test",
+        Timestamp::now()
+    )?);
     assert!(store.attach_alert_resolution(
         Scope::Operator,
         &first.id,
@@ -119,7 +124,7 @@ pub(super) fn alerts(store: &dyn Store, pid: &str) -> Result<()> {
         got.resolution,
         Some(json!({ "ok": true, "cost_usd": 0.02 }))
     );
-    assert!(!store.ack_alert(Scope::Operator, &new_id(), "nobody", Utc::now())?);
+    assert!(!store.ack_alert(Scope::Operator, &new_id(), "nobody", Timestamp::now())?);
     assert!(!store.attach_alert_resolution(Scope::Operator, &new_id(), &json!({}))?);
 
     // Listing is project-scoped and narrows on kind / acked, newest first.
@@ -170,7 +175,7 @@ pub(super) fn alerts(store: &dyn Store, pid: &str) -> Result<()> {
     assert!(store
         .list_alerts(&AlertFilter {
             project: Some(pid.to_string()),
-            since: Some(Utc::now() + chrono::Duration::hours(1)),
+            since: Some(Timestamp::now() + lighttrack_core::time::Duration::hours(1)),
             ..Default::default()
         })?
         .is_empty());
@@ -249,7 +254,7 @@ pub(super) fn alert_routing(store: &dyn Store, pid: &str) -> Result<()> {
     assert!(!got.accepts(AlertKind::ScoreDrop, Severity::Critical));
 
     // A rotation demotes the current key to the previous one for the declared overlap, in one step.
-    let until = Utc::now() + chrono::Duration::hours(1);
+    let until = Timestamp::now() + lighttrack_core::time::Duration::hours(1);
     let new_key = "1".repeat(64);
     assert!(
         store

@@ -9,7 +9,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -80,7 +80,7 @@ pub(crate) struct ResultReq {
     /// sends it, and that is what makes a reclaimed device's late report a refusal rather than a
     /// silent overwrite of its successor's run.
     #[serde(default)]
-    fence: Option<chrono::DateTime<Utc>>,
+    fence: Option<Timestamp>,
 }
 
 pub(crate) async fn post_result(
@@ -187,8 +187,8 @@ fn relay_run_event(st: &AppState, task: &RelayTask, req: &ResultReq) -> LlmEvent
         trace_id: Some(task.id.clone()),
         span_id: None,
         parent_span_id: None,
-        ts: Utc::now(),
-        received_at: Utc::now(),
+        ts: Timestamp::now(),
+        received_at: Timestamp::now(),
         provider: "anthropic".into(),
         model: req
             .model

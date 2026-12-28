@@ -1,6 +1,6 @@
 use super::*;
-use chrono::Utc;
 use lighttrack_core::alert_sign::{signature_header, verify};
+use lighttrack_core::time::Timestamp;
 use lighttrack_core::{AlertChannel, AlertKind, ChannelKind, Severity};
 use lighttrack_store::{Scope, SqliteStore, Store};
 
@@ -19,12 +19,12 @@ fn signed_channel(secret: &str) -> AlertChannel {
         min_severity: Severity::Info,
         kinds: vec![AlertKind::LimitBreach],
         enabled: true,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
 /// What a delivery would put on the wire for `c` at `now`, exactly as `post_webhook` builds it.
-fn header(c: &AlertChannel, now: DateTime<Utc>) -> String {
+fn header(c: &AlertChannel, now: Timestamp) -> String {
     signature_header(
         c.secret_hash.as_deref(),
         c.live_prev_secret(now),
@@ -41,7 +41,7 @@ fn verification_holds_across_a_rotation_and_stops_for_the_retired_secret_afterwa
     let c = signed_channel("whsec_old");
     store.create_alert_channel(&c).expect("create");
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let new_secret = mint_secret();
     let until = overlap_until(&RotateReq::default(), now)
         .ok()
@@ -78,7 +78,7 @@ fn a_rotation_signs_an_unsigned_channel_and_zero_overlap_retires_immediately() {
     let mut c = signed_channel("x");
     c.secret_hash = None;
     store.create_alert_channel(&c).expect("create");
-    let now = Utc::now();
+    let now = Timestamp::now();
     let secret = mint_secret();
     let ch = store
         .rotate_alert_channel_secret(Scope::Operator, &c.id, &sign::derive_key(&secret), now)
@@ -108,7 +108,7 @@ fn a_rotation_signs_an_unsigned_channel_and_zero_overlap_retires_immediately() {
 
 #[test]
 fn an_overlap_outside_the_declared_bounds_is_refused() {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let req = |s| RotateReq {
         overlap_secs: Some(s),
     };

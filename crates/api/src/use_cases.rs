@@ -9,7 +9,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{new_id, UseCase, UseCaseKind, UseCaseStatus};
@@ -49,7 +49,7 @@ pub(crate) async fn upsert_use_case(
     Json(req): Json<UpsertUseCaseReq>,
 ) -> Result<Json<UseCase>, ApiError> {
     ensure_can_admin(&authenticate(&st, &headers).await?)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Preserve the original `created_at` when correcting: the registration date is a fact about the
     // call site, not about the last time someone fixed a typo in its description.
     let store = st.store.clone();

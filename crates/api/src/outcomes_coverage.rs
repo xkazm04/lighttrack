@@ -14,7 +14,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -100,7 +100,7 @@ pub(crate) async fn coverage(
 
     let (store, pol) = (st.store.clone(), policy.clone());
     let (s, calibrations) = spawn_db(move || {
-        let s = survey(store.as_ref(), &pol.project_id, &pol.rule, Utc::now())?;
+        let s = survey(store.as_ref(), &pol.project_id, &pol.rule, Timestamp::now())?;
         let c = store.list_calibrations(Scope::Project(&pol.project_id), CALIBRATION_PAGE, None)?;
         Ok((s, c))
     })
@@ -248,7 +248,7 @@ mod tests {
             kappa_hi: None,
             session_id: None,
             label_source: Some("outcome:github-labels@v1".into()),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
         };
         assert_eq!(judge_passes_of_corrected(&c), Some((21, 44)));
         let rows = agreement_rows(std::slice::from_ref(&c), "outcome:github-labels@v1");

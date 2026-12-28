@@ -10,7 +10,7 @@
 //! Kept apart from [`crate::prompt`] so the registry's data types and the canary's policy vocabulary
 //! stay one-concern-per-file.
 
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// How many label moves one prompt keeps.
@@ -38,8 +38,8 @@ pub const REASON_CANARY_REGRESSED: &str = "canary_regressed";
 pub struct LabelChange {
     pub label: String,
     pub version: u32,
-    #[serde(default = "Utc::now")]
-    pub at: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub at: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }

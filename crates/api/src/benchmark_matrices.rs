@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 
 use lighttrack_core::BenchmarkMatrix;
@@ -38,7 +38,7 @@ pub(crate) async fn post_benchmark_matrix(
     let bench = load_benchmark_authorized(&st, &p, &id).await?;
     m.benchmark_id = bench.id;
     m.project_id = bench.project_id;
-    m.created_at = Utc::now();
+    m.created_at = Timestamp::now();
     m.validate().map_err(ApiError::bad_request)?;
     if m.id == LATEST {
         return Err(ApiError::bad_request(format!(

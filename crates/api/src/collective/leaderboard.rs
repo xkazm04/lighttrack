@@ -11,7 +11,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::{DateTime, Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::collective::day_stamp;
@@ -87,7 +87,7 @@ pub(crate) async fn get_leaderboard(
     // at all, so applying it early cannot strip a merged row down to a lone contributor. Every user
     // filter below runs after the merge and after the source floor, for exactly that reason.
     let filter = CollectiveFilter {
-        received_after: st.collective.retention_cutoff(Utc::now()),
+        received_after: st.collective.retention_cutoff(Timestamp::now()),
     };
     let store = st.store.clone();
     let entries = spawn_db(move || store.list_collective_entries_filtered(&filter)).await?;
@@ -98,7 +98,7 @@ pub(crate) async fn get_leaderboard(
         &entries,
         &q,
         st.collective.min_contributors,
-        Utc::now(),
+        Timestamp::now(),
     );
 
     Ok(Json(LeaderboardResponse {
@@ -129,7 +129,7 @@ fn narrow(
     entries: &[CollectiveEntry],
     q: &LeaderboardParams,
     k: u32,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Narrowed {
     // k-anonymity over SOURCES, applied before any filter: a row backed by fewer than
     // `min_contributors` distinct instances is not "the collective", it is that instance's private

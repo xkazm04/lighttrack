@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::{
     new_id, Comparator, CompareOp, OutcomePolicy, PolicyRule, Precedence, SignalMeaning,
@@ -43,7 +43,7 @@ pub(super) fn sample_policy(project: &str, name: &str, version: u32) -> OutcomeP
                 op: CompareOp::NormalizedEqual,
             }],
         },
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -136,7 +136,7 @@ fn versions(store: &dyn Store) -> Result<()> {
 fn trust_lookups_are_partitioned(store: &dyn Store) -> Result<()> {
     let pid = new_id();
     let judge = format!("conformance/{}", new_id());
-    let now = Utc::now();
+    let now = Timestamp::now();
     let lookup_human = || store.latest_calibration(&pid, None, &judge, None);
     let lookup_outcome = || store.latest_outcome_calibration(&pid, None, &judge, None);
 

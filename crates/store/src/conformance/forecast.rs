@@ -4,7 +4,7 @@
 //! returned as one lump), it is **windowed** to `[since, until)`, and it is **ordered oldest-first**
 //! — a trend fitted to unordered or unbucketed points is a confident number about nothing.
 
-use chrono::{Duration, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 
 use lighttrack_core::new_id;
 
@@ -14,7 +14,7 @@ use crate::{Result, Store};
 
 pub(super) fn forecast(store: &dyn Store) -> Result<()> {
     let pid = new_id();
-    let now = Utc::now();
+    let now = Timestamp::now();
     // Two events one day apart, plus one well outside the window. Timestamps are offset a few hours
     // into the day so the bucketing is not accidentally right at a midnight boundary. `received_at`
     // moves with `ts`: the series buckets on *server arrival* deliberately (a caller must not be able

@@ -17,7 +17,7 @@
 //! worker would send recorded requests to it.
 
 use axum::{extract::State, http::HeaderMap, Json};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -237,7 +237,7 @@ pub(crate) async fn start_replay(
                 rubric_id,
                 baseline_score: None,
                 use_case: None,
-                created_at: Utc::now(),
+                created_at: Timestamp::now(),
             };
             let (store, b2) = (st.store.clone(), b.clone());
             spawn_db(move || store.create_benchmark(&b2)).await?;

@@ -22,7 +22,7 @@
 //! A `tools/call` span of kind `CLIENT` is the caller's view of a call the server records itself;
 //! it is answered `unmapped` / `mcp_client_span` so one call is never two rows.
 
-use chrono::{DateTime, TimeZone, Utc};
+use lighttrack_core::time::Timestamp;
 use serde_json::{Map, Value};
 
 use lighttrack_core::{new_id, ToolCall, ToolCallStatus};
@@ -117,8 +117,8 @@ pub(super) fn map(fs: &FlatSpan<'_>, default_project: Option<&str>) -> ToolCall 
         trace_id,
         span_id,
         parent_span_id: nonempty(fs.span.parent_span_id.as_deref()),
-        ts: start.unwrap_or_else(Utc::now),
-        received_at: Utc::now(),
+        ts: start.unwrap_or_else(Timestamp::now),
+        received_at: Timestamp::now(),
         latency_ms,
         server: text("service.name").unwrap_or_else(|| "unknown_service".into()),
         tool: text("gen_ai.tool.name").unwrap_or_default(),
@@ -150,8 +150,8 @@ fn payload(v: Value) -> Value {
     }
 }
 
-fn from_nanos(n: i128) -> Option<DateTime<Utc>> {
-    i64::try_from(n).ok().map(|n| Utc.timestamp_nanos(n))
+fn from_nanos(n: i128) -> Option<Timestamp> {
+    i64::try_from(n).ok().map(Timestamp::from_timestamp_nanos)
 }
 
 /// Provenance with no column of its own, under `metadata.otel` like an event's.

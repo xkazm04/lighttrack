@@ -21,7 +21,7 @@
 use std::time::Duration;
 
 use anyhow::{bail, Result};
-use chrono::{SecondsFormat, Utc};
+use lighttrack_core::time::{SecondsFormat, Timestamp};
 use serde_json::{json, Value};
 
 use lighttrack_core::TraceSummary;
@@ -136,7 +136,7 @@ fn run_cycle(
     let label = judge.label();
     let mut stats = CycleStats::default();
     // Traces whose newest event is older than the settle window count as completed.
-    let cutoff = (Utc::now() - chrono::Duration::seconds(p.settle_secs))
+    let cutoff = (Timestamp::now() - lighttrack_core::time::Duration::seconds(p.settle_secs))
         .to_rfc3339_opts(SecondsFormat::Nanos, true);
 
     // Fetch each sampled trace's detail; keep those that still need a judge (not already scored for

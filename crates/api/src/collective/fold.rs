@@ -23,7 +23,7 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::collective::rigor::weakest_determinism;
 use lighttrack_core::{bucket_cost, CollectiveEntry, Coverage};
@@ -76,7 +76,7 @@ struct Acc {
     determinism: Option<String>,
     frozen: Coverage,
     significance: Coverage,
-    received_at: DateTime<Utc>,
+    received_at: Timestamp,
 }
 
 impl Acc {
@@ -223,7 +223,7 @@ mod tests {
             determinism: None,
             frozen_dataset: Coverage::Unknown,
             significance_tested: Coverage::Unknown,
-            received_at: Utc::now(),
+            received_at: Timestamp::now(),
         }
     }
 

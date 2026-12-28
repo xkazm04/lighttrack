@@ -22,7 +22,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use lighttrack_core::{Score, Trace, TraceCoverage, TraceRef};
@@ -48,13 +48,11 @@ pub(crate) struct TracesParams {
 }
 
 /// Parse an optional RFC3339 query param into a UTC instant, 400 on malformed input.
-fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<DateTime<Utc>>, ApiError> {
+fn parse_opt_ts(field: &str, raw: Option<&str>) -> Result<Option<Timestamp>, ApiError> {
     match raw {
-        Some(s) => Ok(Some(
-            DateTime::parse_from_rfc3339(s)
-                .map_err(|e| ApiError::bad_request(format!("invalid '{field}' timestamp: {e}")))?
-                .with_timezone(&Utc),
-        )),
+        Some(s) => Ok(Some(Timestamp::parse_from_rfc3339(s).map_err(|e| {
+            ApiError::bad_request(format!("invalid '{field}' timestamp: {e}"))
+        })?)),
         None => Ok(None),
     }
 }

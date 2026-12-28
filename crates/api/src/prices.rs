@@ -5,7 +5,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{AliasTable, ModelPriceRow, PriceBook, PriceBookPosture};
 
@@ -111,7 +111,7 @@ pub(crate) async fn refresh_book(st: &AppState) -> Result<PriceBook, ApiError> {
 /// *rows*: the in-memory `PriceBook` is an index of rates, and the question here is who last
 /// vouched for them.
 pub(crate) fn measure_posture(rows: &[ModelPriceRow]) -> PriceBookPosture {
-    PriceBookPosture::measure(rows, Utc::now(), PriceBookPosture::budget_from_env())
+    PriceBookPosture::measure(rows, Timestamp::now(), PriceBookPosture::budget_from_env())
 }
 
 /// The boot-time staleness line. Its own log record at `warn`, not a field on the startup posture
@@ -166,7 +166,8 @@ mod tests {
         let at = book.verified_at().expect("the seed declares last_verified");
         assert!(rows.iter().all(|r| r.verified_at == Some(at)));
         // …and a book nobody has re-checked in over a year is judged stale rather than trusted.
-        let p = PriceBookPosture::measure(&rows, at + chrono::Duration::days(400), 60);
+        let p =
+            PriceBookPosture::measure(&rows, at + lighttrack_core::time::Duration::days(400), 60);
         assert!(p.stale);
         assert_eq!(p.rows, rows.len());
     }

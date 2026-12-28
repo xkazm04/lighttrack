@@ -24,7 +24,7 @@ use lighttrack_store::{RedactionPostureRow, Result};
 pub(crate) async fn posture(
     pool: &PgPool,
     project: Option<&str>,
-    since: chrono::DateTime<chrono::Utc>,
+    since: lighttrack_core::time::Timestamp,
 ) -> Result<Vec<RedactionPostureRow>> {
     let (proj, bind) = match project {
         Some(p) => ("project_id = $2 AND ", Some(p.to_string())),

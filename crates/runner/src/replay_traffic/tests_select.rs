@@ -1,6 +1,6 @@
 //! The eligibility table: one event per refusal reason, each counted under its own name.
 
-use chrono::{Duration, TimeZone, Utc};
+use lighttrack_core::time::{Duration, Timestamp};
 use serde_json::{json, Value};
 
 use lighttrack_core::LlmEvent;
@@ -160,7 +160,7 @@ fn nothing_eligible_names_the_reason() {
 
 #[test]
 fn every_strategy_draws_a_set_and_returns_it_in_manifest_order() {
-    let t0 = Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap();
+    let t0 = Timestamp::with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap();
     let mut pool = Vec::new();
     for i in 0..10u32 {
         let mut r = classify(&event(&format!("e{i:02}"), json!({}))).unwrap();
@@ -204,7 +204,7 @@ fn every_strategy_draws_a_set_and_returns_it_in_manifest_order() {
 
 #[test]
 fn a_window_bound_is_relative_or_an_instant_and_always_fixed_width() {
-    let now = Utc.with_ymd_and_hms(2026, 12, 14, 12, 0, 0).unwrap();
+    let now = Timestamp::with_ymd_and_hms(2026, 12, 14, 12, 0, 0).unwrap();
     assert_eq!(
         resolve_instant("7d", now).unwrap(),
         "2026-12-07T12:00:00.000000000Z"

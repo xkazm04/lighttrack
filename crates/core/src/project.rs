@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// How prompt/output payloads are persisted for a project.
@@ -162,12 +162,12 @@ pub struct Project {
     /// on a judge nobody has measured is precisely the failure this flag exists to close.
     #[serde(default)]
     pub require_trusted_judge: bool,
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     /// When the project was archived. `DELETE /v1/projects/:id` **archives** — it sets this and
     /// `enabled = false` — because a project's events, scores and benchmark runs are the record a
     /// cost report is built from; dropping the tenant row would orphan them silently.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub archived_at: Option<DateTime<Utc>>,
+    pub archived_at: Option<Timestamp>,
 }
 
 fn default_true() -> bool {
@@ -184,9 +184,9 @@ pub struct ApiKey {
     pub prefix: String,
     /// Salted hash of the full secret (hashing lives in the `api` crate).
     pub key_hash: String,
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_used_at: Option<DateTime<Utc>>,
+    pub last_used_at: Option<Timestamp>,
     #[serde(default)]
     pub revoked: bool,
     /// What this key may do. Absent/empty reads as [`default_scopes`] — see [`decode_scopes`].
@@ -196,7 +196,7 @@ pub struct ApiKey {
     /// grace window self-closing: rotation stamps the *old* key's expiry instead of scheduling a
     /// background revoke that a restart would lose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<Timestamp>,
 }
 
 impl ApiKey {
@@ -206,7 +206,7 @@ impl ApiKey {
     }
 
     /// Is this key past its expiry at `now`? A key with no expiry never is.
-    pub fn is_expired(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_expired(&self, now: Timestamp) -> bool {
         self.expires_at.is_some_and(|e| e <= now)
     }
 }
@@ -284,7 +284,7 @@ mod tests {
     /// Expiry is inclusive at the instant itself — a key whose window closed "now" is closed.
     #[test]
     fn expiry_is_only_in_effect_when_set() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut k = ApiKey {
             id: "k".into(),
             project_id: "p".into(),
@@ -300,7 +300,7 @@ mod tests {
         assert!(!k.is_expired(now));
         k.expires_at = Some(now);
         assert!(k.is_expired(now));
-        k.expires_at = Some(now + chrono::Duration::seconds(1));
+        k.expires_at = Some(now + crate::time::Duration::seconds(1));
         assert!(!k.is_expired(now));
     }
 }

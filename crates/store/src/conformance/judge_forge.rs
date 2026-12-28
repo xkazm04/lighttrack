@@ -1,7 +1,7 @@
 //! `Surface::JudgeForge`: a split round-trips whole, its sealed half opens exactly once, and its
 //! trials come back in the order they were tried.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -39,7 +39,7 @@ pub(super) fn sample_split(project: &str, rubric_id: &str) -> LabelSplit {
         unsealed_trial_id: None,
         sealed_result: None,
         accepted_rubric_id: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -57,7 +57,7 @@ pub(super) fn sample_trial(project: &str, split_id: &str, threshold: f64) -> Jud
         n: 72,
         evidence: Some(json!({ "table": { "pass_pass": 50.0 } })),
         cost_usd: Some(0.0),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -65,7 +65,7 @@ pub(super) fn sample_unseal(trial: &JudgeTrial) -> SplitUnseal {
     SplitUnseal {
         trial_id: trial.id.clone(),
         result: JudgeForgeResult::new(trial, half(0.8, 0.5), half(0.9, 0.7), 0),
-        at: Utc::now(),
+        at: Timestamp::now(),
     }
 }
 
@@ -88,7 +88,7 @@ pub(super) fn judge_forge(store: &dyn Store, pid: &str) -> Result<()> {
 
     // A rubric's splits, newest first, never another rubric's or another project's.
     let mut newer = sample_split(pid, &rubric);
-    newer.created_at = s.created_at + chrono::Duration::seconds(5);
+    newer.created_at = s.created_at + lighttrack_core::time::Duration::seconds(5);
     store.insert_label_split(&newer)?;
     store.insert_label_split(&sample_split(pid, &new_id()))?;
     let listed = store.list_label_splits(scope, &rubric, 10)?;
@@ -106,7 +106,7 @@ pub(super) fn judge_forge(store: &dyn Store, pid: &str) -> Result<()> {
     // Trials: oldest first, the split's own only, every field kept.
     let mut first = sample_trial(pid, &s.id, 0.9);
     let mut second = sample_trial(pid, &s.id, 0.5);
-    second.created_at = first.created_at + chrono::Duration::seconds(1);
+    second.created_at = first.created_at + lighttrack_core::time::Duration::seconds(1);
     second.kind = JudgeTrialKind::JudgeModel;
     second.candidate = json!({ "judge": "openai/gpt-conformance@low" });
     second.half = SplitHalf::Sealed;

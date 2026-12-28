@@ -4,7 +4,7 @@
 //! survives the round-trip (a dropped `labels` map silently serves the wrong version to production),
 //! and versions come back **newest first** with their content intact.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -23,8 +23,8 @@ pub(super) fn sample_prompt(project: &str) -> Prompt {
         labels: Default::default(),
         canary: None,
         label_history: Vec::new(),
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
+        created_at: Timestamp::now(),
+        updated_at: Timestamp::now(),
     }
 }
 
@@ -36,7 +36,7 @@ pub(super) fn sample_version(prompt_id: &str, version: u32) -> PromptVersion {
         content: format!("you are a helpful assistant (v{version})"),
         config: json!({ "model": "claude-haiku-4-5" }),
         note: Some(format!("cut v{version}")),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     }
 }
 
@@ -94,7 +94,7 @@ pub(super) fn prompts(store: &dyn Store) -> Result<()> {
     // The label pointer is the whole point of the registry: `label=production` has to resolve to the
     // version someone promoted, so a backend that drops the map serves whatever it feels like.
     p.labels.insert("production".into(), 2);
-    p.updated_at = Utc::now();
+    p.updated_at = Timestamp::now();
     store.update_prompt(&p)?;
     assert_eq!(
         store

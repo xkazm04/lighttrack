@@ -7,7 +7,7 @@
 //! [`super::fold`]'s.
 
 use axum::{extract::State, http::HeaderMap, Json};
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde::Serialize;
 
 use lighttrack_core::{
@@ -81,7 +81,7 @@ pub(crate) async fn post_ingest(
     let contributor = resolve_contributor(&st, &headers).await?;
 
     let min_cases = st.collective.min_cases;
-    let now = Utc::now();
+    let now = Timestamp::now();
     enforce_min_interval(&st, &contributor, now).await?;
     let mut skipped = 0usize;
     let mut rejected_implausible = 0usize;
@@ -171,7 +171,7 @@ pub(crate) async fn post_ingest(
 async fn enforce_min_interval(
     st: &AppState,
     contributor: &str,
-    now: chrono::DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<(), ApiError> {
     let hours = st.collective.min_interval_hours;
     if hours == 0 {
@@ -183,7 +183,7 @@ async fn enforce_min_interval(
     // model's — to find one contributor's newest timestamp, on every single push.
     let last = spawn_db(move || store.latest_collective_receipt(&who)).await?;
     let Some(last) = last else { return Ok(()) };
-    let next = last + chrono::Duration::hours(hours as i64);
+    let next = last + lighttrack_core::time::Duration::hours(hours as i64);
     if now < next {
         let secs = (next - now).num_seconds().max(1) as u64;
         return Err(ApiError::rate_limited(format!(

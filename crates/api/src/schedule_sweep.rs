@@ -18,7 +18,7 @@
 
 use std::time::Duration;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{JobKind, Schedule};
 
@@ -93,7 +93,7 @@ pub(crate) async fn sweep_once(st: &AppState) {
     // backlog from the outside, and stays that way until somebody notices nothing has moved.
     crate::relay_unroutable::sweep_once(st).await;
     let store = st.store.clone();
-    let due = match spawn_db(move || store.due_schedules(Utc::now())).await {
+    let due = match spawn_db(move || store.due_schedules(Timestamp::now())).await {
         Ok(v) => v,
         // `Unsupported` is the expected answer on a backend that does not host the table; it is a
         // declared capability gap, not an incident, so it must not log at error level every minute.
@@ -130,7 +130,7 @@ pub(crate) async fn sweep_once(st: &AppState) {
 /// a schedule.
 async fn fire(st: &AppState, s: &Schedule) -> Result<bool, crate::error::ApiError> {
     let mut updated = s.clone();
-    updated.next_due = s.advance_from(Utc::now());
+    updated.next_due = s.advance_from(Timestamp::now());
 
     let Some(kind) = s.kind() else {
         tracing::warn!(

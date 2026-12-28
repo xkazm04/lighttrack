@@ -1,6 +1,6 @@
 //! Verdict storage: round-trips, the unscored-events queue, and one benchmark run's cases.
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{new_id, Score, ScoreDetail, ScoreDim, ScoreKind};
 
@@ -25,7 +25,7 @@ pub(super) fn scores(store: &dyn Store, pid: &str) -> Result<()> {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: Some(0.01),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.insert_score(&s)?;
     let listed = store.list_scores(Scope::Project(pid), 10)?;
@@ -161,7 +161,7 @@ fn run_scoped_cases(store: &dyn Store, pid: &str) -> Result<()> {
         case_index: idx,
         scored_by: "judge".into(),
         cost_usd: Some(0.002),
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     // Inserted out of case order, plus one unindexed case and one belonging to a different run.
     store.insert_score(&case(&run_id, Some(2), 0.4))?;
@@ -243,7 +243,7 @@ pub(super) fn score_filters(store: &dyn Store) -> Result<()> {
         case_index: None,
         scored_by: "judge".into(),
         cost_usd: None,
-        created_at: Utc::now(),
+        created_at: Timestamp::now(),
     };
     store.insert_score(&mk("quality", Some("rub-a"), ScoreKind::Rubric))?;
     store.insert_score(&mk("quality", Some("rub-a"), ScoreKind::Rubric))?;

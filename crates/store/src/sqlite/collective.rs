@@ -4,7 +4,7 @@
 //! `(contributor_id, provider, model, task_type)` makes a re-contribution upsert in place, and
 //! `delete` lets the ingest handler replace a contributor's whole set so dropped buckets don't linger.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use rusqlite::{params, Connection, Row};
 
 use lighttrack_core::{CollectiveEntry, Coverage};
@@ -63,10 +63,7 @@ pub(super) fn delete(conn: &Connection, contributor_id: &str) -> Result<u64> {
 
 /// Retention sweep: drop entries received before `cutoff`. Timestamps are fixed-width
 /// `RFC3339(Nanos, Z)`, so the string comparison is a correct chronological one.
-pub(super) fn purge_before(
-    conn: &Connection,
-    cutoff: chrono::DateTime<chrono::Utc>,
-) -> Result<u64> {
+pub(super) fn purge_before(conn: &Connection, cutoff: Timestamp) -> Result<u64> {
     let n = conn.execute(
         "DELETE FROM collective_entries WHERE received_at < ?1",
         params![fmt_ts(cutoff)],
@@ -109,10 +106,7 @@ pub(super) fn list_filtered(
 
 /// Newest receipt for one contributor. A keyed `MAX` on the primary key's leading column — the
 /// ingest rate limit used to answer this by decoding the whole table.
-pub(super) fn latest_receipt(
-    conn: &Connection,
-    contributor_id: &str,
-) -> Result<Option<DateTime<Utc>>> {
+pub(super) fn latest_receipt(conn: &Connection, contributor_id: &str) -> Result<Option<Timestamp>> {
     let raw: Option<String> = conn.query_row(
         "SELECT MAX(received_at) FROM collective_entries WHERE contributor_id = ?1",
         params![contributor_id],
@@ -129,7 +123,7 @@ pub(super) fn replace(
     conn: &Connection,
     contributor_id: &str,
     entries: &[CollectiveEntry],
-    purge_before: Option<DateTime<Utc>>,
+    purge_before: Option<Timestamp>,
 ) -> Result<ReplaceAck> {
     let tx = conn.unchecked_transaction()?;
     let ack = apply_replace(&tx, contributor_id, entries, purge_before)?;
@@ -143,7 +137,7 @@ pub(super) fn apply_replace(
     conn: &Connection,
     contributor_id: &str,
     entries: &[CollectiveEntry],
-    purge_before: Option<DateTime<Utc>>,
+    purge_before: Option<Timestamp>,
 ) -> Result<ReplaceAck> {
     let deleted = delete(conn, contributor_id)?;
     for e in entries {

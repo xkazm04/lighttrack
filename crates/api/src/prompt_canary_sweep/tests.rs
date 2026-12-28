@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use chrono::Utc;
+use lighttrack_core::time::Timestamp;
 use serde_json::json;
 
 use lighttrack_core::{
@@ -35,7 +35,7 @@ fn policy(auto_revert: bool) -> CanaryPolicy {
 
 /// A registered prompt with two versions, `production` → v1 and `canary` → v2, and a policy.
 fn register(store: &SqliteStore, canary: Option<CanaryPolicy>) -> Prompt {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut p = Prompt {
         id: new_id(),
         project_id: PROJECT.into(),
@@ -78,8 +78,8 @@ fn traffic(store: &SqliteStore, version: u32, n: usize, value: f64) {
             trace_id: None,
             span_id: None,
             parent_span_id: None,
-            ts: Utc::now(),
-            received_at: Utc::now(),
+            ts: Timestamp::now(),
+            received_at: Timestamp::now(),
             provider: "anthropic".into(),
             model: "claude-haiku-4-5".into(),
             name: None,
@@ -118,7 +118,7 @@ fn traffic(store: &SqliteStore, version: u32, n: usize, value: f64) {
                 case_index: None,
                 scored_by: "test".into(),
                 cost_usd: Some(0.001),
-                created_at: Utc::now(),
+                created_at: Timestamp::now(),
             })
             .unwrap();
     }

@@ -2,7 +2,7 @@
 //! `enabled` is a real `BOOLEAN` here rather than SQLite's integer, which is the only difference the
 //! row mapper has to know about.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::Row;
 
@@ -44,7 +44,7 @@ pub(crate) async fn rotate_secret(
     project: Option<&str>,
     id: &str,
     new_hash: &str,
-    prev_until: DateTime<Utc>,
+    prev_until: Timestamp,
 ) -> Result<Option<AlertChannel>> {
     let predicate = match project {
         Some(_) => "project_id = $4",
@@ -166,7 +166,7 @@ fn from_row(r: &PgRow) -> Result<AlertChannel> {
             .as_deref()
             .map(parse_ts)
             .transpose()?
-            .unwrap_or_else(Utc::now),
+            .unwrap_or_else(Timestamp::now),
     })
 }
 

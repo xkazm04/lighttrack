@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{Duration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::event::LlmEvent;
@@ -63,10 +63,10 @@ pub fn normalize_trace_ref(id: &str) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TraceShape {
     /// The first span's start.
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     /// The last span's **finish** — `max(ts + latency)`, not `max(ts)`, so a trailing call's compute
     /// time is counted.
-    pub last_finish: DateTime<Utc>,
+    pub last_finish: Timestamp,
     /// Spans whose status is not `success`.
     pub errors: usize,
 }
@@ -250,8 +250,8 @@ fn is_false(b: &bool) -> bool {
 pub struct TraceSummary {
     pub trace_id: String,
     pub project_id: String,
-    pub started_at: DateTime<Utc>,
-    pub ended_at: DateTime<Utc>,
+    pub started_at: Timestamp,
+    pub ended_at: Timestamp,
     /// Wall-clock milliseconds from the first span's start to the last span's *finish* — the same
     /// [`TraceShape`] definition the detail view reports, so list and detail cannot disagree. (It was
     /// `MAX(ts) - MIN(ts)`, start-to-start, which under-reported whenever the last span had latency.)
@@ -279,8 +279,8 @@ pub struct TraceSummary {
 pub struct Trace {
     pub trace_id: String,
     pub project_id: String,
-    pub started_at: DateTime<Utc>,
-    pub ended_at: DateTime<Utc>,
+    pub started_at: Timestamp,
+    pub ended_at: Timestamp,
     /// Wall-clock milliseconds from the first span's start to the last span's *finish*
     /// (`max(ts + latency)`), so a trailing call's latency is counted. May exceed
     /// `ended_at - started_at` (which is start-to-last-start) by that final span's compute time.
@@ -416,13 +416,14 @@ fn totals_of(events: &[LlmEvent]) -> TraceTotals {
 
 /// `ts + latency_ms`, saturating at the largest representable instant. Ingest bounds `latency_ms`
 /// ([`crate::MAX_LATENCY_MS`]) but a stored row written before that bound — or by a backend that
-/// never validated — must not be able to panic a read: chrono's `+` panics on overflow.
-fn finish_of(ts: DateTime<Utc>, latency_ms: u64) -> DateTime<Utc> {
+/// never validated — must not be able to panic a read: `Timestamp`'s `+` panics on overflow, as
+/// chrono's did.
+fn finish_of(ts: Timestamp, latency_ms: u64) -> Timestamp {
     i64::try_from(latency_ms)
         .ok()
         .and_then(Duration::try_milliseconds)
         .and_then(|d| ts.checked_add_signed(d))
-        .unwrap_or(DateTime::<Utc>::MAX_UTC)
+        .unwrap_or(Timestamp::MAX_UTC)
 }
 
 /// Distinct model names in first-seen order (events are already sorted oldest-first).
@@ -439,7 +440,7 @@ fn distinct_models(events: &[LlmEvent]) -> Vec<String> {
 
 /// Arrange events (already sorted oldest-first) into a forest of [`TraceSpan`]s by parent links.
 /// `trace_start` anchors each span's `offset_ms` on the waterfall.
-fn build_forest(events: Vec<LlmEvent>, trace_start: DateTime<Utc>) -> Vec<TraceSpan> {
+fn build_forest(events: Vec<LlmEvent>, trace_start: Timestamp) -> Vec<TraceSpan> {
     // span_id -> index of the event that owns it (first occurrence wins on duplicates). A later event
     // reusing the id is flagged: it still renders as its own node (it IS a distinct call), but says so
     // rather than reading as a second copy of the same span.
@@ -499,7 +500,7 @@ fn build_forest(events: Vec<LlmEvent>, trace_start: DateTime<Utc>) -> Vec<TraceS
 struct ForestCtx<'a> {
     children: &'a HashMap<usize, Vec<usize>>,
     duplicate: &'a [bool],
-    trace_start: DateTime<Utc>,
+    trace_start: Timestamp,
 }
 
 fn take_subtree(
@@ -534,14 +535,14 @@ fn take_subtree(
 mod tests {
     use super::*;
     use crate::event::{Status, TokenUsage};
-    use chrono::Duration;
+    use crate::time::Duration;
     use serde_json::Value;
 
     /// A fixed base instant: offsets are exact whole seconds, so the millisecond-truncated duration
-    /// rule (see `TraceShape::duration_ms`) is deterministic instead of riding `Utc::now()`'s
+    /// rule (see `TraceShape::duration_ms`) is deterministic instead of riding `Timestamp::now()`'s
     /// sub-millisecond drift between calls.
-    fn base() -> DateTime<Utc> {
-        chrono::TimeZone::with_ymd_and_hms(&Utc, 2026, 6, 21, 12, 0, 0).unwrap()
+    fn base() -> Timestamp {
+        Timestamp::with_ymd_and_hms(2026, 6, 21, 12, 0, 0).unwrap()
     }
 
     fn ev(span: &str, parent: Option<&str>, secs: i64, cost: f64, status: Status) -> LlmEvent {
@@ -986,7 +987,7 @@ mod tests {
         assert_eq!(events[0].usage.total(), u64::MAX);
         assert_eq!(
             finish_of(base(), u64::MAX),
-            DateTime::<Utc>::MAX_UTC,
+            Timestamp::MAX_UTC,
             "overflow saturates instead of panicking"
         );
     }

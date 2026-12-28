@@ -5,7 +5,7 @@
 //! `/v1/margin/customer/:id` answered 501 on the production Postgres backend purely because nobody
 //! had written the same `GROUP BY` a fourth and fifth time.
 
-use chrono::{DateTime, Utc};
+use lighttrack_core::time::Timestamp;
 
 use lighttrack_core::{CostByDimension, Dimension, RollupQuery, RollupRow, TokensByDimension};
 
@@ -16,8 +16,8 @@ pub(crate) fn cost_by_dimension<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CostByDimension>> {
     let q = RollupQuery::new(&[legacy_dim(dim)], since)
         .project(project)
@@ -38,8 +38,8 @@ pub(crate) fn tokens_by_dimension<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     dim: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<TokensByDimension>> {
     let q = RollupQuery::new(&[legacy_dim(dim)], since)
         .project(project)
@@ -61,8 +61,8 @@ fn customer_cost<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
     group_by: &[Dimension],
     key: impl Fn(&RollupRow) -> String,
 ) -> Result<Vec<CustomerCostRow>> {
@@ -87,8 +87,8 @@ pub(crate) fn customer_cost_by_model<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CustomerCostRow>> {
     customer_cost(
         store,
@@ -111,8 +111,8 @@ pub(crate) fn customer_cost_by_name<S: Store + ?Sized>(
     store: &S,
     project: Option<&str>,
     customer: &str,
-    since: DateTime<Utc>,
-    until: DateTime<Utc>,
+    since: Timestamp,
+    until: Timestamp,
 ) -> Result<Vec<CustomerCostRow>> {
     customer_cost(
         store,
