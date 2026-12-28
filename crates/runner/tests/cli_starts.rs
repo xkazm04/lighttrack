@@ -72,3 +72,31 @@ fn bench_takes_cases_and_refuses_what_a_targeted_rerun_cannot_be() {
         );
     }
 }
+
+/// Whole-trace judging and failure modes (M34): the offline form is all of its files or none, so
+/// a run that was meant to stay off the API cannot half become one that is not.
+#[test]
+fn failures_lists_its_verbs_and_refuses_half_an_offline_run() {
+    let (ok, stdout, stderr) = run(&["failures", "--help"]);
+    assert!(ok, "lt-runner failures --help failed: {stderr}");
+    assert!(
+        stdout.contains("propose") && stdout.contains("tag"),
+        "{stdout}"
+    );
+    let propose = ["failures", "propose", "--project", "p", "--name", "n"];
+    let tag = ["failures", "tag", "--project", "p"];
+    for (base, extra) in [
+        (&propose[..], &["--from-file", "t.jsonl"][..]),
+        (&propose[..], &["--random-share", "1.5"]),
+        (&tag[..], &["--from-file", "t.jsonl", "--out", "o.jsonl"]),
+        (&tag[..], &["--taxonomy-file", "x.json"]),
+    ] {
+        let args = [base, extra].concat();
+        let (ok, _, stderr) = run(&args);
+        assert!(!ok, "{args:?} was accepted");
+        assert!(
+            stderr.contains("Usage") || stderr.contains("invalid value"),
+            "{args:?}: {stderr}"
+        );
+    }
+}
