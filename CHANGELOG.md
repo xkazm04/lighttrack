@@ -28,6 +28,25 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.14] — 2026-12-28
+
+Judge whole agent runs without paying to judge all of them. A small model reads every run and picks
+which ones the judge sees; on 456 labelled runs that found 2.5 times the failures random sampling did
+([Lab #3](docs/LAB.md)). Also: name how your runs fail and count it, and find benchmark cases that
+are too easy or broken.
+
+**Upgrade if you judge with the `claude` CLI.** Until now a Claude judge had your tools and MCP servers
+loaded while it read text you may not trust (see Fixed).
+
+**Before you upgrade:**
+
+- Judging through `claude` needs Claude Code 2.1 or later. An older one stops with an error about
+  `--tools`.
+- The judge's context is smaller than before, so calibrate a Claude judge again before relying on its
+  earlier trust.
+- The Rust SDK's time fields changed type (see Changed). The Python and TypeScript SDKs did not change.
+- Three tables are added on start, on SQLite and Postgres. Nothing existing is altered.
+
 ### Added
 
 - **Whole-trace judging on a budget** ([docs/TRACE_JUDGING.md](docs/TRACE_JUDGING.md)). `lt-runner

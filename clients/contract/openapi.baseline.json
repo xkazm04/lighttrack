@@ -92,7 +92,7 @@
         "description": "One routing destination. `project_id: None` means **global** — it receives every project's\nalerts, which is exactly what the env-configured channels have always been.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.734652500Z",
+            "default": "2026-12-28T22:14:09.795294100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -101,7 +101,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "a1ff69bb-c68a-41c5-9830-1216000c00b4",
+            "default": "506e352b-463e-4b97-a6ce-62b036c5a223",
             "type": "string"
           },
           "kind": {
@@ -290,7 +290,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.734883800Z",
+            "default": "2026-12-28T22:14:09.795516500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -309,7 +309,7 @@
             ]
           },
           "id": {
-            "default": "100dd21d-82af-4df1-925b-bbebd7a8a85f",
+            "default": "465a8093-21b4-4764-a289-2e42a6e67ab7",
             "type": "string"
           },
           "judge_model": {
@@ -602,7 +602,7 @@
             ]
           },
           "id": {
-            "default": "c4285461-56b0-4a29-8f55-271c0e36ec8e",
+            "default": "3276a6aa-b445-4416-be7d-31c3c28cf3af",
             "type": "string"
           },
           "mean_score": {
@@ -645,7 +645,7 @@
             "description": "Phase 3.6c: per-dimension breakdown + recommendations/healing for this run."
           },
           "started_at": {
-            "default": "2026-12-15T14:39:43.735324300Z",
+            "default": "2026-12-28T22:14:09.795971Z",
             "format": "date-time",
             "type": "string"
           },
@@ -853,7 +853,7 @@
         "description": "One completed judge↔human calibration, stored.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.735582500Z",
+            "default": "2026-12-28T22:14:09.796276400Z",
             "format": "date-time",
             "type": "string"
           },
@@ -892,7 +892,7 @@
             "description": "The class balance and secondary metrics κ rests on. `None` = never reported (every pre-WP7\nrow whose client sent no counts) — such a record cannot be trusted."
           },
           "id": {
-            "default": "310f05c7-a469-44ba-82f0-fd4d445391dd",
+            "default": "b332dff2-b0f1-454f-8adb-6cd22e4a58f5",
             "type": "string"
           },
           "judge": {
@@ -1140,7 +1140,7 @@
             "type": "array"
           },
           "generated_at": {
-            "default": "2026-12-15T14:39:43.735804500Z",
+            "default": "2026-12-28T22:14:09.796567200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1211,7 +1211,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.736128600Z",
+            "default": "2026-12-28T22:14:09.796839200Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1234,7 +1234,7 @@
             "type": "string"
           },
           "id": {
-            "default": "4a5a0b42-7f09-4d0e-aa7e-effc8ed6c0ae",
+            "default": "9ffce961-6da8-4de6-ace1-d56706e0c222",
             "type": "string"
           },
           "projects_excluded": {
@@ -1308,7 +1308,7 @@
         "description": "A versioned, reusable evaluation dataset. Freezing makes the dataset immutable, which fixes\none half of run comparability — the input. It does not fix the other half. Where the cases came\nfrom outside this project (`source: import`), the models under test accumulate exposure to that\nmaterial as it circulates, so two runs of the same frozen dataset months apart are not\ninterchangeable: a rise can be the target or judge having *seen* the cases rather than having\nimproved. Cases sampled from this project's own traffic (`source: events:recent`) cannot be\nexposed that way, which is the strongest reason to prefer them over an import.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.736268200Z",
+            "default": "2026-12-28T22:14:09.796972500Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1317,7 +1317,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "7766da98-e8bc-4b49-9096-4702bf02bf0b",
+            "default": "f600fa08-e262-48ab-9e77-36d0886913e3",
             "type": "string"
           },
           "name": {
@@ -1400,7 +1400,7 @@
             ]
           },
           "id": {
-            "default": "f12925a4-3a27-4b0f-b20e-1334f7987f70",
+            "default": "89c2ccd2-8bec-4258-8db8-b7cfe994efa7",
             "type": "string"
           },
           "input": {
@@ -1459,12 +1459,12 @@
             "type": "array"
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.736502800Z",
+            "default": "2026-12-28T22:14:09.797173Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "00e457c2-a982-4f31-8b46-60bdfbecb8c7",
+            "default": "f83a1b7f-9f7d-4a26-9eb8-b16d04b10999",
             "type": "string"
           },
           "key_hash": {
@@ -1506,6 +1506,135 @@
         "title": "Device",
         "type": "object"
       },
+      "FailureTaxonomy": {
+        "$defs": {
+          "FailureMode": {
+            "description": "One named way a trace goes wrong.",
+            "properties": {
+              "definition": {
+                "type": "string"
+              },
+              "example_trace_ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "exclusions": {
+                "description": "What looks like this mode and is not: the half of a definition that keeps two modes apart.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "key": {
+                "description": "Lowercase kebab-case, unique within the taxonomy. What an annotation cites.",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "title",
+              "definition"
+            ],
+            "type": "object"
+          },
+          "TaxonomyStatus": {
+            "oneOf": [
+              {
+                "const": "draft",
+                "description": "Editable, and refused as the target of an annotation.",
+                "type": "string"
+              },
+              {
+                "const": "frozen",
+                "description": "Immutable. The only state traces may be tagged against.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One version of a project's failure-mode list. `(project_id, name, version)` is unique.",
+        "properties": {
+          "created_at": {
+            "default": "2026-12-28T22:14:09.797256400Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "frozen_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frozen_by": {
+            "description": "The key that froze it, stamped by the server. Agents may freeze, so this is the record of\nwhether a person ever looked at the names.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "default": "",
+            "type": "string"
+          },
+          "last_new_mode_at": {
+            "description": "The position, in reading order, of the trace that last added a mode. Far below\n`traces_read` means the reading had stopped finding new ones.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/$defs/FailureMode"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "default": "",
+            "type": "string"
+          },
+          "proposed_by": {
+            "default": "",
+            "description": "Who wrote it: a model spec, or a person's name.",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/TaxonomyStatus",
+            "default": "draft"
+          },
+          "traces_read": {
+            "default": 0,
+            "description": "How many traces were read to write this list.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "modes"
+        ],
+        "title": "FailureTaxonomy",
+        "type": "object"
+      },
       "Job": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "description": "A unit of background work (Phase 3.6d). Enqueued by the API, executed by `lt-runner serve`,\nso long operations (benchmark runs) never block ingestion. Cloud path swaps the table for Pub/Sub.",
@@ -1526,7 +1655,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.736668300Z",
+            "default": "2026-12-28T22:14:09.797351700Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1544,7 +1673,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "4d218b23-6384-4432-843b-15811f5b25ba",
+            "default": "994eade0-595d-4958-a459-6142386fb035",
             "type": "string"
           },
           "max_attempts": {
@@ -1585,7 +1714,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T14:39:43.736674600Z",
+            "default": "2026-12-28T22:14:09.797354200Z",
             "format": "date-time",
             "type": "string"
           }
@@ -1820,7 +1949,7 @@
         "description": "One human verdict.\n\n`value` is normalized to 0..1 exactly as [`crate::Score::value`] is over `max`, so a label and a\njudge verdict on the same subject are directly comparable — which is the entire point, and the\nreason there is no `max` here to get out of step with the judge's.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.737028800Z",
+            "default": "2026-12-28T22:14:09.797491300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -1832,7 +1961,7 @@
             "type": "array"
           },
           "id": {
-            "default": "3ce10003-2ef9-4028-8eac-da94f4434339",
+            "default": "7358faa2-f5f2-4679-bf3d-409e3a60a840",
             "type": "string"
           },
           "labeler": {
@@ -1990,7 +2119,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.737534100Z",
+            "default": "2026-12-28T22:14:09.797669100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2012,7 +2141,7 @@
             ]
           },
           "id": {
-            "default": "7d631188-08ea-41a8-a1df-73786055ac7d",
+            "default": "3d2a20be-5ef8-401a-8916-072435c537cf",
             "type": "string"
           },
           "judge": {
@@ -2493,7 +2622,7 @@
             ]
           },
           "id": {
-            "default": "737fedcf-7959-452f-8d2d-002ee2e92fcf",
+            "default": "6ab7b02c-7948-49e5-a4de-a07229313051",
             "type": "string"
           },
           "input": {
@@ -2567,7 +2696,7 @@
             ]
           },
           "ts": {
-            "default": "2026-12-15T14:39:43.738104200Z",
+            "default": "2026-12-28T22:14:09.797974300Z",
             "format": "date-time",
             "type": "string"
           },
@@ -2729,7 +2858,7 @@
             ]
           },
           "effective_from": {
-            "default": "2026-12-15T14:39:43.738490100Z",
+            "default": "2026-12-28T22:14:09.798180Z",
             "description": "When this rate took effect. `effective_date` is accepted as the pre-M26 spelling, so a\nclient written against the old wire shape still parses.",
             "format": "date-time",
             "type": "string"
@@ -2798,16 +2927,16 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.738599200Z",
+            "default": "2026-12-28T22:14:09.798234900Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "b3c43740-c3e7-4714-b8f5-5b4e2f6c0247",
+            "default": "b344bfe4-893f-481b-8f3b-e275ec1345d9",
             "type": "string"
           },
           "observed_at": {
-            "default": "2026-12-15T14:39:43.738593200Z",
+            "default": "2026-12-28T22:14:09.798232600Z",
             "description": "When it happened, as the application saw it. A policy settles on this, not on arrival.",
             "format": "date-time",
             "type": "string"
@@ -2971,7 +3100,7 @@
         "description": "One stored version of a policy. `(project_id, name, version)` is the key; a version is never\nedited, so a label that names `outcome:<name>@v<n>` always means the same rule.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.738718400Z",
+            "default": "2026-12-28T22:14:09.798340100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3245,7 +3374,7 @@
             "description": "One label move: which label, to which version, when, and why.\n\n`reason` is free text with the two reserved spellings above, so a reader can separate \"someone\ndecided this\" from \"the canary decided this\" without parsing prose.",
             "properties": {
               "at": {
-                "default": "2026-12-15T14:39:43.739044Z",
+                "default": "2026-12-28T22:14:09.798632900Z",
                 "format": "date-time",
                 "type": "string"
               },
@@ -3293,12 +3422,12 @@
             "description": "The online canary policy, when this prompt has one (M23). `None` leaves promotion as the last\nthing the registry ever observes about a version — the gap the canary closes."
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.739070800Z",
+            "default": "2026-12-28T22:14:09.798643100Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "42096b75-7c75-411a-83f2-9acccda56f52",
+            "default": "6b44d9fd-8b36-41e6-8561-033852d0ca7f",
             "type": "string"
           },
           "label_history": {
@@ -3327,7 +3456,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T14:39:43.739075Z",
+            "default": "2026-12-28T22:14:09.798645600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3350,12 +3479,12 @@
             "type": "string"
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.739260400Z",
+            "default": "2026-12-28T22:14:09.798736Z",
             "format": "date-time",
             "type": "string"
           },
           "id": {
-            "default": "3a89c446-883d-42b4-8830-8e4a7dc2417d",
+            "default": "8f54fcb3-85a7-4bc7-ae23-a68e48310df6",
             "type": "string"
           },
           "note": {
@@ -3448,7 +3577,7 @@
             "type": "integer"
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.739445100Z",
+            "default": "2026-12-28T22:14:09.798823800Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3473,7 +3602,7 @@
             "type": "integer"
           },
           "id": {
-            "default": "883148bc-6b00-49ea-9dab-c28a3f01908f",
+            "default": "16477e47-e990-4d7a-9664-b0c3c6e9c2b5",
             "type": "string"
           },
           "idempotency_key": {
@@ -3506,7 +3635,7 @@
             "type": "integer"
           },
           "next_attempt_at": {
-            "default": "2026-12-15T14:39:43.739434300Z",
+            "default": "2026-12-28T22:14:09.798818500Z",
             "description": "The task is not leasable before this instant (retry backoff).",
             "format": "date-time",
             "type": "string"
@@ -3550,7 +3679,7 @@
             "type": "string"
           },
           "updated_at": {
-            "default": "2026-12-15T14:39:43.739450100Z",
+            "default": "2026-12-28T22:14:09.798826600Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3647,7 +3776,7 @@
             ]
           },
           "id": {
-            "default": "04f27f99-89c4-477a-9c88-efc592895ce1",
+            "default": "3936ff3e-63d0-48cf-a52c-80ce15e1435a",
             "type": "string"
           },
           "kind": {
@@ -3686,7 +3815,7 @@
             "type": "string"
           },
           "ts": {
-            "default": "2026-12-15T14:39:43.739704300Z",
+            "default": "2026-12-28T22:14:09.798930800Z",
             "format": "date-time",
             "type": "string"
           }
@@ -3934,7 +4063,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.740066500Z",
+            "default": "2026-12-28T22:14:09.799074100Z",
             "format": "date-time",
             "type": "string"
           },
@@ -3949,7 +4078,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "f7fc908f-2ea3-425c-aa86-34822f515f71",
+            "default": "9b80daee-ef83-45e8-9bf7-54d0e221d52b",
             "type": "string"
           },
           "name": {
@@ -3991,7 +4120,7 @@
         "description": "One recurring workload.",
         "properties": {
           "created_at": {
-            "default": "2026-12-15T14:39:43.740359Z",
+            "default": "2026-12-28T22:14:09.799254Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4000,7 +4129,7 @@
             "type": "boolean"
           },
           "id": {
-            "default": "85574d07-db33-4479-a082-576cdc86683e",
+            "default": "7bab0983-964d-49ba-9aa3-8948ed798912",
             "type": "string"
           },
           "interval_secs": {
@@ -4448,6 +4577,10 @@
                 "description": "Fingerprint of that exchange. Changes iff the text the judge saw changed.",
                 "type": "string"
               },
+              "evidence": {
+                "$ref": "#/$defs/TraceEvidence",
+                "description": "What the judge was handed. Absent means [`TraceEvidence::Root`], which is what every verdict\nwritten before whole-trace judging read. It decides what `digest` covers, so two coverages\nare comparable only when it matches."
+              },
               "root_event_id": {
                 "description": "The event whose exchange was judged (the trace's entry-point span).",
                 "type": "string"
@@ -4465,6 +4598,21 @@
               }
             },
             "type": "object"
+          },
+          "TraceEvidence": {
+            "description": "How much of a trace a verdict was formed over.",
+            "oneOf": [
+              {
+                "const": "root",
+                "description": "The root span's input and output.",
+                "type": "string"
+              },
+              {
+                "const": "trace",
+                "description": "Every step, as [`crate::trace_transcript`] renders it.",
+                "type": "string"
+              }
+            ]
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4488,7 +4636,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.740782600Z",
+            "default": "2026-12-28T22:14:09.799635900Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4510,7 +4658,7 @@
             ]
           },
           "id": {
-            "default": "720da228-991a-46fe-9aea-c8824316a00e",
+            "default": "56a9c3ee-abe7-4360-86d8-1774792b44b6",
             "type": "string"
           },
           "kind": {
@@ -4659,7 +4807,7 @@
             ]
           },
           "created_at": {
-            "default": "2026-12-15T14:39:43.741166800Z",
+            "default": "2026-12-28T22:14:09.800147Z",
             "format": "date-time",
             "type": "string"
           },
@@ -4678,7 +4826,7 @@
             "type": "array"
           },
           "id": {
-            "default": "c862872d-3fa5-4566-a58f-6f5c7015f7f6",
+            "default": "be7cbf92-e35b-481b-bd2a-ef2d79140c7c",
             "type": "string"
           },
           "key": {
@@ -4709,7 +4857,7 @@
             "default": "active"
           },
           "updated_at": {
-            "default": "2026-12-15T14:39:43.741171800Z",
+            "default": "2026-12-28T22:14:09.800153500Z",
             "format": "date-time",
             "type": "string"
           }
@@ -4733,7 +4881,7 @@
   "info": {
     "description": "Self-hosted LLM observability, LLM-as-judge scoring and benchmarking. This document is generated from `lighttrack-contract`, the single table the axum router, the MCP tool catalog, the `lt` CLI and the Markdown renderer are all held to by test.",
     "title": "LightTrack API",
-    "version": "0.0.13"
+    "version": "0.0.14"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7374,6 +7522,421 @@
           }
         },
         "summary": "One event by id."
+      }
+    },
+    "/v1/failure-modes/summary": {
+      "get": {
+        "description": "How often each mode of one frozen list was seen, since when, and in which traces.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_failure_modes",
+        "parameters": [
+          {
+            "description": "required with an admin key",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "description": "required with an admin key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "a failure taxonomy id; omit for the most recently frozen one",
+            "in": "query",
+            "name": "taxonomy",
+            "required": false,
+            "schema": {
+              "description": "a failure taxonomy id; omit for the most recently frozen one",
+              "type": "string"
+            }
+          },
+          {
+            "description": "how `buckets` are cut, in UTC (default day; a week starts on Monday)",
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "description": "how `buckets` are cut, in UTC (default day; a week starts on Monday)",
+              "enum": [
+                "day",
+                "week"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ project_id, state: no_taxonomy|draft_only|nothing_tagged|tagged, note, taxonomy? } and, once a list is frozen: bucket, traces_tagged, none_fit, clean, random_traces, random_admitted, modes: [{ key, title, tagged, first_seen?, last_seen?, example_trace_ids, buckets: [{ start, count }], estimated_share? }]. `tagged` is a count of traces picked for reading, not a rate. `estimated_share` uses only traces admitted at random and is absent below 30 of them. Times are when the trace happened, not when it was tagged.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "How often each mode of one frozen list was seen, since when, and in which traces."
+      }
+    },
+    "/v1/failure-taxonomies": {
+      "get": {
+        "description": "Every version of a project's failure-mode lists.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "list_failure_taxonomies",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only lists in this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "description": "only lists in this state",
+              "enum": [
+                "draft",
+                "frozen"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ taxonomies: [FailureTaxonomy] } — every version, by name, newest version first.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Every version of a project's failure-mode lists."
+      },
+      "post": {
+        "description": "Write a failure-mode list as a draft. The server assigns the version: 1 for a new name, otherwise one more than the newest.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "create_failure_taxonomy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "last_new_mode_at": {
+                    "description": "position, in reading order, of the trace that last added a mode; far below `traces_read` means the reading had stopped finding new ones",
+                    "type": "integer"
+                  },
+                  "modes": {
+                    "description": "the named ways traces fail, 1 to 40 of them",
+                    "items": {
+                      "properties": {
+                        "definition": {
+                          "description": "what a trace showing this mode did wrong, precisely enough that two readers would agree",
+                          "type": "string"
+                        },
+                        "example_trace_ids": {
+                          "description": "up to 10 ids of traces that show it (optional)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "exclusions": {
+                          "description": "near misses that do NOT count, one per entry (optional)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "key": {
+                          "description": "lowercase kebab-case, unique in the list (e.g. wrong-tool). Annotations cite it",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "a few words a person recognises",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "title",
+                        "definition"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "description": "the list's name; posting a name again makes its next version",
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "project id (required with an admin key)",
+                    "type": "string"
+                  },
+                  "proposed_by": {
+                    "description": "who wrote it: a model spec or a person (default: the calling key)",
+                    "type": "string"
+                  },
+                  "traces_read": {
+                    "description": "how many traces were read to write this list",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "modes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTaxonomy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Write a failure-mode list as a draft. The server assigns the version: 1 for a new name, otherwise one more than the newest.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/failure-taxonomies/{id}": {
+      "get": {
+        "description": "One failure-mode list with its definitions.\n\nAn admin, or a project key carrying the `read` capability.",
+        "operationId": "get_failure_taxonomy",
+        "parameters": [
+          {
+            "description": "failure taxonomy id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "failure taxonomy id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTaxonomy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "One failure-mode list with its definitions."
+      },
+      "put": {
+        "description": "Replace a draft's modes. A frozen list is a 409: post a new version under the same name instead.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "update_failure_taxonomy",
+        "parameters": [
+          {
+            "description": "failure taxonomy id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "failure taxonomy id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "last_new_mode_at": {
+                    "description": "omit to keep the stored position",
+                    "type": "integer"
+                  },
+                  "modes": {
+                    "description": "the named ways traces fail, 1 to 40 of them",
+                    "items": {
+                      "properties": {
+                        "definition": {
+                          "description": "what a trace showing this mode did wrong, precisely enough that two readers would agree",
+                          "type": "string"
+                        },
+                        "example_trace_ids": {
+                          "description": "up to 10 ids of traces that show it (optional)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "exclusions": {
+                          "description": "near misses that do NOT count, one per entry (optional)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "key": {
+                          "description": "lowercase kebab-case, unique in the list (e.g. wrong-tool). Annotations cite it",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "a few words a person recognises",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "title",
+                        "definition"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "description": "may repeat the list's name; a different one is a 400",
+                    "type": "string"
+                  },
+                  "proposed_by": {
+                    "description": "omit to keep the stored author",
+                    "type": "string"
+                  },
+                  "traces_read": {
+                    "description": "omit to keep the stored count",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "modes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTaxonomy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Replace a draft's modes. A frozen list is a 409: post a new version under the same name instead.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/failure-taxonomies/{id}/freeze": {
+      "post": {
+        "description": "Freeze a draft for good, recording the key that did it. Freezing twice is a 409.\n\nAn admin, or a project key carrying the `manage` capability.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "freeze_failure_taxonomy",
+        "parameters": [
+          {
+            "description": "failure taxonomy id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "failure taxonomy id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureTaxonomy"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Freeze a draft for good, recording the key that did it. Freezing twice is a 409.",
+        "x-ground-truth": true
       }
     },
     "/v1/forecast": {
@@ -14946,6 +15509,279 @@
         "summary": "Per-tool call counts, error rate and latency percentiles."
       }
     },
+    "/v1/trace-annotations": {
+      "get": {
+        "description": "Trace annotations, newest first.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
+        "operationId": "list_trace_annotations",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only annotations under this failure taxonomy id",
+            "in": "query",
+            "name": "taxonomy",
+            "required": false,
+            "schema": {
+              "description": "only annotations under this failure taxonomy id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only annotations tagging this mode key",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "description": "only annotations tagging this mode key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only this trace's annotations",
+            "in": "query",
+            "name": "trace_id",
+            "required": false,
+            "schema": {
+              "description": "only this trace's annotations",
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "opaque keyset cursor from a previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "opaque keyset cursor from a previous page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ annotations: [TraceAnnotation], next_cursor? } — newest first; the cursor rides in the body here, not a header.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Trace annotations, newest first."
+      },
+      "post": {
+        "description": "Record which modes of one frozen list a trace shows. A draft is a 409, another project's list a 404. The same (trace, taxonomy, evidence_digest) replaces the stored row.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by (project, trace_id, taxonomy_id, evidence_digest): an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "post_trace_annotations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "one TraceAnnotation or an array of up to 500: { trace_id, taxonomy_id, modes: [{ key, score (0..1), evidence_span_id? }], none_fit?, annotator, evidence_digest, cost_usd?, project_id? }. Empty `modes` with `none_fit` false means no failure was seen",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ annotations: [TraceAnnotation] } — as stored, in the order sent. All of a batch is stored or none.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "409": {
+            "description": "A different body under a key that is already stored (see the replay rule)."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Record which modes of one frozen list a trace shows. A draft is a 409, another project's list a 404. The same (trace, taxonomy, evidence_digest) replaces the stored row.",
+        "x-ground-truth": true
+      }
+    },
+    "/v1/trace-screens": {
+      "get": {
+        "description": "Trace screens, newest first.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
+        "operationId": "list_trace_screens",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only this trace's screens",
+            "in": "query",
+            "name": "trace_id",
+            "required": false,
+            "schema": {
+              "description": "only this trace's screens",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only this screener's, e.g. `rules/1`",
+            "in": "query",
+            "name": "screener",
+            "required": false,
+            "schema": {
+              "description": "only this screener's, e.g. `rules/1`",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only traces handed to the judge for this reason",
+            "in": "query",
+            "name": "admitted_by",
+            "required": false,
+            "schema": {
+              "description": "only traces handed to the judge for this reason",
+              "enum": [
+                "suspicion",
+                "random",
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "opaque keyset cursor from a previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "opaque keyset cursor from a previous page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ screens: [TraceScreen], next_cursor? } — newest first; the cursor rides in the body here, not a header.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Trace screens, newest first."
+      },
+      "post": {
+        "description": "Record the cheap look a screener took at one trace or many. The same (trace, screener, evidence_digest) replaces the stored row, `admitted_by` included.\n\nAn admin, or a project key carrying the `ingest` capability.\n\nReplay-safe, keyed by (project, trace_id, screener, evidence_digest): an identical replay answers 200 with the stored record; a different body under the same key answers 409 `conflict`.\n\nGround-truth route: a key carrying the `operate` scope is refused here with 403 `ground_truth`.",
+        "operationId": "post_trace_screens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "description": "one TraceScreen or an array of up to 500: { trace_id, screener, suspicion (0..1), signals?, evidence_digest, admitted_by?: suspicion|random|error, cost_usd?, project_id? }",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "description": "{ screens: [TraceScreen] } — as stored, in the order sent. All of a batch is stored or none.",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "description": "Missing or invalid credential."
+          },
+          "403": {
+            "description": "The principal lacks the capability this operation declares."
+          },
+          "409": {
+            "description": "A different body under a key that is already stored (see the replay rule)."
+          },
+          "501": {
+            "description": "This deployment's store backend does not implement the surface. A permanent gap on this backend, never 'you have no data' — see GET /v1/capabilities."
+          }
+        },
+        "summary": "Record the cheap look a screener took at one trace or many. The same (trace, screener, evidence_digest) replaces the stored row, `admitted_by` included.",
+        "x-ground-truth": true
+      }
+    },
     "/v1/traces": {
       "get": {
         "description": "Traces (events grouped by trace_id), newest first.\n\nAn admin, or a project key carrying the `read` capability.\n\nPaged: the next page's keyset cursor comes back in the `X-Next-Cursor` response header, or as a `next_cursor` field of the body where the handler wraps its rows. Pass it back as `cursor`.",
@@ -15164,6 +16000,14 @@
                   },
                   "event_id": {
                     "description": "anchor the verdict to one span inside the trace instead of its root",
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "description": "what the judge read: the root span's input and output (default), or every step of the trace. A `trace` verdict goes stale when any span is added",
+                    "enum": [
+                      "root",
+                      "trace"
+                    ],
                     "type": "string"
                   },
                   "max": {

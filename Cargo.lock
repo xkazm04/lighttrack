@@ -1219,7 +1219,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-agent"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "clap",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-anon"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "regex",
  "serde_json",
@@ -1245,7 +1245,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-api"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "axum",
@@ -1271,7 +1271,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-billing"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "base64 0.23.1",
  "hmac 0.13.0",
@@ -1284,7 +1284,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-cli"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "clap",
@@ -1300,14 +1300,14 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-contract"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "lighttrack-core"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "hmac 0.13.0",
  "jiff",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-engine"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "axum",
  "hmac 0.13.0",
@@ -1337,7 +1337,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-gateway"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "axum",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-mcp"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-contract",
  "lighttrack-render",
@@ -1364,7 +1364,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-mcpgen"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-contract",
  "lighttrack-core",
@@ -1378,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-render"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-contract",
  "serde_json",
@@ -1386,7 +1386,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-responder"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "axum",
@@ -1401,7 +1401,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-runner"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "anyhow",
  "clap",
@@ -1421,7 +1421,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-store"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-anon",
  "lighttrack-core",
@@ -1438,7 +1438,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-store-firestore"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-core",
  "lighttrack-store",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "lighttrack-store-pg"
-version = "0.0.13"
+version = "0.0.14"
 dependencies = [
  "lighttrack-core",
  "lighttrack-store",
