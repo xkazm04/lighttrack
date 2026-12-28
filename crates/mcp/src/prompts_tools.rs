@@ -116,6 +116,10 @@ fn score_body(args: &Value, trace: Option<&str>) -> Result<Value, String> {
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty());
     m.insert("scored_by".into(), json!(scored_by.unwrap_or("mcp")));
+    // What the judge read and the rubric it read by: both are arguments of `score_trace` only.
+    if trace.is_some() {
+        copy(&mut m, args, &["rubric_id", "evidence"]);
+    }
     // A trace supplies its own project; a bare score may need an explicit one (admin key).
     if trace.is_none() {
         if let Some(p) = args
@@ -229,6 +233,16 @@ mod tests {
         assert_eq!(b["event_id"], "ev-1"); // renamed from `event`
         assert_eq!(b["project_id"], "p1"); // renamed from `project`
         assert!(b.get("event").is_none());
+    }
+
+    #[test]
+    fn a_trace_verdict_keeps_its_rubric_id_and_its_evidence() {
+        let args = json!({ "rubric": "r", "value": 1.0, "rubric_id": "rb-1", "evidence": "trace" });
+        let b = score_body(&args, Some("tr-1")).unwrap();
+        assert_eq!(
+            (&b["rubric_id"], &b["evidence"]),
+            (&json!("rb-1"), &json!("trace"))
+        );
     }
 
     #[test]

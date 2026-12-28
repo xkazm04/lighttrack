@@ -161,6 +161,25 @@ pub(crate) fn dispatch(c: &Client, name: &str, args: &Value) -> Option<Result<Va
             push_str_params(&mut p, args, &["project"]);
             c.get(&p)
         }),
+        // Failure modes (M34): appended as one block.
+        "list_failure_taxonomies" => c.get(&failure_modes_path(
+            "/v1/failure-taxonomies",
+            args,
+            &["project", "status"],
+        )),
+        "get_failure_taxonomy" => bind(args, "taxonomy", |id| {
+            c.get(&format!("/v1/failure-taxonomies/{id}"))
+        }),
+        "get_failure_modes" => c.get(&failure_modes_path(
+            "/v1/failure-modes/summary",
+            args,
+            &["project", "taxonomy", "bucket"],
+        )),
+        "list_trace_annotations" => {
+            let mut p = list_path("/v1/trace-annotations", args);
+            push_str_params(&mut p, args, &["taxonomy", "mode", "trace_id", "cursor"]);
+            c.get(&p)
+        }
         _ => return None,
     };
     Some(r)
@@ -269,6 +288,13 @@ fn list_path(base: &str, args: &Value) -> String {
     if let Some(proj) = args.get("project").and_then(Value::as_str) {
         p.push_str(&format!("&project={}", enc_q(proj)));
     }
+    p
+}
+
+/// The failure-mode reads that take no `limit` (M34): totals and a short list, not a page.
+fn failure_modes_path(base: &str, args: &Value, keys: &[&str]) -> String {
+    let mut p = format!("{base}?");
+    push_str_params(&mut p, args, keys);
     p
 }
 

@@ -91,6 +91,7 @@ pub mod lab_fixture;
 // Whole-trace judging and failure modes (M34).
 pub mod case_fairness;
 pub mod failure_modes;
+pub mod failure_modes_check;
 pub mod screening;
 pub mod trace_screen;
 pub mod trace_transcript;

@@ -120,3 +120,21 @@ pub(crate) const BENCHMARK_TARGETS: &str = r#"{
 #[cfg(test)]
 #[path = "nested_tests.rs"]
 mod tests;
+
+/// `create_failure_taxonomy.modes` (M34) — `FailureMode` in `crates/core/src/failure_modes.rs`.
+/// The three required fields are the ones without which a mode cannot be tagged at all.
+pub(crate) const FAILURE_MODES: &str = r#"{
+    "type": "array",
+    "description": "the named ways traces fail, 1 to 40 of them",
+    "items": {
+        "type": "object",
+        "required": ["key", "title", "definition"],
+        "properties": {
+            "key": {"type":"string","description":"lowercase kebab-case, unique in the list (e.g. wrong-tool). Annotations cite it"},
+            "title": {"type":"string","description":"a few words a person recognises"},
+            "definition": {"type":"string","description":"what a trace showing this mode did wrong, precisely enough that two readers would agree"},
+            "exclusions": {"type":"array","items":{"type":"string"},"description":"near misses that do NOT count, one per entry (optional)"},
+            "example_trace_ids": {"type":"array","items":{"type":"string"},"description":"up to 10 ids of traces that show it (optional)"}
+        }
+    }
+}"#;

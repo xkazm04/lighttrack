@@ -53,6 +53,10 @@ mod use_cases;
 // Track residue (M32): appended as one block.
 mod outcome_policies;
 mod outcomes;
+// Failure modes (M34): appended as one block.
+mod failure_taxonomies;
+mod trace_annotations;
+mod trace_screens;
 
 #[cfg(test)]
 mod bench;
@@ -1442,6 +1446,76 @@ impl Store for SqliteStore {
                 dimension,
                 calibrations::Measured::Outcome,
             )
+        })
+    }
+
+    // --- failure modes (M34) ---
+    fn insert_failure_taxonomy(&self, t: &lighttrack_core::FailureTaxonomy) -> Result<()> {
+        self.with_op(DbOp::ScoresWrite, |c| failure_taxonomies::insert(c, t))
+    }
+    fn update_failure_taxonomy(&self, t: &lighttrack_core::FailureTaxonomy) -> Result<bool> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            failure_taxonomies::update_draft(c, t)
+        })
+    }
+    fn freeze_failure_taxonomy(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        at: Timestamp,
+        by: &str,
+    ) -> Result<bool> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            failure_taxonomies::freeze(c, scope.project(), id, at, by)
+        })
+    }
+    fn get_failure_taxonomy(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::FailureTaxonomy>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            failure_taxonomies::get(c, scope.project(), id)
+        })
+    }
+    fn list_failure_taxonomies(
+        &self,
+        scope: Scope<'_>,
+        status: Option<lighttrack_core::TaxonomyStatus>,
+    ) -> Result<Vec<lighttrack_core::FailureTaxonomy>> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            failure_taxonomies::list(c, scope.project(), status)
+        })
+    }
+    fn upsert_trace_screens(
+        &self,
+        screens: &[lighttrack_core::TraceScreen],
+    ) -> Result<Vec<String>> {
+        self.with_op(DbOp::ScoresWrite, |c| trace_screens::upsert(c, screens))
+    }
+    fn list_trace_screens(
+        &self,
+        f: &crate::TraceScreenFilter,
+    ) -> Result<Vec<lighttrack_core::TraceScreen>> {
+        self.read_op(DbOp::ScoresRead, |c| trace_screens::list(c, f))
+    }
+    fn upsert_trace_annotations(
+        &self,
+        annotations: &[lighttrack_core::TraceAnnotation],
+    ) -> Result<Vec<String>> {
+        self.with_op(DbOp::ScoresWrite, |c| {
+            trace_annotations::upsert(c, annotations)
+        })
+    }
+    fn list_trace_annotations(
+        &self,
+        f: &crate::TraceAnnotationFilter,
+    ) -> Result<Vec<lighttrack_core::TraceAnnotation>> {
+        self.read_op(DbOp::ScoresRead, |c| trace_annotations::list(c, f))
+    }
+    fn tagged_traces(&self, project: &str, taxonomy_id: &str) -> Result<crate::TaggedTraces> {
+        self.read_op(DbOp::ScoresRead, |c| {
+            trace_annotations::tagged(c, project, taxonomy_id)
         })
     }
 }

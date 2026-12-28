@@ -66,6 +66,10 @@ mod util;
 // Track residue (M32): appended as one block.
 mod outcome_policies;
 mod outcomes;
+// Failure modes (M34): appended as one block.
+mod failure_taxonomies;
+mod trace_annotations;
+mod trace_screens;
 
 use lighttrack_core::time::Timestamp;
 use serde_json::Value;
@@ -197,6 +201,9 @@ impl PgStore {
         // Track residue (M32): the outcome ledger. Served here because this is the backend with
         // real users behind the answers, which is the only place an outcome comes from.
         Surface::Outcomes,
+        // Failure modes (M34). Served here because deployed traffic is where a failure mode is
+        // found, and the version race is only settled by a database-side unique key.
+        Surface::FailureModes,
     ];
 
     /// This backend's manifest as a pure function of the type — `lighttrack-store`'s parity-doc
@@ -1294,5 +1301,80 @@ impl Store for PgStore {
             dimension,
             calibrations::Measured::Outcome,
         ))
+    }
+    // --- failure modes (M34) ---
+    fn insert_failure_taxonomy(&self, t: &lighttrack_core::FailureTaxonomy) -> Result<()> {
+        self.rt.block_on(failure_taxonomies::insert(&self.pool, t))
+    }
+    fn update_failure_taxonomy(&self, t: &lighttrack_core::FailureTaxonomy) -> Result<bool> {
+        self.rt
+            .block_on(failure_taxonomies::update_draft(&self.pool, t))
+    }
+    fn freeze_failure_taxonomy(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+        at: Timestamp,
+        by: &str,
+    ) -> Result<bool> {
+        self.rt.block_on(failure_taxonomies::freeze(
+            &self.pool,
+            scope.project(),
+            id,
+            at,
+            by,
+        ))
+    }
+    fn get_failure_taxonomy(
+        &self,
+        scope: Scope<'_>,
+        id: &str,
+    ) -> Result<Option<lighttrack_core::FailureTaxonomy>> {
+        self.rt
+            .block_on(failure_taxonomies::get(&self.pool, scope.project(), id))
+    }
+    fn list_failure_taxonomies(
+        &self,
+        scope: Scope<'_>,
+        status: Option<lighttrack_core::TaxonomyStatus>,
+    ) -> Result<Vec<lighttrack_core::FailureTaxonomy>> {
+        self.rt.block_on(failure_taxonomies::list(
+            &self.pool,
+            scope.project(),
+            status,
+        ))
+    }
+    fn upsert_trace_screens(
+        &self,
+        screens: &[lighttrack_core::TraceScreen],
+    ) -> Result<Vec<String>> {
+        self.rt.block_on(trace_screens::upsert(&self.pool, screens))
+    }
+    fn list_trace_screens(
+        &self,
+        f: &lighttrack_store::TraceScreenFilter,
+    ) -> Result<Vec<lighttrack_core::TraceScreen>> {
+        self.rt.block_on(trace_screens::list(&self.pool, f))
+    }
+    fn upsert_trace_annotations(
+        &self,
+        annotations: &[lighttrack_core::TraceAnnotation],
+    ) -> Result<Vec<String>> {
+        self.rt
+            .block_on(trace_annotations::upsert(&self.pool, annotations))
+    }
+    fn list_trace_annotations(
+        &self,
+        f: &lighttrack_store::TraceAnnotationFilter,
+    ) -> Result<Vec<lighttrack_core::TraceAnnotation>> {
+        self.rt.block_on(trace_annotations::list(&self.pool, f))
+    }
+    fn tagged_traces(
+        &self,
+        project: &str,
+        taxonomy_id: &str,
+    ) -> Result<lighttrack_store::TaggedTraces> {
+        self.rt
+            .block_on(trace_annotations::tagged(&self.pool, project, taxonomy_id))
     }
 }

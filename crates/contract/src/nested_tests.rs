@@ -192,3 +192,12 @@ fn benchmark_targets_name_the_structured_output_schema() {
         "a target with no schema stays legal"
     );
 }
+
+#[test]
+fn a_failure_mode_requires_its_key_title_and_definition() {
+    assert_eq!(item_required(FAILURE_MODES), ["key", "title", "definition"]);
+    let s: Value = serde_json::from_str(FAILURE_MODES).expect("valid JSON");
+    for f in ["exclusions", "example_trace_ids"] {
+        assert_eq!(s["items"]["properties"][f]["type"], "array", "{f}");
+    }
+}

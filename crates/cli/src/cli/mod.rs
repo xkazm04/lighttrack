@@ -39,7 +39,9 @@ pub(crate) use use_cases::UseCasesCmd;
 pub(crate) use work::{JobsCmd, SchedulesCmd};
 
 // Track residue (M32): appended as one block.
+mod failures;
 mod outcomes;
+pub(crate) use failures::FailuresCmd;
 pub(crate) use outcomes::{OutcomePolicyCmd, OutcomesCmd};
 mod replays;
 pub(crate) use replays::ReplaysCmd;
@@ -288,6 +290,12 @@ pub(crate) enum Cmd {
     Replays {
         #[command(subcommand)]
         action: ReplaysCmd,
+    },
+    /// Failure modes (M34) — the named ways traces go wrong, and how often each was seen.
+    /// `lt-runner failures` proposes a list and tags traces.
+    Failures {
+        #[command(subcommand)]
+        action: FailuresCmd,
     },
 }
 

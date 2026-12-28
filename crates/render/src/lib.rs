@@ -23,6 +23,7 @@ mod costs;
 mod datasets;
 mod effort_curve;
 mod events;
+mod failure_modes;
 mod forecast;
 mod jobs;
 mod labels;
@@ -110,6 +111,11 @@ const RENDERERS: &[Renderer] = &[
     ("get_benchmark_case_stats", case_stats::report),
     ("list_replays", replays::list),
     ("get_replay", replays::detail),
+    // Failure modes (M34): appended as one block.
+    ("list_failure_taxonomies", failure_modes::taxonomies),
+    ("get_failure_taxonomy", failure_modes::taxonomy),
+    ("get_failure_modes", failure_modes::summary),
+    ("list_trace_annotations", failure_modes::annotations),
 ];
 
 #[cfg(test)]

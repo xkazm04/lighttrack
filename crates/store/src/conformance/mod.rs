@@ -62,6 +62,9 @@ mod use_cases;
 // Track residue (M32): appended as one block.
 mod outcome_policies;
 mod outcomes;
+// Failure modes (M34): appended as one block.
+mod failure_modes;
+mod trace_tags;
 
 use crate::{Result, Store};
 

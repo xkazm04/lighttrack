@@ -177,6 +177,8 @@ mod tests {
             "record_score",
             "score_trace",
             "create_rubric",
+            "create_failure_taxonomy",
+            "freeze_failure_taxonomy",
         ] {
             assert!(
                 !operate.contains_key(forbidden),
@@ -189,6 +191,40 @@ mod tests {
                 !e.ground_truth,
                 "'{name}' is a ground-truth write listed in operate mode"
             );
+        }
+    }
+
+    /// Not listing a tool is not refusing it: a client may call any name. An operate session must be
+    /// turned away before a request is sent, so the refusal does not lean on the key it holds.
+    #[test]
+    fn operate_mode_neither_lists_nor_runs_the_failure_taxonomy_writes() {
+        let client = crate::client::Client::for_test();
+        for (name, arguments) in [
+            (
+                "create_failure_taxonomy",
+                json!({ "name": "x", "modes": [] }),
+            ),
+            ("freeze_failure_taxonomy", json!({ "taxonomy": "t1" })),
+        ] {
+            for writes in [Writes::Off, Writes::Operate] {
+                assert!(
+                    surface(writes).get(name).is_none(),
+                    "'{name}' is listed in {writes:?} mode"
+                );
+                let r = crate::tools::call(
+                    &client,
+                    writes,
+                    &json!({ "name": name, "arguments": arguments }),
+                )
+                .expect("a well-formed call");
+                assert_eq!(r["isError"], true, "{r}");
+                let text = r["content"][0]["text"].as_str().unwrap_or_default();
+                assert!(
+                    text.contains("operate mode") || text.contains("performs writes"),
+                    "'{name}' got past the gate: {text}"
+                );
+            }
+            assert!(surface(Writes::All).get(name).is_some(), "{name}");
         }
     }
 

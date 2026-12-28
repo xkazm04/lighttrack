@@ -827,3 +827,62 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.outcome_policies` (
   rule STRING NOT NULL,
   created_at STRING NOT NULL
 );
+
+-- One version of a project's failure-mode list (M34). Editable while a draft; once frozen it
+-- never changes, because every annotation is counted under the version it names. The unique key
+-- is what stops two concurrent posts from taking one version.
+CREATE TABLE IF NOT EXISTS `${DATASET}.failure_taxonomies` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  name STRING NOT NULL,
+  -- 1, 2, ... per name, assigned by the server
+  version INT64 NOT NULL,
+  -- draft | frozen
+  status STRING NOT NULL,
+  -- [core::FailureMode]; read whole, never filtered
+  modes STRING NOT NULL,
+  traces_read INT64 NOT NULL,
+  -- position of the trace that last added a mode; far below traces_read = saturated
+  last_new_mode_at INT64,
+  proposed_by STRING NOT NULL,
+  created_at STRING NOT NULL,
+  frozen_at STRING,
+  -- the key id that froze it, or `admin`; the record of who approved the names
+  frozen_by STRING
+);
+
+-- One screener's look at one trace (M34). Never a score: a score of any kind takes its trace
+-- out of the judge's work list. Writing the same look again replaces the row and keeps its id.
+-- Only `admitted_by = 'random'` rows may support an estimate of a share of traffic.
+CREATE TABLE IF NOT EXISTS `${DATASET}.trace_screens` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  trace_id STRING NOT NULL,
+  -- rules/<n> | model:<judge spec>/<n>; suspicions compare only within one
+  screener STRING NOT NULL,
+  suspicion FLOAT64 NOT NULL,
+  signals STRING NOT NULL,
+  evidence_digest STRING NOT NULL,
+  -- suspicion | random | error; NULL = screened, not sent to the judge
+  admitted_by STRING,
+  cost_usd FLOAT64,
+  created_at STRING NOT NULL
+);
+
+-- Which modes of one frozen taxonomy a trace shows (M34). A trace read again after it changed
+-- has a second row under the new digest; the summary counts the newest one.
+CREATE TABLE IF NOT EXISTS `${DATASET}.trace_annotations` (
+  id STRING NOT NULL,
+  project_id STRING NOT NULL,
+  trace_id STRING NOT NULL,
+  -- a frozen failure_taxonomies row of the same project
+  taxonomy_id STRING NOT NULL,
+  -- [core::ModeHit] as compact JSON; the mode filter matches its `"key":"..."` text
+  modes STRING NOT NULL,
+  -- it failed in a way no mode names
+  none_fit BOOL NOT NULL,
+  annotator STRING NOT NULL,
+  evidence_digest STRING NOT NULL,
+  cost_usd FLOAT64,
+  created_at STRING NOT NULL
+);

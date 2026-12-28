@@ -3,15 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use lighttrack_core::failure_modes_check::{MAX_MODE_EXCLUSIONS, MAX_MODE_KEY, MAX_MODE_TEXT};
 use lighttrack_core::{FailureMode, MAX_FAILURE_MODES, MAX_MODE_EXAMPLES};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-const MAX_KEY_CHARS: usize = 64;
-/// The API refuses a mode with longer texts or more exclusions. Checked while the answer can still
-/// be repaired: found at the post, it would refuse a draft already paid for.
-const MAX_TEXT_BYTES: usize = 2_000;
-const MAX_EXCLUSIONS: usize = 20;
 
 /// A mode under construction. Traces are held by reading position; their ids are filled in at the
 /// end, by this program and never by the model.
@@ -70,7 +65,7 @@ pub(crate) fn kebab(s: &str) -> String {
             out.push('-');
         }
     }
-    out.truncate(MAX_KEY_CHARS);
+    out.truncate(MAX_MODE_KEY);
     out.trim_end_matches('-').to_string()
 }
 
@@ -80,8 +75,12 @@ fn cleaned(m: &mut NamedMode) -> Result<(), String> {
         return Err("a mode needs a key, a title and a definition".into());
     }
     m.exclusions.retain(|x| !x.trim().is_empty());
+    // The API refuses more. Checked while the answer can still be repaired: found at the post, it
+    // would refuse a draft already paid for.
     let texts = m.exclusions.iter().chain([&m.title, &m.definition]);
-    if m.exclusions.len() > MAX_EXCLUSIONS || texts.into_iter().any(|t| t.len() > MAX_TEXT_BYTES) {
+    if m.exclusions.len() > MAX_MODE_EXCLUSIONS
+        || texts.into_iter().any(|t| t.len() > MAX_MODE_TEXT)
+    {
         return Err(format!("mode '{}' is too long", m.key));
     }
     Ok(())

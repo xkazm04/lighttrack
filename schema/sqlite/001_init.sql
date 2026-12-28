@@ -778,6 +778,74 @@ CREATE TABLE IF NOT EXISTS outcome_policies (
   PRIMARY KEY (project_id, name, version)
 );
 
+-- One version of a project's failure-mode list (M34). Editable while a draft; once frozen it
+-- never changes, because every annotation is counted under the version it names. The unique key
+-- is what stops two concurrent posts from taking one version.
+CREATE TABLE IF NOT EXISTS failure_taxonomies (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  -- 1, 2, ... per name, assigned by the server
+  version INTEGER NOT NULL,
+  -- draft | frozen
+  status TEXT NOT NULL,
+  -- [core::FailureMode]; read whole, never filtered
+  modes TEXT NOT NULL,
+  traces_read INTEGER NOT NULL,
+  -- position of the trace that last added a mode; far below traces_read = saturated
+  last_new_mode_at INTEGER,
+  proposed_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  frozen_at TEXT,
+  -- the key id that froze it, or `admin`; the record of who approved the names
+  frozen_by TEXT,
+  UNIQUE (project_id, name, version)
+);
+-- The summary's default: a project's newest frozen list.
+CREATE INDEX IF NOT EXISTS idx_failure_taxonomies_project ON failure_taxonomies(project_id, status, frozen_at);
+
+-- One screener's look at one trace (M34). Never a score: a score of any kind takes its trace
+-- out of the judge's work list. Writing the same look again replaces the row and keeps its id.
+-- Only `admitted_by = 'random'` rows may support an estimate of a share of traffic.
+CREATE TABLE IF NOT EXISTS trace_screens (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  trace_id TEXT NOT NULL,
+  -- rules/<n> | model:<judge spec>/<n>; suspicions compare only within one
+  screener TEXT NOT NULL,
+  suspicion REAL NOT NULL,
+  signals TEXT NOT NULL,
+  evidence_digest TEXT NOT NULL,
+  -- suspicion | random | error; NULL = screened, not sent to the judge
+  admitted_by TEXT,
+  cost_usd REAL,
+  created_at TEXT NOT NULL,
+  UNIQUE (project_id, trace_id, screener, evidence_digest)
+);
+-- The listing: one project, newest first.
+CREATE INDEX IF NOT EXISTS idx_trace_screens_project ON trace_screens(project_id, created_at);
+
+-- Which modes of one frozen taxonomy a trace shows (M34). A trace read again after it changed
+-- has a second row under the new digest; the summary counts the newest one.
+CREATE TABLE IF NOT EXISTS trace_annotations (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  trace_id TEXT NOT NULL,
+  -- a frozen failure_taxonomies row of the same project
+  taxonomy_id TEXT NOT NULL,
+  -- [core::ModeHit] as compact JSON; the mode filter matches its `"key":"..."` text
+  modes TEXT NOT NULL,
+  -- it failed in a way no mode names
+  none_fit INTEGER NOT NULL,
+  annotator TEXT NOT NULL,
+  evidence_digest TEXT NOT NULL,
+  cost_usd REAL,
+  created_at TEXT NOT NULL,
+  UNIQUE (project_id, trace_id, taxonomy_id, evidence_digest)
+);
+-- The listing and the summary: one taxonomy's annotations.
+CREATE INDEX IF NOT EXISTS idx_trace_annotations_taxonomy ON trace_annotations(project_id, taxonomy_id, created_at);
+
 -- Post-ship columns, applied by crate::sqlite::schema::apply in this order:
 --   ALTER TABLE projects ADD COLUMN collective_opt_in INTEGER NOT NULL DEFAULT 0
 --   ALTER TABLE projects ADD COLUMN archived_at TEXT
