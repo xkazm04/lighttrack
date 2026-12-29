@@ -28,6 +28,13 @@ entry is written while the change is still fresh, not reconstructed at tag time.
 
 ## [Unreleased]
 
+## [0.0.15] — 2026-12-29
+
+A small release on top of 0.0.14: a stopped judging run keeps what you paid for, and a screener that did not work is gone.
+
+**Before you upgrade:** `rules` is no longer a screener. A command, job or stored schedule that names it stops with an
+error, so change it first (see Removed). The HTTP routes, the database and the SDKs did not change.
+
 ### Added
 
 - **Lab #4** ([docs/LAB.md](docs/LAB.md)): asked only how an agent's run ended, the judge agreed with a benchmark's own check
